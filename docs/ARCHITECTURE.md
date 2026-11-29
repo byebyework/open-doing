@@ -79,7 +79,7 @@ features/
 ├── auth/       Register, login, logout, session
 ├── users/      User profile, lookup by UID (used for invites), reminder preferences and personal settings components
 ├── teams/      Teams, memberships, invites, roles and permission decisions
-├── projects/   Project CRUD (project page header actions)
+├── projects/   Project CRUD (project page header actions), inter-project dependencies (blockedBy/blocking)
 ├── tasks/      Tasks, subtasks, comments, kanban status transitions
 ├── kanban/     Tasks module's board/list view implementation: cross-project aggregation, filters, done convergence
 ├── calendar/   Space-level Calendar: month grid aggregated by due date, this-week / this-month due-soon lists
@@ -128,7 +128,7 @@ app/
 │       │   ├── calendar/page.tsx    # personal Calendar: month view + this-week / this-month lists (?month)
 │       │   ├── analysis/page.tsx    # personal Analysis: trends / backlog / on-time rate / project comparison (?range)
 │       │   ├── projects/[projectSlug]/
-│       │   │   └── page.tsx         # personal project page (?tab=overview|tasks|activity, owner only; tasks tab = list-only + status/tag/priority filters in URL, activity = timeline with comment replies)
+│       │   │   └── page.tsx         # personal project page (?tab=overview|tasks|activity, owner only; tasks tab = list-only + status/tag/priority filters in URL, activity = timeline with comment replies; dependency rows on overview + properties panel)
 │       │   └── tasks/[taskId]/page.tsx # personal task detail (incl. tasks in personal projects)
 │       ├── [teamSlug]/
 │       │   ├── dashboard/page.tsx   # team Dashboard: health + key milestones + member load
@@ -139,7 +139,7 @@ app/
 │       │   └── projects/
 │       │       ├── new/page.tsx      # create team project (edit/delete in project page header)
 │       │       └── [projectSlug]/
-│       │           ├── page.tsx      # team project page (?tab=overview|tasks|activity; tasks tab = list-only + status/tag/priority filters in URL, activity = project_activities + project_comments timeline with replies)
+│       │           ├── page.tsx      # team project page (?tab=overview|tasks|activity; tasks tab = list-only + status/tag/priority filters in URL, activity = project_activities + project_comments timeline with replies; dependency rows on overview + properties panel)
 │       │           └── tasks/[taskId]/ # team task detail
 └── api/
     └── cron/
@@ -299,6 +299,13 @@ project_milestones
   name          NOT NULL (<= 50 chars, service-validated)
   description   nullable (<= 200 chars)
   due_date      date, nullable (list/detail sort: due_date ASC NULLS LAST, then created_at)
+
+project_dependencies
+  id, blocker_id -> projects.id, blocked_id -> projects.id (both cascade delete)
+  -- direction: blocker blocks blocked; from one project's view the other side is
+     "blocking" (I block it) or "blockedBy" (it blocks me); pair UNIQUE, no self-pairs,
+     service-validated (same-space only, cycle check); declared in the project form menu
+     and add/remove immediately from the detail page rows
 
 tasks
   id, project_id -> projects.id (nullable: personal tasks not in any project)
