@@ -15,7 +15,11 @@
  * transform-origin),原 origin-(--radix-...) 类与旧的 CSS 动效类已删。
  *
  * SubContent(嵌套子菜单)只做入场:Radix Sub 关闭时同步卸载,没有可保持的
- * Root 窗口;子菜单当前未被业务使用,如后续启用需另做保持桥。
+ * Root 窗口。保持桥给 Portal 挂的 forceMount 会经 PortalContext 泄漏给
+ * MenuSubContent(它默认取 portalContext.forceMount),故 SubContent 显式
+ * 传 forceMount={false} 关掉继承——否则子菜单与根菜单同批挂载:关闭态面板
+ * 常驻可见,且子菜单的 DismissableLayer 先于根菜单注册进 layers,被 Radix
+ * 算成 pointer-events:none 而点不了(项目依赖菜单踩过)。
  */
 import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu";
 import { CheckIcon, ChevronRightIcon, CircleIcon } from "lucide-react";
@@ -283,7 +287,14 @@ function DropdownMenuSubContent({
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.SubContent>) {
   return (
-    <DropdownMenuPrimitive.SubContent asChild {...props}>
+    // WHY: 关掉对 Portal forceMount(保持桥)的继承,见文件头注释。Radix 解构
+    // `forceMount = portalContext.forceMount`,显式 false 即压过继承;其类型
+    // 只声明了 `true | undefined`(false 运行时合法但未入型),故收窄断言。
+    <DropdownMenuPrimitive.SubContent
+      asChild
+      forceMount={false as unknown as undefined}
+      {...props}
+    >
       <motion.div
         data-slot="dropdown-menu-sub-content"
         className={cn(
