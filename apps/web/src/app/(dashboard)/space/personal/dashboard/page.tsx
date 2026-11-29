@@ -18,6 +18,7 @@ import { TodayTaskList } from "@/features/dashboard/personal-dashboard/component
 import { MomentsWidget } from "@/features/moments/components/MomentsWidget";
 import { listMoments } from "@/features/moments/service";
 import { NewPersonalProjectButton } from "@/features/personal/projects/components/NewPersonalProjectButton";
+import { listPersonalProjects } from "@/features/personal/projects/service";
 import { listTags } from "@/features/tags/service";
 import { todayInShanghai } from "@/lib/today";
 
@@ -54,15 +55,21 @@ export default async function PersonalDashboardPage() {
   const today = todayInShanghai();
   const weekStart = getWeekStart(today);
 
-  const [stats, board, projects, moments, projectTagPool] = await Promise.all([
-    getMyTaskStats({ userId: user.id, today, weekStart }),
-    getTodayBoard({ userId: user.id, today }),
-    listCrossSpaceProjects(user.id),
-    listMoments({ userId: user.id, today, limit: 3 }),
-    listTags({ ownerId: user.id }).then((tags) =>
-      tags.filter((tag) => tag.type === "project"),
-    ),
-  ]);
+  const [stats, board, projects, moments, projectTagPool, personalProjects] =
+    await Promise.all([
+      getMyTaskStats({ userId: user.id, today, weekStart }),
+      getTodayBoard({ userId: user.id, today }),
+      listCrossSpaceProjects(user.id),
+      listMoments({ userId: user.id, today, limit: 3 }),
+      listTags({ ownerId: user.id }).then((tags) =>
+        tags.filter((tag) => tag.type === "project"),
+      ),
+      listPersonalProjects(user.id),
+    ]);
+
+  const dependencyPool = personalProjects
+    .map(({ id, name, slug }) => ({ id, name, slug, mine: true }))
+    .sort((a, b) => a.name.localeCompare(b.name));
 
   // 「今日 / 明日到期」delta 使用不封顶的统计值：今天列表被 limit 截断，
   // 不能用来计数。dueSoon 是今天 + 明天，dueToday 是其中的今天部分。
@@ -86,7 +93,10 @@ export default async function PersonalDashboardPage() {
         subtitle={t("personalSubtitle")}
         actions={
           <>
-            <NewPersonalProjectButton projectTagPool={projectTagPool} />
+            <NewPersonalProjectButton
+              projectTagPool={projectTagPool}
+              dependencyPool={dependencyPool}
+            />
             <NewTaskButton projects={projects} />
           </>
         }

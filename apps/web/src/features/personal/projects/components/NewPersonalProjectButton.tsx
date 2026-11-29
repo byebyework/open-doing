@@ -1,6 +1,6 @@
 "use client";
 
-import type { Tag } from "@open-doing/types";
+import type { ProjectDependencyCandidate, Tag } from "@open-doing/types";
 import { useTranslations } from "next-intl";
 
 import { ProjectCreateDialog } from "@/features/projects/components/ProjectCreateDialog";
@@ -19,8 +19,10 @@ import { ProjectCreateDialog } from "@/features/projects/components/ProjectCreat
  */
 export function NewPersonalProjectButton({
   projectTagPool,
+  dependencyPool,
 }: {
   projectTagPool: Tag[];
+  dependencyPool: ProjectDependencyCandidate[];
 }) {
   const t = useTranslations("personal");
 
@@ -28,6 +30,7 @@ export function NewPersonalProjectButton({
     <ProjectCreateDialog
       space={{ kind: "personal" }}
       projectTagPool={projectTagPool}
+      dependencyPool={dependencyPool}
       triggerLabel={t("newProjectButton")}
       testIdPrefix="personal-project"
       triggerTestId="new-personal-project-button"

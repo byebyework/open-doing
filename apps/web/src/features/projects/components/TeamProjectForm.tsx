@@ -1,6 +1,12 @@
 "use client";
 
-import type { Project, ProjectMemberRef, Tag } from "@open-doing/types";
+import type {
+  Project,
+  ProjectDependencyCandidate,
+  ProjectDependencyRef,
+  ProjectMemberRef,
+  Tag,
+} from "@open-doing/types";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -20,6 +26,7 @@ export interface TeamProjectFormProps {
     endDate?: string | null;
     priority?: Project["priority"];
     tags?: Tag[];
+    dependencies?: { blocking: ProjectDependencyRef[]; blockedBy: ProjectDependencyRef[] };
   };
   /** 成功后回调（页面跳转 / 弹窗关闭由调用方决定）。 */
   onSuccess: (project: Project) => void;
@@ -29,6 +36,8 @@ export interface TeamProjectFormProps {
   projectTagPool?: Tag[];
   /** 团队成员池（RSC 注入；负责人/成员 pill 数据源）。 */
   memberPool?: ProjectMemberRef[];
+  /** 依赖候选池（RSC 注入；同空间全量项目）。 */
+  dependencyPool?: ProjectDependencyCandidate[];
 }
 
 /**
@@ -42,6 +51,7 @@ export function TeamProjectForm({
   onCancel,
   projectTagPool = [],
   memberPool,
+  dependencyPool,
 }: TeamProjectFormProps) {
   return (
     <ProjectForm
@@ -49,6 +59,7 @@ export function TeamProjectForm({
       project={project}
       projectTagPool={projectTagPool}
       memberPool={memberPool}
+      dependencyPool={dependencyPool}
       onSuccess={onSuccess}
       onCancel={onCancel}
       testIdPrefix="team-project"
@@ -64,6 +75,7 @@ export function TeamProjectCreatePanel({
   teamSlug,
   projectTagPool = [],
   memberPool,
+  dependencyPool,
 }: {
   teamId: string;
   teamSlug: string;
@@ -71,6 +83,8 @@ export function TeamProjectCreatePanel({
   projectTagPool?: Tag[];
   /** 团队成员池（RSC 注入）。 */
   memberPool?: ProjectMemberRef[];
+  /** 依赖候选池（RSC 注入；同空间全量项目）。 */
+  dependencyPool: ProjectDependencyCandidate[];
 }) {
   const router = useRouter();
   const t = useTranslations("projects");
@@ -80,6 +94,7 @@ export function TeamProjectCreatePanel({
       space={{ kind: "team", teamId }}
       projectTagPool={projectTagPool}
       memberPool={memberPool}
+      dependencyPool={dependencyPool}
       onSuccess={(project) => {
         toast.success(t("projectCreated"));
         router.push(teamProjectHref(teamSlug, project.slug));

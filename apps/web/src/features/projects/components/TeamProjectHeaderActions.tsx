@@ -1,6 +1,6 @@
 "use client";
 
-import type { ProjectMemberRef, Tag } from "@open-doing/types";
+import type { ProjectDependencyCandidate, ProjectMemberRef, Tag } from "@open-doing/types";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -26,6 +26,8 @@ export interface TeamProjectHeaderActionsProps {
   projectTagPool?: Tag[];
   /** 团队成员池（负责人/成员 pill 数据源）。 */
   memberPool?: ProjectMemberRef[];
+  /** 依赖候选池（RSC 注入；同空间全量项目）。 */
+  dependencyPool?: ProjectDependencyCandidate[];
 }
 
 /**
@@ -37,6 +39,7 @@ export function TeamProjectHeaderActions({
   project,
   projectTagPool,
   memberPool,
+  dependencyPool,
 }: TeamProjectHeaderActionsProps) {
   const router = useRouter();
   const t = useTranslations("projects");
@@ -65,6 +68,7 @@ export function TeamProjectHeaderActions({
             project={project}
             projectTagPool={projectTagPool}
             memberPool={memberPool}
+            dependencyPool={dependencyPool}
             onCancel={() => setEditOpen(false)}
             onSuccess={() => {
               toast.success(t("saved"));

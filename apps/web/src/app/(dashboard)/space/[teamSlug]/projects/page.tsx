@@ -73,6 +73,15 @@ export default async function TeamProjectsPage(
     image: null,
   }));
 
+  const dependencyPool = list
+    .map(({ project }) => ({
+      id: project.id,
+      name: project.name,
+      slug: project.slug,
+      mine: project.leadId === user.id,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+
   const rows: ProjectListRow[] = list.map((item) => ({
     id: item.project.id,
     name: item.project.name,
@@ -111,6 +120,7 @@ export default async function TeamProjectsPage(
               space={{ kind: "team", teamId: team.id }}
               projectTagPool={projectTagPool}
               memberPool={memberPool}
+              dependencyPool={dependencyPool}
               testIdPrefix="team-project"
               triggerTestId="projects-new-team-button"
             />
