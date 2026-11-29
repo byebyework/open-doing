@@ -73,8 +73,8 @@ export function SpaceSwitcher({ teams }: SpaceSwitcherProps) {
   const searchParams = useSearchParams();
   const router = useRouter();
   const t = useTranslations("nav");
-  // 空间切换是 RSC 重取数（目标路由无 loading.js），用 transition 标记
-  // pending：旧页面保持可见，触发器降透明度作为「正在切换」的反馈。
+  // 空间切换是 RSC 重取数，用 transition 标记 pending：触发器降透明度
+  // 作为「正在切换」的反馈（内容区由 loading 骨架接管）。
   const [switchPending, startSwitchTransition] = useTransition();
 
   const teamSlugs = teams.map((team) => team.slug);
