@@ -108,7 +108,7 @@ export function DependencyMenu({
           </span>
           <span>{t("dependenciesPill")}</span>
           {count > 0 ? (
-            <span className="text-[var(--color-text-secondary)]">{count}</span>
+            <span className="font-medium text-[var(--color-primary)]">{count}</span>
           ) : null}
         </button>
       </DropdownMenuTrigger>

@@ -259,7 +259,12 @@ export function ProjectForm({
         !isEdit && milestones.length > 0
           ? milestones.map(({ name, description, dueDate }) => ({ name, description, dueDate }))
           : undefined,
-      dependencies: { blocking: dependencies.blocking, blockedBy: dependencies.blockedBy },
+      // WHY: 编辑态宿主未装载 project.dependencies 时视作「不触碰」——
+      // 草稿空数组全量覆写会清空既有边（同 tagIds 的条件携带口径）。
+      dependencies:
+        isEdit && project?.dependencies === undefined
+          ? undefined
+          : { blocking: dependencies.blocking, blockedBy: dependencies.blockedBy },
     };
 
     try {

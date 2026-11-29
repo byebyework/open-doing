@@ -76,12 +76,14 @@ export default async function PersonalProjectPage({
   const taskTagPool = tagPool.filter((tag) => tag.type === "task");
 
   const projectOptions = projects.map(({ id, name }) => ({ id, name }));
-  const dependencyPool = projects.map(({ id, name, slug }) => ({
-    id,
-    name,
-    slug,
-    mine: true,
-  }));
+  const dependencyPool = projects
+    .map(({ id, name, slug }) => ({
+      id,
+      name,
+      slug,
+      mine: true,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
   const today = todayInShanghai();
 
   // ---- 动态 tab：活动 + 评论时间线（最近 100 条，createdAt 倒序）----

@@ -3,7 +3,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { generateUid } from "@/lib/uid";
 import type { DbClient } from "@/server/db/client";
-import { projectActivities, projectDependencies, teamMemberships, users } from "@/server/db/schema";
+import { projectActivities, projectDependencies, projects, teamMemberships, users } from "@/server/db/schema";
 import { closeTestDb, setupTestDb } from "@/server/db/testing";
 import { TeamPermissionError } from "@/features/teams/permissions";
 import { createTeam } from "@/features/teams/service";
@@ -361,6 +361,21 @@ describe.skipIf(!hasTestDatabase)("项目依赖核心", () => {
         db,
       ),
     ).resolves.toBeUndefined();
+  });
+
+  it("删除项目行级联清除 project_dependencies 引用边", async () => {
+    const { owner, team } = await setupTeam(db);
+    const a = await createTeamProject({ teamId: team.id, actorId: owner.id, name: "A" }, db);
+    const b = await createTeamProject({ teamId: team.id, actorId: owner.id, name: "B" }, db);
+    await db.insert(projectDependencies).values([
+      { blockerId: a.id, blockedId: b.id },
+      { blockerId: b.id, blockedId: a.id },
+    ]);
+
+    await db.delete(projects).where(eq(projects.id, b.id));
+
+    const rows = await db.select().from(projectDependencies);
+    expect(rows).toHaveLength(0);
   });
 
   it("团队成员（非 owner/admin）调 addTeamProjectDependency → TeamPermissionError", async () => {

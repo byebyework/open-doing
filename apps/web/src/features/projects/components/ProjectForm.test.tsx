@@ -169,6 +169,7 @@ describe("ProjectForm", () => {
       name: "Prio Project",
       priority: "high",
       status: "backlog",
+      dependencies: { blocking: [], blockedBy: [] },
     });
   });
 
@@ -592,10 +593,14 @@ describe("ProjectForm", () => {
     expect(pillText("test-project-dependencies-trigger")).toContain("1");
   });
 
-  it("团队编辑态：勾选依赖后提交，payload 携带 dependencies", async () => {
+  it("团队编辑态（已装载 dependencies）：勾选后提交，payload 携带 dependencies", async () => {
     mockTeamUpdate.mockResolvedValue({ ok: true, data: fakeProjectResult() });
     renderForm({
-      project: { id: "33333333-3333-3333-3333-333333333333", name: "Dep Edit" },
+      project: {
+        id: "33333333-3333-3333-3333-333333333333",
+        name: "Dep Edit",
+        dependencies: { blocking: [], blockedBy: [] },
+      },
       dependencyPool: [{ id: "pA", name: "A", slug: "a", mine: true }],
     });
 
@@ -611,6 +616,23 @@ describe("ProjectForm", () => {
       dependencies: { blocking: ["pA"], blockedBy: [] },
     });
     expect(mockTeamCreate).not.toHaveBeenCalled();
+  });
+
+  it("编辑态未装载 project.dependencies：提交不携带 dependencies（不触碰既有边）", async () => {
+    mockTeamUpdate.mockResolvedValue({ ok: true, data: fakeProjectResult() });
+    renderForm({
+      project: { id: "33333333-3333-3333-3333-333333333333", name: "NoDeps" },
+      dependencyPool: [{ id: "pA", name: "A", slug: "a", mine: true }],
+    });
+
+    setInput("test-project-name-input", "NoDeps");
+    submit();
+    await act(async () => {});
+    await act(async () => {});
+
+    expect(mockTeamUpdate).toHaveBeenCalledTimes(1);
+    const payload = mockTeamUpdate.mock.calls[0]![0] as Record<string, unknown>;
+    expect(payload.dependencies).toBeUndefined();
   });
 
   it("Cancel 草稿隔离：勾选后取消，重开表单计数归零且不调用 action", () => {

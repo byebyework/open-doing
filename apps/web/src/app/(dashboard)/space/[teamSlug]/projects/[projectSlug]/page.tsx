@@ -95,12 +95,14 @@ export default async function TeamProjectPage({
   const projectTagPool = tagPool.filter((tag) => tag.type === "project");
 
   const projectOptions = projectList.map(({ id, name }) => ({ id, name }));
-  const dependencyPool = projectList.map(({ id, name, slug, leadId }) => ({
-    id,
-    name,
-    slug,
-    mine: leadId === user.id,
-  }));
+  const dependencyPool = projectList
+    .map(({ id, name, slug, leadId }) => ({
+      id,
+      name,
+      slug,
+      mine: leadId === user.id,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
   const members = memberList.map(({ user: member }) => ({
     id: member.id,
     name: displayName(member),
