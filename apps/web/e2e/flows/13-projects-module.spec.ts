@@ -93,6 +93,98 @@ test.describe("flow 13: 项目模块", () => {
     ).toBeVisible({ timeout: 30_000 });
   });
 
+  test("团队项目依赖：创建时声明、详情行展示与移除", async ({ page }) => {
+    const ownerName = uniqueUsername("e2e_prj13d");
+    const teamName = uniqueLabel("E2E prj dep team");
+    const projectA = uniqueLabel("E2E dep A");
+    const projectB = uniqueLabel("E2E dep B");
+
+    await registerUser(page, ownerName);
+    await page.goto("/teams/new");
+    await page.getByTestId(TEST_IDS.teams.teamNameInput).fill(teamName);
+    await page.getByTestId(TEST_IDS.teams.createTeamButton).click();
+    await expect(page).toHaveURL(/\/space\/[^/]+\/settings$/, {
+      timeout: 30_000,
+    });
+    const teamSlug = decodeURIComponent(
+      new URL(page.url()).pathname.split("/")[2] ?? "",
+    );
+    expect(teamSlug).not.toBe("");
+
+    // 建项目 A(既有新建对话框路径),作为 B 的依赖候选。
+    await page.goto(`/space/${teamSlug}/projects`);
+    await expect(page.getByTestId(TEST_IDS.projects.projectsListPage)).toBeVisible();
+    await page.getByTestId(TEST_IDS.projects.projectsNewTeamButton).click();
+    const createDialog = page.getByTestId(TEST_IDS.projects.projectsCreateDialog);
+    await expect(createDialog).toBeVisible();
+    await createDialog
+      .getByTestId(TEST_IDS.projects.teamProjectNameInput)
+      .fill(projectA);
+    await createDialog.getByTestId(TEST_IDS.projects.teamProjectSubmitButton).click();
+    await expect(createDialog).toBeHidden();
+    await expect(
+      page
+        .getByTestId(TEST_IDS.projects.projectsListRow)
+        .filter({ hasText: projectA }),
+    ).toBeVisible({ timeout: 30_000 });
+
+    // 新建对话框里建 B,并在依赖菜单勾选 A(被阻塞)。
+    await page.getByTestId(TEST_IDS.projects.projectsNewTeamButton).click();
+    await expect(createDialog).toBeVisible();
+    await createDialog
+      .getByTestId(TEST_IDS.projects.teamProjectNameInput)
+      .fill(projectB);
+    await createDialog
+      .getByTestId(TEST_IDS.projects.teamProjectDependenciesTrigger)
+      .click();
+    await page
+      .getByTestId(TEST_IDS.projects.teamProjectDependenciesBlockedBySub)
+      .click();
+    // 池内只有 A 一个候选,前缀选择器即命中 A。
+    const optionA = page.locator(
+      '[data-testid^="team-project-dependencies-option-blockedBy-"]',
+    );
+    await expect(optionA).toHaveCount(1);
+    await optionA.click();
+    // 勾选不关菜单(Radix modal 挡外部点击):Esc 先收子菜单、再收根菜单。
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await expect(optionA).toBeHidden();
+    await createDialog.getByTestId(TEST_IDS.projects.teamProjectSubmitButton).click();
+    await expect(createDialog).toBeHidden();
+    await expect(
+      page
+        .getByTestId(TEST_IDS.projects.projectsListRow)
+        .filter({ hasText: projectB }),
+    ).toBeVisible({ timeout: 30_000 });
+
+    // 进 B 详情,属性卡「被阻塞」行出现 A 名称 chip。
+    await page
+      .getByTestId(TEST_IDS.projects.projectsListRow)
+      .filter({ hasText: projectB })
+      .locator("a")
+      .first()
+      .click();
+    await expect(page).toHaveURL(
+      /\/space\/[^/]+\/projects\/[^/]+$/,
+      { timeout: 30_000 },
+    );
+    const blockedByRow = page.getByTestId(
+      TEST_IDS.projects.propertiesDependenciesBlockedByRow,
+    );
+    await expect(blockedByRow).toBeVisible({ timeout: 30_000 });
+    await expect(blockedByRow).toContainText(projectA);
+
+    // 点 chip 的 × 移除依赖,chip 消失。
+    const removeA = page.locator(
+      '[data-testid^="properties-dependency-remove-blockedBy-"]',
+    );
+    await expect(removeA).toHaveCount(1);
+    await removeA.click();
+    await expect(removeA).toHaveCount(0, { timeout: 30_000 });
+    await expect(blockedByRow).not.toContainText(projectA);
+  });
+
   test("非成员 404;member 无新建入口、卡片可见", async ({ page, browser }) => {
     const ownerName = uniqueUsername("e2e_prj13m");
     const guestName = uniqueUsername("e2e_prj13g");

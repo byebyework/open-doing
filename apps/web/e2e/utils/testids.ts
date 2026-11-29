@@ -26,6 +26,11 @@ export const TEST_IDS = {
     projectsNewTeamButton: "projects-new-team-button",
     projectsListRow: "project-row",
     projectsCreateDialog: "team-project-create-dialog",
+    /** 团队项目表单依赖菜单：触发器与「被阻塞…」二级子菜单。 */
+    teamProjectDependenciesTrigger: "team-project-dependencies-trigger",
+    teamProjectDependenciesBlockedBySub: "team-project-dependencies-blockedby-sub",
+    /** 项目详情属性卡的「被阻塞」依赖行。 */
+    propertiesDependenciesBlockedByRow: "properties-dependencies-blockedBy-row",
   },
   tasks: {
     newTaskButton: "new-task-button",
