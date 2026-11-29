@@ -1,6 +1,6 @@
 "use server";
 
-import type { Project, ProjectMilestone, ProjectStatus, TaskPriority } from "@open-doing/types";
+import type { Project, ProjectDependencies, ProjectMilestone, ProjectStatus, TaskPriority } from "@open-doing/types";
 
 import type { ActionResult } from "@/features/auth/actions";
 import { requireUser } from "@/features/auth/session";
@@ -21,6 +21,10 @@ import { standardFailuresForRequest } from "@/lib/action-failure";
 
 type Failure = Extract<ActionResult<never>, { ok: false }>;
 
+// WHY: 依赖校验由 features/projects/dependencies 抛出，文案键登记在 projects 命名空间；
+// 其余个人项目领域键在 personal 命名空间。
+const crossDomainKeys = new Set(["dependencyTargetInvalid", "dependencySelf", "dependencyCycle"]);
+
 /**
  * 领域错误 -> 字段错误；未知错误只返回通用提示，避免泄露内部信息。
  *
@@ -28,14 +32,15 @@ type Failure = Extract<ActionResult<never>, { ok: false }>;
  */
 async function toFailure(error: unknown): Promise<Failure> {
   if (error instanceof DomainError) {
-    // 个人项目领域文案在 personal 命名空间；无 i18n 通道时回退 message（zh 兜底）。
+    // 无 i18n 通道时回退 message（zh 兜底）。
     if (error.i18n) {
+      const namespace = crossDomainKeys.has(error.i18n.key) ? "projects" : "personal";
       const failures = await standardFailuresForRequest();
       return {
         ok: false,
         errors: {
           [error.field ?? "form"]: failures
-            .custom(`personal.${error.i18n.key}`, error.i18n.params).errors.form!,
+            .custom(`${namespace}.${error.i18n.key}`, error.i18n.params).errors.form!,
         },
       };
     }
@@ -68,6 +73,8 @@ export async function createPersonalProjectAction(input: {
   tagIds?: string[];
   /** 初始里程碑（随表单一次性提交）。 */
   milestones?: ProjectMilestoneInput[];
+  /** 初始依赖（全量）。 */
+  dependencies?: ProjectDependencies;
 }): Promise<ActionResult<Project>> {
   const user = await requireUser();
 
@@ -96,6 +103,8 @@ export async function updatePersonalProjectAction(
     status?: ProjectStatus;
     /** 项目标签全量覆写；仅写 project_tags。 */
     tagIds?: string[];
+    /** 依赖全量覆写；未传保持不变。 */
+    dependencies?: ProjectDependencies;
   },
 ): Promise<ActionResult<Project>> {
   const user = await requireUser();

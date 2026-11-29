@@ -86,7 +86,7 @@ describe("个人项目 actions", () => {
     vi.resetAllMocks();
   });
 
-  it("创建/更新把 priority 与 milestones 透传给 service", async () => {
+  it("创建/更新把 priority、milestones 与 dependencies 透传给 service", async () => {
     mockRequireUser.mockResolvedValue({ id: "u1" } as never);
     mockCreate.mockResolvedValue(fakeProject);
     mockUpdate.mockResolvedValue(fakeProject);
@@ -96,22 +96,43 @@ describe("个人项目 actions", () => {
       priority: "high",
       status: "planned",
       milestones: [{ name: "上线", dueDate: "2026-12-20" }],
+      dependencies: { blocking: ["p1"], blockedBy: ["p2"] },
     });
     expect(mockCreate).toHaveBeenCalledWith("u1", {
       name: "X",
       priority: "high",
       status: "planned",
       milestones: [{ name: "上线", dueDate: "2026-12-20" }],
+      dependencies: { blocking: ["p1"], blockedBy: ["p2"] },
     });
 
-    await updatePersonalProjectAction(PROJECT_ID, { priority: "low", status: "completed" });
+    await updatePersonalProjectAction(PROJECT_ID, {
+      priority: "low",
+      status: "completed",
+      dependencies: { blocking: [], blockedBy: ["p3"] },
+    });
     expect(mockUpdate).toHaveBeenCalledWith("u1", PROJECT_ID, {
       priority: "low",
       status: "completed",
+      dependencies: { blocking: [], blockedBy: ["p3"] },
     });
 
     await updatePersonalProjectStatusAction(PROJECT_ID, "canceled");
     expect(mockUpdateStatus).toHaveBeenCalledWith("u1", PROJECT_ID, "canceled");
+  });
+
+  it("依赖环领域错误：dependencyCycle → form 且文案取 zh 目录", async () => {
+    mockRequireUser.mockResolvedValue({ id: "u1" } as never);
+    mockCreate.mockRejectedValue(
+      new DomainError("依赖关系不能形成循环", undefined, { key: "dependencyCycle" }),
+    );
+
+    await expect(
+      createPersonalProjectAction({
+        name: "Loop",
+        dependencies: { blocking: [], blockedBy: [] },
+      }),
+    ).resolves.toEqual({ ok: false, errors: { form: "依赖关系不能形成循环" } });
   });
 
   it("addPersonalProjectMilestoneAction：透传 + 权限外泄兜底", async () => {

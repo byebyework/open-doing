@@ -5,8 +5,18 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { DomainError } from "@/lib/domain-error";
 import { generateUid } from "@/lib/uid";
 import type { DbClient } from "@/server/db/client";
-import { comments, projectMilestones, projects, subtasks, tasks, users } from "@/server/db/schema";
+import {
+  comments,
+  projectActivities,
+  projectDependencies,
+  projectMilestones,
+  projects,
+  subtasks,
+  tasks,
+  users,
+} from "@/server/db/schema";
 import { closeTestDb, setupTestDb } from "@/server/db/testing";
+import { listProjectDependencies } from "@/features/projects/dependencies";
 
 import { getProjectHealthKind } from "@open-doing/types";
 
@@ -655,5 +665,82 @@ describe.skipIf(!hasTestDatabase)("个人项目优先级与里程碑（表格模
     const emptyItem = list.find((item) => item.project.id === empty.id);
     expect(counted?.milestoneCount).toBe(2);
     expect(emptyItem?.milestoneCount).toBe(0);
+  });
+});
+
+describe.skipIf(!hasTestDatabase)("个人项目依赖", () => {
+  let db: DbClient;
+
+  beforeEach(async () => {
+    db = await setupTestDb();
+  });
+
+  afterAll(async () => {
+    await closeTestDb();
+  });
+
+  async function createUser(username: string) {
+    const id = crypto.randomUUID();
+    await db
+      .insert(users)
+      .values({ id, uid: generateUid(), username, name: username, email: `${id}@test.local`, displayUsername: username });
+    return id;
+  }
+
+  it("create 带 dependencies：边落库，且恰 1 条 dependency_added（direction=blocking）", async () => {
+    const owner = await createUser("owner");
+    const other = await createPersonalProject(owner, { name: "Other" }, db);
+
+    const created = await createPersonalProject(
+      owner,
+      { name: "Host", dependencies: { blocking: [other.id], blockedBy: [] } },
+      db,
+    );
+
+    const edges = await listProjectDependencies(created.id, db);
+    expect(edges.blocking.map((ref) => ref.id)).toEqual([other.id]);
+    expect(edges.blockedBy).toEqual([]);
+
+    const rows = await db
+      .select()
+      .from(projectActivities)
+      .where(eq(projectActivities.projectId, created.id));
+    const added = rows.filter((row) => row.type === "dependency_added");
+    expect(added).toHaveLength(1);
+    expect(added[0]!.payload).toMatchObject({
+      kind: "refs",
+      direction: "blocking",
+      to: [{ id: other.id, name: "Other", slug: "other" }],
+    });
+  });
+
+  it("create 目标是他人的个人项目 → dependencyTargetInvalid（同空间 = ownerId === actorId）", async () => {
+    const alice = await createUser("alice");
+    const bob = await createUser("bob");
+    const bobProject = await createPersonalProject(bob, { name: "BobPlan" }, db);
+
+    await expect(
+      createPersonalProject(
+        alice,
+        { name: "Host", dependencies: { blocking: [bobProject.id], blockedBy: [] } },
+        db,
+      ),
+    ).rejects.toMatchObject({ name: "DomainError", i18n: { key: "dependencyTargetInvalid" } });
+
+    const aliceProjects = await db.select().from(projects).where(eq(projects.ownerId, alice));
+    expect(aliceProjects).toHaveLength(0);
+  });
+
+  it("update 不传 dependencies → 既有边原样保留", async () => {
+    const owner = await createUser("owner");
+    const host = await createPersonalProject(owner, { name: "Host" }, db);
+    const other = await createPersonalProject(owner, { name: "Other" }, db);
+    await db.insert(projectDependencies).values({ blockerId: host.id, blockedId: other.id });
+
+    await updatePersonalProject(owner, host.id, { name: "Host Renamed" }, db);
+
+    const edges = await listProjectDependencies(host.id, db);
+    expect(edges.blocking.map((ref) => ref.id)).toEqual([other.id]);
+    expect(edges.blockedBy).toEqual([]);
   });
 });
