@@ -13,6 +13,7 @@ import { ProjectDetailLayout } from "@/features/projects/components/ProjectDetai
 import { ProjectDetailTabs } from "@/features/projects/components/ProjectDetailTabs";
 import { ProjectTimeline } from "@/features/projects/components/ProjectTimeline";
 import { listProjectTimeline } from "@/features/projects/activities";
+import { listProjectDependencies } from "@/features/projects/dependencies";
 import { ProjectMilestonesPanel } from "@/features/projects/components/ProjectMilestonesPanel";
 import { ProjectProgressPanel } from "@/features/projects/components/ProjectProgressPanel";
 import { ProjectOverviewPanel } from "@/features/projects/components/ProjectOverviewPanel";
@@ -74,11 +75,12 @@ export default async function TeamProjectPage({
   const project = await getTeamProjectBySlug(team.id, projectSlug);
   if (!project) notFound();
 
-  const [tasks, projectList, memberList, tagPool] = await Promise.all([
+  const [tasks, projectList, memberList, tagPool, dependencies] = await Promise.all([
     listTeamProjectTasks({ teamId: team.id, projectId: project.id, actorId: user.id }),
     listTeamProjects(team.id),
     listMembers(team.id),
     listTags({ teamId: team.id }),
+    listProjectDependencies(project.id),
   ]);
   // 类型分流：任务打标入口只列 task 标签，项目编辑弹层只列 project 标签。
   const milestoneProgress = await listProjectMilestonesWithProgress(team.id, project.id);
@@ -93,6 +95,12 @@ export default async function TeamProjectPage({
   const projectTagPool = tagPool.filter((tag) => tag.type === "project");
 
   const projectOptions = projectList.map(({ id, name }) => ({ id, name }));
+  const dependencyPool = projectList.map(({ id, name, slug, leadId }) => ({
+    id,
+    name,
+    slug,
+    mine: leadId === user.id,
+  }));
   const members = memberList.map(({ user: member }) => ({
     id: member.id,
     name: displayName(member),
@@ -221,6 +229,9 @@ export default async function TeamProjectPage({
               memberPool={memberRoster}
               canManage={can(membership.role, "team:manage_projects")}
               space={{ kind: "team", teamId: team.id }}
+              dependencies={dependencies}
+              dependencyPool={dependencyPool}
+              spacePath={`/space/${teamSlug}`}
             />
             <ProjectMilestonesPanel
               space={{ kind: "team", teamId: team.id }}
@@ -253,6 +264,9 @@ export default async function TeamProjectPage({
               displayLead={projectMembers.find((m) => m.id === project.leadId) ?? null}
               canManage={can(membership.role, "team:manage_projects")}
               space={{ kind: "team", teamId: team.id }}
+              dependencies={dependencies}
+              dependencyPool={dependencyPool}
+              spacePath={`/space/${teamSlug}`}
             />
           )}
         </div>

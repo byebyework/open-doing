@@ -47,6 +47,7 @@ import { MilestoneDatePopover } from "./MilestoneDatePopover";
 import { ProjectStatusPill } from "./ProjectStatusPill";
 import { TagPill } from "@/features/tags/components/TagPill";
 import { AttrPill } from "./AttrPill";
+import { DependencyRows, type DependencyRowsProps } from "./DependencyRows";
 import { type ProjectFormSpace } from "./ProjectForm";
 
 export interface ProjectOverviewPanelProps {
@@ -58,6 +59,12 @@ export interface ProjectOverviewPanelProps {
   displayLead: ProjectMemberRef | null;
   canManage: boolean;
   space: ProjectFormSpace;
+  /** 依赖边快照（listProjectDependencies；缺省空 → 仅按 canManage 渲染 + 入口行）。 */
+  dependencies?: DependencyRowsProps["dependencies"];
+  /** 依赖候选池（+ 弹层数据源；组件内过滤当前项目）。 */
+  dependencyPool?: DependencyRowsProps["pool"];
+  /** 详情页路由前缀（依赖 chip 跳转）。 */
+  spacePath?: string;
 }
 
 type EditableField = "name" | "summary" | "description" | null;
@@ -98,6 +105,9 @@ export function ProjectOverviewPanel({
   displayLead,
   canManage,
   space,
+  dependencies = { blocking: [], blockedBy: [] },
+  dependencyPool = [],
+  spacePath = "",
 }: ProjectOverviewPanelProps) {
   const t = useTranslations("projects");
   const tCommon = useTranslations("common");
@@ -505,6 +515,17 @@ export function ProjectOverviewPanel({
           </AttrPill>
         </div>
       ) : null}
+
+      <DependencyRows
+        space={space}
+        spacePath={spacePath}
+        projectId={project.id}
+        dependencies={dependencies}
+        pool={dependencyPool}
+        canManage={canManage}
+        variant="overview"
+        testIdPrefix="overview"
+      />
 
       {/* 描述（内联编辑） */}
       <div className="flex flex-col gap-2">
