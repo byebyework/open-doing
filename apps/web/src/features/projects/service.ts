@@ -1,5 +1,6 @@
 import type {
   Project,
+  ProjectDependencies,
   ProjectMemberRef,
   ProjectMilestone,
   ProjectStats,
@@ -34,6 +35,7 @@ import {
   resolveTagRefs,
   resolveUserRefs,
 } from "./activities";
+import { syncProjectDependencies } from "./dependencies";
 
 // 限长常量唯一来源：features/projects/constants.ts（客户端安全）。
 // 服务端校验器仍在本模块（server-only），常量经重导出兼容既有引用。
@@ -362,6 +364,8 @@ export async function createTeamProject(
     tagIds?: string[];
     /** 初始里程碑（创建弹窗随表单一次性提交）。 */
     milestones?: ProjectMilestoneInput[];
+    /** 初始依赖（全量；校验失败回滚整个创建事务）。 */
+    dependencies?: ProjectDependencies;
   },
   client: DbClient = db,
 ): Promise<Project> {
@@ -439,6 +443,19 @@ export async function createTeamProject(
       tx,
     );
 
+    if (input.dependencies) {
+      await syncProjectDependencies(
+        {
+          scope: { kind: "team", teamId: input.teamId },
+          projectId: inserted!.id,
+          actorId: input.actorId,
+          blocking: input.dependencies.blocking,
+          blockedBy: input.dependencies.blockedBy,
+        },
+        tx,
+      );
+    }
+
     return inserted!;
   });
 
@@ -488,6 +505,8 @@ export async function updateTeamProject(
     memberIds?: string[];
     /** 项目标签全量覆写；仅写 project_tags，不动 projects 行。 */
     tagIds?: string[];
+    /** 依赖全量覆写；未传保持不变。 */
+    dependencies?: ProjectDependencies;
   },
   client: DbClient = db,
 ): Promise<Project> {
@@ -631,6 +650,18 @@ export async function updateTeamProject(
         client,
       );
     }
+    if (input.dependencies !== undefined) {
+      await syncProjectDependencies(
+        {
+          scope: { kind: "team", teamId: input.teamId },
+          projectId: input.projectId,
+          actorId: input.actorId,
+          blocking: input.dependencies.blocking,
+          blockedBy: input.dependencies.blockedBy,
+        },
+        client,
+      );
+    }
     const tagsMap = await tagsByProjectId([existing.id], client);
     return toProject(existing, tagsMap.get(existing.id) ?? []);
   }
@@ -679,6 +710,18 @@ export async function updateTeamProject(
         fromIds: beforeTagIds,
         toIds: Array.from(new Set(input.tagIds)),
         resolve: resolveTagRefs,
+      },
+      client,
+    );
+  }
+  if (input.dependencies !== undefined) {
+    await syncProjectDependencies(
+      {
+        scope: { kind: "team", teamId: input.teamId },
+        projectId: row.id,
+        actorId: input.actorId,
+        blocking: input.dependencies.blocking,
+        blockedBy: input.dependencies.blockedBy,
       },
       client,
     );

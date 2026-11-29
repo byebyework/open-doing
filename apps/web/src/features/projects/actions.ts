@@ -1,6 +1,12 @@
 "use server";
 
-import type { Project, ProjectMilestone, ProjectStatus, TaskPriority } from "@open-doing/types";
+import type {
+  Project,
+  ProjectDependencies,
+  ProjectMilestone,
+  ProjectStatus,
+  TaskPriority,
+} from "@open-doing/types";
 
 import type { ActionResult } from "@/features/auth/actions";
 import { getCurrentUser } from "@/features/auth/session";
@@ -70,6 +76,8 @@ export async function createTeamProjectAction(input: {
   tagIds?: string[];
   /** 初始里程碑（随表单一次性提交）。 */
   milestones?: ProjectMilestoneInput[];
+  /** 初始依赖（全量）。 */
+  dependencies?: ProjectDependencies;
 }): Promise<ActionResult<Project>> {
   const user = await getCurrentUser();
   if (!user) {
@@ -105,6 +113,8 @@ export async function updateTeamProjectAction(input: {
   priority?: TaskPriority;
   /** 项目标签全量覆写；仅写 project_tags。 */
   tagIds?: string[];
+  /** 依赖全量覆写；未传保持不变。 */
+  dependencies?: ProjectDependencies;
 }): Promise<ActionResult<Project>> {
   const user = await getCurrentUser();
   if (!user) {

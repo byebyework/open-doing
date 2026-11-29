@@ -825,6 +825,8 @@
     "activityMilestoneFieldName": "name",
     "activityMilestoneFieldDueDate": "due date",
     "activityMilestoneFieldDescription": "description",
+    "activityDependencyAdded": "Added dependency: {direction} {names}",
+    "activityDependencyRemoved": "Removed dependency: {direction} {names}",
     "dependencyTargetInvalid": "Dependency project not found or outside this space",
     "dependencySelf": "A project cannot depend on itself",
     "dependencyCycle": "Dependencies cannot form a cycle"

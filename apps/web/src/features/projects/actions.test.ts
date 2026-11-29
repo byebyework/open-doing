@@ -155,6 +155,21 @@ describe("团队项目 actions", () => {
     ).resolves.toEqual({ ok: false, errors: { name: "请输入项目名称" } });
   });
 
+  it("依赖环领域错误：dependencyCycle → form 且文案取 zh 目录", async () => {
+    mockGetCurrentUser.mockResolvedValue({ id: "u1" } as never);
+    mockCreate.mockRejectedValue(
+      new DomainError("依赖关系不能形成循环", undefined, { key: "dependencyCycle" }),
+    );
+
+    await expect(
+      createTeamProjectAction({
+        teamId: TEAM_ID,
+        name: "Loop",
+        dependencies: { blocking: [], blockedBy: [] },
+      }),
+    ).resolves.toEqual({ ok: false, errors: { form: "依赖关系不能形成循环" } });
+  });
+
   it("未知异常：只返回通用文案", async () => {
     mockGetCurrentUser.mockResolvedValue({
       id: "u1",
@@ -231,6 +246,7 @@ describe("团队项目 actions：优先级与里程碑透传", () => {
       leadId: "lead-1",
       memberIds: ["m1"],
       milestones: [{ name: "上线", dueDate: "2026-12-20" }],
+      dependencies: { blocking: ["p1"], blockedBy: ["p2"] },
     });
     expect(mockCreate).toHaveBeenCalledWith({
       teamId: TEAM_ID,
@@ -241,6 +257,7 @@ describe("团队项目 actions：优先级与里程碑透传", () => {
       leadId: "lead-1",
       memberIds: ["m1"],
       milestones: [{ name: "上线", dueDate: "2026-12-20" }],
+      dependencies: { blocking: ["p1"], blockedBy: ["p2"] },
     });
 
     await updateTeamProjectAction({
@@ -249,6 +266,7 @@ describe("团队项目 actions：优先级与里程碑透传", () => {
       priority: "low",
       status: "completed",
       memberIds: ["m1", "m2"],
+      dependencies: { blocking: [], blockedBy: ["p3"] },
     });
     expect(mockUpdate).toHaveBeenCalledWith({
       teamId: TEAM_ID,
@@ -257,6 +275,7 @@ describe("团队项目 actions：优先级与里程碑透传", () => {
       priority: "low",
       status: "completed",
       memberIds: ["m1", "m2"],
+      dependencies: { blocking: [], blockedBy: ["p3"] },
     });
   });
 
