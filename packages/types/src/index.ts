@@ -137,7 +137,9 @@ export type ProjectActivityType =
   | "tags"
   | "milestone_added"
   | "milestone_removed"
-  | "milestone_updated";
+  | "milestone_updated"
+  | "dependency_added"
+  | "dependency_removed";
 
 export const PROJECT_STATUSES: readonly ProjectStatus[] = [
   "backlog",
@@ -184,6 +186,33 @@ export interface Project {
   /** 项目标签（可选扩展；读路径按需组装，type='project'） */
   tags?: Tag[];
   createdAt: string;
+}
+
+/** 依赖方向：blocking = 本项目阻塞对方；blockedBy = 本项目被对方阻塞。 */
+export type ProjectDependencyDirection = "blocking" | "blockedBy";
+
+/** 项目依赖视图（读路径按依赖方向分组的对方项目 id 列表）。 */
+export interface ProjectDependencies {
+  blocking: string[];
+  blockedBy: string[];
+}
+
+/** 依赖关系中的对方项目 chip（跳转详情需要 slug）。 */
+export interface ProjectDependencyRef {
+  id: string;
+  name: string;
+  slug: string;
+}
+
+/**
+ * 依赖候选（选择器选项）。`mine` 由 RSC 预计算：团队项目
+ * `leadId === 当前用户`，个人项目恒 true——服务层据此限定可建依赖的范围。
+ */
+export interface ProjectDependencyCandidate {
+  id: string;
+  name: string;
+  slug: string;
+  mine: boolean;
 }
 
 /** 项目里程碑：名称 + 描述（可空）+ 时间节点（可空）；项目删除级联。 */

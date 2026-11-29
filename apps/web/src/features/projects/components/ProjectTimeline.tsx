@@ -5,6 +5,7 @@ import {
   CircleDotIcon,
   DiamondIcon,
   FileTextIcon,
+  Link2Icon,
   Loader2Icon,
   MessageCircleIcon,
   SignalIcon,
@@ -58,6 +59,8 @@ const TYPE_ICON: Record<ProjectActivityType, LucideIcon> = {
   milestone_added: DiamondIcon,
   milestone_removed: DiamondIcon,
   milestone_updated: DiamondIcon,
+  dependency_added: Link2Icon,
+  dependency_removed: Link2Icon,
 };
 
 const STATUS_LABEL_KEY = {
