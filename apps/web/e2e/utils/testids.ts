@@ -16,6 +16,9 @@ export const TEST_IDS = {
     submitButton: "auth-submit-button",
     agreeCheckbox: "auth-agree-checkbox",
   },
+  loading: {
+    skeleton: "route-loading-skeleton",
+  },
   projects: {
     newPersonalProjectButton: "new-personal-project-button",
     projectNameInput: "personal-project-name-input",
