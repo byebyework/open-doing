@@ -1,0 +1,244 @@
+import { eq } from "drizzle-orm";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+
+import { generateUid } from "@/lib/uid";
+import type { DbClient } from "@/server/db/client";
+import { projectActivities, projectDependencies, users } from "@/server/db/schema";
+import { closeTestDb, setupTestDb } from "@/server/db/testing";
+import { createTeam } from "@/features/teams/service";
+
+import { createTeamProject } from "./service";
+import { listProjectDependencies, syncProjectDependencies } from "./dependencies";
+
+const hasTestDatabase = Boolean(process.env.TEST_DATABASE_URL);
+
+if (!hasTestDatabase) {
+  console.warn(
+    "[projects/dependencies.test] 未设置 TEST_DATABASE_URL，数据库用例已跳过。先运行 `docker compose up -d`，再设置 TEST_DATABASE_URL 执行 `pnpm test`。",
+  );
+}
+
+/** 直插用户，避免每个用例都走 better-auth 密码哈希。 */
+async function createUser(db: DbClient, username: string): Promise<{ id: string }> {
+  const id = crypto.randomUUID();
+  await db
+    .insert(users)
+    .values({ id, uid: generateUid(), username, name: username, email: `${id}@test.local`, displayUsername: username });
+  return { id };
+}
+
+/** 同一用例内多次建团队时用户名需唯一，用递增序号兜底。 */
+let teamSequence = 0;
+
+/** 建团队并返回 owner 与团队。 */
+async function setupTeam(db: DbClient): Promise<{
+  owner: { id: string };
+  team: { id: string; slug: string };
+}> {
+  teamSequence += 1;
+  const owner = await createUser(db, `owner-${teamSequence}`);
+  const team = await createTeam({ name: "Growth Squad" }, owner.id, db);
+  return { owner, team };
+}
+
+describe.skipIf(!hasTestDatabase)("项目依赖核心", () => {
+  let db: DbClient;
+
+  beforeEach(async () => {
+    db = await setupTestDb();
+  });
+
+  afterAll(async () => {
+    await closeTestDb();
+  });
+
+  it("listProjectDependencies 分方向返回对方项目名与 slug", async () => {
+    const { owner, team } = await setupTeam(db);
+    const host = await createTeamProject(
+      { teamId: team.id, actorId: owner.id, name: "Host" },
+      db,
+    );
+    const blockee = await createTeamProject(
+      { teamId: team.id, actorId: owner.id, name: "Blockee" },
+      db,
+    );
+    const blocker = await createTeamProject(
+      { teamId: team.id, actorId: owner.id, name: "Blocker" },
+      db,
+    );
+    await db.insert(projectDependencies).values([
+      { blockerId: host.id, blockedId: blockee.id },
+      { blockerId: blocker.id, blockedId: host.id },
+    ]);
+
+    const result = await listProjectDependencies(host.id, db);
+
+    expect(result.blocking).toEqual([
+      { id: blockee.id, name: "Blockee", slug: "blockee" },
+    ]);
+    expect(result.blockedBy).toEqual([
+      { id: blocker.id, name: "Blocker", slug: "blocker" },
+    ]);
+  });
+
+  it("目标必须同空间：指向另一团队项目 → dependencyTargetInvalid", async () => {
+    const { owner, team } = await setupTeam(db);
+    const other = await setupTeam(db);
+    const host = await createTeamProject(
+      { teamId: team.id, actorId: owner.id, name: "Host" },
+      db,
+    );
+    const foreign = await createTeamProject(
+      { teamId: other.team.id, actorId: other.owner.id, name: "Foreign" },
+      db,
+    );
+
+    await expect(
+      syncProjectDependencies(
+        {
+          scope: { kind: "team", teamId: team.id },
+          projectId: host.id,
+          actorId: owner.id,
+          blocking: [foreign.id],
+          blockedBy: [],
+        },
+        db,
+      ),
+    ).rejects.toMatchObject({
+      name: "DomainError",
+      i18n: { key: "dependencyTargetInvalid" },
+    });
+  });
+
+  it("自环：blocking 含自身 → dependencySelf", async () => {
+    const { owner, team } = await setupTeam(db);
+    const host = await createTeamProject(
+      { teamId: team.id, actorId: owner.id, name: "Host" },
+      db,
+    );
+
+    await expect(
+      syncProjectDependencies(
+        {
+          scope: { kind: "team", teamId: team.id },
+          projectId: host.id,
+          actorId: owner.id,
+          blocking: [host.id],
+          blockedBy: [],
+        },
+        db,
+      ),
+    ).rejects.toMatchObject({ name: "DomainError", i18n: { key: "dependencySelf" } });
+  });
+
+  it("去重：同一 id 重复出现不抛错且只落一条边", async () => {
+    const { owner, team } = await setupTeam(db);
+    const host = await createTeamProject(
+      { teamId: team.id, actorId: owner.id, name: "Host" },
+      db,
+    );
+    const target = await createTeamProject(
+      { teamId: team.id, actorId: owner.id, name: "Target" },
+      db,
+    );
+
+    await syncProjectDependencies(
+      {
+        scope: { kind: "team", teamId: team.id },
+        projectId: host.id,
+        actorId: owner.id,
+        blocking: [target.id, target.id],
+        blockedBy: [],
+      },
+      db,
+    );
+
+    const rows = await db
+      .select()
+      .from(projectDependencies)
+      .where(eq(projectDependencies.blockerId, host.id));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.blockedId).toBe(target.id);
+  });
+
+  it("禁环：A blocks B 已存在，再 sync B blocks A → dependencyCycle", async () => {
+    const { owner, team } = await setupTeam(db);
+    const a = await createTeamProject({ teamId: team.id, actorId: owner.id, name: "A" }, db);
+    const b = await createTeamProject({ teamId: team.id, actorId: owner.id, name: "B" }, db);
+    await db.insert(projectDependencies).values({ blockerId: a.id, blockedId: b.id });
+
+    await expect(
+      syncProjectDependencies(
+        {
+          scope: { kind: "team", teamId: team.id },
+          projectId: b.id,
+          actorId: owner.id,
+          blocking: [a.id],
+          blockedBy: [a.id],
+        },
+        db,
+      ),
+    ).rejects.toMatchObject({ name: "DomainError", i18n: { key: "dependencyCycle" } });
+
+    const rows = await db
+      .select()
+      .from(projectDependencies)
+      .where(eq(projectDependencies.blockedId, b.id));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.blockerId).toBe(a.id);
+  });
+
+  it("全量覆写差集：{X,Y} 改传 {Y,Z} → 边替换且 activity 恰各一条 removed(X)/added(Z)", async () => {
+    const { owner, team } = await setupTeam(db);
+    const host = await createTeamProject(
+      { teamId: team.id, actorId: owner.id, name: "Host" },
+      db,
+    );
+    const x = await createTeamProject({ teamId: team.id, actorId: owner.id, name: "Xray" }, db);
+    const y = await createTeamProject({ teamId: team.id, actorId: owner.id, name: "Yankee" }, db);
+    const z = await createTeamProject({ teamId: team.id, actorId: owner.id, name: "Zulu" }, db);
+    await db.insert(projectDependencies).values([
+      { blockerId: host.id, blockedId: x.id },
+      { blockerId: host.id, blockedId: y.id },
+    ]);
+
+    await syncProjectDependencies(
+      {
+        scope: { kind: "team", teamId: team.id },
+        projectId: host.id,
+        actorId: owner.id,
+        blocking: [y.id, z.id],
+        blockedBy: [],
+      },
+      db,
+    );
+
+    const edges = await db
+      .select()
+      .from(projectDependencies)
+      .where(eq(projectDependencies.blockerId, host.id));
+    expect(edges).toHaveLength(2);
+    expect(new Set(edges.map((edge) => edge.blockedId))).toEqual(new Set([y.id, z.id]));
+
+    const depActivities = await db
+      .select()
+      .from(projectActivities)
+      .where(eq(projectActivities.projectId, host.id));
+    const added = depActivities.filter((row) => row.type === "dependency_added");
+    const removed = depActivities.filter((row) => row.type === "dependency_removed");
+    expect(added).toHaveLength(1);
+    expect(removed).toHaveLength(1);
+    expect(added[0]!.payload).toMatchObject({
+      kind: "refs",
+      direction: "blocking",
+      from: [],
+      to: [{ id: z.id, name: "Zulu", slug: "zulu" }],
+    });
+    expect(removed[0]!.payload).toMatchObject({
+      kind: "refs",
+      direction: "blocking",
+      from: [{ id: x.id, name: "Xray", slug: "xray" }],
+      to: [],
+    });
+  });
+});
