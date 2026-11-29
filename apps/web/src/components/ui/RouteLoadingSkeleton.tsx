@@ -1,7 +1,8 @@
 // WHY: 骨架必须放在导航的目标分叉段（各模块目录的 loading.tsx）才能进入
 // 导航 RSC 响应——差分渲染会裁剪共享段（(dashboard) layout/loading）的内容，
-// 只携带分叉子树（probe5/7 实证）；本组件是各分段 loading.tsx 的共享实现，
-// (dashboard)/loading.tsx 以 re-export 复用以保留文档加载出骨架的行为。
+// 只携带分叉子树（probe5/7 实证）；本组件是全部16个分段 loading.tsx 的共享实现。
+// (dashboard)/loading.tsx 不复存在：它位于 [teamSlug] 布局成员校验之上，
+// 会把布局抛出的 notFound() 提前以 200 冲刷（soft-404，flow13 实证）。
 export default function RouteLoadingSkeleton() {
   return (
     <div

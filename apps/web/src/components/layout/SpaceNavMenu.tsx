@@ -40,7 +40,7 @@ const NAV_LABEL_CLASS = "min-w-0 group-data-[collapsed]/sidebar:hidden";
 
 /**
  * 导航项内容包装：消费 `useLinkStatus` 的 pending 态（RSC 取数期间），
- * 整行降透明度——内容区已有 loading 骨架（(dashboard)/loading.tsx），
+ * 整行降透明度——内容区已有 loading 骨架（各模块目录的 loading.tsx），
  * 此信号补充「是这一项被点了」的定位反馈。
  * 固定结构性元素（不改尺寸、不加 spinner），只在 pending 时降透明度，
  * 避免布局位移；prefetch 命中时 pending 被跳过，不会闪。
