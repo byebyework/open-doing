@@ -242,6 +242,19 @@ export function ProjectTimeline({
         }
       }
       case "refs": {
+        if (type === "dependency_added" || type === "dependency_removed") {
+          // WHY: 写入端保证依赖事件恒带 direction；缺省按被阻塞兜底。
+          const direction =
+            payload.direction === "blocking"
+              ? t("dependencyBlockingLabel")
+              : t("dependencyBlockedByLabel");
+          const names = (type === "dependency_added" ? payload.to : payload.from)
+            .map((ref) => ref.name)
+            .join(", ");
+          return type === "dependency_added"
+            ? t("activityDependencyAdded", { direction, names })
+            : t("activityDependencyRemoved", { direction, names });
+        }
         const from = payload.from.map((ref) => ref.name).join(", ") || t("notSet");
         const to = payload.to.map((ref) => ref.name).join(", ") || t("notSet");
         return type === "members"
