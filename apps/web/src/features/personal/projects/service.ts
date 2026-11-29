@@ -1,8 +1,19 @@
-import type { Project, ProjectDependencies, ProjectMilestone, ProjectStatus, TaskPriority } from "@open-doing/types";
+import type {
+  Project,
+  ProjectDependencies,
+  ProjectDependencyDirection,
+  ProjectMilestone,
+  ProjectStatus,
+  TaskPriority,
+} from "@open-doing/types";
 import { and, asc, desc, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
 
 import { DomainError } from "@/lib/domain-error";
-import { syncProjectDependencies } from "@/features/projects/dependencies";
+import {
+  addProjectDependency,
+  removeProjectDependency,
+  syncProjectDependencies,
+} from "@/features/projects/dependencies";
 import {
   buildProjectStats,
   listProjectTaskStatRows,
@@ -713,6 +724,50 @@ export async function updatePersonalProjectStatus(
   }
 
   return toProject(row!);
+}
+
+/**
+ * 即时新增一条依赖边（owner-only）：先断言归属，再委托 `dependencies.ts` 核心
+ * （权限不进核心，避免与团队 service 循环依赖）。
+ */
+export async function addPersonalProjectDependency(
+  userId: string,
+  projectId: string,
+  input: { direction: ProjectDependencyDirection; targetId: string },
+  client: DbClient = db,
+): Promise<void> {
+  await requireOwnedProjectRow(userId, projectId, client);
+
+  await addProjectDependency(
+    {
+      scope: { kind: "personal" },
+      projectId,
+      actorId: userId,
+      direction: input.direction,
+      targetId: input.targetId,
+    },
+    client,
+  );
+}
+
+/** 即时删除一条依赖边（owner-only）；边不存在时幂等成功。 */
+export async function removePersonalProjectDependency(
+  userId: string,
+  projectId: string,
+  input: { direction: ProjectDependencyDirection; targetId: string },
+  client: DbClient = db,
+): Promise<void> {
+  await requireOwnedProjectRow(userId, projectId, client);
+
+  await removeProjectDependency(
+    {
+      projectId,
+      actorId: userId,
+      direction: input.direction,
+      targetId: input.targetId,
+    },
+    client,
+  );
 }
 
 /**

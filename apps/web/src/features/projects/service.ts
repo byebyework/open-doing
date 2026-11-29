@@ -1,6 +1,7 @@
 import type {
   Project,
   ProjectDependencies,
+  ProjectDependencyDirection,
   ProjectMemberRef,
   ProjectMilestone,
   ProjectStats,
@@ -35,7 +36,7 @@ import {
   resolveTagRefs,
   resolveUserRefs,
 } from "./activities";
-import { syncProjectDependencies } from "./dependencies";
+import { addProjectDependency, removeProjectDependency, syncProjectDependencies } from "./dependencies";
 
 // 限长常量唯一来源：features/projects/constants.ts（客户端安全）。
 // 服务端校验器仍在本模块（server-only），常量经重导出兼容既有引用。
@@ -903,6 +904,60 @@ export async function updateTeamProjectStatus(
   }
 
   return toProject(row!);
+}
+
+/**
+ * 即时新增一条依赖边（owner/admin）：先 `requireManageRole` 与项目归属，
+ * 再委托 `dependencies.ts` 核心（权限不进核心，避免与本文件循环依赖）。
+ */
+export async function addTeamProjectDependency(
+  input: {
+    teamId: string;
+    projectId: string;
+    actorId: string;
+    direction: ProjectDependencyDirection;
+    targetId: string;
+  },
+  client: DbClient = db,
+): Promise<void> {
+  await requireManageRole(input.teamId, input.actorId, client);
+  await requireTeamProjectRow(input.teamId, input.projectId, client);
+
+  await addProjectDependency(
+    {
+      scope: { kind: "team", teamId: input.teamId },
+      projectId: input.projectId,
+      actorId: input.actorId,
+      direction: input.direction,
+      targetId: input.targetId,
+    },
+    client,
+  );
+}
+
+/** 即时删除一条依赖边（owner/admin）；边不存在时幂等成功。 */
+export async function removeTeamProjectDependency(
+  input: {
+    teamId: string;
+    projectId: string;
+    actorId: string;
+    direction: ProjectDependencyDirection;
+    targetId: string;
+  },
+  client: DbClient = db,
+): Promise<void> {
+  await requireManageRole(input.teamId, input.actorId, client);
+  await requireTeamProjectRow(input.teamId, input.projectId, client);
+
+  await removeProjectDependency(
+    {
+      projectId: input.projectId,
+      actorId: input.actorId,
+      direction: input.direction,
+      targetId: input.targetId,
+    },
+    client,
+  );
 }
 
 /** 项目列表项:项目 + 聚合统计 + 里程碑计数(空间级「项目」列表页)。 */

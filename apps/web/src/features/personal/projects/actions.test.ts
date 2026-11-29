@@ -1,25 +1,29 @@
 import type { Project, ProjectMilestone } from "@open-doing/types";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { requireUser } from "@/features/auth/session";
+import { getCurrentUser, requireUser } from "@/features/auth/session";
 import { DomainError } from "@/lib/domain-error";
 
 import {
   addPersonalProjectMilestoneAction,
+  addProjectDependencyAction,
   createPersonalProjectAction,
   deletePersonalProjectAction,
   deletePersonalProjectMilestoneAction,
   listPersonalProjectMilestonesAction,
+  removeProjectDependencyAction,
   updatePersonalProjectAction,
   updatePersonalProjectMilestoneAction,
   updatePersonalProjectStatusAction,
 } from "./actions";
 import {
+  addPersonalProjectDependency,
   addPersonalProjectMilestone,
   createPersonalProject,
   deletePersonalProject,
   deletePersonalProjectMilestone,
   listPersonalProjectMilestones,
+  removePersonalProjectDependency,
   updatePersonalProject,
   updatePersonalProjectMilestone,
   updatePersonalProjectStatus,
@@ -31,7 +35,7 @@ import {
  */
 vi.mock("@/features/auth/session", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/features/auth/session")>();
-  return { ...actual, requireUser: vi.fn() };
+  return { ...actual, requireUser: vi.fn(), getCurrentUser: vi.fn() };
 });
 
 vi.mock("./service", async (importOriginal) => {
@@ -46,10 +50,15 @@ vi.mock("./service", async (importOriginal) => {
     listPersonalProjectMilestones: vi.fn(),
     updatePersonalProjectMilestone: vi.fn(),
     updatePersonalProjectStatus: vi.fn(),
+    addPersonalProjectDependency: vi.fn(),
+    removePersonalProjectDependency: vi.fn(),
   };
 });
 
 const mockRequireUser = vi.mocked(requireUser);
+const mockGetCurrentUser = vi.mocked(getCurrentUser);
+const mockAddDependency = vi.mocked(addPersonalProjectDependency);
+const mockRemoveDependency = vi.mocked(removePersonalProjectDependency);
 const mockCreate = vi.mocked(createPersonalProject);
 const mockUpdate = vi.mocked(updatePersonalProject);
 const mockDelete = vi.mocked(deletePersonalProject);
@@ -207,5 +216,70 @@ describe("个人项目 actions", () => {
     mockDelete.mockResolvedValue(undefined);
     await expect(deletePersonalProjectAction(PROJECT_ID)).resolves.toEqual({ ok: true, data: true });
     expect(mockDelete).toHaveBeenCalledWith("u1", PROJECT_ID);
+  });
+});
+
+describe("个人项目依赖即时 actions", () => {
+  afterEach(() => {
+    vi.resetAllMocks();
+  });
+
+  const depInput = {
+    direction: "blocking" as const,
+    targetId: "00000000-0000-0000-0000-000000000005",
+  };
+
+  it("未登录：两个 action 都返回「请先登录」且不触达 service", async () => {
+    mockGetCurrentUser.mockResolvedValue(null);
+
+    await expect(addProjectDependencyAction(PROJECT_ID, depInput)).resolves.toEqual({
+      ok: false,
+      errors: { form: "请先登录" },
+    });
+    await expect(removeProjectDependencyAction(PROJECT_ID, depInput)).resolves.toEqual({
+      ok: false,
+      errors: { form: "请先登录" },
+    });
+
+    expect(mockAddDependency).not.toHaveBeenCalled();
+    expect(mockRemoveDependency).not.toHaveBeenCalled();
+  });
+
+  it("归属失败：DomainError projectNotFound → 「项目不存在或无权访问」", async () => {
+    mockGetCurrentUser.mockResolvedValue({ id: "u1" } as never);
+    mockAddDependency.mockRejectedValue(
+      new DomainError("项目不存在或无权访问", undefined, { key: "projectNotFound" }),
+    );
+    mockRemoveDependency.mockRejectedValue(
+      new DomainError("项目不存在或无权访问", undefined, { key: "projectNotFound" }),
+    );
+
+    await expect(addProjectDependencyAction(PROJECT_ID, depInput)).resolves.toEqual({
+      ok: false,
+      errors: { form: "项目不存在或无权访问" },
+    });
+    await expect(removeProjectDependencyAction(PROJECT_ID, depInput)).resolves.toEqual({
+      ok: false,
+      errors: { form: "项目不存在或无权访问" },
+    });
+  });
+
+  it("成功：返回 { ok: true, data: null } 且 direction/targetId 原样转发", async () => {
+    mockGetCurrentUser.mockResolvedValue({ id: "u1" } as never);
+    mockAddDependency.mockResolvedValue(undefined);
+    mockRemoveDependency.mockResolvedValue(undefined);
+
+    await expect(addProjectDependencyAction(PROJECT_ID, depInput)).resolves.toEqual({
+      ok: true,
+      data: null,
+    });
+    expect(mockAddDependency).toHaveBeenCalledWith("u1", PROJECT_ID, depInput);
+
+    const removeInput = { ...depInput, direction: "blockedBy" as const };
+    await expect(removeProjectDependencyAction(PROJECT_ID, removeInput)).resolves.toEqual({
+      ok: true,
+      data: null,
+    });
+    expect(mockRemoveDependency).toHaveBeenCalledWith("u1", PROJECT_ID, removeInput);
   });
 });

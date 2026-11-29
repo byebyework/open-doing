@@ -1,18 +1,27 @@
 "use server";
 
-import type { Project, ProjectDependencies, ProjectMilestone, ProjectStatus, TaskPriority } from "@open-doing/types";
+import type {
+  Project,
+  ProjectDependencies,
+  ProjectDependencyDirection,
+  ProjectMilestone,
+  ProjectStatus,
+  TaskPriority,
+} from "@open-doing/types";
 
 import type { ActionResult } from "@/features/auth/actions";
-import { requireUser } from "@/features/auth/session";
+import { getCurrentUser, requireUser } from "@/features/auth/session";
 import { DomainError } from "@/lib/domain-error";
 
 import type { ProjectMilestoneInput } from "@/features/projects/service";
 import {
+  addPersonalProjectDependency,
   addPersonalProjectMilestone,
   createPersonalProject,
   deletePersonalProject,
   deletePersonalProjectMilestone,
   listPersonalProjectMilestones,
+  removePersonalProjectDependency,
   updatePersonalProject,
   updatePersonalProjectMilestone,
   updatePersonalProjectStatus,
@@ -206,6 +215,47 @@ export async function updatePersonalProjectStatusAction(
   try {
     const project = await updatePersonalProjectStatus(user.id, projectId, status);
     return { ok: true, data: project };
+  } catch (error) {
+    return toFailure(error);
+  }
+}
+
+/**
+ * 即时新增一条依赖边（owner-only）。
+ *
+ * 即时保存路径用 `getCurrentUser` 返回 `notLoggedIn` 失败（调用方 toast 展示），
+ * 不走 `requireUser` 的整页重定向。
+ */
+export async function addProjectDependencyAction(
+  projectId: string,
+  input: { direction: ProjectDependencyDirection; targetId: string },
+): Promise<ActionResult<null>> {
+  const user = await getCurrentUser();
+  if (!user) {
+    return (await standardFailuresForRequest()).notLoggedIn();
+  }
+
+  try {
+    await addPersonalProjectDependency(user.id, projectId, input);
+    return { ok: true, data: null };
+  } catch (error) {
+    return toFailure(error);
+  }
+}
+
+/** 即时删除一条依赖边（owner-only）；边不存在则幂等成功。 */
+export async function removeProjectDependencyAction(
+  projectId: string,
+  input: { direction: ProjectDependencyDirection; targetId: string },
+): Promise<ActionResult<null>> {
+  const user = await getCurrentUser();
+  if (!user) {
+    return (await standardFailuresForRequest()).notLoggedIn();
+  }
+
+  try {
+    await removePersonalProjectDependency(user.id, projectId, input);
+    return { ok: true, data: null };
   } catch (error) {
     return toFailure(error);
   }

@@ -7,24 +7,28 @@ import { DomainError } from "@/lib/domain-error";
 
 import {
   addProjectCommentAction,
+  addProjectDependencyAction,
   addTeamProjectMilestoneAction,
   createTeamProjectAction,
   deleteProjectCommentAction,
   deleteTeamProjectAction,
   deleteTeamProjectMilestoneAction,
   listTeamProjectMilestonesAction,
+  removeProjectDependencyAction,
   updateTeamProjectAction,
   updateTeamProjectMilestoneAction,
   updateTeamProjectStatusAction,
 } from "./actions";
 import {
   addProjectComment,
+  addTeamProjectDependency,
   addTeamProjectMilestone,
   createTeamProject,
   deleteProjectComment,
   deleteTeamProject,
   deleteTeamProjectMilestone,
   listTeamProjectMilestones,
+  removeTeamProjectDependency,
   updateTeamProject,
   updateTeamProjectMilestone,
   updateTeamProjectStatus,
@@ -53,6 +57,8 @@ vi.mock("./service", async (importOriginal) => {
     updateTeamProjectStatus: vi.fn(),
     addProjectComment: vi.fn(),
     deleteProjectComment: vi.fn(),
+    addTeamProjectDependency: vi.fn(),
+    removeTeamProjectDependency: vi.fn(),
   };
 });
 
@@ -67,6 +73,8 @@ const mockUpdateMilestone = vi.mocked(updateTeamProjectMilestone);
 const mockUpdateStatus = vi.mocked(updateTeamProjectStatus);
 const mockAddComment = vi.mocked(addProjectComment);
 const mockDeleteComment = vi.mocked(deleteProjectComment);
+const mockAddDependency = vi.mocked(addTeamProjectDependency);
+const mockRemoveDependency = vi.mocked(removeTeamProjectDependency);
 
 const TEAM_ID = "00000000-0000-0000-0000-000000000002";
 
@@ -397,6 +405,90 @@ describe("团队项目 actions：优先级与里程碑透传", () => {
         milestoneId: fakeMilestone.id,
       }),
     ).resolves.toEqual({ ok: false, errors: { form: "请先登录" } });
+  });
+});
+
+describe("项目依赖即时 actions", () => {
+  afterEach(() => {
+    vi.resetAllMocks();
+  });
+
+  const fakeUser = {
+    id: "u1",
+    uid: "doing_x",
+    username: "alice",
+    nickname: null,
+    gender: null,
+    email: null,
+    phone: null,
+    isAdmin: false,
+    isDisabled: false,
+    createdAt: "",
+  };
+  const depInput = {
+    teamId: TEAM_ID,
+    projectId: fakeProject.id,
+    direction: "blocking" as const,
+    targetId: "00000000-0000-0000-0000-000000000005",
+  };
+
+  it("未登录：两个 action 都返回「请先登录」且不触达 service", async () => {
+    mockGetCurrentUser.mockResolvedValue(null);
+
+    await expect(addProjectDependencyAction(depInput)).resolves.toEqual({
+      ok: false,
+      errors: { form: "请先登录" },
+    });
+    await expect(removeProjectDependencyAction(depInput)).resolves.toEqual({
+      ok: false,
+      errors: { form: "请先登录" },
+    });
+
+    expect(mockAddDependency).not.toHaveBeenCalled();
+    expect(mockRemoveDependency).not.toHaveBeenCalled();
+  });
+
+  it("权限错误：TeamPermissionError → 「没有权限执行该操作」", async () => {
+    mockGetCurrentUser.mockResolvedValue(fakeUser);
+    mockAddDependency.mockRejectedValue(new TeamPermissionError("team:manage_projects"));
+    mockRemoveDependency.mockRejectedValue(new TeamPermissionError("team:manage_projects"));
+
+    await expect(addProjectDependencyAction(depInput)).resolves.toEqual({
+      ok: false,
+      errors: { form: "没有权限执行该操作" },
+    });
+    await expect(removeProjectDependencyAction(depInput)).resolves.toEqual({
+      ok: false,
+      errors: { form: "没有权限执行该操作" },
+    });
+  });
+
+  it("成功：返回 { ok: true, data: null } 且 direction/targetId 原样转发", async () => {
+    mockGetCurrentUser.mockResolvedValue(fakeUser);
+    mockAddDependency.mockResolvedValue(undefined);
+    mockRemoveDependency.mockResolvedValue(undefined);
+
+    await expect(addProjectDependencyAction(depInput)).resolves.toEqual({ ok: true, data: null });
+    expect(mockAddDependency).toHaveBeenCalledWith({
+      teamId: TEAM_ID,
+      projectId: fakeProject.id,
+      actorId: "u1",
+      direction: "blocking",
+      targetId: depInput.targetId,
+    });
+
+    const removeInput = { ...depInput, direction: "blockedBy" as const };
+    await expect(removeProjectDependencyAction(removeInput)).resolves.toEqual({
+      ok: true,
+      data: null,
+    });
+    expect(mockRemoveDependency).toHaveBeenCalledWith({
+      teamId: TEAM_ID,
+      projectId: fakeProject.id,
+      actorId: "u1",
+      direction: "blockedBy",
+      targetId: depInput.targetId,
+    });
   });
 });
 

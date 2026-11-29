@@ -3,6 +3,7 @@
 import type {
   Project,
   ProjectDependencies,
+  ProjectDependencyDirection,
   ProjectMilestone,
   ProjectStatus,
   TaskPriority,
@@ -16,12 +17,14 @@ import { DomainError } from "@/lib/domain-error";
 import type { ProjectComment, ProjectMilestoneInput } from "./service";
 import {
   addProjectComment,
+  addTeamProjectDependency,
   addTeamProjectMilestone,
   createTeamProject,
   deleteProjectComment,
   deleteTeamProject,
   deleteTeamProjectMilestone,
   listTeamProjectMilestones,
+  removeTeamProjectDependency,
   updateTeamProject,
   updateTeamProjectMilestone,
   updateTeamProjectStatus,
@@ -281,6 +284,46 @@ export async function updateTeamProjectStatusAction(input: {
   try {
     const project = await updateTeamProjectStatus({ ...input, actorId: user.id });
     return { ok: true, data: project };
+  } catch (error) {
+    return toFailure(error);
+  }
+}
+
+/** 即时新增一条依赖边（owner/admin，服务层再次校验）；已存在则幂等成功。 */
+export async function addProjectDependencyAction(input: {
+  teamId: string;
+  projectId: string;
+  direction: ProjectDependencyDirection;
+  targetId: string;
+}): Promise<ActionResult<null>> {
+  const user = await getCurrentUser();
+  if (!user) {
+    return (await standardFailuresForRequest()).notLoggedIn();
+  }
+
+  try {
+    await addTeamProjectDependency({ ...input, actorId: user.id });
+    return { ok: true, data: null };
+  } catch (error) {
+    return toFailure(error);
+  }
+}
+
+/** 即时删除一条依赖边（owner/admin）；边不存在则幂等成功。 */
+export async function removeProjectDependencyAction(input: {
+  teamId: string;
+  projectId: string;
+  direction: ProjectDependencyDirection;
+  targetId: string;
+}): Promise<ActionResult<null>> {
+  const user = await getCurrentUser();
+  if (!user) {
+    return (await standardFailuresForRequest()).notLoggedIn();
+  }
+
+  try {
+    await removeTeamProjectDependency({ ...input, actorId: user.id });
+    return { ok: true, data: null };
   } catch (error) {
     return toFailure(error);
   }

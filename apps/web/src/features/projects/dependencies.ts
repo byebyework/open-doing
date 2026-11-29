@@ -1,4 +1,4 @@
-import { asc, eq, inArray, or } from "drizzle-orm";
+import { and, asc, eq, inArray, or } from "drizzle-orm";
 
 import type { ProjectDependencyDirection, ProjectDependencyRef } from "@open-doing/types";
 
@@ -261,4 +261,132 @@ export async function syncProjectDependencies(
       tx,
     );
   });
+}
+
+/** direction → 边的两端：blocking = 本项目挡住 target；blockedBy = target 挡住本项目。 */
+function dependencyEdge(
+  projectId: string,
+  targetId: string,
+  direction: ProjectDependencyDirection,
+): { blockerId: string; blockedId: string } {
+  return direction === "blocking"
+    ? { blockerId: projectId, blockedId: targetId }
+    : { blockerId: targetId, blockedId: projectId };
+}
+
+/**
+ * 即时新增一条依赖边（无权限校验，权限在 service 薄包装）：
+ * 自环 / 同空间校验 → 已存在则幂等返回 → 环检查（既有边 ∪ 新边）→
+ * `onConflictDoNothing` 插入 → 落一条 `dependency_added`（payload 带 direction）。
+ */
+export async function addProjectDependency(
+  input: {
+    scope: ProjectDependencyScope;
+    projectId: string;
+    actorId: string;
+    direction: ProjectDependencyDirection;
+    targetId: string;
+  },
+  client: DbClient = db,
+): Promise<void> {
+  if (input.targetId === input.projectId) {
+    throw new DomainError("项目不能依赖自己", undefined, { key: "dependencySelf" });
+  }
+  await assertTargetsInScope(input.scope, input.actorId, [input.targetId], client);
+
+  const edge = dependencyEdge(input.projectId, input.targetId, input.direction);
+
+  const [existing] = await client
+    .select({ id: projectDependencies.id })
+    .from(projectDependencies)
+    .where(
+      and(
+        eq(projectDependencies.blockerId, edge.blockerId),
+        eq(projectDependencies.blockedId, edge.blockedId),
+      ),
+    )
+    .limit(1);
+  if (existing) return;
+
+  const scopeEdges = await loadScopeEdges(input.scope, input.actorId, client);
+  if (hasCycle([...scopeEdges, edge])) {
+    throw new DomainError("依赖关系不能形成循环", undefined, { key: "dependencyCycle" });
+  }
+
+  const inserted = await client
+    .insert(projectDependencies)
+    .values(edge)
+    .onConflictDoNothing()
+    .returning({ id: projectDependencies.id });
+  if (inserted.length === 0) return;
+
+  const [targetRef] = await resolveProjectRefs([input.targetId], client);
+  await recordProjectActivity(
+    {
+      projectId: input.projectId,
+      actorId: input.actorId,
+      type: "dependency_added",
+      payload: {
+        kind: "refs",
+        direction: input.direction,
+        from: [],
+        to: targetRef ? [targetRef] : [],
+      },
+    },
+    client,
+  );
+}
+
+/**
+ * 即时删除一条依赖边（无权限校验）：先读既有边（取 names + 存在性）→
+ * 边不存在则幂等返回 → delete → 落一条 `dependency_removed`（payload 带 direction）。
+ */
+export async function removeProjectDependency(
+  input: {
+    projectId: string;
+    actorId: string;
+    direction: ProjectDependencyDirection;
+    targetId: string;
+  },
+  client: DbClient = db,
+): Promise<void> {
+  const edge = dependencyEdge(input.projectId, input.targetId, input.direction);
+
+  const [existing] = await client
+    .select({ id: projectDependencies.id })
+    .from(projectDependencies)
+    .where(
+      and(
+        eq(projectDependencies.blockerId, edge.blockerId),
+        eq(projectDependencies.blockedId, edge.blockedId),
+      ),
+    )
+    .limit(1);
+  if (!existing) return;
+
+  const [targetRef] = await resolveProjectRefs([input.targetId], client);
+
+  await client
+    .delete(projectDependencies)
+    .where(
+      and(
+        eq(projectDependencies.blockerId, edge.blockerId),
+        eq(projectDependencies.blockedId, edge.blockedId),
+      ),
+    );
+
+  await recordProjectActivity(
+    {
+      projectId: input.projectId,
+      actorId: input.actorId,
+      type: "dependency_removed",
+      payload: {
+        kind: "refs",
+        direction: input.direction,
+        from: targetRef ? [targetRef] : [],
+        to: [],
+      },
+    },
+    client,
+  );
 }

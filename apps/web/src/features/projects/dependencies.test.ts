@@ -3,12 +3,18 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { generateUid } from "@/lib/uid";
 import type { DbClient } from "@/server/db/client";
-import { projectActivities, projectDependencies, users } from "@/server/db/schema";
+import { projectActivities, projectDependencies, teamMemberships, users } from "@/server/db/schema";
 import { closeTestDb, setupTestDb } from "@/server/db/testing";
+import { TeamPermissionError } from "@/features/teams/permissions";
 import { createTeam } from "@/features/teams/service";
 
-import { createTeamProject } from "./service";
-import { listProjectDependencies, syncProjectDependencies } from "./dependencies";
+import { addTeamProjectDependency, createTeamProject } from "./service";
+import {
+  addProjectDependency,
+  listProjectDependencies,
+  removeProjectDependency,
+  syncProjectDependencies,
+} from "./dependencies";
 
 const hasTestDatabase = Boolean(process.env.TEST_DATABASE_URL);
 
@@ -240,5 +246,162 @@ describe.skipIf(!hasTestDatabase)("项目依赖核心", () => {
       from: [{ id: x.id, name: "Xray", slug: "xray" }],
       to: [],
     });
+  });
+
+  it("addProjectDependency：方向正确反映到 list，重复 add 幂等（仍 1 条边）", async () => {
+    const { owner, team } = await setupTeam(db);
+    const host = await createTeamProject(
+      { teamId: team.id, actorId: owner.id, name: "Host" },
+      db,
+    );
+    const target = await createTeamProject(
+      { teamId: team.id, actorId: owner.id, name: "Target" },
+      db,
+    );
+    const blocker = await createTeamProject(
+      { teamId: team.id, actorId: owner.id, name: "Blocker" },
+      db,
+    );
+
+    const addBlocking = () =>
+      addProjectDependency(
+        {
+          scope: { kind: "team", teamId: team.id },
+          projectId: host.id,
+          actorId: owner.id,
+          direction: "blocking",
+          targetId: target.id,
+        },
+        db,
+      );
+    await addBlocking();
+    await addBlocking();
+
+    await addProjectDependency(
+      {
+        scope: { kind: "team", teamId: team.id },
+        projectId: host.id,
+        actorId: owner.id,
+        direction: "blockedBy",
+        targetId: blocker.id,
+      },
+      db,
+    );
+
+    const edges = await listProjectDependencies(host.id, db);
+    expect(edges.blocking.map((ref) => ref.id)).toEqual([target.id]);
+    expect(edges.blockedBy.map((ref) => ref.id)).toEqual([blocker.id]);
+
+    const blockingRows = await db
+      .select()
+      .from(projectDependencies)
+      .where(eq(projectDependencies.blockerId, host.id));
+    expect(blockingRows).toHaveLength(1);
+    const blockedByRows = await db
+      .select()
+      .from(projectDependencies)
+      .where(eq(projectDependencies.blockedId, host.id));
+    expect(blockedByRows).toHaveLength(1);
+
+    const added = await db
+      .select()
+      .from(projectActivities)
+      .where(eq(projectActivities.projectId, host.id));
+    expect(added.filter((row) => row.type === "dependency_added")).toHaveLength(2);
+  });
+
+  it("removeProjectDependency：删除既有边；对不存在的边 remove 幂等成功", async () => {
+    const { owner, team } = await setupTeam(db);
+    const host = await createTeamProject(
+      { teamId: team.id, actorId: owner.id, name: "Host" },
+      db,
+    );
+    const target = await createTeamProject(
+      { teamId: team.id, actorId: owner.id, name: "Target" },
+      db,
+    );
+
+    await addProjectDependency(
+      {
+        scope: { kind: "team", teamId: team.id },
+        projectId: host.id,
+        actorId: owner.id,
+        direction: "blocking",
+        targetId: target.id,
+      },
+      db,
+    );
+    await removeProjectDependency(
+      {
+        projectId: host.id,
+        actorId: owner.id,
+        direction: "blocking",
+        targetId: target.id,
+      },
+      db,
+    );
+
+    const edges = await listProjectDependencies(host.id, db);
+    expect(edges.blocking).toEqual([]);
+
+    const removed = await db
+      .select()
+      .from(projectActivities)
+      .where(eq(projectActivities.projectId, host.id));
+    expect(removed.filter((row) => row.type === "dependency_removed")).toHaveLength(1);
+
+    await expect(
+      removeProjectDependency(
+        {
+          projectId: host.id,
+          actorId: owner.id,
+          direction: "blocking",
+          targetId: target.id,
+        },
+        db,
+      ),
+    ).resolves.toBeUndefined();
+  });
+
+  it("团队成员（非 owner/admin）调 addTeamProjectDependency → TeamPermissionError", async () => {
+    const { owner, team } = await setupTeam(db);
+    const host = await createTeamProject(
+      { teamId: team.id, actorId: owner.id, name: "Host" },
+      db,
+    );
+    const target = await createTeamProject(
+      { teamId: team.id, actorId: owner.id, name: "Target" },
+      db,
+    );
+    const memberId = crypto.randomUUID();
+    await db
+      .insert(users)
+      .values({
+        id: memberId,
+        uid: generateUid(),
+        username: "plain-member",
+        name: "plain-member",
+        email: `${memberId}@test.local`,
+        displayUsername: "plain-member",
+      });
+    await db
+      .insert(teamMemberships)
+      .values({ teamId: team.id, userId: memberId, role: "member" });
+
+    await expect(
+      addTeamProjectDependency(
+        {
+          teamId: team.id,
+          projectId: host.id,
+          actorId: memberId,
+          direction: "blocking",
+          targetId: target.id,
+        },
+        db,
+      ),
+    ).rejects.toBeInstanceOf(TeamPermissionError);
+
+    const rows = await db.select().from(projectDependencies);
+    expect(rows).toHaveLength(0);
   });
 });
