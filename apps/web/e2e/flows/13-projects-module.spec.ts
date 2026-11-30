@@ -165,4 +165,22 @@ test.describe("flow 13: 项目模块", () => {
       await guestContext.close();
     }
   });
+
+  // WHY: 模块 loading 边界先以 200 冲刷外壳，页面里的 notFound() 已无法改写
+  // 状态码（Next 改注入 noindex）——坏 slug 直连返回 200 + not-found UI 是被
+  // 接受的流式权衡；成员资格 404 仍在 layout 层决定（见上一用例，不泄露存在性）。
+  test("missing project slug direct load renders not-found UI", async ({
+    page,
+  }) => {
+    const username = uniqueUsername("e2e_prj13s");
+    await registerUser(page, username);
+
+    const response = await page.goto(
+      "/space/personal/projects/e2e-no-such-project",
+    );
+    expect(response?.status()).toBe(200);
+    await expect(
+      page.getByTestId(TEST_IDS.misc.notFoundMessage),
+    ).toBeVisible();
+  });
 });

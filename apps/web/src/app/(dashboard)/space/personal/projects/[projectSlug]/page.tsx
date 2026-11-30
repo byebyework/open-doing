@@ -62,6 +62,8 @@ export default async function PersonalProjectPage({
   const user = await requireUser();
   const project = await getPersonalProjectBySlug(user.id, projectSlug);
 
+  // WHY: projects/loading.tsx 边界已先以 200 冲刷，此处 notFound() 只渲染
+  // not-found UI、不再改写状态码——接受的流式权衡，契约由 flow 13 钉住。
   if (!project) notFound();
 
   const [tasks, projects, tagPool] = await Promise.all([
