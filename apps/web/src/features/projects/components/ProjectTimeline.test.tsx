@@ -91,6 +91,72 @@ describe("ProjectTimeline", () => {
     });
   }
 
+  it("dependency_added 动态渲染方向标签与依赖名", () => {
+    const item: TimelineItem = {
+      kind: "activity",
+      id: "a2",
+      type: "dependency_added",
+      payload: {
+        kind: "refs",
+        direction: "blocking",
+        from: [],
+        to: [{ id: "d1", name: "乙" }],
+      },
+      createdAt: "2026-11-24T02:00:00.000Z",
+      actor: { id: "u1", name: "林夏" },
+    };
+    render([item]);
+
+    const text = container.textContent ?? "";
+    expect(text).toContain("添加了依赖");
+    expect(text).toContain("阻塞");
+    expect(text).toContain("乙");
+  });
+
+  it("dependency_removed 动态渲染方向标签与被移除依赖名", () => {
+    const item: TimelineItem = {
+      kind: "activity",
+      id: "a3",
+      type: "dependency_removed",
+      payload: {
+        kind: "refs",
+        direction: "blockedBy",
+        from: [{ id: "d2", name: "丙" }],
+        to: [],
+      },
+      createdAt: "2026-11-24T02:00:00.000Z",
+      actor: { id: "u1", name: "林夏" },
+    };
+    render([item]);
+
+    const text = container.textContent ?? "";
+    expect(text).toContain("移除了依赖");
+    expect(text).toContain("被阻塞");
+    expect(text).toContain("丙");
+  });
+
+  it("members 的 refs（无 direction）仍走成员短语", () => {
+    const item: TimelineItem = {
+      kind: "activity",
+      id: "a4",
+      type: "members",
+      payload: {
+        kind: "refs",
+        from: [{ id: "u2", name: "阿测" }],
+        to: [{ id: "u3", name: "小李" }],
+      },
+      createdAt: "2026-11-24T02:00:00.000Z",
+      actor: { id: "u1", name: "林夏" },
+    };
+    render([item]);
+
+    const text = container.textContent ?? "";
+    expect(text).toContain("更新了成员");
+    expect(text).toContain("阿测");
+    expect(text).toContain("小李");
+    expect(text).not.toContain("添加了依赖");
+  });
+
   it("状态动态渲染 i18n 标签而非存储 key，演员名在前", () => {
     render([activityItem]);
 

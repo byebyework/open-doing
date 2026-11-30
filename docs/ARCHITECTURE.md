@@ -79,7 +79,7 @@ features/
 ├── auth/       Register, login, logout, session
 ├── users/      User profile, lookup by UID (used for invites), reminder preferences and personal settings components
 ├── teams/      Teams, memberships, invites, roles and permission decisions
-├── projects/   Project CRUD (project page header actions)
+├── projects/   Project CRUD (project page header actions), inter-project dependencies (blockedBy/blocking)
 ├── tasks/      Tasks, subtasks, comments, kanban status transitions
 ├── kanban/     Tasks module's board/list view implementation: cross-project aggregation, filters, done convergence
 ├── calendar/   Space-level Calendar: month grid aggregated by due date, this-week / this-month due-soon lists
@@ -128,7 +128,7 @@ app/
 │       │   ├── calendar/page.tsx    # personal Calendar: month view + this-week / this-month lists (?month)
 │       │   ├── analysis/page.tsx    # personal Analysis: trends / backlog / on-time rate / project comparison (?range)
 │       │   ├── projects/[projectSlug]/
-│       │   │   └── page.tsx         # personal project page (?tab=overview|tasks|activity, owner only; tasks tab = list-only + status/tag/priority filters in URL, activity = timeline with comment replies)
+│       │   │   └── page.tsx         # personal project page (?tab=overview|tasks|activity, owner only; tasks tab = list-only + status/tag/priority filters in URL, activity = timeline with comment replies; dependency rows on overview + properties panel)
 │       │   └── tasks/[taskId]/page.tsx # personal task detail (incl. tasks in personal projects)
 │       ├── [teamSlug]/
 │       │   ├── dashboard/page.tsx   # team Dashboard: health + key milestones + member load
@@ -139,7 +139,7 @@ app/
 │       │   └── projects/
 │       │       ├── new/page.tsx      # create team project (edit/delete in project page header)
 │       │       └── [projectSlug]/
-│       │           ├── page.tsx      # team project page (?tab=overview|tasks|activity; tasks tab = list-only + status/tag/priority filters in URL, activity = project_activities + project_comments timeline with replies)
+│       │           ├── page.tsx      # team project page (?tab=overview|tasks|activity; tasks tab = list-only + status/tag/priority filters in URL, activity = project_activities + project_comments timeline with replies; dependency rows on overview + properties panel)
 │       │           └── tasks/[taskId]/ # team task detail
 └── api/
     └── cron/
@@ -153,6 +153,8 @@ app/
 - Route parameters always use slugs (teams/projects); task details use opaque internal IDs.
 - Personal and team tasks reuse the same task detail component; differences are handled via `spaceType` and the permission context.
 - All `(dashboard)` routes perform login checks server-side (redirect to `/login`); insufficient permissions return a 403 page rather than merely hiding buttons.
+- **Route loading skeleton**: every destination-diverging module segment (`space/personal/*` and `space/[teamSlug]/*` module dirs) has a one-line `loading.tsx` re-exporting `components/ui/RouteLoadingSkeleton` (zero text, token colors, static Server Component). Placement is an invariant: differential RSC navigation responses omit shared-segment content, so a boundary at `(dashboard)/loading.tsx` never renders on client navigation — and it would sit above the team-layout guard and flush HTTP 200 before `notFound()` (soft-404, pinned by e2e flow 13/20). New module routes must ship their own `loading.tsx` on the diverging segment. The skeleton never flashes on `router.refresh()` (optimistic updates), pinned by flow 20.
+- **Membership guard lives in `space/[teamSlug]/layout.tsx`** (not the pages): the 404 status must be decided above every loading boundary, since a page-level `notFound()` after `await` runs only after the boundary has already flushed 200 (Next then injects `noindex` instead of changing the status). Page-level `notFound()` below a boundary (missing project/task slug, permission denial) therefore renders the not-found UI with HTTP 200 — an accepted streaming trade-off, pinned by flow 13.
 
 ### 5.1 Legacy URL redirects (`apps/web/next.config.ts`, all 307 temporary)
 
@@ -215,7 +217,7 @@ URL query contract (month lives in the URL; the RSC fetches by query):
 - Data is fetched in three independent windows: `getPersonalSpaceCalendar` / `getTeamSpaceCalendar` in `features/calendar/service.ts` query the month-grid window, this-week window, due-this-month window, and no-due-date count in parallel; sorting is uniformly `due_date asc, created_at desc`. Team rows `LEFT JOIN users` for the assignee (null when unassigned / member removed).
 - Team chips are prefixed with the assignee avatar (initial + stable color from hashing `assigneeId`) or an "unassigned" outlined tag; personal chips carry no assignee.
 - Read-only: chips / sidebar entries render as detail links via `taskHrefs` (built by the RSC); clicking empty cells does nothing; no drag-to-reschedule. On narrow screens (<861px) the sidebar stacks below the grid.
-- Permissions: the team page verifies membership in the RSC before fetching, non-members get `notFound()`; the personal page's data scope is always the current user.
+- Permissions: team-space membership is verified in `space/[teamSlug]/layout.tsx` above the loading boundaries (non-members get a real 404 before any stream flushes; pages keep redundant in-RSC checks as defense in depth); the personal page's data scope is always the current user.
 
 ### 5.5 Space-level Analysis
 
@@ -299,6 +301,13 @@ project_milestones
   name          NOT NULL (<= 50 chars, service-validated)
   description   nullable (<= 200 chars)
   due_date      date, nullable (list/detail sort: due_date ASC NULLS LAST, then created_at)
+
+project_dependencies
+  id, blocker_id -> projects.id, blocked_id -> projects.id (both cascade delete)
+  -- direction: blocker blocks blocked; from one project's view the other side is
+     "blocking" (I block it) or "blockedBy" (it blocks me); pair UNIQUE, no self-pairs,
+     service-validated (same-space only, cycle check); declared in the project form menu
+     and add/remove immediately from the detail page rows
 
 tasks
   id, project_id -> projects.id (nullable: personal tasks not in any project)

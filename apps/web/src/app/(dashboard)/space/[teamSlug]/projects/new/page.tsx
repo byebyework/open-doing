@@ -5,6 +5,7 @@ import { CARD_SHELL } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { requireUser } from "@/features/auth/session";
 import { TeamProjectCreatePanel } from "@/features/projects/components/TeamProjectForm";
+import { listTeamProjects } from "@/features/projects/service";
 import { can, getMembership } from "@/features/teams/permissions";
 import { getTeamBySlug } from "@/features/teams/service";
 import { listTags } from "@/features/tags/service";
@@ -40,6 +41,14 @@ export default async function NewTeamProjectPage({
   const projectTagPool = (await listTags({ teamId: team.id })).filter(
     (tag) => tag.type === "project",
   );
+  const dependencyPool = (await listTeamProjects(team.id))
+    .map(({ id, name, slug, leadId }) => ({
+      id,
+      name,
+      slug,
+      mine: leadId === user.id,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
 
   return (
     <div className="mx-auto w-full min-w-0 max-w-[680px]">
@@ -63,6 +72,7 @@ export default async function NewTeamProjectPage({
           teamId={team.id}
           teamSlug={team.slug}
           projectTagPool={projectTagPool}
+          dependencyPool={dependencyPool}
         />
       </section>
     </div>

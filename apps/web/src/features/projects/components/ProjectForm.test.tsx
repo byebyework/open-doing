@@ -131,6 +131,23 @@ describe("ProjectForm", () => {
     click("test-project-submit-button");
   }
 
+  /** Radix DropdownMenuTrigger 由 pointerdown 打开（同 SpaceTaskTable 探针）。 */
+  function openMenu(testid: string) {
+    const trigger = document.body.querySelector(`[data-testid="${testid}"]`);
+    if (!trigger) throw new Error(`missing trigger ${testid}`);
+    act(() => {
+      trigger.dispatchEvent(
+        new MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0 }),
+      );
+    });
+  }
+
+  function pillText(testid: string): string {
+    const pill = document.body.querySelector(`[data-testid="${testid}"]`);
+    if (!pill) throw new Error(`missing pill ${testid}`);
+    return pill.textContent ?? "";
+  }
+
   it("默认优先级「中」；属性行 pill 选「高」后随 payload 提交", async () => {
     mockTeamCreate.mockResolvedValue({ ok: true, data: fakeProjectResult() });
     renderForm();
@@ -152,6 +169,7 @@ describe("ProjectForm", () => {
       name: "Prio Project",
       priority: "high",
       status: "backlog",
+      dependencies: { blocking: [], blockedBy: [] },
     });
   });
 
@@ -525,5 +543,135 @@ describe("ProjectForm", () => {
     await act(async () => {});
     await act(async () => {});
     expect(mockTeamCreate).toHaveBeenCalledTimes(1);
+  });
+
+  it("依赖 pill：label「依赖」；project.dependencies 预填时计数 = 两方向总数", () => {
+    renderForm({
+      project: {
+        id: "33333333-3333-3333-3333-333333333333",
+        name: "Dep",
+        dependencies: {
+          blocking: [{ id: "p1", name: "A", slug: "a" }],
+          blockedBy: [
+            { id: "p2", name: "B", slug: "b" },
+            { id: "p3", name: "C", slug: "c" },
+          ],
+        },
+      },
+    });
+
+    const text = pillText("test-project-dependencies-trigger");
+    expect(text).toContain("依赖");
+    expect(text).toContain("3");
+  });
+
+  it("依赖子菜单：分组头「我负责的/其他项目」+ 选项；勾选后 pill 计数 +1", () => {
+    renderForm({
+      dependencyPool: [
+        { id: "p1", name: "甲项目", slug: "a", mine: true },
+        { id: "p2", name: "乙项目", slug: "b", mine: false },
+      ],
+    });
+
+    openMenu("test-project-dependencies-trigger");
+    click("test-project-dependencies-blocking-sub");
+
+    expect(document.body.textContent).toContain(zh.projects.dependencyGroupMine);
+    expect(document.body.textContent).toContain(zh.projects.dependencyGroupOthers);
+    expect(
+      document.body.querySelector(
+        '[data-testid="test-project-dependencies-option-blocking-p1"]',
+      ),
+    ).not.toBeNull();
+    expect(
+      document.body.querySelector(
+        '[data-testid="test-project-dependencies-option-blocking-p2"]',
+      ),
+    ).not.toBeNull();
+
+    click("test-project-dependencies-option-blocking-p1");
+    expect(pillText("test-project-dependencies-trigger")).toContain("1");
+  });
+
+  it("团队编辑态（已装载 dependencies）：勾选后提交，payload 携带 dependencies", async () => {
+    mockTeamUpdate.mockResolvedValue({ ok: true, data: fakeProjectResult() });
+    renderForm({
+      project: {
+        id: "33333333-3333-3333-3333-333333333333",
+        name: "Dep Edit",
+        dependencies: { blocking: [], blockedBy: [] },
+      },
+      dependencyPool: [{ id: "pA", name: "A", slug: "a", mine: true }],
+    });
+
+    openMenu("test-project-dependencies-trigger");
+    click("test-project-dependencies-blocking-sub");
+    click("test-project-dependencies-option-blocking-pA");
+    submit();
+    await act(async () => {});
+    await act(async () => {});
+
+    expect(mockTeamUpdate).toHaveBeenCalledTimes(1);
+    expect(mockTeamUpdate.mock.calls[0]![0]).toMatchObject({
+      dependencies: { blocking: ["pA"], blockedBy: [] },
+    });
+    expect(mockTeamCreate).not.toHaveBeenCalled();
+  });
+
+  it("编辑态未装载 project.dependencies：提交不携带 dependencies（不触碰既有边）", async () => {
+    mockTeamUpdate.mockResolvedValue({ ok: true, data: fakeProjectResult() });
+    renderForm({
+      project: { id: "33333333-3333-3333-3333-333333333333", name: "NoDeps" },
+      dependencyPool: [{ id: "pA", name: "A", slug: "a", mine: true }],
+    });
+
+    setInput("test-project-name-input", "NoDeps");
+    submit();
+    await act(async () => {});
+    await act(async () => {});
+
+    expect(mockTeamUpdate).toHaveBeenCalledTimes(1);
+    const payload = mockTeamUpdate.mock.calls[0]![0] as Record<string, unknown>;
+    expect(payload.dependencies).toBeUndefined();
+  });
+
+  it("Cancel 草稿隔离：勾选后取消，重开表单计数归零且不调用 action", () => {
+    const onCancel = vi.fn();
+    renderForm({
+      dependencyPool: [{ id: "p1", name: "A", slug: "a", mine: true }],
+      onCancel,
+    });
+
+    openMenu("test-project-dependencies-trigger");
+    click("test-project-dependencies-blocking-sub");
+    click("test-project-dependencies-option-blocking-p1");
+    expect(pillText("test-project-dependencies-trigger")).toContain("1");
+
+    const cancel = Array.from(document.body.querySelectorAll("button")).find(
+      (button) => button.textContent?.trim() === zh.common.cancel,
+    );
+    expect(cancel, "cancel button").toBeDefined();
+    act(() => {
+      cancel!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(onCancel).toHaveBeenCalledTimes(1);
+
+    // 重挂载模拟重新打开表单：草稿 state 从初始值重建。
+    act(() => {
+      root.render(null);
+    });
+    renderForm({ dependencyPool: [{ id: "p1", name: "A", slug: "a", mine: true }] });
+    expect(pillText("test-project-dependencies-trigger")).not.toContain("1");
+    expect(mockTeamCreate).not.toHaveBeenCalled();
+    expect(mockTeamUpdate).not.toHaveBeenCalled();
+  });
+
+  it("空依赖池：子菜单渲染空态文案", () => {
+    renderForm({ dependencyPool: [] });
+
+    openMenu("test-project-dependencies-trigger");
+    click("test-project-dependencies-blockedby-sub");
+
+    expect(document.body.textContent).toContain(zh.projects.dependenciesEmpty);
   });
 });

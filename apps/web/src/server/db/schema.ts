@@ -48,6 +48,7 @@ import type {
   Gender,
   NotificationType,
   ProjectActivityType,
+  ProjectDependencyDirection,
   ProjectStatus,
   SpaceType,
   TagColor,
@@ -326,6 +327,26 @@ export const projects = pgTable(
 );
 
 /**
+ * 项目依赖有向边：blocker 阻塞 blocked（blocked_by 为反向读法）。
+ * 同一对有向边唯一、禁止自环；删除任一项目级联清边，
+ * 与 tasks/project_tags 的级联兜底口径一致。
+ */
+export const projectDependencies = pgTable(
+  "project_dependencies",
+  {
+    id: uuidPk(),
+    blockerId: uuidRef("blocker_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
+    blockedId: uuidRef("blocked_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("project_dependencies_no_self", sql`${t.blockerId} <> ${t.blockedId}`),
+    uniqueIndex("project_dependencies_pair_unique").on(t.blockerId, t.blockedId),
+    index("project_dependencies_blocked_id_idx").on(t.blockedId),
+  ],
+);
+
+/**
  * 标签池：空间级（团队或个人二选一，与 projects 同款互斥 CHECK），非项目级。
  * 团队标签归团队，旗下所有项目共用；个人标签归用户。颜色为预设色板 key
  * （`TagColor`，运行时映射 tokens.css 同名变量）。空间内同名唯一
@@ -500,13 +521,15 @@ export const comments = pgTable("comments", {
  * 项目活动 payload（`project_activities.payload` 的 jsonb 形状）：
  * - scalar：字段新旧值字符串（日期 `YYYY-MM-DD`；status/priority 为存储 key；
  *   lead 用显示名，null 表示清空）。
- * - refs：成员 / 标签的 {id, name} 快照列表（事件发生时的名字）。
+ * - refs：成员 / 标签 / 依赖的 {id, name} 快照列表（事件发生时的名字）；
+ *   依赖事件带 direction 标明本项目的朝向，成员/标签不设。
  * - milestone_*：里程碑事件；updated 按变化字段一行一条。
  */
 export type ProjectActivityPayload =
   | { kind: "scalar"; from: string | null; to: string | null }
   | {
       kind: "refs";
+      direction?: ProjectDependencyDirection;
       from: Array<{ id: string; name: string }>;
       to: Array<{ id: string; name: string }>;
     }

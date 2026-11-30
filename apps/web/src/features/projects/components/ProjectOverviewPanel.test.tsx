@@ -6,11 +6,19 @@ import { createRoot, type Root } from "react-dom/client";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Project } from "@open-doing/types";
+import type {
+  Project,
+  ProjectDependencyCandidate,
+  ProjectDependencyRef,
+} from "@open-doing/types";
 import type { AppLocale } from "@/i18n/config";
 import zh from "@/i18n/messages/zh.json";
 
 import { updateTeamProjectAction, updateTeamProjectMilestoneAction } from "../actions";
+import {
+  addProjectDependencyAction as addPersonalProjectDependencyAction,
+  removeProjectDependencyAction as removePersonalProjectDependencyAction,
+} from "@/features/personal/projects/actions";
 import { ProjectOverviewPanel } from "./ProjectOverviewPanel";
 
 /** jsdom 探针：概览主列结构、内联编辑 action 调用、里程碑行进度、个人空间无 lead/members。 */
@@ -24,11 +32,24 @@ vi.mock("../actions", async (importOriginal) => {
     ...actual,
     updateTeamProjectAction: vi.fn(),
     updateTeamProjectMilestoneAction: vi.fn(),
+    addProjectDependencyAction: vi.fn(),
+    removeProjectDependencyAction: vi.fn(),
+  };
+});
+
+vi.mock("@/features/personal/projects/actions", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/features/personal/projects/actions")>();
+  return {
+    ...actual,
+    addProjectDependencyAction: vi.fn(),
+    removeProjectDependencyAction: vi.fn(),
   };
 });
 
 const mockUpdate = vi.mocked(updateTeamProjectAction);
 const mockUpdateMilestone = vi.mocked(updateTeamProjectMilestoneAction);
+const mockRemovePersonalDependency = vi.mocked(removePersonalProjectDependencyAction);
+const mockAddPersonalDependency = vi.mocked(addPersonalProjectDependencyAction);
 
 function projectFixture(overrides: Partial<Project> = {}): Project {
   return {
@@ -66,6 +87,8 @@ describe("ProjectOverviewPanel", () => {
         createdAt: "2026-11-20T00:00:00.000Z",
       },
     });
+    mockAddPersonalDependency.mockResolvedValue({ ok: true, data: null });
+    mockRemovePersonalDependency.mockResolvedValue({ ok: true, data: null });
   });
 
   afterEach(() => {
@@ -79,7 +102,17 @@ describe("ProjectOverviewPanel", () => {
     space: "team" | "personal" = "team",
     projectTagPool: Project["tags"] = [],
     milestoneOverrides: { description?: string } = {},
+    dependencyProps: {
+      dependencies?: { blocking: ProjectDependencyRef[]; blockedBy: ProjectDependencyRef[] };
+      dependencyPool?: ProjectDependencyCandidate[];
+      spacePath?: string;
+    } = {},
   ) {
+    const {
+      dependencies = { blocking: [], blockedBy: [] },
+      dependencyPool = [],
+      spacePath = space === "team" ? "/space/team-1" : "/space/personal",
+    } = dependencyProps;
     act(() => {
       root.render(
         <NextIntlClientProvider locale={"zh" as AppLocale} messages={zh}>
@@ -104,6 +137,9 @@ describe("ProjectOverviewPanel", () => {
             displayLead={space === "team" ? { id: "u1", name: "甲", image: null } : null}
             canManage
             space={space === "team" ? { kind: "team", teamId: "team-1" } : { kind: "personal" }}
+            dependencies={dependencies}
+            dependencyPool={dependencyPool}
+            spacePath={spacePath}
           />
         </NextIntlClientProvider>,
       );
@@ -306,5 +342,54 @@ describe("ProjectOverviewPanel", () => {
     expect(mockUpdate).toHaveBeenLastCalledWith(
       expect.objectContaining({ description: "详细描述内容" }),
     );
+  });
+
+  it("blockedBy 依赖渲染被阻塞行：chip 名称与跳转 href（overview 前缀）", () => {
+    render(projectFixture(), "personal", [], {}, {
+      dependencies: {
+        blocking: [],
+        blockedBy: [{ id: "d1", name: "设计稿", slug: "design" }],
+      },
+      spacePath: "/space/personal",
+    });
+
+    const row = document.body.querySelector(
+      '[data-testid="overview-dependencies-blockedBy-row"]',
+    );
+    expect(row).not.toBeNull();
+    expect(row?.textContent).toContain("设计稿");
+    expect(row?.querySelector('a[href="/space/personal/projects/design"]')).not.toBeNull();
+    // canManage 下空 blocking 行只保留 + 入口，无 chip
+    const blockingRow = document.body.querySelector(
+      '[data-testid="overview-dependencies-blocking-row"]',
+    );
+    expect(blockingRow?.querySelector("a")).toBeNull();
+  });
+
+  it("canManage：点 × 调个人 remove，+ 勾选调个人 add", async () => {
+    render(projectFixture(), "personal", [], {}, {
+      dependencies: {
+        blocking: [],
+        blockedBy: [{ id: "d1", name: "设计稿", slug: "design" }],
+      },
+      dependencyPool: [{ id: "c2", name: "乙项目", slug: "beta", mine: true }],
+      spacePath: "/space/personal",
+    });
+
+    click('[data-testid="overview-dependency-remove-blockedBy-d1"]');
+    await act(async () => {});
+    expect(mockRemovePersonalDependency).toHaveBeenCalledWith("p1", {
+      direction: "blockedBy",
+      targetId: "d1",
+    });
+
+    click('[data-testid="overview-dependency-add-blockedBy"]');
+    click('[data-testid="overview-dependencies-option-blockedBy-c2"]');
+    await act(async () => {});
+    await act(async () => {});
+    expect(mockAddPersonalDependency).toHaveBeenCalledWith("p1", {
+      direction: "blockedBy",
+      targetId: "c2",
+    });
   });
 });

@@ -12,6 +12,7 @@ import { ProjectDetailLayout } from "@/features/projects/components/ProjectDetai
 import { ProjectDetailTabs } from "@/features/projects/components/ProjectDetailTabs";
 import { ProjectTimeline } from "@/features/projects/components/ProjectTimeline";
 import { listProjectTimeline } from "@/features/projects/activities";
+import { listProjectDependencies } from "@/features/projects/dependencies";
 import { ProjectMilestonesPanel } from "@/features/projects/components/ProjectMilestonesPanel";
 import { ProjectProgressPanel } from "@/features/projects/components/ProjectProgressPanel";
 import { ProjectOverviewPanel } from "@/features/projects/components/ProjectOverviewPanel";
@@ -62,18 +63,29 @@ export default async function PersonalProjectPage({
   const user = await requireUser();
   const project = await getPersonalProjectBySlug(user.id, projectSlug);
 
+  // WHY: projects/loading.tsx 边界已先以 200 冲刷，此处 notFound() 只渲染
+  // not-found UI、不再改写状态码——接受的流式权衡，契约由 flow 13 钉住。
   if (!project) notFound();
 
-  const [tasks, projects, tagPool] = await Promise.all([
+  const [tasks, projects, tagPool, dependencies] = await Promise.all([
     listPersonalProjectTasks(user.id, project.id),
     listPersonalProjects(user.id),
     listTags({ ownerId: user.id }),
+    listProjectDependencies(project.id),
   ]);
   const milestoneProgress = await listPersonalProjectMilestonesWithProgress(user.id, project.id);
   const projectTagPool = tagPool.filter((tag) => tag.type === "project");
   const taskTagPool = tagPool.filter((tag) => tag.type === "task");
 
   const projectOptions = projects.map(({ id, name }) => ({ id, name }));
+  const dependencyPool = projects
+    .map(({ id, name, slug }) => ({
+      id,
+      name,
+      slug,
+      mine: true,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
   const today = todayInShanghai();
 
   // ---- 动态 tab：活动 + 评论时间线（最近 100 条，createdAt 倒序）----
@@ -182,6 +194,9 @@ export default async function PersonalProjectPage({
               memberPool={[]}
               canManage
               space={{ kind: "personal" }}
+              dependencies={dependencies}
+              dependencyPool={dependencyPool}
+              spacePath="/space/personal"
             />
             <ProjectMilestonesPanel
               space={{ kind: "personal" }}
@@ -214,6 +229,9 @@ export default async function PersonalProjectPage({
               displayLead={null}
               canManage
               space={{ kind: "personal" }}
+              dependencies={dependencies}
+              dependencyPool={dependencyPool}
+              spacePath="/space/personal"
             />
           )}
         </div>

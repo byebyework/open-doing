@@ -1,6 +1,15 @@
 "use client";
 
-import type { Project, ProjectMemberRef, ProjectStatus, Tag, TaskPriority } from "@open-doing/types";
+import type {
+  Project,
+  ProjectDependencies,
+  ProjectDependencyCandidate,
+  ProjectDependencyRef,
+  ProjectMemberRef,
+  ProjectStatus,
+  Tag,
+  TaskPriority,
+} from "@open-doing/types";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CharCounter } from "@/components/ui/CharCounter";
@@ -8,6 +17,7 @@ import { Calendar } from "@/components/ui/shadcn/calendar";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { TaskTagPicker, TagOptionList } from "@/features/tags/components/TaskTagPicker";
 import { AttrPill } from "./AttrPill";
+import { DependencyMenu } from "./DependencyMenu";
 import {
   CalendarPlusIcon,
   CheckIcon,
@@ -64,6 +74,7 @@ export interface ProjectFormProject {
   leadId?: string | null;
   memberIds?: string[];
   tags?: Tag[];
+  dependencies?: { blocking: ProjectDependencyRef[]; blockedBy: ProjectDependencyRef[] };
 }
 
 export interface ProjectFormProps {
@@ -72,6 +83,8 @@ export interface ProjectFormProps {
   projectTagPool: Tag[];
   /** 团队成员池（RSC 注入；负责人/成员 pill 数据源；个人空间不传）。 */
   memberPool?: ProjectMemberRef[];
+  /** 依赖候选池（RSC 注入；空池子菜单显示空态）。 */
+  dependencyPool?: ProjectDependencyCandidate[];
   /** 编辑态传项目（无里程碑区块）；新建不传。 */
   project?: ProjectFormProject;
   onSuccess: (project: Project) => void;
@@ -119,6 +132,7 @@ export function ProjectForm({
   space,
   projectTagPool,
   memberPool = [],
+  dependencyPool = [],
   project,
   onSuccess,
   onCancel,
@@ -135,6 +149,20 @@ export function ProjectForm({
   const [leadId, setLeadId] = useState<string | null>(project?.leadId ?? null);
   const [memberIds, setMemberIds] = useState<string[]>(project?.memberIds ?? []);
   const [tagIds, setTagIds] = useState<string[]>(project?.tags?.map((tag) => tag.id) ?? []);
+  // WHY: 渲染期同步 RSC 快照——编辑弹窗复用挂载时 project 变化须重置草稿
+  // （同 ProjectPropertiesPanel 的 syncedProject 写法，不用 useEffect）。
+  const [syncedProject, setSyncedProject] = useState(project);
+  const [dependencies, setDependencies] = useState<ProjectDependencies>({
+    blocking: project?.dependencies?.blocking.map((ref) => ref.id) ?? [],
+    blockedBy: project?.dependencies?.blockedBy.map((ref) => ref.id) ?? [],
+  });
+  if (project !== syncedProject) {
+    setSyncedProject(project);
+    setDependencies({
+      blocking: project?.dependencies?.blocking.map((ref) => ref.id) ?? [],
+      blockedBy: project?.dependencies?.blockedBy.map((ref) => ref.id) ?? [],
+    });
+  }
   const [milestones, setMilestones] = useState<MilestoneDraft[]>([]);
   const [milestoneAdding, setMilestoneAdding] = useState(false);
   // 里程碑列表折叠态（对照 Linear：行内 ▶/▼ 切换；添加时自动展开）。
@@ -231,6 +259,12 @@ export function ProjectForm({
         !isEdit && milestones.length > 0
           ? milestones.map(({ name, description, dueDate }) => ({ name, description, dueDate }))
           : undefined,
+      // WHY: 编辑态宿主未装载 project.dependencies 时视作「不触碰」——
+      // 草稿空数组全量覆写会清空既有边（同 tagIds 的条件携带口径）。
+      dependencies:
+        isEdit && project?.dependencies === undefined
+          ? undefined
+          : { blocking: dependencies.blocking, blockedBy: dependencies.blockedBy },
     };
 
     try {
@@ -248,6 +282,7 @@ export function ProjectForm({
                 priority: base.priority,
                 ...membershipPayload,
                 tagIds: base.tagIds,
+                dependencies: base.dependencies,
               })
             : await createTeamProjectAction({
                 teamId: space.teamId,
@@ -260,6 +295,7 @@ export function ProjectForm({
                 ...membershipPayload,
                 tagIds: base.tagIds,
                 milestones: base.milestones,
+                dependencies: base.dependencies,
               })
           : isEdit
             ? await updatePersonalProjectAction(project!.id, {
@@ -271,6 +307,7 @@ export function ProjectForm({
                 priority: base.priority,
                 status,
                 tagIds: base.tagIds,
+                dependencies: base.dependencies,
               })
             : await createPersonalProjectAction({
                 name: base.name,
@@ -282,6 +319,7 @@ export function ProjectForm({
                 status,
                 tagIds: base.tagIds,
                 milestones: base.milestones,
+                dependencies: base.dependencies,
               });
 
       if (!result.ok) {
@@ -429,7 +467,7 @@ export function ProjectForm({
         <p className="mb-2 text-[12.5px] text-[var(--error)]">{errors.summary.message}</p>
       ) : null}
 
-      {/* 属性行 pill：状态 / [负责人 / 成员（团队）] / 起止 / 优先级 / 标签。 */}
+      {/* 属性行 pill：状态 / [负责人 / 成员（团队）] / 起止 / 优先级 / 标签 / 依赖。 */}
       <div className="my-3 flex flex-wrap items-center gap-2">
         <ProjectStatusPill
           status={status}
@@ -608,6 +646,14 @@ export function ProjectForm({
             />
           )}
         </AttrPill>
+        <DependencyMenu
+          pool={dependencyPool.filter((candidate) => candidate.id !== project?.id)}
+          blocking={dependencies.blocking}
+          blockedBy={dependencies.blockedBy}
+          onChange={setDependencies}
+          testIdPrefix={testIdPrefix}
+          grouped={space.kind === "team"}
+        />
       </div>
 
       <div className="my-3 border-t border-[var(--border)]" />

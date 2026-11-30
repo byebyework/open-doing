@@ -6,11 +6,19 @@ import { createRoot, type Root } from "react-dom/client";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Project } from "@open-doing/types";
+import type {
+  Project,
+  ProjectDependencyCandidate,
+  ProjectDependencyRef,
+} from "@open-doing/types";
 import type { AppLocale } from "@/i18n/config";
 import zh from "@/i18n/messages/zh.json";
 
-import { updateTeamProjectAction } from "../actions";
+import {
+  addProjectDependencyAction,
+  removeProjectDependencyAction,
+  updateTeamProjectAction,
+} from "../actions";
 import { ProjectPropertiesPanel } from "./ProjectPropertiesPanel";
 
 /** 成员行可编辑：Popover 勾选名册成员 → memberIds 全量覆写且保留 lead。 */
@@ -27,10 +35,17 @@ vi.mock("next/navigation", () => ({
 
 vi.mock("../actions", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../actions")>();
-  return { ...actual, updateTeamProjectAction: vi.fn() };
+  return {
+    ...actual,
+    updateTeamProjectAction: vi.fn(),
+    addProjectDependencyAction: vi.fn(),
+    removeProjectDependencyAction: vi.fn(),
+  };
 });
 
 const mockUpdate = vi.mocked(updateTeamProjectAction);
+const mockAddDependency = vi.mocked(addProjectDependencyAction);
+const mockRemoveDependency = vi.mocked(removeProjectDependencyAction);
 
 const project: Project = {
   id: "p1",
@@ -281,5 +296,147 @@ describe("ProjectPropertiesPanel 成员行", () => {
     const label = rowEl.querySelector(":scope > span")!;
     expect(label.className).toContain("text-[12px]");
     expect(label.className).not.toContain("text-[12.5px]");
+  });
+});
+
+describe("ProjectPropertiesPanel 依赖行", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+
+  beforeEach(() => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    mockUpdate.mockResolvedValue({ ok: true, data: project });
+    mockAddDependency.mockResolvedValue({ ok: true, data: null });
+    mockRemoveDependency.mockResolvedValue({ ok: true, data: null });
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+    vi.resetAllMocks();
+  });
+
+  function click(selector: string) {
+    const button = document.body.querySelector<HTMLElement>(selector);
+    if (!button) throw new Error(`missing ${selector}`);
+    act(() => {
+      button.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+  }
+
+  function renderPanel(
+    overrides: {
+      dependencies?: { blocking: ProjectDependencyRef[]; blockedBy: ProjectDependencyRef[] };
+      dependencyPool?: ProjectDependencyCandidate[];
+      canManage?: boolean;
+      spacePath?: string;
+    } = {},
+  ) {
+    const {
+      dependencies = { blocking: [], blockedBy: [] },
+      dependencyPool = [],
+      canManage = false,
+      spacePath = "/space/team-1",
+    } = overrides;
+    act(() => {
+      root.render(
+        <NextIntlClientProvider locale={"zh" as AppLocale} messages={zh}>
+          <ProjectPropertiesPanel
+            project={project}
+            memberPool={roster}
+            canManage={canManage}
+            space={{ kind: "team", teamId: "team-1" }}
+            dependencies={dependencies}
+            dependencyPool={dependencyPool}
+            spacePath={spacePath}
+          />
+        </NextIntlClientProvider>,
+      );
+    });
+  }
+
+  it("blockedBy 非空渲染被阻塞行：chip 名称与跳转 href", () => {
+    renderPanel({
+      dependencies: {
+        blocking: [],
+        blockedBy: [{ id: "d1", name: "设计稿", slug: "design" }],
+      },
+    });
+
+    const row = document.body.querySelector(
+      '[data-testid="properties-dependencies-blockedBy-row"]',
+    );
+    expect(row).not.toBeNull();
+    expect(row?.textContent).toContain("设计稿");
+    expect(row?.querySelector('a[href="/space/team-1/projects/design"]')).not.toBeNull();
+    // 空 blocking 行 + 无管理权 → 不渲染
+    expect(
+      document.body.querySelector('[data-testid="properties-dependencies-blocking-row"]'),
+    ).toBeNull();
+  });
+
+  it("canManage：点 × 调团队 remove，+ 勾选调 add", async () => {
+    renderPanel({
+      canManage: true,
+      dependencies: {
+        blocking: [],
+        blockedBy: [{ id: "d1", name: "设计稿", slug: "design" }],
+      },
+      dependencyPool: [{ id: "c2", name: "乙项目", slug: "beta", mine: false }],
+    });
+
+    click('[data-testid="properties-dependency-remove-blockedBy-d1"]');
+    await act(async () => {});
+    expect(mockRemoveDependency).toHaveBeenCalledWith({
+      teamId: "team-1",
+      projectId: "p1",
+      direction: "blockedBy",
+      targetId: "d1",
+    });
+
+    click('[data-testid="properties-dependency-add-blockedBy"]');
+    click('[data-testid="properties-dependencies-option-blockedBy-c2"]');
+    await act(async () => {});
+    await act(async () => {});
+    expect(mockAddDependency).toHaveBeenCalledWith({
+      teamId: "team-1",
+      projectId: "p1",
+      direction: "blockedBy",
+      targetId: "c2",
+    });
+  });
+
+  it("canManage=false 且无依赖：两行与 + 均不渲染", () => {
+    renderPanel();
+    expect(
+      document.body.querySelector('[data-testid="properties-dependencies-blockedBy-row"]'),
+    ).toBeNull();
+    expect(
+      document.body.querySelector('[data-testid="properties-dependencies-blocking-row"]'),
+    ).toBeNull();
+    expect(
+      document.body.querySelector('[data-testid="properties-dependency-add-blockedBy"]'),
+    ).toBeNull();
+  });
+
+  it("+ 勾选以 direction blockedBy 调 add action", async () => {
+    renderPanel({
+      canManage: true,
+      dependencyPool: [{ id: "c2", name: "乙项目", slug: "beta", mine: false }],
+    });
+
+    click('[data-testid="properties-dependency-add-blockedBy"]');
+    click('[data-testid="properties-dependencies-option-blockedBy-c2"]');
+    await act(async () => {});
+    await act(async () => {});
+
+    expect(mockAddDependency).toHaveBeenCalledWith({
+      teamId: "team-1",
+      projectId: "p1",
+      direction: "blockedBy",
+      targetId: "c2",
+    });
   });
 });

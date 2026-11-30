@@ -15,7 +15,7 @@ import {
   DialogTitle,
 } from "@/components/ui/shadcn/dialog";
 
-import type { ProjectMemberRef } from "@open-doing/types";
+import type { ProjectDependencyCandidate, ProjectMemberRef } from "@open-doing/types";
 import { ProjectForm, type ProjectFormSpace } from "./ProjectForm";
 
 export interface ProjectCreateDialogProps {
@@ -24,6 +24,8 @@ export interface ProjectCreateDialogProps {
   projectTagPool: Tag[];
   /** 团队成员池（RSC 注入；负责人/成员 pill 数据源）。 */
   memberPool?: ProjectMemberRef[];
+  /** 依赖候选池（RSC 注入；同空间全量项目，空池子菜单显示空态）。 */
+  dependencyPool: ProjectDependencyCandidate[];
   /** 触发按钮文案（缺省复用 projects.newProjectButton）。 */
   triggerLabel?: string;
   /** 表单 testid 前缀（团队页 "team-project"、个人页 "personal-project"）。 */
@@ -42,6 +44,7 @@ export function ProjectCreateDialog({
   space,
   projectTagPool,
   memberPool,
+  dependencyPool,
   triggerLabel,
   testIdPrefix = "project",
   triggerTestId,
@@ -78,6 +81,7 @@ export function ProjectCreateDialog({
             space={space}
             projectTagPool={projectTagPool}
             memberPool={memberPool}
+            dependencyPool={dependencyPool}
             onSuccess={() => {
               toast.success(t("projectCreated"));
               setOpen(false);

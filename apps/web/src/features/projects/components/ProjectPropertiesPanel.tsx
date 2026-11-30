@@ -14,6 +14,7 @@ import { updatePersonalProjectAction } from "@/features/personal/projects/action
 import { updateTeamProjectAction } from "../actions";
 import { AttrPill } from "./AttrPill";
 import { CollapseReveal } from "./CollapseReveal";
+import { DependencyRows, type DependencyRowsProps } from "./DependencyRows";
 import { ProjectStatusPill } from "./ProjectStatusPill";
 import { type ProjectFormSpace } from "./ProjectForm";
 
@@ -25,6 +26,12 @@ export interface ProjectPropertiesPanelProps {
   memberPool: ProjectMemberRef[];
   canManage: boolean;
   space: ProjectFormSpace;
+  /** 依赖边快照（listProjectDependencies；缺省空 → 仅按 canManage 渲染 + 入口行）。 */
+  dependencies?: DependencyRowsProps["dependencies"];
+  /** 依赖候选池（+ 弹层数据源；组件内过滤当前项目）。 */
+  dependencyPool?: DependencyRowsProps["pool"];
+  /** 详情页路由前缀（依赖 chip 跳转）。 */
+  spacePath?: string;
 }
 
 /** `YYYY-MM-DD` -> Date / Date -> `YYYY-MM-DD`（同 ProjectForm 口径）。 */
@@ -47,6 +54,9 @@ export function ProjectPropertiesPanel({
   memberPool,
   canManage,
   space,
+  dependencies = { blocking: [], blockedBy: [] },
+  dependencyPool = [],
+  spacePath = "",
 }: ProjectPropertiesPanelProps) {
   const t = useTranslations("projects");
   const tTags = useTranslations("tags");
@@ -344,6 +354,16 @@ export function ProjectPropertiesPanel({
           </AttrPill>,
         )}
         {projectTagPoolRow()}
+        <DependencyRows
+          space={space}
+          spacePath={spacePath}
+          projectId={project.id}
+          dependencies={dependencies}
+          pool={dependencyPool}
+          canManage={canManage}
+          variant="panel"
+          testIdPrefix="properties"
+        />
         </div>
       </CollapseReveal>
     </section>

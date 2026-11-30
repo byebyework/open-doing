@@ -1,6 +1,13 @@
 "use server";
 
-import type { Project, ProjectMilestone, ProjectStatus, TaskPriority } from "@open-doing/types";
+import type {
+  Project,
+  ProjectDependencies,
+  ProjectDependencyDirection,
+  ProjectMilestone,
+  ProjectStatus,
+  TaskPriority,
+} from "@open-doing/types";
 
 import type { ActionResult } from "@/features/auth/actions";
 import { getCurrentUser } from "@/features/auth/session";
@@ -10,12 +17,14 @@ import { DomainError } from "@/lib/domain-error";
 import type { ProjectComment, ProjectMilestoneInput } from "./service";
 import {
   addProjectComment,
+  addTeamProjectDependency,
   addTeamProjectMilestone,
   createTeamProject,
   deleteProjectComment,
   deleteTeamProject,
   deleteTeamProjectMilestone,
   listTeamProjectMilestones,
+  removeTeamProjectDependency,
   updateTeamProject,
   updateTeamProjectMilestone,
   updateTeamProjectStatus,
@@ -70,6 +79,8 @@ export async function createTeamProjectAction(input: {
   tagIds?: string[];
   /** 初始里程碑（随表单一次性提交）。 */
   milestones?: ProjectMilestoneInput[];
+  /** 初始依赖（全量）。 */
+  dependencies?: ProjectDependencies;
 }): Promise<ActionResult<Project>> {
   const user = await getCurrentUser();
   if (!user) {
@@ -105,6 +116,8 @@ export async function updateTeamProjectAction(input: {
   priority?: TaskPriority;
   /** 项目标签全量覆写；仅写 project_tags。 */
   tagIds?: string[];
+  /** 依赖全量覆写；未传保持不变。 */
+  dependencies?: ProjectDependencies;
 }): Promise<ActionResult<Project>> {
   const user = await getCurrentUser();
   if (!user) {
@@ -271,6 +284,46 @@ export async function updateTeamProjectStatusAction(input: {
   try {
     const project = await updateTeamProjectStatus({ ...input, actorId: user.id });
     return { ok: true, data: project };
+  } catch (error) {
+    return toFailure(error);
+  }
+}
+
+/** 即时新增一条依赖边（owner/admin，服务层再次校验）；已存在则幂等成功。 */
+export async function addProjectDependencyAction(input: {
+  teamId: string;
+  projectId: string;
+  direction: ProjectDependencyDirection;
+  targetId: string;
+}): Promise<ActionResult<null>> {
+  const user = await getCurrentUser();
+  if (!user) {
+    return (await standardFailuresForRequest()).notLoggedIn();
+  }
+
+  try {
+    await addTeamProjectDependency({ ...input, actorId: user.id });
+    return { ok: true, data: null };
+  } catch (error) {
+    return toFailure(error);
+  }
+}
+
+/** 即时删除一条依赖边（owner/admin）；边不存在则幂等成功。 */
+export async function removeProjectDependencyAction(input: {
+  teamId: string;
+  projectId: string;
+  direction: ProjectDependencyDirection;
+  targetId: string;
+}): Promise<ActionResult<null>> {
+  const user = await getCurrentUser();
+  if (!user) {
+    return (await standardFailuresForRequest()).notLoggedIn();
+  }
+
+  try {
+    await removeTeamProjectDependency({ ...input, actorId: user.id });
+    return { ok: true, data: null };
   } catch (error) {
     return toFailure(error);
   }

@@ -42,6 +42,15 @@ export default async function PersonalProjectsPage() {
   ]);
   const projectTagsMap = await tagsByProjectId(list.map((item) => item.project.id));
 
+  const dependencyPool = list
+    .map(({ project }) => ({
+      id: project.id,
+      name: project.name,
+      slug: project.slug,
+      mine: true,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+
   const rows: ProjectListRow[] = list.map((item) => ({
     id: item.project.id,
     name: item.project.name,
@@ -81,7 +90,12 @@ export default async function PersonalProjectsPage() {
           </>
         }
         subtitle={t("listSubtitlePersonal")}
-        actions={<NewPersonalProjectButton projectTagPool={projectTagPool} />}
+        actions={
+          <NewPersonalProjectButton
+            projectTagPool={projectTagPool}
+            dependencyPool={dependencyPool}
+          />
+        }
       />
 
       {rows.length === 0 ? (

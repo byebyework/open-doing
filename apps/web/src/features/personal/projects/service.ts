@@ -1,7 +1,19 @@
-import type { Project, ProjectMilestone, ProjectStatus, TaskPriority } from "@open-doing/types";
+import type {
+  Project,
+  ProjectDependencies,
+  ProjectDependencyDirection,
+  ProjectMilestone,
+  ProjectStatus,
+  TaskPriority,
+} from "@open-doing/types";
 import { and, asc, desc, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
 
 import { DomainError } from "@/lib/domain-error";
+import {
+  addProjectDependency,
+  removeProjectDependency,
+  syncProjectDependencies,
+} from "@/features/projects/dependencies";
 import {
   buildProjectStats,
   listProjectTaskStatRows,
@@ -223,6 +235,8 @@ export async function createPersonalProject(
     tagIds?: string[];
     /** 初始里程碑（创建弹窗随表单一次性提交）。 */
     milestones?: ProjectMilestoneInput[];
+    /** 初始依赖（全量；校验失败回滚整个创建事务）。 */
+    dependencies?: ProjectDependencies;
   },
   client: DbClient = db,
 ): Promise<Project> {
@@ -291,6 +305,19 @@ export async function createPersonalProject(
       { projectId: inserted!.id, actorId: userId, type: "created" },
       tx,
     );
+
+    if (input.dependencies) {
+      await syncProjectDependencies(
+        {
+          scope: { kind: "personal" },
+          projectId: inserted!.id,
+          actorId: userId,
+          blocking: input.dependencies.blocking,
+          blockedBy: input.dependencies.blockedBy,
+        },
+        tx,
+      );
+    }
 
     return inserted!;
   });
@@ -514,6 +541,8 @@ export async function updatePersonalProject(
     status?: ProjectStatus;
     /** 项目标签全量覆写；仅写 project_tags。 */
     tagIds?: string[];
+    /** 依赖全量覆写；未传保持不变。 */
+    dependencies?: ProjectDependencies;
   },
   client: DbClient = db,
 ): Promise<Project> {
@@ -580,6 +609,18 @@ export async function updatePersonalProject(
         client,
       );
     }
+    if (input.dependencies !== undefined) {
+      await syncProjectDependencies(
+        {
+          scope: { kind: "personal" },
+          projectId,
+          actorId: userId,
+          blocking: input.dependencies.blocking,
+          blockedBy: input.dependencies.blockedBy,
+        },
+        client,
+      );
+    }
     const tagsMap = await tagsByProjectId([existing.id], client);
     return toProject(existing, tagsMap.get(existing.id) ?? []);
   }
@@ -612,6 +653,18 @@ export async function updatePersonalProject(
         fromIds: beforeTagIds,
         toIds: Array.from(new Set(input.tagIds)),
         resolve: resolveTagRefs,
+      },
+      client,
+    );
+  }
+  if (input.dependencies !== undefined) {
+    await syncProjectDependencies(
+      {
+        scope: { kind: "personal" },
+        projectId: row.id,
+        actorId: userId,
+        blocking: input.dependencies.blocking,
+        blockedBy: input.dependencies.blockedBy,
       },
       client,
     );
@@ -671,6 +724,50 @@ export async function updatePersonalProjectStatus(
   }
 
   return toProject(row!);
+}
+
+/**
+ * 即时新增一条依赖边（owner-only）：先断言归属，再委托 `dependencies.ts` 核心
+ * （权限不进核心，避免与团队 service 循环依赖）。
+ */
+export async function addPersonalProjectDependency(
+  userId: string,
+  projectId: string,
+  input: { direction: ProjectDependencyDirection; targetId: string },
+  client: DbClient = db,
+): Promise<void> {
+  await requireOwnedProjectRow(userId, projectId, client);
+
+  await addProjectDependency(
+    {
+      scope: { kind: "personal" },
+      projectId,
+      actorId: userId,
+      direction: input.direction,
+      targetId: input.targetId,
+    },
+    client,
+  );
+}
+
+/** 即时删除一条依赖边（owner-only）；边不存在时幂等成功。 */
+export async function removePersonalProjectDependency(
+  userId: string,
+  projectId: string,
+  input: { direction: ProjectDependencyDirection; targetId: string },
+  client: DbClient = db,
+): Promise<void> {
+  await requireOwnedProjectRow(userId, projectId, client);
+
+  await removeProjectDependency(
+    {
+      projectId,
+      actorId: userId,
+      direction: input.direction,
+      targetId: input.targetId,
+    },
+    client,
+  );
 }
 
 /**
