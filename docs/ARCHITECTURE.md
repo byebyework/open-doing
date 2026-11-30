@@ -153,6 +153,8 @@ app/
 - Route parameters always use slugs (teams/projects); task details use opaque internal IDs.
 - Personal and team tasks reuse the same task detail component; differences are handled via `spaceType` and the permission context.
 - All `(dashboard)` routes perform login checks server-side (redirect to `/login`); insufficient permissions return a 403 page rather than merely hiding buttons.
+- **Route loading skeleton**: every destination-diverging module segment (`space/personal/*` and `space/[teamSlug]/*` module dirs) has a one-line `loading.tsx` re-exporting `components/ui/RouteLoadingSkeleton` (zero text, token colors, static Server Component). Placement is an invariant: differential RSC navigation responses omit shared-segment content, so a boundary at `(dashboard)/loading.tsx` never renders on client navigation — and it would sit above the team-layout guard and flush HTTP 200 before `notFound()` (soft-404, pinned by e2e flow 13/20). New module routes must ship their own `loading.tsx` on the diverging segment. The skeleton never flashes on `router.refresh()` (optimistic updates), pinned by flow 20.
+- **Membership guard lives in `space/[teamSlug]/layout.tsx`** (not the pages): the 404 status must be decided above every loading boundary, since a page-level `notFound()` after `await` runs only after the boundary has already flushed 200 (Next then injects `noindex` instead of changing the status). Page-level `notFound()` below a boundary (missing project/task slug, permission denial) therefore renders the not-found UI with HTTP 200 — an accepted streaming trade-off, pinned by flow 13.
 
 ### 5.1 Legacy URL redirects (`apps/web/next.config.ts`, all 307 temporary)
 
@@ -215,7 +217,7 @@ URL query contract (month lives in the URL; the RSC fetches by query):
 - Data is fetched in three independent windows: `getPersonalSpaceCalendar` / `getTeamSpaceCalendar` in `features/calendar/service.ts` query the month-grid window, this-week window, due-this-month window, and no-due-date count in parallel; sorting is uniformly `due_date asc, created_at desc`. Team rows `LEFT JOIN users` for the assignee (null when unassigned / member removed).
 - Team chips are prefixed with the assignee avatar (initial + stable color from hashing `assigneeId`) or an "unassigned" outlined tag; personal chips carry no assignee.
 - Read-only: chips / sidebar entries render as detail links via `taskHrefs` (built by the RSC); clicking empty cells does nothing; no drag-to-reschedule. On narrow screens (<861px) the sidebar stacks below the grid.
-- Permissions: the team page verifies membership in the RSC before fetching, non-members get `notFound()`; the personal page's data scope is always the current user.
+- Permissions: team-space membership is verified in `space/[teamSlug]/layout.tsx` above the loading boundaries (non-members get a real 404 before any stream flushes; pages keep redundant in-RSC checks as defense in depth); the personal page's data scope is always the current user.
 
 ### 5.5 Space-level Analysis
 
