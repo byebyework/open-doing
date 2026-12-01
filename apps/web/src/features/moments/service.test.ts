@@ -4,9 +4,9 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { DomainError } from "@/lib/domain-error";
 import { todayInShanghai } from "@/lib/today";
 import { generateUid } from "@/lib/uid";
-import type { DbClient } from "@/server/db/client";
-import { moments, users } from "@/server/db/schema";
-import { closeTestDb, setupTestDb } from "@/server/db/testing";
+import type { DbClient } from "@open-doing/core/server/db/client";
+import { moments, users } from "@open-doing/core/server/db/schema";
+import { closeTestDb, setupTestDb } from "@open-doing/core/server/db/testing";
 
 import {
   createMoment,

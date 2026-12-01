@@ -110,11 +110,11 @@ Project **dependencies** (`project_dependencies`, `blocker_id`/`blocked_id`, pai
 
 ### Database
 
-- Schema: `apps/web/src/server/db/schema.ts` (Drizzle `pg-core`); migrations in `apps/web/drizzle/` (replayable on an empty database). Tables use native `uuid` primary keys with `gen_random_uuid()`; timestamps are `timestamptz` (absolute instants, no custom timestamp type). Slugs locate teams/projects; task details use opaque IDs.
+- Schema: `packages/core/src/server/db/schema.ts` (Drizzle `pg-core`); migrations in `packages/core/drizzle/` (replayable on an empty database). Tables use native `uuid` primary keys with `gen_random_uuid()`; timestamps are `timestamptz` (absolute instants, no custom timestamp type). Slugs locate teams/projects; task details use opaque IDs.
 - Auth tables: `users` doubles as better-auth's user model (`name` carries the display name); `sessions` / `accounts` / `verifications` are better-auth's core tables. There is no `users.password_hash` / `users.nickname` column — credentials live in `accounts.password` and `email` is NOT NULL.
 - First-admin bootstrap: run `UPDATE users SET is_admin = true WHERE uid = 'doing_xxxx';` manually once before the admin workbench is usable — there is no self-service escalation. After that, grant/revoke via the admin UI.
 - Cascading deletes rely on foreign keys `ON DELETE CASCADE` as the safety net; removing a member only deletes the membership and nulls the tasks' `assignee_id` — it does not delete tasks. Tasks link to milestones via nullable `tasks.milestone_id` (set null on milestone delete; cleared on task project move).
-- `server/db/testing.ts` replays migrations + truncates the test database.
+- `packages/core/src/server/db/testing.ts` replays migrations + truncates the test database.
 
 ## Code Comments & Self-Documentation
 

@@ -6,9 +6,9 @@ import { createNotification } from "@/features/notifications/service";
 import { generateJoinCode } from "@/lib/join-code";
 import type { DomainErrorI18n } from "@/lib/domain-error";
 import { isUuid } from "@/lib/task-fields";
-import { db, type DbClient } from "@/server/db/client";
+import { db, type DbClient } from "@open-doing/core/server/db/client";
 import { isUniqueViolation } from "@/server/db/errors";
-import { teamJoinRequests, teamMemberships, teams, users } from "@/server/db/schema";
+import { teamJoinRequests, teamMemberships, teams, users } from "@open-doing/core/server/db/schema";
 
 import { assertCan, getMembership } from "../permissions";
 

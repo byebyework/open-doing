@@ -11,7 +11,7 @@ import { and, asc, eq, inArray, notInArray } from "drizzle-orm";
 import type { TaskDetailModel } from "@/components/ui/task-detail/types";
 import { assertTagsAreTaskTags, assertTagsBelongToSpace, getTagsByIds, tagsByTaskId } from "@/features/tags/service";
 import { DomainError } from "@/lib/domain-error";
-import { db, type DbClient } from "@/server/db/client";
+import { db, type DbClient } from "@open-doing/core/server/db/client";
 import {
   comments,
   projects,
@@ -20,7 +20,7 @@ import {
   tasks,
   users,
   projectMilestones,
-} from "@/server/db/schema";
+} from "@open-doing/core/server/db/schema";
 
 // 任务字段限长常量的唯一来源是 lib/task-fields.ts（客户端安全，可被表单
 // 组件直接导入）；本服务是 server-only 模块，常量从这里重导出仅为兼容

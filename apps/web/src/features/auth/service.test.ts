@@ -13,9 +13,9 @@ vi.hoisted(() => {
 import type { User } from "@open-doing/types";
 
 import { generateUid } from "@/lib/uid";
-import type { DbClient } from "@/server/db/client";
-import { accounts, registrationCodes, users } from "@/server/db/schema";
-import { closeTestDb, setupTestDb } from "@/server/db/testing";
+import type { DbClient } from "@open-doing/core/server/db/client";
+import { accounts, registrationCodes, users } from "@open-doing/core/server/db/schema";
+import { closeTestDb, setupTestDb } from "@open-doing/core/server/db/testing";
 
 import { registerAction, type ActionResult } from "./actions";
 import {

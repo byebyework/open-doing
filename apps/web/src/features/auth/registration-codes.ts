@@ -1,9 +1,9 @@
 import { and, desc, eq, lt, sql } from "drizzle-orm";
 
 import { generateJoinCode } from "@/lib/join-code";
-import { db, type DbClient } from "@/server/db/client";
+import { db, type DbClient } from "@open-doing/core/server/db/client";
 import { isUniqueViolation } from "@/server/db/errors";
-import { registrationCodes } from "@/server/db/schema";
+import { registrationCodes } from "@open-doing/core/server/db/schema";
 
 /** 每个注册码的固定使用次数上限（封测策略，一码多用）。 */
 export const REGISTRATION_CODE_MAX_USES = 10;

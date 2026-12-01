@@ -380,7 +380,7 @@ Pure computation lives in `@open-doing/types`; the server only fetches data:
 - Pages are RSC by default: fetch data on the server per session user, no public API.
 - Mutations go through Server Actions; Route Handlers are used only for cron (no public REST API).
 - Client components are limited to: kanban drag-and-drop, form interactions, notification polling, view switching.
-- The database connection lives in `server/db.ts` as a singleton to avoid multiple connections from dev hot reload.
+- The database connection lives in `packages/core/src/server/db/client.ts` as a singleton to avoid multiple connections from dev hot reload.
 
 ### 10.1 Request-level locale resolution (i18n)
 
@@ -407,7 +407,7 @@ CRON_SECRET=...
 ```
 
 - `docker-compose.yml` at the repo root starts the local PostgreSQL 16 (host port 5433, overridable via `PG_PORT`).
-- Drizzle config and migration files live in the web package (`src/server/db/` + `drizzle/`), run via `pnpm --filter @open-doing/web db:generate / db:migrate`.
+- Drizzle config and migration files live in `packages/core` (`src/server/db/` + `drizzle/`), run via `pnpm db:generate / db:migrate` (root scripts delegate to `--filter @open-doing/core`).
 - **Production image**: the root `Dockerfile` builds the web app (multi-stage; pnpm workspace + Turbopack build, runtime stage without devDependencies). Its entrypoint (`docker/entrypoint.sh`) replays migrations via `apps/web/scripts/migrate.mjs` (runtime deps only, same journal as drizzle-kit, idempotent) before `next start`; set `SKIP_DB_MIGRATION=1` to migrate externally instead. A single-node deploy example lives in `docker-compose.prod.yml`.
 - **Full dev-DB reset after regenerating migrations**: run
   `DROP SCHEMA public CASCADE; DROP SCHEMA IF EXISTS drizzle CASCADE;` (re-create `public` if your client requires it) before `db:migrate`. Drizzle-kit records applied migrations in its own `drizzle` schema; dropping only `public` leaves the journal behind, so `db:migrate` thinks migrations are applied and silently skips table creation.

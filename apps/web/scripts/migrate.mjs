@@ -4,7 +4,7 @@
  *
  * 与 `pnpm db:migrate`（drizzle-kit，devDependency）不同，本脚本只依赖
  * 运行时依赖 `drizzle-orm` + `postgres`，因此可以跑在不含 devDependencies
- * 的生产镜像里。迁移语义与 drizzle-kit 相同：读取 `apps/web/drizzle/`
+ * 的生产镜像里。迁移语义与 drizzle-kit 相同：读取 `packages/core/drizzle/`
  * 的 journal，逐条重放未应用的迁移（幂等，可安全地在每次部署时执行）。
  *
  * 由 Dockerfile 的 entrypoint 在启动 Next.js 之前调用；设
@@ -20,7 +20,7 @@ import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { fileURLToPath } from "node:url";
 import postgres from "postgres";
 
-const MIGRATIONS_FOLDER = fileURLToPath(new URL("../drizzle", import.meta.url));
+const MIGRATIONS_FOLDER = fileURLToPath(new URL("../../../packages/core/drizzle", import.meta.url));
 
 const url = process.env.DATABASE_URL;
 if (!url) {
@@ -32,7 +32,7 @@ const MAX_RETRIES = Number(process.env.MIGRATE_MAX_RETRIES || 30);
 const RETRY_DELAY_MS = 2000;
 
 // 单连接即可；若部署环境经事务模式连接池代理（PgBouncer 等）访问，
-// 与 src/server/db/client.ts 的约定一致：需在连接串里关闭 prepared statements。
+// 与 packages/core/src/server/db/client.ts 的约定一致：需在连接串里关闭 prepared statements。
 const client = postgres(url, { max: 1, connect_timeout: 5 });
 const db = drizzle(client);
 

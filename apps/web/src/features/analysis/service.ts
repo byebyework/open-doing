@@ -4,8 +4,8 @@ import { and, asc, desc, eq, gte, lte, ne, sql, type SQL } from "drizzle-orm";
 import { getTeamOverview } from "@/features/dashboard/team-overview/service";
 import { teamScope } from "@/features/kanban/service";
 import { daysBetween, getWeekStart } from "@/lib/today";
-import { db, type DbClient } from "@/server/db/client";
-import { projects, tags, taskTags, tasks, users } from "@/server/db/schema";
+import { db, type DbClient } from "@open-doing/core/server/db/client";
+import { projects, tags, taskTags, tasks, users } from "@open-doing/core/server/db/schema";
 
 import {
   bucketIndexForDay,

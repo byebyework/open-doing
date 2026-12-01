@@ -34,7 +34,7 @@ import postgres from "postgres";
 
 import { generateJoinCode } from "../../lib/join-code";
 import { todayInShanghai } from "../../lib/today";
-import * as schema from "./schema";
+import * as schema from "@open-doing/core/server/db/schema";
 import {
   accounts,
   comments,
@@ -44,10 +44,10 @@ import {
   teamMemberships,
   teams,
   users,
-} from "./schema";
+} from "@open-doing/core/server/db/schema";
 
-/** 迁移目录：apps/web/drizzle（相对本文件定位，不依赖执行 cwd）。 */
-const MIGRATIONS_FOLDER = fileURLToPath(new URL("../../../drizzle", import.meta.url));
+/** 迁移目录：packages/core/drizzle（相对本文件定位，不依赖执行 cwd）。 */
+const MIGRATIONS_FOLDER = fileURLToPath(new URL("../../../../../packages/core/drizzle", import.meta.url));
 
 interface SeedUser {
   username: string;

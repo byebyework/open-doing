@@ -28,7 +28,7 @@ import {
   validateTaskStatus,
   validateTaskTitle,
 } from "@/lib/task-fields";
-import { db, type DbClient } from "@/server/db/client";
+import { db, type DbClient } from "@open-doing/core/server/db/client";
 import { isUniqueViolation } from "@/server/db/errors";
 import {
   comments,
@@ -38,7 +38,7 @@ import {
   taskTags,
   tasks,
   users,
-} from "@/server/db/schema";
+} from "@open-doing/core/server/db/schema";
 
 import {
   assertCanAssignTask,

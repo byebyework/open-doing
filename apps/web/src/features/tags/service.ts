@@ -2,9 +2,9 @@ import { isTagColor, isTagType, type Tag, type TagColor, type TagType, type TagW
 import { and, asc, count, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 
 import { DomainError } from "@/lib/domain-error";
-import type { DbClient } from "@/server/db/client";
-import { db } from "@/server/db/client";
-import { projectTags, tags, taskTags } from "@/server/db/schema";
+import type { DbClient } from "@open-doing/core/server/db/client";
+import { db } from "@open-doing/core/server/db/client";
+import { projectTags, tags, taskTags } from "@open-doing/core/server/db/schema";
 import { assertCan, getMembership } from "@/features/teams/permissions";
 
 import { TAG_DESCRIPTION_MAX_LENGTH, TAG_NAME_MAX_LENGTH, TAGS_PER_SPACE_LIMIT } from "./constants";

@@ -3,9 +3,9 @@ import { eq } from "drizzle-orm";
 
 import { DomainError, type DomainErrorI18n } from "@/lib/domain-error";
 import type { AppLocale } from "@/i18n/config";
-import { db, type DbClient } from "@/server/db/client";
+import { db, type DbClient } from "@open-doing/core/server/db/client";
 import { isUniqueViolation, uniqueViolationKey } from "@/server/db/errors";
-import { users } from "@/server/db/schema";
+import { users } from "@open-doing/core/server/db/schema";
 
 import {
   EMAIL_PATTERN,

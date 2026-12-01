@@ -2,7 +2,7 @@ import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { generateUid } from "@/lib/uid";
-import type { DbClient } from "@/server/db/client";
+import type { DbClient } from "@open-doing/core/server/db/client";
 import {
   comments,
   notifications,
@@ -15,8 +15,8 @@ import {
   teamMemberships,
   teams,
   users,
-} from "@/server/db/schema";
-import { closeTestDb, setupTestDb } from "@/server/db/testing";
+} from "@open-doing/core/server/db/schema";
+import { closeTestDb, setupTestDb } from "@open-doing/core/server/db/testing";
 
 import { TeamPermissionError, getMembership } from "../permissions";
 import { createTeam, getTeamBySlug, listMembers } from "../service";

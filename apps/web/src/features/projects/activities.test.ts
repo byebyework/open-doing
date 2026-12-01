@@ -4,7 +4,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { TAG_COLORS } from "@open-doing/types";
 
 import { generateUid } from "@/lib/uid";
-import type { DbClient } from "@/server/db/client";
+import type { DbClient } from "@open-doing/core/server/db/client";
 import {
   projectActivities,
   projectComments,
@@ -12,8 +12,8 @@ import {
   tags,
   teamMemberships,
   users,
-} from "@/server/db/schema";
-import { closeTestDb, setupTestDb } from "@/server/db/testing";
+} from "@open-doing/core/server/db/schema";
+import { closeTestDb, setupTestDb } from "@open-doing/core/server/db/testing";
 import { createTag } from "@/features/tags/service";
 import { createTeam } from "@/features/teams/service";
 

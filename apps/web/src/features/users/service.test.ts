@@ -3,9 +3,9 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { generateUid } from "@/lib/uid";
-import type { DbClient } from "@/server/db/client";
-import { users } from "@/server/db/schema";
-import { closeTestDb, setupTestDb } from "@/server/db/testing";
+import type { DbClient } from "@open-doing/core/server/db/client";
+import { users } from "@open-doing/core/server/db/schema";
+import { closeTestDb, setupTestDb } from "@open-doing/core/server/db/testing";
 
 import { DomainError } from "@/lib/domain-error";
 
@@ -21,7 +21,7 @@ import {
 } from "./service";
 
 /**
- * service 通过默认参数 `= db` 惰性消费 `@/server/db/client` 的 `db`；本用例沿用
+ * service 通过默认参数 `= db` 惰性消费 `@open-doing/core/server/db/client` 的 `db`；本用例沿用
  * analysis / calendar / kanban `service.test.ts` 的 Proxy 模式：每次属性访问读取
  * `testDbRef.current`，把默认 db 指向当前测试库实例。
  *
@@ -31,7 +31,7 @@ const testDbRef = vi.hoisted(() => ({
   current: null as DbClient | null,
 }));
 
-vi.mock("@/server/db/client", () => ({
+vi.mock("@open-doing/core/server/db/client", () => ({
   db: new Proxy(
     {},
     {

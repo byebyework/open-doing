@@ -5,7 +5,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { getCurrentUser, requireUser } from "@/features/auth/session";
 import { generateJoinCode } from "@/lib/join-code";
 import { generateUid } from "@/lib/uid";
-import type { DbClient } from "@/server/db/client";
+import type { DbClient } from "@open-doing/core/server/db/client";
 import {
   projectMilestones,
   projects,
@@ -14,8 +14,8 @@ import {
   teamMemberships,
   teams,
   users,
-} from "@/server/db/schema";
-import { closeTestDb, setupTestDb } from "@/server/db/testing";
+} from "@open-doing/core/server/db/schema";
+import { closeTestDb, setupTestDb } from "@open-doing/core/server/db/testing";
 
 import { getOlderDoneTasksAction } from "./actions";
 import {
@@ -31,7 +31,7 @@ import {
 /**
  * action 用例直接调用 Server Action（不起服务器）。
  *
- * action 内部走 `@/server/db/client` 的默认 `db`（模块作用域解析，无法传测试
+ * action 内部走 `@open-doing/core/server/db/client` 的默认 `db`（模块作用域解析，无法传测试
  * client），这里把该模块的 `db` 劫持为当前用例的测试库实例：Proxy 在每次
  * 属性访问时读取 `testDbRef.current`，从而让 action → service 的默认参数
  * 落到 `TEST_DATABASE_URL` 指向的库。
@@ -44,7 +44,7 @@ const testDbRef = vi.hoisted(() => ({
   current: null as DbClient | null,
 }));
 
-vi.mock("@/server/db/client", () => ({
+vi.mock("@open-doing/core/server/db/client", () => ({
   db: new Proxy(
     {},
     {

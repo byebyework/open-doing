@@ -2,7 +2,7 @@ import { asc, count, desc, eq, ilike, or, sql } from "drizzle-orm";
 
 import type { DomainErrorI18n } from "@/lib/domain-error";
 import { todayInShanghai } from "@/lib/today";
-import { db, type DbClient } from "@/server/db/client";
+import { db, type DbClient } from "@open-doing/core/server/db/client";
 import {
   projects,
   registrationCodes,
@@ -11,7 +11,7 @@ import {
   teamMemberships,
   teams,
   users,
-} from "@/server/db/schema";
+} from "@open-doing/core/server/db/schema";
 
 /** 管理概览：全量计数与注册码余量（均为实时查询，无缓存）。 */
 export interface AdminOverviewStats {

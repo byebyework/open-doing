@@ -15,7 +15,7 @@ The only application in the monorepo: pages + Server Actions + Route Handlers + 
 ## Quick facts
 
 - Next.js App Router, React Server Components by default; mutations go through Server Actions (no public REST API — Route Handlers exist only for cron).
-- PostgreSQL 16 via Drizzle ORM (`pg-core`); schema at `src/server/db/schema.ts`, migrations in `drizzle/`. Primary keys are native `uuid`s with `gen_random_uuid()`; timestamps are `timestamptz` (absolute instants, no custom timestamp type).
+- PostgreSQL 16 via Drizzle ORM (`pg-core`); schema at `@open-doing/core` (`packages/core/src/server/db/schema.ts`), migrations in `packages/core/drizzle/` (drizzle-kit scripts live in `@open-doing/core`, invoked via root `pnpm db:generate` / `pnpm db:migrate`). Primary keys are native `uuid`s with `gen_random_uuid()`; timestamps are `timestamptz` (absolute instants, no custom timestamp type).
 - UI is the vendored shadcn/ui set (`src/components/ui/shadcn/`, Radix + cva) + Tailwind 4 (preflight enabled in `globals.css`); there is no runtime theme — colors come from design tokens in `src/app/tokens.css` (1:1 with the prototypes), and antd must not be reintroduced (a guard test pins this).
 - All UI animation is Motion (`motion/react`) — no CSS keyframes. Vendored overlays share the exit-hold bridge in `src/components/ui/overlay-motion.ts` (`createHeldOverlayRoot`: `onOpenChange` fires immediately, exiting content stays mounted 150–300ms; the pop family runs in immediate mode with a `forceMount` exit). Gate destructive/submit handlers on `open`/`loading` so they cannot double-fire during the exit window.
 - All user-visible copy lives in `src/i18n/messages/{zh,en}.json` (next-intl). Hardcoded CJK strings fail the cjk-guard test; new features must ship both locales.
@@ -64,8 +64,8 @@ Gotcha: vitest and drizzle-kit do NOT read `.env.local` — export the variables
 ```bash
 pnpm dev                                        # dev server, http://localhost:3000
 pnpm --filter @open-doing/web exec next typegen # generate route types BEFORE pnpm typecheck on a clean checkout
-pnpm --filter @open-doing/web db:generate      # generate a migration after editing schema.ts
-pnpm --filter @open-doing/web db:migrate
+pnpm db:generate                               # generate a migration after editing packages/core schema.ts (forwards to @open-doing/core)
+pnpm db:migrate                                # applies migrations (forwards to @open-doing/core)
 pnpm --filter @open-doing/web db:seed          # idempotent sample data, development only
 pnpm --filter @open-doing/web test:e2e         # Playwright e2e, port 3100, separate DB open_doing_e2e
 pnpm --filter @open-doing/web exec playwright install chromium   # first e2e run only

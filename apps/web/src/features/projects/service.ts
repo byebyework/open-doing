@@ -23,9 +23,9 @@ import { alias } from "drizzle-orm/pg-core";
 import { DomainError } from "@/lib/domain-error";
 import { generateUniqueSlug } from "@/lib/slug";
 import { isUuid, validateCommentContent } from "@/lib/task-fields";
-import type { DbClient } from "@/server/db/client";
-import { db } from "@/server/db/client";
-import { projectComments, projectMembers, projectMilestones, projectTags, projects, subtasks, tasks, users } from "@/server/db/schema";
+import type { DbClient } from "@open-doing/core/server/db/client";
+import { db } from "@open-doing/core/server/db/client";
+import { projectComments, projectMembers, projectMilestones, projectTags, projects, subtasks, tasks, users } from "@open-doing/core/server/db/schema";
 import { assertCan, getMembership } from "@/features/teams/permissions";
 import { assertTagsAreProjectTags, assertTagsBelongToSpace, getTagsByIds, tagsByProjectId } from "@/features/tags/service";
 

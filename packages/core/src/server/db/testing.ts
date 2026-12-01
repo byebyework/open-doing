@@ -6,7 +6,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import * as schema from "./schema";
 import type { DbClient } from "./client";
 
-/** 迁移目录：apps/web/drizzle（相对本文件定位，不依赖执行 cwd）。 */
+/** 迁移目录：packages/core/drizzle（相对本文件定位，不依赖执行 cwd）。 */
 const MIGRATIONS_FOLDER = fileURLToPath(new URL("../../../drizzle", import.meta.url));
 
 /** 需要清空的业务表（单条 TRUNCATE ... CASCADE 一次清空）；必须与 schema.ts 的业务表保持一致，并与 e2e/global-setup.ts 的列表逐表同步。 */

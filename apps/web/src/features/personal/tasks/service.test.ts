@@ -6,9 +6,9 @@ import { addPersonalProjectMilestone, createPersonalProject } from "@/features/p
 import { createTag } from "@/features/tags/service";
 import { DomainError } from "@/lib/domain-error";
 import { generateUid } from "@/lib/uid";
-import type { DbClient } from "@/server/db/client";
-import { comments, projectMilestones, subtasks, taskTags, tasks, users } from "@/server/db/schema";
-import { closeTestDb, setupTestDb } from "@/server/db/testing";
+import type { DbClient } from "@open-doing/core/server/db/client";
+import { comments, projectMilestones, subtasks, taskTags, tasks, users } from "@open-doing/core/server/db/schema";
+import { closeTestDb, setupTestDb } from "@open-doing/core/server/db/testing";
 
 import {
   addPersonalComment,

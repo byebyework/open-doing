@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
 
 const nextConfig: NextConfig = {
-  transpilePackages: ["@open-doing/types"],
+  transpilePackages: ["@open-doing/types", "@open-doing/core"],
   // Security upgrade (16.4.2 → 16.4.6): marks this config as agent-managed so
   // future agent-driven security patch upgrades know this app was already
   // opted in by an automated upgrade.

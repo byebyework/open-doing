@@ -12,9 +12,9 @@ vi.hoisted(() => {
 
 import { auth } from "@/features/auth/server";
 import { generateRegistrationCodes } from "@/features/auth/registration-codes";
-import { type DbClient } from "@/server/db/client";
-import { users } from "@/server/db/schema";
-import { closeTestDb, setupTestDb } from "@/server/db/testing";
+import { type DbClient } from "@open-doing/core/server/db/client";
+import { users } from "@open-doing/core/server/db/schema";
+import { closeTestDb, setupTestDb } from "@open-doing/core/server/db/testing";
 
 import { getSpaceNavData } from "./SpaceNavData";
 

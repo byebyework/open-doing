@@ -35,9 +35,9 @@ import {
   resolveTagRefs,
 } from "@/features/projects/activities";
 import { generateUniqueSlug } from "@/lib/slug";
-import { db, type DbClient } from "@/server/db/client";
+import { db, type DbClient } from "@open-doing/core/server/db/client";
 import { assertTagsAreProjectTags, assertTagsBelongToSpace, getTagsByIds, tagsByProjectId } from "@/features/tags/service";
-import { projectMilestones, projectTags, projects, tasks } from "@/server/db/schema";
+import { projectMilestones, projectTags, projects, tasks } from "@open-doing/core/server/db/schema";
 
 /** 项目名称长度上限（与表单校验一致）。 */
 export const PROJECT_NAME_MAX_LENGTH = 50;

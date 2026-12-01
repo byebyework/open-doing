@@ -3,8 +3,8 @@ import type { BetterAuthOptions } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 
 import { generateUid } from "@/lib/uid";
-import { db } from "@/server/db/client";
-import { registrationCodes, users } from "@/server/db/schema";
+import { db } from "@open-doing/core/server/db/client";
+import { registrationCodes, users } from "@open-doing/core/server/db/schema";
 
 import {
   consumeRegistrationCode,

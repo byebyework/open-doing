@@ -12,14 +12,14 @@ import {
 } from "drizzle-orm";
 
 import { personalTaskHref, teamTaskHref } from "@/lib/routes";
-import { db, type DbClient } from "@/server/db/client";
+import { db, type DbClient } from "@open-doing/core/server/db/client";
 import {
   projects,
   subtasks,
   tasks,
   teamMemberships,
   teams,
-} from "@/server/db/schema";
+} from "@open-doing/core/server/db/schema";
 
 /** Dashboard 顶部统计（四项指标；进行中额外按空间拆分供卡片 delta 展示）。 */
 export interface MyTaskStats {

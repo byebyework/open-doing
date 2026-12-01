@@ -5,7 +5,7 @@ import { getProjectHealthKind } from "@open-doing/types";
 
 import { DomainError } from "@/lib/domain-error";
 import { generateUid } from "@/lib/uid";
-import type { DbClient } from "@/server/db/client";
+import type { DbClient } from "@open-doing/core/server/db/client";
 import {
   comments,
   notifications,
@@ -17,8 +17,8 @@ import {
   tasks,
   teamMemberships,
   users,
-} from "@/server/db/schema";
-import { closeTestDb, setupTestDb } from "@/server/db/testing";
+} from "@open-doing/core/server/db/schema";
+import { closeTestDb, setupTestDb } from "@open-doing/core/server/db/testing";
 import { TeamPermissionError } from "@/features/teams/permissions";
 import { createTag } from "@/features/tags/service";
 import { applyProjectTags, buildProjectProgressPercent } from "./service";
@@ -47,7 +47,7 @@ import {
   updateTeamProjectStatus,
 } from "./service";
 import { listProjectDependencies } from "./dependencies";
-import { projectComments, projectMembers, projectMilestones } from "@/server/db/schema";
+import { projectComments, projectMembers, projectMilestones } from "@open-doing/core/server/db/schema";
 
 const hasTestDatabase = Boolean(process.env.TEST_DATABASE_URL);
 

@@ -1,6 +1,6 @@
 import type { NotificationType } from "@open-doing/types";
-import { db, type DbClient } from "@/server/db/client";
-import { notifications } from "@/server/db/schema";
+import { db, type DbClient } from "@open-doing/core/server/db/client";
+import { notifications } from "@open-doing/core/server/db/schema";
 
 /** 通知创建入参（F-3 冻结契约，M1 起 T/J/G 轨道直接 import 调用）。 */
 export interface CreateNotificationInput {

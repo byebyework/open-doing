@@ -16,8 +16,8 @@ import {
 
 import { personalScope, teamScope } from "@/features/kanban/service";
 import { getMonthEnd, getMonthGrid, getWeekStart } from "@/lib/today";
-import { db, type DbClient } from "@/server/db/client";
-import { projects, tasks, users } from "@/server/db/schema";
+import { db, type DbClient } from "@open-doing/core/server/db/client";
+import { projects, tasks, users } from "@open-doing/core/server/db/schema";
 
 /** 日历格 / 侧栏共用的一条任务（进本结构的一定有截止日期）。 */
 export interface CalendarTaskItem {

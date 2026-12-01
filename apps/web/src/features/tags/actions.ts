@@ -6,8 +6,8 @@ import { eq } from "drizzle-orm";
 import type { ActionResult } from "@/features/auth/actions";
 import { getCurrentUser } from "@/features/auth/session";
 import { TeamPermissionError } from "@/features/teams/permissions";
-import { db } from "@/server/db/client";
-import { projects, tasks } from "@/server/db/schema";
+import { db } from "@open-doing/core/server/db/client";
+import { projects, tasks } from "@open-doing/core/server/db/schema";
 import { DomainError } from "@/lib/domain-error";
 import { standardFailuresForRequest } from "@/lib/action-failure";
 

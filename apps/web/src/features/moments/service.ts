@@ -8,8 +8,8 @@ import {
   type MomentMode,
 } from "@/lib/moment-occurrence";
 import { todayInShanghai } from "@/lib/today";
-import { db, type DbClient } from "@/server/db/client";
-import { moments } from "@/server/db/schema";
+import { db, type DbClient } from "@open-doing/core/server/db/client";
+import { moments } from "@open-doing/core/server/db/schema";
 
 /** 名称去空白后的最大长度（与产品 spec 一致）。 */
 const TITLE_MAX_LENGTH = 50;

@@ -5,8 +5,8 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 
 import { toDomainUser } from "@/features/users/service";
-import { db } from "@/server/db/client";
-import { sessions } from "@/server/db/schema";
+import { db } from "@open-doing/core/server/db/client";
+import { sessions } from "@open-doing/core/server/db/schema";
 
 import { auth } from "./server";
 
