@@ -19,7 +19,7 @@ The only application in the monorepo: pages + Server Actions + Route Handlers + 
 - UI is the vendored shadcn/ui set (`src/components/ui/shadcn/`, Radix + cva) + Tailwind 4 (preflight enabled in `globals.css`); there is no runtime theme — colors come from design tokens in `src/app/tokens.css` (1:1 with the prototypes), and antd must not be reintroduced (a guard test pins this).
 - All UI animation is Motion (`motion/react`) — no CSS keyframes. Vendored overlays share the exit-hold bridge in `src/components/ui/overlay-motion.ts` (`createHeldOverlayRoot`: `onOpenChange` fires immediately, exiting content stays mounted 150–300ms; the pop family runs in immediate mode with a `forceMount` exit). Gate destructive/submit handlers on `open`/`loading` so they cannot double-fire during the exit window.
 - All user-visible copy lives in `src/i18n/messages/{zh,en}.json` (next-intl). Hardcoded CJK strings fail the cjk-guard test; new features must ship both locales.
-- "Today" is computed in Asia/Shanghai (`src/lib/today.ts`); RSCs pass `today` down as a prop — never read the local timezone in components.
+- "Today" is computed in Asia/Shanghai (`packages/core/src/lib/today.ts`); RSCs pass `today` down as a prop — never read the local timezone in components.
 - Authentication is better-auth (`features/auth/server.ts`): DB-backed sessions (`sessions`), password in `accounts.password`, `users` as its user model, email required at registration, registration codes consumed via hooks. `nextCookies()` must remain the last plugin.
 
 ## Directory map (`src/`)
@@ -30,14 +30,19 @@ app/            Routes: page.tsx (landing for anonymous / redirect for logged in
 features/       Domain modules: auth, users, teams, projects, tasks, kanban
                 (the tasks module's view implementation directory), calendar,
                 analysis, notifications, personal, dashboard, landing.
-                Each has actions.ts (Server Actions) / service.ts (data access +
-                business rules) / components/ — landing is the exception (showcase
-                components + one anonymous locale action, no service/DB access)
+                Each has actions.ts (Server Actions) / components/; domain
+                services (data access + business rules) live in
+                @open-doing/core (packages/core/src/features/) — web keeps only
+                the web-local services (auth, admin, calendar, moments,
+                dashboard my-tasks, team invites/joins/members). landing is the
+                exception (showcase components + one anonymous locale action,
+                no service/DB access)
 components/     ui/ shared components (ConfirmModal, StatCard, … + vendored shadcn/
                 primitives in ui/shadcn/), layout/ frame layout (AppShell etc.)
 hooks/          Generic client hooks
-lib/            Pure utilities (slug, today, domain-failure, ...)
-server/         db client, auth/session, cron entry points
+lib/            Pure utilities web-side (task-origin, action-failure,
+                date-display, project-tab, task-sort, ...)
+server/         seed data, register codes
 i18n/           server.ts (request locale), messages/{zh,en}.json
 ```
 

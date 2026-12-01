@@ -262,7 +262,7 @@ export async function listCrossSpaceProjects(
 /**
  * 计算今天所在自然周的周一日期（Asia/Shanghai 口径）。
  *
- * 实现已下沉到纯模块 `lib/today`：客户端组件也要用它做「本周完成」计数，
+ * 实现已下沉到纯模块 `@open-doing/core/lib/today`：客户端组件也要用它做「本周完成」计数，
  * 若从本 service 导入会把数据库驱动带进浏览器包。此处 re-export 保持
  * 既有调用方（本 service / dashboard 页 / 测试）的导入路径不变。
  */

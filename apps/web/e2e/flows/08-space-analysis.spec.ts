@@ -381,7 +381,7 @@ async function expectStatValue(
   ).toBeVisible();
 }
 
-/** `YYYY-MM-DD` 加减天数（UTC 毫秒算术，与 `lib/today` 同口径）。 */
+/** `YYYY-MM-DD` 加减天数（UTC 毫秒算术，与 `@open-doing/core/lib/today` 同口径）。 */
 function shiftDate(date: string, days: number): string {
   const [year, month, day] = date.split("-").map(Number);
   const shifted = new Date(

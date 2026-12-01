@@ -21,8 +21,14 @@ Browser
   ▼
 apps/web (Next.js)
   ├── app/            Routing layer: pages, actions, api
-  ├── features/*/     Domain modules: business logic and data access
-  └── server/         Infrastructure: db, auth, session
+  ├── features/*/     Domain modules: Server Actions + components
+  └── server/         Infrastructure: seed data, register codes
+  │  imports via @open-doing/core/* (apps → core only)
+  ▼
+packages/core (@open-doing/core)
+  ├── src/server/db/  Drizzle schema, client, test harness
+  ├── src/features/*/ Domain services: data access + business rules
+  └── drizzle/        migrations
   │
   ▼
 PostgreSQL 16 (Docker for local development)
@@ -37,18 +43,26 @@ apps/
 └── web/                 # @open-doing/web, the Next.js app
     └── src/
         ├── app/         # routing (see §5)
-        ├── features/    # domain modules (see §4)
+        ├── features/    # domain modules: Server Actions + components (see §4)
         ├── components/  # ui/ shared components, layout/ frame layout
         ├── hooks/       # generic client hooks
-        ├── lib/         # pure utility functions
-        └── server/      # db client, auth/session, cron entry points
+        ├── lib/         # web-side pure utilities (task-origin, action-failure, …)
+        └── server/      # seed data, register codes
 packages/
+├── core/                # @open-doing/core, the data layer
+│   ├── src/
+│   │   ├── server/db/   # Drizzle schema, client singleton, test harness
+│   │   ├── features/    # domain services (data access + business rules, see §4)
+│   │   ├── lib/         # shared pure modules (domain-error, today, task-fields, …)
+│   │   └── i18n/        # locale config + translator factory
+│   └── drizzle/         # migration files
 └── types/               # @open-doing/types, domain types and pure computation shared across the boundary
 ```
 
+- `@open-doing/core` owns the data layer: Drizzle schema/client/migrations and the domain services. `apps/web` imports it via `@open-doing/core/*` subpath exports; **the dependency direction is apps → core only — `packages/core` must never import from `apps/web`**.
 - `@open-doing/types` holds only **serializable types and pure functions** (e.g. progress calculation); it must not depend on React, access the database, or do IO.
-- Database row types (Drizzle infer) stay inside the web package; when data crosses the boundary, map it to the domain models of `@open-doing/types` in the features layer.
-- The web package references internal packages via `workspace:*`; `transpilePackages` in `next.config.ts` already includes `@open-doing/types`.
+- Database row types (Drizzle infer) stay inside `packages/core`; when data crosses the boundary, map it to the domain models of `@open-doing/types` in the features layer.
+- The web package references internal packages via `workspace:*`; `transpilePackages` in `next.config.ts` already includes `@open-doing/types` and `@open-doing/core`.
 - If a UI component library or a standalone API client is extracted later, extend the same way as `packages/ui` / `packages/api-client`.
 
 ## 3. Technology Decisions
@@ -72,10 +86,10 @@ packages/
 
 ## 4. Domain Modules
 
-Business code is organized by domain; each domain is self-contained with components / actions / data access:
+Business code is organized by domain, split by layer: **domain services (data access + business rules) live in `packages/core/src/features/`** (analysis, dashboard/team-overview, kanban, notifications, personal, projects, tags, tasks, teams, users), while **Server Actions and components live in `apps/web/src/features/`** — as do the services tied to web-only infrastructure (auth, admin, calendar, moments, dashboard my-tasks, team invites/joins/members). Each domain is self-contained:
 
 ```
-features/
+features/                       # domain directory, present in both packages as applicable
 ├── auth/       Register, login, logout, session
 ├── users/      User profile, lookup by UID (used for invites), reminder preferences and personal settings components
 ├── teams/      Teams, memberships, invites, roles and permission decisions
@@ -92,7 +106,7 @@ features/
 
 - **actions/**: Server Actions only validate input, check permissions, call domain logic, and return `ActionResult` (success or a failure object with field errors).
 - **components/**: domain-specific components; reusable base components go in `components/ui`.
-- Data access functions and business rules (e.g. "a member cannot edit others' tasks") are centralized in each feature's server-side modules, never scattered in pages. Pages (RSC) fetch and assemble data; client components only handle interaction.
+- Data access functions and business rules (e.g. "a member cannot edit others' tasks") are centralized in each feature's `service.ts` — in `packages/core/src/features/` (imported as `@open-doing/core/features/<domain>/…`) or web-local where the service stayed — never scattered in pages. Pages (RSC) fetch and assemble data; client components only handle interaction.
 
 ### 4.1 UI Conventions (shadcn/ui + Tailwind 4)
 
@@ -149,7 +163,7 @@ app/
 - Both space types render the same domain pages; personal space has four modules (`dashboard` / `tasks` / `calendar` / `analysis`), team space has five (the same four plus `settings`, displayed as 团队管理). The pages share domain components, differentiated by `spaceType` / variant (see §5.2–§5.5).
 - The root `/` route (`app/page.tsx`) calls `getCurrentUser()`: logged-in users are redirected to `/space/personal/dashboard`; anonymous visitors get the landing page (`features/landing`), a client-motion showcase whose copy is fully localized. Anonymous locale preference lives in the `od_locale` cookie (`setAnonymousLocaleAction`, no DB access); logged-in language preference stays `users.language` via personal settings.
 - Personal settings are a **system-level page** at `/settings`, inside the `(dashboard)` group so it inherits AppShell and `requireUser()`: profile fields, change password, reminder toggles, language, project ordering. The former `/space/personal/settings` route was removed outright (404, no redirect).
-- `personal` is a reserved spaceRef: team slug generation treats `personal` as taken (`RESERVED_SPACE_SLUGS` in `lib/slug.ts`); a team named "Personal" falls back to `personal-2`, leaving personal-space routing unaffected.
+- `personal` is a reserved spaceRef: team slug generation treats `personal` as taken (`RESERVED_SPACE_SLUGS` in `packages/core/src/lib/slug.ts`); a team named "Personal" falls back to `personal-2`, leaving personal-space routing unaffected.
 - Route parameters always use slugs (teams/projects); task details use opaque internal IDs.
 - Personal and team tasks reuse the same task detail component; differences are handled via `spaceType` and the permission context.
 - All `(dashboard)` routes perform login checks server-side (redirect to `/login`); insufficient permissions return a 403 page rather than merely hiding buttons.
@@ -350,9 +364,9 @@ Key constraints and behavior:
 
 The role matrix is in the design document (§5). Architectural enforcement principles:
 
-1. **Every Server Action performs its own authorization** and never trusts that a page merely hides the entry point. Centralized in `features/teams`:
-   - `getMembership(teamId, userId)` → role or null;
-   - `can(action, actor, resource)`-style decisions (e.g. `canEditTask`: the assignee themselves or team owner/admin).
+1. **Every Server Action performs its own authorization** and never trusts that a page merely hides the entry point. Centralized in `packages/core/src/features/teams` and `packages/core/src/features/tasks`:
+   - `getMembership(teamId, userId)` → role or null (in `packages/core/src/features/teams/permissions`);
+   - `can(action, actor, resource)`-style decisions (e.g. `canEditTask` in `packages/core/src/features/tasks/permissions`: the assignee themselves or team owner/admin).
 2. Data queries carry **visibility filters**: team tasks are visible only when "I am a member of that team"; personal-space data (personal tasks, personal projects) is visible only to the owner.
 3. Comment permission and task-content edit permission are separate: members may comment but cannot edit others' task content.
 4. Team management actions (create project, invite, remove member, delete project, dissolve, transfer) are re-validated for owner/admin in the service layer; personal-project create/edit/delete only checks `owner_id = current user`, fully independent of the team role system.
@@ -392,7 +406,7 @@ Per-request UI language resolves by the following priority (`getRequestLocale` i
 
 The resolution drives three switches in sync: next-intl message catalog (`getRequestConfig` dynamically imports by locale), the dayjs global locale (root Providers), and `<html lang>` (root layout, `LOCALE_HTML_LANG` maps zh→`zh-CN`, en→`en-US`). Missing any one of the three surfaces as a hydration error or mixed-language date components.
 
-Error translation inside Server Actions goes through `standardFailuresForRequest()` (which picks a translator by request locale), using `failures.custom("<domain ns>.<key>", params)` to translate domain errors onto `field ?? "form"`; `lib/domain-failure.ts` provides the pure-function variant `domainFailureWith` with an injectable translator for unit testing. Convention details (the cjk-guard / messages-parity enforcement tests, notification `<b>` template parsing) are in the "Internationalization" section of the repo-root `AGENTS.md`.
+Error translation inside Server Actions goes through `standardFailuresForRequest()` (which picks a translator by request locale), using `failures.custom("<domain ns>.<key>", params)` to translate domain errors onto `field ?? "form"`; `packages/core/src/lib/domain-failure.ts` provides the pure-function variant `domainFailureWith` with an injectable translator for unit testing. Convention details (the cjk-guard / messages-parity enforcement tests, notification `<b>` template parsing) are in the "Internationalization" section of the repo-root `AGENTS.md`.
 
 ## 11. Configuration and Environment
 

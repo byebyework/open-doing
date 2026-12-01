@@ -28,8 +28,8 @@ pnpm build
 pnpm lint                     # all packages
 pnpm typecheck                # see ordering requirement below
 pnpm test                     # all Vitest tests
-pnpm vitest run apps/web/src/lib/slug.test.ts   # a single test file
-pnpm db:generate              # generate a migration after changing schema.ts
+pnpm vitest run packages/core/src/lib/slug.test.ts   # a single test file
+pnpm db:generate              # generate a migration after changing packages/core/src/server/db/schema.ts (forwards to @open-doing/core)
 pnpm db:migrate
 pnpm db:seed                  # idempotent sample data (login 林夏 / seed-password, uid doing_x7k2m9)
 pnpm --filter @open-doing/web test:e2e          # Playwright e2e (port 3100, separate db open_doing_e2e)
@@ -48,16 +48,17 @@ Environment variable gotchas:
 
 ### Monorepo (pnpm workspaces)
 
-- `apps/web` (`@open-doing/web`) — the only app: pages + Server Actions + Route Handlers + DB access.
-- `packages/types` (`@open-doing/types`) — **serializable types and pure functions** shared between frontend and backend (e.g. `getTaskProgress`, `isOverdue`, `PROJECT_STATUSES`). Rules: no React dependency, no database access, no IO. Drizzle row types stay inside the web package; when crossing the boundary, map them to domain models in the features layer.
+- `apps/web` (`@open-doing/web`) — the Next.js app: pages + Server Actions + Route Handlers + UI.
+- `packages/core` (`@open-doing/core`) — the data layer: Drizzle schema/client/migrations (`src/server/db/`, `drizzle/`), domain services (`src/features/*/service.ts`, `permissions.ts`, …), shared pure lib (`src/lib/`) and translator (`src/i18n/`), imported by `apps/web` via `@open-doing/core/*` subpath exports. Import direction is apps → core only: `packages/core` must never import from `apps/web`.
+- `packages/types` (`@open-doing/types`) — **serializable types and pure functions** shared between frontend and backend (e.g. `getTaskProgress`, `isOverdue`, `PROJECT_STATUSES`). Rules: no React dependency, no database access, no IO. Drizzle row types stay inside `packages/core`; when crossing the boundary, map them to domain models in the features layer.
 
-### Feature domain modules (`apps/web/src/features/`)
+### Feature domain modules (services in `packages/core/src/features/`, actions/components in `apps/web/src/features/`)
 
-Self-contained by domain: auth / users / teams / projects / tasks / tags / kanban / calendar / moments / analysis / notifications / personal / dashboard / landing (`kanban` is the tasks module's view implementation directory, not a user-facing module). Each domain has:
+Self-contained by domain: auth / users / teams / projects / tasks / tags / kanban / calendar / moments / analysis / notifications / personal / dashboard / landing (`kanban` is the tasks module's view implementation directory, not a user-facing module). Domain services (data access + business rules) live in `packages/core/src/features/` and are imported as `@open-doing/core/features/<domain>/…`; Server Actions and components stay in `apps/web/src/features/` (web-only services — auth / admin / calendar / moments / dashboard my-tasks / team invites·joins·members — also remain there). Each domain has:
 
-- `actions.ts` — Server Actions: validate input → check permissions → call service → return `ActionResult<T>` (`{ ok: true, data }` or `{ ok: false, errors: { form?, <field>?: string } }`). Field errors are mapped back to the corresponding form fields by client forms.
-- `service.ts` — data access and business rules (e.g. "a member cannot edit others' tasks"); never scattered inside pages.
-- `components/` — domain components; cross-domain generic components go in `src/components/ui`.
+- `actions.ts` (`apps/web/src/features/`) — Server Actions: validate input → check permissions → call service → return `ActionResult<T>` (`{ ok: true, data }` or `{ ok: false, errors: { form?, <field>?: string } }`). Field errors are mapped back to the corresponding form fields by client forms.
+- `service.ts` (`packages/core/src/features/`, or web-local when it stayed) — data access and business rules (e.g. "a member cannot edit others' tasks"); never scattered inside pages.
+- `components/` (`apps/web/src/features/`) — domain components; cross-domain generic components go in `src/components/ui`.
 
 ### Authentication (better-auth)
 
@@ -76,13 +77,13 @@ Self-contained by domain: auth / users / teams / projects / tasks / tags / kanba
 
 `/space/{spaceRef}/tasks` is the single tasks surface: board by default, `?view=list` for the table (filters: `?project=`, `?assignee=unassigned`, `?status` / `?overdue` / `?dueSoon`). The list view paginates client-side (10 rows per page, 20 / 50 selectable) and carries its position only through task-detail origin params: `?from=tasks[&view=list&page&size]` on the detail link. `lib/task-origin.ts` is the single place that builds/parses these params; team and personal detail pages use it to render "← Back to tasks" (returning to the same list page) instead of "← Back to project". Entries from project / calendar / dashboard / notifications stay unchanged. The task list also carries a milestone column (`tasks.milestone_id` LEFT JOIN) and a milestone filter that renders only with project context (project detail tasks tab always; tasks module only when `?project=` is selected — options injected via `ListFiltersContextValue.milestoneOptions`); the project tab mirrors the milestone value into `?milestone=` alongside `?status=&priority=&tag=`.
 
-Project detail pages (`/space/{spaceRef}/projects/{slug}`) carry tabs `?tab=tasks|activity` (default overview; parser in `lib/project-tab.ts`, tab row in `ProjectDetailTabs`). The tasks tab is a **list-only** view (`SpaceTaskTable` via `ProjectTasksList`) with status/tag/priority filters whose values mirror into `?status=&priority=&tag=` (replaceState, restored on tab remount by `parseProjectTaskFilters`); links from it carry `?from=project[&view=list&page&size]` and the detail pages render "← Back to project" back to `?tab=tasks` at the same view position (`projectTasksBackHref` in `lib/task-origin.ts`). The activity tab renders `project_activities` (append-only diff-based audit rows written in the services) merged with `project_comments` via `listProjectTimeline` (`features/projects/activities.ts`) — comments support **single-level replies** (`parent_id`, flattened to the root at write time, nested under the root at read time); comments are author-delete-only (deleting a root cascades its replies). The shared `TaskListFilters` dropdowns (status/priority/tag) also serve the tasks module list view, which passes its own `tagOptions` and keeps filters local (non-URL).
+Project detail pages (`/space/{spaceRef}/projects/{slug}`) carry tabs `?tab=tasks|activity` (default overview; parser in `lib/project-tab.ts`, tab row in `ProjectDetailTabs`). The tasks tab is a **list-only** view (`SpaceTaskTable` via `ProjectTasksList`) with status/tag/priority filters whose values mirror into `?status=&priority=&tag=` (replaceState, restored on tab remount by `parseProjectTaskFilters`); links from it carry `?from=project[&view=list&page&size]` and the detail pages render "← Back to project" back to `?tab=tasks` at the same view position (`projectTasksBackHref` in `lib/task-origin.ts`). The activity tab renders `project_activities` (append-only diff-based audit rows written in the services) merged with `project_comments` via `listProjectTimeline` (`packages/core/src/features/projects/activities.ts`) — comments support **single-level replies** (`parent_id`, flattened to the root at write time, nested under the root at read time); comments are author-delete-only (deleting a root cascades its replies). The shared `TaskListFilters` dropdowns (status/priority/tag) also serve the tasks module list view, which passes its own `tagOptions` and keeps filters local (non-URL).
 
 Project **dependencies** (`project_dependencies`, `blocker_id`/`blocked_id`, pair-unique, no self-pairs) express inter-project blocking within one space: from a project's view the two directions are `blocking` (I block the other) and `blockedBy` (it blocks me). They are declared in the project form's dependencies menu (draft state, saved on submit) and add/remove immediately from the dependency rows on the detail page (overview + properties panel); the service enforces same-space candidates, validates pairs, and rejects cycles. Edit hosts mounting `ProjectForm` must pass `project.dependencies` — omitting the field means "don't touch" (the submit payload skips `dependencies` when the draft was not initialized from loaded data). The `project` prop identity must be stable, since the sync-props pattern resets the form draft whenever identity changes.
 
 ### Permission model (must follow)
 
-- **Every Server Action performs its own authorization** — never trust that a page merely hides the entry point; permission decisions are centralized in `features/teams` (`canEditTask({ role, actorId, assigneeId })`, etc.) and each feature's service.
+- **Every Server Action performs its own authorization** — never trust that a page merely hides the entry point; permission decisions are centralized in `packages/core/src/features/teams` (`can`, `assertCan`) and `packages/core/src/features/tasks` (`canEditTask({ role, actorId, assigneeId })`), plus each feature's service.
 - Data queries carry visibility filters: team data requires membership; personal-space data (personal tasks / personal projects) is visible only to the owner.
 - Comment permission and content-edit permission are separate; members may comment and view details, but cannot edit others' tasks.
 
@@ -97,16 +98,16 @@ Project **dependencies** (`project_dependencies`, `blocker_id`/`blocked_id`, pai
 ### Internationalization (i18n, mandatory)
 
 - All UI copy goes through next-intl (no URL locale prefix): message catalogs live in `apps/web/src/i18n/messages/{zh,en}.json`; request-level locale resolution is in `apps/web/src/i18n/server.ts`.
-- **All user-visible copy must go into the message catalogs — hardcoding is forbidden**: `src/i18n/cjk-guard.test.ts` scans `src` and `e2e` and fails on any CJK character (after stripping comments), listing file:line. Non-copy Chinese requires a per-entry whitelist entry with a justification inside the test itself.
+- **All user-visible copy must go into the message catalogs — hardcoding is forbidden**: `src/i18n/cjk-guard.test.ts` scans `apps/web/src`, `apps/web/e2e`, and `packages/core/src` and fails on any CJK character (after stripping comments), listing file:line. Non-copy Chinese requires a per-entry whitelist entry with a justification inside the test itself.
 - **New features (components/forms/errors/notifications) must ship both zh and en entries**: `src/i18n/messages-parity.test.ts` enforces identical key structure between the two catalogs.
-- Server-side error copy: the service layer throws `new <X>Error(zh fallback, field, { key, params })`; the action layer's `toFailure` routes through `standardFailuresForRequest()` (which picks a translator by request locale) and translates via `failures.custom("<domain ns>.<key>", params)` onto `field ?? "form"` (`lib/domain-failure.ts` also provides the pure-function variant `domainFailureWith` with an injectable translator). Domain error keys go in the corresponding domain namespace; generic failures (403, rate limiting, etc.) go in the `errors` namespace. The Chinese in constructor args is only a fallback and must never be displayed directly.
+- Server-side error copy: the service layer throws `new <X>Error(zh fallback, field, { key, params })`; the action layer's `toFailure` routes through `standardFailuresForRequest()` (which picks a translator by request locale) and translates via `failures.custom("<domain ns>.<key>", params)` onto `field ?? "form"` (`packages/core/src/lib/domain-failure.ts` also provides the pure-function variant `domainFailureWith` with an injectable translator). Domain error keys go in the corresponding domain namespace; generic failures (403, rate limiting, etc.) go in the `errors` namespace. The Chinese in constructor args is only a fallback and must never be displayed directly.
 - Notification template bodies contain `<b>` bold markers, parsed into segments by `parseBoldSegments` in `features/notifications/components/notification-format.ts`; keep zh/en in sync when changing templates.
 - Language preference: for logged-in users, `users.language` is the single source of truth (switching takes effect immediately across devices); for anonymous users, the `od_locale` cookie; both fall back to zh. Switch UIs: the landing nav (anonymous; `setAnonymousLocaleAction` in `features/landing/actions.ts` writes only the cookie) and personal settings (`updateLanguageAction` in `users/actions.ts` writes both DB and cookie).
 - dayjs locale and `html lang` are switched per request by the root Providers and root layout (`LOCALE_HTML_LANG`); client-side copy such as the success toast after a language switch renders only after the RSC refresh delivers the new message catalog.
 
 ### Date semantics
 
-"Today" is always computed in Asia/Shanghai (`apps/web/src/lib/today.ts`, same convention as the notification cron). RSCs pass `today` as a prop to client components for overdue/due-soon checks, guaranteeing server/client render consistency; do not use the local timezone to get the current date inside components. `due_date` is a PostgreSQL `date` type.
+"Today" is always computed in Asia/Shanghai (`packages/core/src/lib/today.ts`, same convention as the notification cron). RSCs pass `today` as a prop to client components for overdue/due-soon checks, guaranteeing server/client render consistency; do not use the local timezone to get the current date inside components. `due_date` is a PostgreSQL `date` type.
 
 ### Database
 

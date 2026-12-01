@@ -9,7 +9,7 @@ import postgres from "postgres";
 import { E2E_DATABASE_URL, assertE2EDatabaseUrl } from "./utils/env";
 import { E2E_REGISTRATION_CODE } from "./utils/flows";
 
-/** 需要清空的业务表（单条 TRUNCATE ... CASCADE 一次清空）；必须与 schema.ts 的业务表保持一致，并与 packages/core/src/server/db/testing.ts 的列表逐表同步。 */
+/** 需要清空的业务表（单条 TRUNCATE ... CASCADE 一次清空）；必须与 packages/core/src/server/db/schema.ts 的业务表保持一致，并与 packages/core/src/server/db/testing.ts 的列表逐表同步。 */
 const TRUNCATE_TABLES = [
   "sessions",
   "accounts",
