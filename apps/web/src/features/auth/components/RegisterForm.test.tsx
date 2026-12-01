@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import { applyActionErrors } from "@/lib/action-form";
-import { createTranslator } from "@/i18n/translate";
+import { createTranslator } from "@open-doing/core/i18n/translate";
 import zh from "@/i18n/messages/zh.json";
 
 vi.mock("next/navigation", () => ({

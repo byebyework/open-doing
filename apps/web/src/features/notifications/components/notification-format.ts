@@ -1,4 +1,4 @@
-import type { TranslateFn } from "@/i18n/translate";
+import type { TranslateFn } from "@open-doing/core/i18n/translate";
 
 import type { NotificationListItem } from "../queries";
 

@@ -8,7 +8,7 @@ import { SpaceCalendar } from "@/features/calendar/components/SpaceCalendar";
 import { getPersonalSpaceCalendar } from "@/features/calendar/service";
 import { listPersonalProjects } from "@/features/personal/projects/service";
 import { moduleHref, personalTaskHref, spaceDashboardHref } from "@/lib/routes";
-import { todayInShanghai } from "@/lib/today";
+import { todayInShanghai } from "@open-doing/core/lib/today";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("meta");

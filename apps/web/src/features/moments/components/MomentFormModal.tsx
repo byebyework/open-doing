@@ -25,7 +25,7 @@ import {
   SelectValue,
 } from "@/components/ui/shadcn/select";
 import { cn } from "@/lib/utils";
-import { todayInShanghai, WEEKDAY_KEYS } from "@/lib/today";
+import { todayInShanghai, WEEKDAY_KEYS } from "@open-doing/core/lib/today";
 
 import { createMomentAction, updateMomentAction } from "../actions";
 import type { MomentInput, MomentView } from "../service";

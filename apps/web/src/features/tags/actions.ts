@@ -8,7 +8,7 @@ import { getCurrentUser } from "@/features/auth/session";
 import { TeamPermissionError } from "@/features/teams/permissions";
 import { db } from "@open-doing/core/server/db/client";
 import { projects, tasks } from "@open-doing/core/server/db/schema";
-import { DomainError } from "@/lib/domain-error";
+import { DomainError } from "@open-doing/core/lib/domain-error";
 import { standardFailuresForRequest } from "@/lib/action-failure";
 
 import { createTag, deleteTag, updateTag } from "./service";

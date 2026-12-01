@@ -4,7 +4,7 @@ import type { TeamJoinRequest } from "@open-doing/types";
 import { markTeamJoinNotificationsRead } from "@/features/notifications/queries";
 import { createNotification } from "@/features/notifications/service";
 import { generateJoinCode } from "@/lib/join-code";
-import type { DomainErrorI18n } from "@/lib/domain-error";
+import type { DomainErrorI18n } from "@open-doing/core/lib/domain-error";
 import { isUuid } from "@/lib/task-fields";
 import { db, type DbClient } from "@open-doing/core/server/db/client";
 import { isUniqueViolation } from "@/server/db/errors";

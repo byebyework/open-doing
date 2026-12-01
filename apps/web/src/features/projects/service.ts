@@ -20,8 +20,8 @@ import {
 import { and, asc, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
-import { DomainError } from "@/lib/domain-error";
-import { generateUniqueSlug } from "@/lib/slug";
+import { DomainError } from "@open-doing/core/lib/domain-error";
+import { generateUniqueSlug } from "@open-doing/core/lib/slug";
 import { isUuid, validateCommentContent } from "@/lib/task-fields";
 import type { DbClient } from "@open-doing/core/server/db/client";
 import { db } from "@open-doing/core/server/db/client";

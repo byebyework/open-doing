@@ -1,4 +1,4 @@
-import { getMonthGrid } from "@/lib/today";
+import { getMonthGrid } from "@open-doing/core/lib/today";
 
 /**
  * 日历月网格的纯函数层（antd Calendar → react-day-picker 换装）。

@@ -3,8 +3,8 @@
 import type { ActionResult } from "@/features/auth/actions";
 import { requireUser } from "@/features/auth/session";
 import { standardFailuresForRequest } from "@/lib/action-failure";
-import { DomainError } from "@/lib/domain-error";
-import { todayInShanghai } from "@/lib/today";
+import { DomainError } from "@open-doing/core/lib/domain-error";
+import { todayInShanghai } from "@open-doing/core/lib/today";
 
 import {
   createMoment,

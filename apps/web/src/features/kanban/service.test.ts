@@ -4,7 +4,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getCurrentUser, requireUser } from "@/features/auth/session";
 import { generateJoinCode } from "@/lib/join-code";
-import { generateUid } from "@/lib/uid";
+import { generateUid } from "@open-doing/core/lib/uid";
 import type { DbClient } from "@open-doing/core/server/db/client";
 import {
   projectMilestones,

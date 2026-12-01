@@ -2,7 +2,12 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CharCounter } from "@/components/ui/CharCounter";
-import type { Subtask, TaskPriority, TaskStatus } from "@open-doing/types";
+import type {
+  Subtask,
+  TaskDetailModel,
+  TaskPriority,
+  TaskStatus,
+} from "@open-doing/types";
 import {
   getTaskProgress,
   isDueSoon,
@@ -55,10 +60,10 @@ import {
 } from "@/lib/task-fields";
 import { formatTaskDate } from "@/lib/date-display";
 import { spaceDashboardHref } from "@/lib/routes";
-import { todayInShanghai } from "@/lib/today";
+import { todayInShanghai } from "@open-doing/core/lib/today";
 
 import { assigneeCalloutKey, shouldShowAssigneeCallout } from "./callout";
-import type { TaskDetailModel, TaskDetailViewProps } from "./types";
+import type { TaskDetailViewProps } from "./types";
 
 /** 状态展示顺序（与项目页 / 看板一致）。 */
 const STATUS_ORDER: readonly TaskStatus[] = ["todo", "in_progress", "done"];

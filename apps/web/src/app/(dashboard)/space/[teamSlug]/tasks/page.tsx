@@ -25,7 +25,7 @@ import { getMembership } from "@/features/teams/permissions";
 import { getTeamBySlug, listMembers } from "@/features/teams/service";
 import { moduleHref, teamTaskHref } from "@/lib/routes";
 import { parseTaskPage, parseTaskPageSize } from "@/lib/task-origin";
-import { todayInShanghai } from "@/lib/today";
+import { todayInShanghai } from "@open-doing/core/lib/today";
 
 export async function generateMetadata(
   props: PageProps<"/space/[teamSlug]/tasks">,

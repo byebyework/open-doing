@@ -2,7 +2,7 @@ import { and, asc, eq, inArray, or } from "drizzle-orm";
 
 import type { ProjectDependencyDirection, ProjectDependencyRef } from "@open-doing/types";
 
-import { DomainError } from "@/lib/domain-error";
+import { DomainError } from "@open-doing/core/lib/domain-error";
 import type { DbClient } from "@open-doing/core/server/db/client";
 import { db } from "@open-doing/core/server/db/client";
 import { projectDependencies, projects } from "@open-doing/core/server/db/schema";

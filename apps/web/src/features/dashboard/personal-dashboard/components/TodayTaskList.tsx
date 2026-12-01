@@ -13,7 +13,7 @@ import { updatePersonalTaskAction } from "@/features/personal/tasks/actions";
 import { updateTeamTaskAction } from "@/features/tasks/actions";
 import { formatTaskDate } from "@/lib/date-display";
 import { moduleHref } from "@/lib/routes";
-import { WEEKDAY_KEYS, weekdayIndex } from "@/lib/today";
+import { WEEKDAY_KEYS, weekdayIndex } from "@open-doing/core/lib/today";
 
 /** TodayTaskList 入参。 */
 export interface TodayTaskListProps {

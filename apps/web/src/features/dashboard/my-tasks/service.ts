@@ -266,4 +266,4 @@ export async function listCrossSpaceProjects(
  * 若从本 service 导入会把数据库驱动带进浏览器包。此处 re-export 保持
  * 既有调用方（本 service / dashboard 页 / 测试）的导入路径不变。
  */
-export { getWeekStart } from "@/lib/today";
+export { getWeekStart } from "@open-doing/core/lib/today";

@@ -8,7 +8,7 @@ import type {
 } from "@open-doing/types";
 import { and, asc, desc, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
 
-import { DomainError } from "@/lib/domain-error";
+import { DomainError } from "@open-doing/core/lib/domain-error";
 import {
   addProjectDependency,
   removeProjectDependency,
@@ -34,7 +34,7 @@ import {
   recordRefsDiffActivity,
   resolveTagRefs,
 } from "@/features/projects/activities";
-import { generateUniqueSlug } from "@/lib/slug";
+import { generateUniqueSlug } from "@open-doing/core/lib/slug";
 import { db, type DbClient } from "@open-doing/core/server/db/client";
 import { assertTagsAreProjectTags, assertTagsBelongToSpace, getTagsByIds, tagsByProjectId } from "@/features/tags/service";
 import { projectMilestones, projectTags, projects, tasks } from "@open-doing/core/server/db/schema";

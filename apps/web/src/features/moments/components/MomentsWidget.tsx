@@ -4,7 +4,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { CARD_SHELL } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { moduleHref } from "@/lib/routes";
-import { WEEKDAY_KEYS } from "@/lib/today";
+import { WEEKDAY_KEYS } from "@open-doing/core/lib/today";
 
 import type { MomentView } from "../service";
 

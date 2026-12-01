@@ -30,7 +30,7 @@ import { canEditTask } from "@/features/tasks/permissions";
 import { updateTeamTaskAction } from "@/features/tasks/actions";
 import type { TeamRole } from "@/features/teams/permissions";
 import { appendTaskOrigin } from "@/lib/task-origin";
-import { getWeekStart } from "@/lib/today";
+import { getWeekStart } from "@open-doing/core/lib/today";
 
 import { getOlderDoneTasksAction } from "../actions";
 import type {

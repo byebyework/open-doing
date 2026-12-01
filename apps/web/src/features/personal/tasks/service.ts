@@ -2,15 +2,15 @@ import type {
   Comment,
   Subtask,
   Task,
+  TaskDetailModel,
   TaskPriority,
   TaskStatus,
 } from "@open-doing/types";
 import { getTaskProgress } from "@open-doing/types";
 import { and, asc, eq, inArray, notInArray } from "drizzle-orm";
 
-import type { TaskDetailModel } from "@/components/ui/task-detail/types";
 import { assertTagsAreTaskTags, assertTagsBelongToSpace, getTagsByIds, tagsByTaskId } from "@/features/tags/service";
-import { DomainError } from "@/lib/domain-error";
+import { DomainError } from "@open-doing/core/lib/domain-error";
 import { db, type DbClient } from "@open-doing/core/server/db/client";
 import {
   comments,

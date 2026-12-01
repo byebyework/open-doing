@@ -19,7 +19,7 @@ import { listPersonalProjectMilestones, listPersonalProjects } from "@/features/
 import { listTags } from "@/features/tags/service";
 import { moduleHref, personalTaskHref } from "@/lib/routes";
 import { parseTaskPage, parseTaskPageSize } from "@/lib/task-origin";
-import { todayInShanghai } from "@/lib/today";
+import { todayInShanghai } from "@open-doing/core/lib/today";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("meta");

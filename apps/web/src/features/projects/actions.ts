@@ -12,7 +12,7 @@ import type {
 import type { ActionResult } from "@/features/auth/actions";
 import { getCurrentUser } from "@/features/auth/session";
 import { TeamPermissionError } from "@/features/teams/permissions";
-import { DomainError } from "@/lib/domain-error";
+import { DomainError } from "@open-doing/core/lib/domain-error";
 
 import type { ProjectComment, ProjectMilestoneInput } from "./service";
 import {

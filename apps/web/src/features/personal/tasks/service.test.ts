@@ -4,8 +4,8 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { addPersonalProjectMilestone, createPersonalProject } from "@/features/personal/projects/service";
 import { createTag } from "@/features/tags/service";
-import { DomainError } from "@/lib/domain-error";
-import { generateUid } from "@/lib/uid";
+import { DomainError } from "@open-doing/core/lib/domain-error";
+import { generateUid } from "@open-doing/core/lib/uid";
 import type { DbClient } from "@open-doing/core/server/db/client";
 import { comments, projectMilestones, subtasks, taskTags, tasks, users } from "@open-doing/core/server/db/schema";
 import { closeTestDb, setupTestDb } from "@open-doing/core/server/db/testing";

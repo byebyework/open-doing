@@ -4,7 +4,7 @@ import en from "@/i18n/messages/en.json";
 import zh from "@/i18n/messages/zh.json";
 
 import type { NotificationListItem } from "../queries";
-import { createTranslator, type TranslateFn } from "@/i18n/translate";
+import { createTranslator, type TranslateFn } from "@open-doing/core/i18n/translate";
 import { formatNotificationBody, parseBoldSegments } from "./notification-format";
 
 /** 构造通知列表项；只覆盖文案关心的字段。 */

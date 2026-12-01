@@ -2,7 +2,7 @@ import type { Project, ProjectMilestone } from "@open-doing/types";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { getCurrentUser, requireUser } from "@/features/auth/session";
-import { DomainError } from "@/lib/domain-error";
+import { DomainError } from "@open-doing/core/lib/domain-error";
 
 import {
   addPersonalProjectMilestoneAction,

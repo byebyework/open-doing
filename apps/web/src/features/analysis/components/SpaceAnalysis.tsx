@@ -13,7 +13,7 @@ import {
   resolveProjectHealthLevel,
 } from "@/features/dashboard/team-overview/constants";
 import { moduleHref, type SpaceRef } from "@/lib/routes";
-import { getWeekStart } from "@/lib/today";
+import { getWeekStart } from "@open-doing/core/lib/today";
 
 import {
   futureDueBuckets,

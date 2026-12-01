@@ -3,8 +3,8 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { getProjectHealthKind } from "@open-doing/types";
 
-import { DomainError } from "@/lib/domain-error";
-import { generateUid } from "@/lib/uid";
+import { DomainError } from "@open-doing/core/lib/domain-error";
+import { generateUid } from "@open-doing/core/lib/uid";
 import type { DbClient } from "@open-doing/core/server/db/client";
 import {
   comments,

@@ -1,6 +1,6 @@
 import { and, eq, inArray } from "drizzle-orm";
 
-import type { DomainErrorI18n } from "@/lib/domain-error";
+import type { DomainErrorI18n } from "@open-doing/core/lib/domain-error";
 import { db, type DbClient } from "@open-doing/core/server/db/client";
 import { projectMembers, projects, tasks, teamMemberships, teams } from "@open-doing/core/server/db/schema";
 import {

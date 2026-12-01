@@ -20,7 +20,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/shadcn/radio-group";
 import { spaceDashboardHref } from "@/lib/routes";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { applyActionErrors } from "@/lib/action-form";
-import { createTranslator, type TranslateFn } from "@/i18n/translate";
+import { createTranslator, type TranslateFn } from "@open-doing/core/i18n/translate";
 
 import { registerAction } from "../actions";
 import {

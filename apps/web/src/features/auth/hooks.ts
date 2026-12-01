@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import type { BetterAuthOptions } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 
-import { generateUid } from "@/lib/uid";
+import { generateUid } from "@open-doing/core/lib/uid";
 import { db } from "@open-doing/core/server/db/client";
 import { registrationCodes, users } from "@open-doing/core/server/db/schema";
 

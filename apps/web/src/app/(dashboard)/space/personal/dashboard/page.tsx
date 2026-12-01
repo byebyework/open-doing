@@ -20,7 +20,7 @@ import { listMoments } from "@/features/moments/service";
 import { NewPersonalProjectButton } from "@/features/personal/projects/components/NewPersonalProjectButton";
 import { listPersonalProjects } from "@/features/personal/projects/service";
 import { listTags } from "@/features/tags/service";
-import { todayInShanghai } from "@/lib/today";
+import { todayInShanghai } from "@open-doing/core/lib/today";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("meta");

@@ -29,7 +29,7 @@ import {
   daysBetween,
   getWeekStart,
   weekdayIndex,
-} from "@/lib/today";
+} from "@open-doing/core/lib/today";
 import { formatTaskDate } from "@/lib/date-display";
 
 import {

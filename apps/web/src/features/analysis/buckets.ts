@@ -1,6 +1,6 @@
 import { addDays } from "@open-doing/types";
 
-import { daysBetween, getWeekStart } from "@/lib/today";
+import { daysBetween, getWeekStart } from "@open-doing/core/lib/today";
 
 /** 分析页支持的时间范围（天）。 */
 export type AnalysisRange = 7 | 30 | 90;

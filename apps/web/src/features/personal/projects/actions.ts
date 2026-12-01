@@ -11,7 +11,7 @@ import type {
 
 import type { ActionResult } from "@/features/auth/actions";
 import { getCurrentUser, requireUser } from "@/features/auth/session";
-import { DomainError } from "@/lib/domain-error";
+import { DomainError } from "@open-doing/core/lib/domain-error";
 
 import type { ProjectMilestoneInput } from "@/features/projects/service";
 import {

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { DomainError } from "./domain-error";
 import { domainFailureWith } from "./domain-failure";
-import type { TranslateFn } from "@/i18n/translate";
+import type { TranslateFn } from "../i18n/translate";
 
 /** 按记录回放的假 translator:未登记的 key 抛错(与真实现同语义)。 */
 function fakeT(routes: Record<string, string>): TranslateFn {

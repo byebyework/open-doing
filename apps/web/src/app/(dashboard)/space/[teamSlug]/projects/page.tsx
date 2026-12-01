@@ -16,7 +16,7 @@ import { listTags, tagsByProjectId } from "@/features/tags/service";
 import { can, getMembership } from "@/features/teams/permissions";
 import { getTeamBySlug, listMembers } from "@/features/teams/service";
 import { teamProjectHref } from "@/lib/routes";
-import { todayInShanghai } from "@/lib/today";
+import { todayInShanghai } from "@open-doing/core/lib/today";
 
 export async function generateMetadata(
   props: PageProps<"/space/[teamSlug]/projects">,

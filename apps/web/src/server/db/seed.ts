@@ -33,7 +33,7 @@ import { fileURLToPath } from "node:url";
 import postgres from "postgres";
 
 import { generateJoinCode } from "../../lib/join-code";
-import { todayInShanghai } from "../../lib/today";
+import { todayInShanghai } from "@open-doing/core/lib/today";
 import * as schema from "@open-doing/core/server/db/schema";
 import {
   accounts,

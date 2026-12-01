@@ -38,7 +38,7 @@ import { ProjectTasksList } from "@/features/projects/components/ProjectTasksLis
 import { parseProjectTabFrom, parseProjectTaskFilters } from "@/lib/project-tab";
 import { parseTaskPage, parseTaskPageSize } from "@/lib/task-origin";
 import { teamTaskHref } from "@/lib/routes";
-import { todayInShanghai } from "@/lib/today";
+import { todayInShanghai } from "@open-doing/core/lib/today";
 
 interface TeamProjectPageProps {
   /** Next 16：动态路由参数为 Promise，必须 await。 */

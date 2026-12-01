@@ -57,7 +57,7 @@ import type {
   TaskStatus,
   TeamJoinStatus,
 } from "@open-doing/types";
-import type { MomentCycle, MomentMode } from "../../../../../apps/web/src/lib/moment-occurrence";
+import type { MomentCycle, MomentMode } from "../../lib/moment-occurrence";
 
 /** UUID 主键：原生 `uuid` + 数据库端 `gen_random_uuid()`。 */
 const uuidPk = () => uuid("id").primaryKey().defaultRandom();

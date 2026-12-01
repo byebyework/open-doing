@@ -16,7 +16,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/shadcn/popover";
-import { createTranslator } from "@/i18n/translate";
+import { createTranslator } from "@open-doing/core/i18n/translate";
 
 import { markAllNotificationsReadAction, markNotificationReadAction } from "../actions";
 import type { NotificationListItem } from "../queries";

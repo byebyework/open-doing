@@ -9,7 +9,7 @@ import { requireUser } from "@/features/auth/session";
 import { getMembership } from "@/features/teams/permissions";
 import { getTeamBySlug } from "@/features/teams/service";
 import { moduleHref } from "@/lib/routes";
-import { todayInShanghai } from "@/lib/today";
+import { todayInShanghai } from "@open-doing/core/lib/today";
 
 export async function generateMetadata(
   props: PageProps<"/space/[teamSlug]/analysis">,

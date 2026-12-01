@@ -1,7 +1,7 @@
 import { isTagColor, isTagType, type Tag, type TagColor, type TagType, type TagWithUsage } from "@open-doing/types";
 import { and, asc, count, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 
-import { DomainError } from "@/lib/domain-error";
+import { DomainError } from "@open-doing/core/lib/domain-error";
 import type { DbClient } from "@open-doing/core/server/db/client";
 import { db } from "@open-doing/core/server/db/client";
 import { projectTags, tags, taskTags } from "@open-doing/core/server/db/schema";

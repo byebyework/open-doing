@@ -12,7 +12,7 @@ vi.hoisted(() => {
 
 import type { User } from "@open-doing/types";
 
-import { generateUid } from "@/lib/uid";
+import { generateUid } from "@open-doing/core/lib/uid";
 import type { DbClient } from "@open-doing/core/server/db/client";
 import { accounts, registrationCodes, users } from "@open-doing/core/server/db/schema";
 import { closeTestDb, setupTestDb } from "@open-doing/core/server/db/testing";
@@ -28,12 +28,12 @@ import { generateNickname, validateRegistration, type AuthInput } from "./servic
  * 包装真实 generateUid，默认走真实随机；UID 碰撞用例用
  * mockImplementationOnce 强制返回已存在 UID。
  */
-vi.mock("@/lib/uid", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/lib/uid")>();
+vi.mock("@open-doing/core/lib/uid", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@open-doing/core/lib/uid")>();
   return { ...actual, generateUid: vi.fn(actual.generateUid) };
 });
 
-const uidModule = await vi.importActual<typeof import("@/lib/uid")>("@/lib/uid");
+const uidModule = await vi.importActual<typeof import("@open-doing/core/lib/uid")>("@open-doing/core/lib/uid");
 const mockGenerateUid = vi.mocked(generateUid);
 
 /**

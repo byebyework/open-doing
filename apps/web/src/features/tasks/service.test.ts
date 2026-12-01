@@ -7,8 +7,8 @@ import { addTeamProjectMilestone, createTeamProject } from "@/features/projects/
 import { projectMilestones } from "@open-doing/core/server/db/schema";
 import { createTag } from "@/features/tags/service";
 import { createTeam } from "@/features/teams/service";
-import { DomainError } from "@/lib/domain-error";
-import { generateUid } from "@/lib/uid";
+import { DomainError } from "@open-doing/core/lib/domain-error";
+import { generateUid } from "@open-doing/core/lib/uid";
 import type { DbClient } from "@open-doing/core/server/db/client";
 import {
   comments,

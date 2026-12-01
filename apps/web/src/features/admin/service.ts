@@ -1,7 +1,7 @@
 import { asc, count, desc, eq, ilike, or, sql } from "drizzle-orm";
 
-import type { DomainErrorI18n } from "@/lib/domain-error";
-import { todayInShanghai } from "@/lib/today";
+import type { DomainErrorI18n } from "@open-doing/core/lib/domain-error";
+import { todayInShanghai } from "@open-doing/core/lib/today";
 import { db, type DbClient } from "@open-doing/core/server/db/client";
 import {
   projects,

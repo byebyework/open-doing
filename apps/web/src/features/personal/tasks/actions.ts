@@ -10,7 +10,7 @@ import type {
 
 import type { ActionResult } from "@/features/auth/actions";
 import { requireUser } from "@/features/auth/session";
-import { DomainError } from "@/lib/domain-error";
+import { DomainError } from "@open-doing/core/lib/domain-error";
 
 import {
   addPersonalComment,

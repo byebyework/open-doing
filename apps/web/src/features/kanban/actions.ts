@@ -6,7 +6,7 @@ import { getPersonalProjectBySlug } from "@/features/personal/projects/service";
 import { listTeamProjects } from "@/features/projects/service";
 import { getMembership } from "@/features/teams/permissions";
 import { getTeamBySlug } from "@/features/teams/service";
-import { todayInShanghai } from "@/lib/today";
+import { todayInShanghai } from "@open-doing/core/lib/today";
 
 import {
   getOlderDonePersonalTasks,

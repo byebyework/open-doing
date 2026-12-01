@@ -11,7 +11,7 @@ import {
   resolveRequestLocale,
   type AppLocale,
 } from "./config";
-import type { AppMessages } from "./translate";
+import type { AppMessages } from "./messages";
 
 /**
  * 请求级 locale(每请求缓存):

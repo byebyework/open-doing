@@ -2,7 +2,7 @@ import { asc, and, desc, eq, inArray, sql } from "drizzle-orm";
 import type { Team, TeamInvite } from "@open-doing/types";
 
 import { findByUid } from "@/features/users/service";
-import type { DomainErrorI18n } from "@/lib/domain-error";
+import type { DomainErrorI18n } from "@open-doing/core/lib/domain-error";
 import { db, type DbClient } from "@open-doing/core/server/db/client";
 import { isUniqueViolation } from "@/server/db/errors";
 import { teamInvites, teamMemberships, teams, users } from "@open-doing/core/server/db/schema";

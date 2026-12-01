@@ -1,8 +1,3 @@
-import type zh from "./messages/zh.json";
-
-/** zh.json 的结构类型(en.json 由 messages-parity 测试保证同构)。 */
-export type AppMessages = typeof zh;
-
 /**
  * 消息树的节点：字符串叶子，或对象/数组容器。
  *

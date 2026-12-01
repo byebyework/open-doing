@@ -32,7 +32,7 @@ import { listPersonalProjectTasks } from "@/features/personal/tasks/service";
 import { parseProjectTabFrom, parseProjectTaskFilters } from "@/lib/project-tab";
 import { parseTaskPage, parseTaskPageSize } from "@/lib/task-origin";
 import { personalTaskHref } from "@/lib/routes";
-import { todayInShanghai } from "@/lib/today";
+import { todayInShanghai } from "@open-doing/core/lib/today";
 
 interface PersonalProjectPageProps {
   /** Next 16：动态路由参数为 Promise，必须 await。 */

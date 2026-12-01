@@ -1,5 +1,5 @@
 import { DomainError } from "./domain-error";
-import type { TranslateFn } from "@/i18n/translate";
+import type { TranslateFn } from "../i18n/translate";
 
 /** ActionResult 失败侧结构(与各 feature actions 的 toFailure 一致)。 */
 export interface ActionFailure {
