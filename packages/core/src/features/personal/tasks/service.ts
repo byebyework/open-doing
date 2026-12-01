@@ -575,6 +575,7 @@ export async function updatePersonalTask(
       | "dueDate"
       | "startDate"
       | "status"
+      | "completedAt"
       | "updatedAt"
     >
   > = {};
@@ -592,7 +593,17 @@ export async function updatePersonalTask(
     changes.startDate = validateStartDate(input.startDate);
   }
   if (input?.status !== undefined) {
-    changes.status = validateStatus(input.status);
+    const status = validateStatus(input.status);
+    changes.status = status;
+    // WHY: spec §8 不变量 status='done' ⟺ completed_at 非空；只在真实状态
+    // 翻转时维护——done→done 重断言不触碰该键，保留原完成时刻。
+    if (status !== existing.status) {
+      if (status === "done") {
+        changes.completedAt = new Date();
+      } else if (existing.status === "done") {
+        changes.completedAt = null;
+      }
+    }
   }
   if (input?.priority !== undefined) {
     changes.priority = validatePriority(input.priority);

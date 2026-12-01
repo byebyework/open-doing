@@ -397,6 +397,37 @@ describe.skipIf(!hasTestDatabase)("个人任务 / 子任务 / 评论 service", (
     expect(updated).toMatchObject({ startDate: "2026-09-01", dueDate: "2026-09-30" });
   });
 
+  it("状态翻 done 写 completed_at，重开清空，done→done 不变", async () => {
+    const userId = await createUser();
+    const task = await createPersonalTask(userId, { title: "状态流转" }, db);
+
+    const readCompletedAt = async (): Promise<Date | null> => {
+      const [row] = await db
+        .select({ completedAt: tasks.completedAt })
+        .from(tasks)
+        .where(eq(tasks.id, task.id))
+        .limit(1);
+      return row!.completedAt;
+    };
+
+    expect(await readCompletedAt()).toBeNull();
+
+    await updatePersonalTask(userId, task.id, { status: "done" }, db);
+    const doneAt = await readCompletedAt();
+    expect(doneAt).not.toBeNull();
+    expect(Math.abs(doneAt!.getTime() - Date.now())).toBeLessThan(60_000);
+
+    await updatePersonalTask(userId, task.id, { status: "todo" }, db);
+    expect(await readCompletedAt()).toBeNull();
+
+    await updatePersonalTask(userId, task.id, { status: "done" }, db);
+    const t1 = await readCompletedAt();
+    expect(t1).not.toBeNull();
+
+    await updatePersonalTask(userId, task.id, { status: "done" }, db);
+    expect((await readCompletedAt())!.getTime()).toBe(t1!.getTime());
+  });
+
   it("评论：添加后可按作者删除，非作者删除抛 DomainError", async () => {
     const owner = await createUser("owner");
     const other = await createUser("other");

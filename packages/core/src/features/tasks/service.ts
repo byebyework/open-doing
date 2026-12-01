@@ -370,6 +370,7 @@ export async function updateTeamTask(
       | "dueDate"
       | "startDate"
       | "status"
+      | "completedAt"
       | "assigneeId"
       | "updatedAt"
     >
@@ -428,6 +429,13 @@ export async function updateTeamTask(
     const status = validateTaskStatus(input.status);
     if (status !== existing.task.status) {
       changes.status = status;
+      // WHY: spec §8 不变量 status='done' ⟺ completed_at 非空；只在真实状态
+      // 翻转时维护——done→done 重断言不触碰该键，保留原完成时刻。
+      if (status === "done") {
+        changes.completedAt = new Date();
+      } else if (existing.task.status === "done") {
+        changes.completedAt = null;
+      }
       hasValueChange = true;
     }
   }

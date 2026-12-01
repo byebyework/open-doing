@@ -469,6 +469,52 @@ describe.skipIf(!hasTestDatabase)("团队任务 service", () => {
         ),
       ).rejects.toMatchObject({ field: "assigneeId" });
     });
+
+    it("状态翻 done 写 completed_at，重开清空，done→done 不变", async () => {
+      const { owner, team, project } = await setupTeamWithProject(db);
+      const task = await createTeamTask(
+        { teamId: team.id, projectId: project.id, actorId: owner.id, title: "状态流转" },
+        db,
+      );
+
+      const readCompletedAt = async (): Promise<Date | null> => {
+        const [row] = await db
+          .select({ completedAt: tasks.completedAt })
+          .from(tasks)
+          .where(eq(tasks.id, task.id))
+          .limit(1);
+        return row!.completedAt;
+      };
+
+      expect(await readCompletedAt()).toBeNull();
+
+      await updateTeamTask(
+        { teamId: team.id, taskId: task.id, actorId: owner.id, status: "done" },
+        db,
+      );
+      const doneAt = await readCompletedAt();
+      expect(doneAt).not.toBeNull();
+      expect(Math.abs(doneAt!.getTime() - Date.now())).toBeLessThan(60_000);
+
+      await updateTeamTask(
+        { teamId: team.id, taskId: task.id, actorId: owner.id, status: "todo" },
+        db,
+      );
+      expect(await readCompletedAt()).toBeNull();
+
+      await updateTeamTask(
+        { teamId: team.id, taskId: task.id, actorId: owner.id, status: "done" },
+        db,
+      );
+      const t1 = await readCompletedAt();
+      expect(t1).not.toBeNull();
+
+      await updateTeamTask(
+        { teamId: team.id, taskId: task.id, actorId: owner.id, status: "done" },
+        db,
+      );
+      expect((await readCompletedAt())!.getTime()).toBe(t1!.getTime());
+    });
   });
 
   describe("评论", () => {
