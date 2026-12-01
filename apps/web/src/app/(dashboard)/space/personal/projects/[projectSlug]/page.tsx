@@ -28,7 +28,7 @@ import {
 import { sortTaskRows } from "@/features/kanban/sort-task-rows";
 import { ProjectTasksList } from "@/features/projects/components/ProjectTasksList";
 import { listTags } from "@open-doing/core/features/tags/service";
-import { listPersonalProjectTasks } from "@/features/personal/tasks/service";
+import { listPersonalProjectTasks } from "@open-doing/core/features/personal/tasks/service";
 import { parseProjectTabFrom, parseProjectTaskFilters } from "@/lib/project-tab";
 import { parseTaskPage, parseTaskPageSize } from "@/lib/task-origin";
 import { personalTaskHref } from "@open-doing/core/lib/routes";

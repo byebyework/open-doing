@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 
-import { parseAnalysisRange } from "@/features/analysis/buckets";
+import { parseAnalysisRange } from "@open-doing/core/features/analysis/buckets";
 import { SpaceAnalysis } from "@/features/analysis/components/SpaceAnalysis";
-import { getTeamSpaceAnalysis } from "@/features/analysis/service";
+import { getTeamSpaceAnalysis } from "@open-doing/core/features/analysis/service";
 import { requireUser } from "@/features/auth/session";
 import { getMembership } from "@open-doing/core/features/teams/permissions";
 import { getTeamBySlug } from "@open-doing/core/features/teams/service";

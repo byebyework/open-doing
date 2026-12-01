@@ -25,7 +25,7 @@ import {
 } from "@open-doing/core/features/projects/service";
 import { TeamProjectHeader } from "@/features/tasks/components/TeamProjectHeader";
 import { listTags } from "@open-doing/core/features/tags/service";
-import { listTeamProjectTasks } from "@/features/tasks/service";
+import { listTeamProjectTasks } from "@open-doing/core/features/tasks/service";
 import { can, getMembership } from "@open-doing/core/features/teams/permissions";
 import { getTeamBySlug, listMembers } from "@open-doing/core/features/teams/service";
 import { SpaceTaskTable } from "@/features/kanban/components/SpaceTaskTable";

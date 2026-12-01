@@ -23,7 +23,7 @@ import {
   togglePersonalSubtask,
   updatePersonalTask,
   type PersonalTaskInput,
-} from "./service";
+} from "@open-doing/core/features/personal/tasks/service";
 import { standardFailuresForRequest } from "@/lib/action-failure";
 
 type Failure = Extract<ActionResult<never>, { ok: false }>;

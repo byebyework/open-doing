@@ -2,13 +2,13 @@ import type { TaskStatus } from "@open-doing/types";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
-import { addPersonalProjectMilestone, createPersonalProject } from "@open-doing/core/features/personal/projects/service";
-import { createTag } from "@open-doing/core/features/tags/service";
-import { DomainError } from "@open-doing/core/lib/domain-error";
-import { generateUid } from "@open-doing/core/lib/uid";
-import type { DbClient } from "@open-doing/core/server/db/client";
-import { comments, projectMilestones, subtasks, taskTags, tasks, users } from "@open-doing/core/server/db/schema";
-import { closeTestDb, setupTestDb } from "@open-doing/core/server/db/testing";
+import { addPersonalProjectMilestone, createPersonalProject } from "../projects/service";
+import { createTag } from "../../tags/service";
+import { DomainError } from "../../../lib/domain-error";
+import { generateUid } from "../../../lib/uid";
+import type { DbClient } from "../../../server/db/client";
+import { comments, projectMilestones, subtasks, taskTags, tasks, users } from "../../../server/db/schema";
+import { closeTestDb, setupTestDb } from "../../../server/db/testing";
 
 import {
   addPersonalComment,

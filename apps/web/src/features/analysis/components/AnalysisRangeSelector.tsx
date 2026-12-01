@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 
-import type { AnalysisRange } from "../buckets";
+import type { AnalysisRange } from "@open-doing/core/features/analysis/buckets";
 
 /** 分析页时间范围切换器入参。 */
 export interface AnalysisRangeSelectorProps {

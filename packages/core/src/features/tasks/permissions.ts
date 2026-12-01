@@ -1,4 +1,4 @@
-import type { TeamRole } from "@open-doing/core/features/teams/permissions";
+import type { TeamRole } from "../teams/permissions";
 
 /**
  * 团队任务权限（纯函数，禁止 import DB）。

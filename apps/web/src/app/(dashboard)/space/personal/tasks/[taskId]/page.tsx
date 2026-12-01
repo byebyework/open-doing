@@ -9,7 +9,7 @@ import { parseTaskOrigin, projectTasksBackHref, taskModuleBackHref } from "@/lib
 import { listPersonalProjects } from "@open-doing/core/features/personal/projects/service";
 import { TaskDetailClient } from "@/features/personal/tasks/components/TaskDetailClient";
 import { listPersonalProjectMilestonesWithProgress } from "@open-doing/core/features/personal/projects/service";
-import { getPersonalTaskDetail } from "@/features/personal/tasks/service";
+import { getPersonalTaskDetail } from "@open-doing/core/features/personal/tasks/service";
 
 interface PersonalTaskDetailPageProps {
   /** Next 16：动态路由参数为 Promise，必须 await。 */

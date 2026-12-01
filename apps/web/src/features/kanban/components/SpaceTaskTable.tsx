@@ -28,7 +28,7 @@ import {
 } from "@/components/ui/shadcn/dropdown-menu";
 import { updatePersonalTaskAction } from "@/features/personal/tasks/actions";
 import { TaskTags } from "@/features/tags/components/TaskTags";
-import { canEditTask } from "@/features/tasks/permissions";
+import { canEditTask } from "@open-doing/core/features/tasks/permissions";
 import { updateTeamTaskAction } from "@/features/tasks/actions";
 import type { TeamRole } from "@open-doing/core/features/teams/permissions";
 import {

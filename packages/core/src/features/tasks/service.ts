@@ -13,10 +13,10 @@ import { alias } from "drizzle-orm/pg-core";
 import {
   createNotification,
   type CreateNotificationInput,
-} from "@open-doing/core/features/notifications/service";
-import { getMembership, type TeamRole } from "@open-doing/core/features/teams/permissions";
-import { assertTagsAreTaskTags, assertTagsBelongToSpace, getTagsByIds, tagsByTaskId } from "@open-doing/core/features/tags/service";
-import { DomainError } from "@open-doing/core/lib/domain-error";
+} from "../notifications/service";
+import { getMembership, type TeamRole } from "../teams/permissions";
+import { assertTagsAreTaskTags, assertTagsBelongToSpace, getTagsByIds, tagsByTaskId } from "../tags/service";
+import { DomainError } from "../../lib/domain-error";
 import {
   assertStartNotAfterTaskDue,
   isUuid,
@@ -27,9 +27,9 @@ import {
   validateTaskStartDate,
   validateTaskStatus,
   validateTaskTitle,
-} from "@open-doing/core/lib/task-fields";
-import { db, type DbClient } from "@open-doing/core/server/db/client";
-import { isUniqueViolation } from "@open-doing/core/server/db/errors";
+} from "../../lib/task-fields";
+import { db, type DbClient } from "../../server/db/client";
+import { isUniqueViolation } from "../../server/db/errors";
 import {
   comments,
   projectMilestones,
@@ -38,7 +38,7 @@ import {
   taskTags,
   tasks,
   users,
-} from "@open-doing/core/server/db/schema";
+} from "../../server/db/schema";
 
 import {
   assertCanAssignTask,

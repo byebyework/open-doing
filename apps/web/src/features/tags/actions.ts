@@ -12,8 +12,8 @@ import { DomainError } from "@open-doing/core/lib/domain-error";
 import { standardFailuresForRequest } from "@/lib/action-failure";
 
 import { createTag, deleteTag, updateTag } from "@open-doing/core/features/tags/service";
-import { setTeamTaskTags } from "@/features/tasks/service";
-import { setPersonalTaskTags } from "@/features/personal/tasks/service";
+import { setTeamTaskTags } from "@open-doing/core/features/tasks/service";
+import { setPersonalTaskTags } from "@open-doing/core/features/personal/tasks/service";
 
 type Failure = Extract<ActionResult<never>, { ok: false }>;
 

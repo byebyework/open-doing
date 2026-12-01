@@ -3,13 +3,13 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import type { NotificationType } from "@open-doing/types";
 
-import { addTeamProjectMilestone, createTeamProject } from "@open-doing/core/features/projects/service";
-import { projectMilestones } from "@open-doing/core/server/db/schema";
-import { createTag } from "@open-doing/core/features/tags/service";
-import { createTeam } from "@open-doing/core/features/teams/service";
-import { DomainError } from "@open-doing/core/lib/domain-error";
-import { generateUid } from "@open-doing/core/lib/uid";
-import type { DbClient } from "@open-doing/core/server/db/client";
+import { addTeamProjectMilestone, createTeamProject } from "../projects/service";
+import { projectMilestones } from "../../server/db/schema";
+import { createTag } from "../tags/service";
+import { createTeam } from "../teams/service";
+import { DomainError } from "../../lib/domain-error";
+import { generateUid } from "../../lib/uid";
+import type { DbClient } from "../../server/db/client";
 import {
   comments,
   notifications,
@@ -18,8 +18,8 @@ import {
   tasks,
   teamMemberships,
   users,
-} from "@open-doing/core/server/db/schema";
-import { closeTestDb, setupTestDb } from "@open-doing/core/server/db/testing";
+} from "../../server/db/schema";
+import { closeTestDb, setupTestDb } from "../../server/db/testing";
 
 import { TaskPermissionError } from "./permissions";
 import {

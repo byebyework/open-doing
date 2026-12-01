@@ -2,7 +2,7 @@ import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 
 import { EmptyState } from "@/components/ui/EmptyState";
-import type { MilestoneTaskItem } from "@/features/dashboard/team-overview/service";
+import type { MilestoneTaskItem } from "@open-doing/core/features/dashboard/team-overview/service";
 import { moduleHref } from "@open-doing/core/lib/routes";
 
 import { MilestoneCarousel } from "./MilestoneCarousel";

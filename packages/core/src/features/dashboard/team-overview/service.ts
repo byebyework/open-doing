@@ -8,10 +8,10 @@ import {
 } from "@open-doing/types";
 import { and, asc, eq, sql } from "drizzle-orm";
 
-import { listMembers } from "@open-doing/core/features/teams/service";
-import { teamTaskHref } from "@open-doing/core/lib/routes";
-import { db, type DbClient } from "@open-doing/core/server/db/client";
-import { projects, subtasks, tasks, users } from "@open-doing/core/server/db/schema";
+import { listMembers } from "../../teams/service";
+import { teamTaskHref } from "../../../lib/routes";
+import { db, type DbClient } from "../../../server/db/client";
+import { projects, subtasks, tasks, users } from "../../../server/db/schema";
 
 /** 单个项目的健康度（供概览页「项目健康度」区使用）。 */
 export interface ProjectHealth {

@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import zh from "@/i18n/messages/zh.json";
 
-import type { TrendBucket } from "../buckets";
+import type { TrendBucket } from "@open-doing/core/features/analysis/buckets";
 
 /**
  * recharts 的 ResponsiveContainer 依赖 componentDidMount 测量容器尺寸，

@@ -16,7 +16,7 @@ import {
   toggleTeamSubtaskAction,
   updateTeamTaskAction,
 } from "./actions";
-import { TaskPermissionError } from "./permissions";
+import { TaskPermissionError } from "@open-doing/core/features/tasks/permissions";
 import {
   addTeamComment,
   addTeamSubtask,
@@ -27,7 +27,7 @@ import {
   setTeamTaskTags,
   toggleTeamSubtask,
   updateTeamTask,
-} from "./service";
+} from "@open-doing/core/features/tasks/service";
 
 /**
  * actions 层只负责 session -> actorId -> service 的衔接与错误映射；
@@ -38,8 +38,8 @@ vi.mock("@/features/auth/session", async (importOriginal) => {
   return { ...actual, getCurrentUser: vi.fn() };
 });
 
-vi.mock("./service", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("./service")>();
+vi.mock("@open-doing/core/features/tasks/service", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@open-doing/core/features/tasks/service")>();
   return {
     ...actual,
     createTeamTask: vi.fn(),

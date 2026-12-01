@@ -27,7 +27,7 @@ import {
  *
  * 僵尸任务只断言区块标题与空态：造一张 `in_progress` 且超过 14 天未更新的
  * 任务必须改 `updated_at`，UI 无法低成本完成，故不为其单独造 fixture
- * （该口径由 `features/analysis/service.test.ts` 覆盖）。
+ * （该口径由 `packages/core/src/features/analysis/service.test.ts` 覆盖）。
  */
 
 // 团队用例要建第二个账号（非成员 404 对照），比其它流多一个浏览器上下文。

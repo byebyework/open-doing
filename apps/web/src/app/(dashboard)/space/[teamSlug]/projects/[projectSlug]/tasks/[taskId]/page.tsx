@@ -10,9 +10,9 @@ import {
   canAssignTask,
   canDeleteTask,
   canEditTask,
-} from "@/features/tasks/permissions";
+} from "@open-doing/core/features/tasks/permissions";
 import { listTags } from "@open-doing/core/features/tags/service";
-import { getTeamTaskDetail } from "@/features/tasks/service";
+import { getTeamTaskDetail } from "@open-doing/core/features/tasks/service";
 import { getMembership } from "@open-doing/core/features/teams/permissions";
 import { getTeamBySlug, listMembers } from "@open-doing/core/features/teams/service";
 import { teamProjectHref } from "@open-doing/core/lib/routes";

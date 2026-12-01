@@ -20,8 +20,8 @@ import {
   trendBuckets,
   type AnalysisRange,
   type TrendBucket,
-} from "../buckets";
-import type { PersonalSpaceAnalysis, TeamSpaceAnalysis } from "../service";
+} from "@open-doing/core/features/analysis/buckets";
+import type { PersonalSpaceAnalysis, TeamSpaceAnalysis } from "@open-doing/core/features/analysis/service";
 import { AnalysisRangeSelector } from "./AnalysisRangeSelector";
 import { HBarList, WeekMiniBars } from "./charts";
 import { TagStatsBars } from "./TagStatsBars";

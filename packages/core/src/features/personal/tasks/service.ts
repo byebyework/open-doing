@@ -9,9 +9,9 @@ import type {
 import { getTaskProgress } from "@open-doing/types";
 import { and, asc, eq, inArray, notInArray } from "drizzle-orm";
 
-import { assertTagsAreTaskTags, assertTagsBelongToSpace, getTagsByIds, tagsByTaskId } from "@open-doing/core/features/tags/service";
-import { DomainError } from "@open-doing/core/lib/domain-error";
-import { db, type DbClient } from "@open-doing/core/server/db/client";
+import { assertTagsAreTaskTags, assertTagsBelongToSpace, getTagsByIds, tagsByTaskId } from "../../tags/service";
+import { DomainError } from "../../../lib/domain-error";
+import { db, type DbClient } from "../../../server/db/client";
 import {
   comments,
   projects,
@@ -20,7 +20,7 @@ import {
   tasks,
   users,
   projectMilestones,
-} from "@open-doing/core/server/db/schema";
+} from "../../../server/db/schema";
 
 // 任务字段限长常量的唯一来源是 @open-doing/core/lib/task-fields（客户端安全，
 // 可被表单组件直接导入）；本服务是 server-only 模块，常量从这里重导出仅为兼容
@@ -30,14 +30,14 @@ import {
   SUBTASK_TITLE_MAX_LENGTH,
   TASK_DESCRIPTION_MAX_LENGTH,
   TASK_TITLE_MAX_LENGTH,
-} from "@open-doing/core/lib/task-fields";
+} from "../../../lib/task-fields";
 
 export {
   COMMENT_MAX_LENGTH,
   SUBTASK_TITLE_MAX_LENGTH,
   TASK_DESCRIPTION_MAX_LENGTH,
   TASK_TITLE_MAX_LENGTH,
-} from "@open-doing/core/lib/task-fields";
+} from "../../../lib/task-fields";
 
 /** 创建任务入参；`projectId` 为空表示不属于任何项目的零散个人任务。 */
 export interface PersonalTaskInput {

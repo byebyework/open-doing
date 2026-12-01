@@ -15,7 +15,7 @@ import {
   HEALTH_LABEL_KEYS,
   resolveProjectHealthLevel,
 } from "@/features/dashboard/team-overview/constants";
-import { getTeamOverview } from "@/features/dashboard/team-overview/service";
+import { getTeamOverview } from "@open-doing/core/features/dashboard/team-overview/service";
 import { MilestoneList } from "@/features/dashboard/team-dashboard/components/MilestoneList";
 import { getMembership } from "@open-doing/core/features/teams/permissions";
 import { getTeamBySlug } from "@open-doing/core/features/teams/service";
