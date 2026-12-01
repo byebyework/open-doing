@@ -8,7 +8,7 @@ import { requireUser } from "@/features/auth/session";
 import { listTags } from "@open-doing/core/features/tags/service";
 import { SpaceCalendar } from "@/features/calendar/components/SpaceCalendar";
 import { getTeamSpaceCalendar } from "@/features/calendar/service";
-import { listTeamProjects } from "@/features/projects/service";
+import { listTeamProjects } from "@open-doing/core/features/projects/service";
 import { getMembership } from "@open-doing/core/features/teams/permissions";
 import { getTeamBySlug, listMembers } from "@open-doing/core/features/teams/service";
 import { moduleHref, teamTaskHref } from "@open-doing/core/lib/routes";

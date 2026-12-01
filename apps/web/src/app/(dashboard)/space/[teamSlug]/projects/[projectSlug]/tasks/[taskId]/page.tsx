@@ -3,9 +3,9 @@ import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 
 import { requireUser } from "@/features/auth/session";
-import { getTeamProjectBySlug } from "@/features/projects/service";
+import { getTeamProjectBySlug } from "@open-doing/core/features/projects/service";
 import { TeamTaskDetailClient } from "@/features/tasks/components/TeamTaskDetailClient";
-import { listProjectMilestonesWithProgress } from "@/features/projects/service";
+import { listProjectMilestonesWithProgress } from "@open-doing/core/features/projects/service";
 import {
   canAssignTask,
   canDeleteTask,

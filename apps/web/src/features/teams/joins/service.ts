@@ -5,7 +5,7 @@ import { markTeamJoinNotificationsRead } from "@open-doing/core/features/notific
 import { createNotification } from "@open-doing/core/features/notifications/service";
 import { generateJoinCode } from "@open-doing/core/lib/join-code";
 import type { DomainErrorI18n } from "@open-doing/core/lib/domain-error";
-import { isUuid } from "@/lib/task-fields";
+import { isUuid } from "@open-doing/core/lib/task-fields";
 import { db, type DbClient } from "@open-doing/core/server/db/client";
 import { isUniqueViolation } from "@open-doing/core/server/db/errors";
 import { teamJoinRequests, teamMemberships, teams, users } from "@open-doing/core/server/db/schema";

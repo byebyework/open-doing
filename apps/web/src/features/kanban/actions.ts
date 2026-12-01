@@ -2,8 +2,8 @@
 
 import type { ActionResult } from "@/features/auth/actions";
 import { getCurrentUser, requireUser } from "@/features/auth/session";
-import { getPersonalProjectBySlug } from "@/features/personal/projects/service";
-import { listTeamProjects } from "@/features/projects/service";
+import { getPersonalProjectBySlug } from "@open-doing/core/features/personal/projects/service";
+import { listTeamProjects } from "@open-doing/core/features/projects/service";
 import { getMembership } from "@open-doing/core/features/teams/permissions";
 import { getTeamBySlug } from "@open-doing/core/features/teams/service";
 import { todayInShanghai } from "@open-doing/core/lib/today";
@@ -12,7 +12,7 @@ import {
   getOlderDonePersonalTasks,
   getOlderDoneTeamTasks,
   type KanbanCardItem,
-} from "./service";
+} from "@open-doing/core/features/kanban/service";
 import { standardFailuresForRequest } from "@/lib/action-failure";
 
 /** 展开取数入参；筛选字段均可选，未知 / 他人的 slug 忽略（回退全部）。 */

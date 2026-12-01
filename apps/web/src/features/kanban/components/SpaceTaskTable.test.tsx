@@ -53,7 +53,7 @@ vi.mock("@/features/tasks/actions", () => ({
   updateTeamTaskAction,
 }));
 
-import type { KanbanCardItem, TeamKanbanCardItem } from "../service";
+import type { KanbanCardItem, TeamKanbanCardItem } from "@open-doing/core/features/kanban/service";
 
 const { SpaceTaskTable } = await import("./SpaceTaskTable");
 const { TasksViewTabs } = await import("./TasksViewTabs");

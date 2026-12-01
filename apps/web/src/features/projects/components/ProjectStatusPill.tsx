@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 
-import { PROJECT_STATUS_COLORS } from "../constants";
+import { PROJECT_STATUS_COLORS } from "@open-doing/core/features/projects/constants";
 import { AttrPill } from "./AttrPill";
 
 /** 状态图标（对照 Linear：虚线圈/空心圆/黄色实心/蓝勾/灰叉；配色走 token）。 */

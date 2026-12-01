@@ -27,7 +27,7 @@ import {
   validateTaskStartDate,
   validateTaskStatus,
   validateTaskTitle,
-} from "@/lib/task-fields";
+} from "@open-doing/core/lib/task-fields";
 import { db, type DbClient } from "@open-doing/core/server/db/client";
 import { isUniqueViolation } from "@open-doing/core/server/db/errors";
 import {

@@ -1,12 +1,12 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
-import { generateUid } from "@open-doing/core/lib/uid";
-import type { DbClient } from "@open-doing/core/server/db/client";
-import { projectActivities, projectDependencies, projects, teamMemberships, users } from "@open-doing/core/server/db/schema";
-import { closeTestDb, setupTestDb } from "@open-doing/core/server/db/testing";
-import { TeamPermissionError } from "@open-doing/core/features/teams/permissions";
-import { createTeam } from "@open-doing/core/features/teams/service";
+import { generateUid } from "../../lib/uid";
+import type { DbClient } from "../../server/db/client";
+import { projectActivities, projectDependencies, projects, teamMemberships, users } from "../../server/db/schema";
+import { closeTestDb, setupTestDb } from "../../server/db/testing";
+import { TeamPermissionError } from "../teams/permissions";
+import { createTeam } from "../teams/service";
 
 import { addTeamProjectDependency, createTeamProject } from "./service";
 import {

@@ -1,6 +1,6 @@
 import type { TaskPriority, TaskStatus } from "@open-doing/types";
 
-import { DomainError } from "@open-doing/core/lib/domain-error";
+import { DomainError } from "./domain-error";
 
 /**
  * 任务字段校验（团队任务轨道 J 专用）。

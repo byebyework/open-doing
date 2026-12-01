@@ -17,9 +17,9 @@ import {
   getTeamKanbanProjectProgress,
   getTeamKanbanStats,
   getTeamSpaceBoard,
-} from "@/features/kanban/service";
+} from "@open-doing/core/features/kanban/service";
 import { parseStatFilterParams } from "@/features/kanban/stat-filter";
-import { listTeamProjectMilestones, listTeamProjects } from "@/features/projects/service";
+import { listTeamProjectMilestones, listTeamProjects } from "@open-doing/core/features/projects/service";
 import { listTags } from "@open-doing/core/features/tags/service";
 import { getMembership } from "@open-doing/core/features/teams/permissions";
 import { getTeamBySlug, listMembers } from "@open-doing/core/features/teams/service";

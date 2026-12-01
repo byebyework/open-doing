@@ -5,7 +5,7 @@ import { CARD_SHELL } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { requireUser } from "@/features/auth/session";
 import { TeamProjectCreatePanel } from "@/features/projects/components/TeamProjectForm";
-import { listTeamProjects } from "@/features/projects/service";
+import { listTeamProjects } from "@open-doing/core/features/projects/service";
 import { can, getMembership } from "@open-doing/core/features/teams/permissions";
 import { getTeamBySlug } from "@open-doing/core/features/teams/service";
 import { listTags } from "@open-doing/core/features/tags/service";

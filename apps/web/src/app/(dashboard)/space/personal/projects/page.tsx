@@ -8,7 +8,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { requireUser } from "@/features/auth/session";
 import { NewPersonalProjectButton } from "@/features/personal/projects/components/NewPersonalProjectButton";
-import { getPersonalProjectListWithStats } from "@/features/personal/projects/service";
+import { getPersonalProjectListWithStats } from "@open-doing/core/features/personal/projects/service";
 import {
   ProjectListTable,
   type ProjectListRow,

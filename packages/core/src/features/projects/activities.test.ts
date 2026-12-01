@@ -3,8 +3,8 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { TAG_COLORS } from "@open-doing/types";
 
-import { generateUid } from "@open-doing/core/lib/uid";
-import type { DbClient } from "@open-doing/core/server/db/client";
+import { generateUid } from "../../lib/uid";
+import type { DbClient } from "../../server/db/client";
 import {
   projectActivities,
   projectComments,
@@ -12,10 +12,10 @@ import {
   tags,
   teamMemberships,
   users,
-} from "@open-doing/core/server/db/schema";
-import { closeTestDb, setupTestDb } from "@open-doing/core/server/db/testing";
-import { createTag } from "@open-doing/core/features/tags/service";
-import { createTeam } from "@open-doing/core/features/teams/service";
+} from "../../server/db/schema";
+import { closeTestDb, setupTestDb } from "../../server/db/testing";
+import { createTag } from "../tags/service";
+import { createTeam } from "../teams/service";
 
 import {
   listProjectTimeline,
@@ -29,7 +29,7 @@ import {
   updatePersonalProject,
   updatePersonalProjectMilestone,
   updatePersonalProjectStatus,
-} from "@/features/personal/projects/service";
+} from "../personal/projects/service";
 
 import {
   addTeamProjectMilestone,

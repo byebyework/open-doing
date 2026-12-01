@@ -6,7 +6,7 @@ import { requireUser } from "@/features/auth/session";
 import { listTags } from "@open-doing/core/features/tags/service";
 import { SpaceCalendar } from "@/features/calendar/components/SpaceCalendar";
 import { getPersonalSpaceCalendar } from "@/features/calendar/service";
-import { listPersonalProjects } from "@/features/personal/projects/service";
+import { listPersonalProjects } from "@open-doing/core/features/personal/projects/service";
 import { moduleHref, personalTaskHref, spaceDashboardHref } from "@open-doing/core/lib/routes";
 import { todayInShanghai } from "@open-doing/core/lib/today";
 

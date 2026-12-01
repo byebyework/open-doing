@@ -7,7 +7,7 @@ import {
   recordProjectActivity,
   recordRefsDiffActivity,
   resolveUserRefs,
-} from "@/features/projects/activities";
+} from "@open-doing/core/features/projects/activities";
 
 import {
   assertCan,

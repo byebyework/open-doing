@@ -57,7 +57,7 @@ import { SubtaskList } from "@/features/personal/tasks/components/SubtaskList";
 import {
   TASK_DESCRIPTION_MAX_LENGTH,
   TASK_TITLE_MAX_LENGTH,
-} from "@/lib/task-fields";
+} from "@open-doing/core/lib/task-fields";
 import { formatTaskDate } from "@/lib/date-display";
 import { spaceDashboardHref } from "@open-doing/core/lib/routes";
 import { todayInShanghai } from "@open-doing/core/lib/today";

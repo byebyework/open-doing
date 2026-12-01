@@ -20,14 +20,14 @@ import {
 import { and, asc, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
-import { DomainError } from "@open-doing/core/lib/domain-error";
-import { generateUniqueSlug } from "@open-doing/core/lib/slug";
-import { isUuid, validateCommentContent } from "@/lib/task-fields";
-import type { DbClient } from "@open-doing/core/server/db/client";
-import { db } from "@open-doing/core/server/db/client";
-import { projectComments, projectMembers, projectMilestones, projectTags, projects, subtasks, tasks, users } from "@open-doing/core/server/db/schema";
-import { assertCan, getMembership } from "@open-doing/core/features/teams/permissions";
-import { assertTagsAreProjectTags, assertTagsBelongToSpace, getTagsByIds, tagsByProjectId } from "@open-doing/core/features/tags/service";
+import { DomainError } from "../../lib/domain-error";
+import { generateUniqueSlug } from "../../lib/slug";
+import { isUuid, validateCommentContent } from "../../lib/task-fields";
+import type { DbClient } from "../../server/db/client";
+import { db } from "../../server/db/client";
+import { projectComments, projectMembers, projectMilestones, projectTags, projects, subtasks, tasks, users } from "../../server/db/schema";
+import { assertCan, getMembership } from "../teams/permissions";
+import { assertTagsAreProjectTags, assertTagsBelongToSpace, getTagsByIds, tagsByProjectId } from "../tags/service";
 
 import {
   recordProjectActivity,

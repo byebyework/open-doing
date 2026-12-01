@@ -8,12 +8,12 @@ import type {
 } from "@open-doing/types";
 import { and, asc, desc, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
 
-import { DomainError } from "@open-doing/core/lib/domain-error";
+import { DomainError } from "../../../lib/domain-error";
 import {
   addProjectDependency,
   removeProjectDependency,
   syncProjectDependencies,
-} from "@/features/projects/dependencies";
+} from "../../projects/dependencies";
 import {
   buildProjectStats,
   listProjectTaskStatRows,
@@ -27,17 +27,17 @@ import {
   type ProjectListItem,
   type ProjectMilestoneInput,
   type ProjectTaskStatRow,
-} from "@/features/projects/service";
+} from "../../projects/service";
 import {
   recordProjectActivity,
   recordProjectScalarDiffActivity,
   recordRefsDiffActivity,
   resolveTagRefs,
-} from "@/features/projects/activities";
-import { generateUniqueSlug } from "@open-doing/core/lib/slug";
-import { db, type DbClient } from "@open-doing/core/server/db/client";
-import { assertTagsAreProjectTags, assertTagsBelongToSpace, getTagsByIds, tagsByProjectId } from "@open-doing/core/features/tags/service";
-import { projectMilestones, projectTags, projects, tasks } from "@open-doing/core/server/db/schema";
+} from "../../projects/activities";
+import { generateUniqueSlug } from "../../../lib/slug";
+import { db, type DbClient } from "../../../server/db/client";
+import { assertTagsAreProjectTags, assertTagsBelongToSpace, getTagsByIds, tagsByProjectId } from "../../tags/service";
+import { projectMilestones, projectTags, projects, tasks } from "../../../server/db/schema";
 
 /** 项目名称长度上限（与表单校验一致）。 */
 export const PROJECT_NAME_MAX_LENGTH = 50;

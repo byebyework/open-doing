@@ -18,7 +18,7 @@ import { TodayTaskList } from "@/features/dashboard/personal-dashboard/component
 import { MomentsWidget } from "@/features/moments/components/MomentsWidget";
 import { listMoments } from "@/features/moments/service";
 import { NewPersonalProjectButton } from "@/features/personal/projects/components/NewPersonalProjectButton";
-import { listPersonalProjects } from "@/features/personal/projects/service";
+import { listPersonalProjects } from "@open-doing/core/features/personal/projects/service";
 import { listTags } from "@open-doing/core/features/tags/service";
 import { todayInShanghai } from "@open-doing/core/lib/today";
 

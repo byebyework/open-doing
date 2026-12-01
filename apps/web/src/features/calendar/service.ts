@@ -14,7 +14,7 @@ import {
   type SQL,
 } from "drizzle-orm";
 
-import { personalScope, teamScope } from "@/features/kanban/service";
+import { personalScope, teamScope } from "@open-doing/core/features/kanban/service";
 import { getMonthEnd, getMonthGrid, getWeekStart } from "@open-doing/core/lib/today";
 import { db, type DbClient } from "@open-doing/core/server/db/client";
 import { projects, tasks, users } from "@open-doing/core/server/db/schema";

@@ -40,7 +40,7 @@ import {
 
 import { useListFilters } from "../list-filters-context";
 import { filterTaskRows, sortTaskRows } from "../sort-task-rows";
-import type { KanbanCardItem, TeamKanbanCardItem } from "../service";
+import type { KanbanCardItem, TeamKanbanCardItem } from "@open-doing/core/features/kanban/service";
 import {
   DueLabel,
   firstError,

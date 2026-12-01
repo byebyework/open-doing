@@ -20,9 +20,9 @@ import {
   type SQL,
 } from "drizzle-orm";
 
-import { db, type DbClient } from "@open-doing/core/server/db/client";
-import { projectMilestones, projects, subtasks, tasks, users } from "@open-doing/core/server/db/schema";
-import { tagsByTaskId } from "@open-doing/core/features/tags/service";
+import { db, type DbClient } from "../../server/db/client";
+import { projectMilestones, projects, subtasks, tasks, users } from "../../server/db/schema";
+import { tagsByTaskId } from "../tags/service";
 
 /** 空间类型（沿用共享领域类型，本模块对外导出以便看板组件消费）。 */
 export type SpaceType = SharedSpaceType;

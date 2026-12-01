@@ -26,7 +26,7 @@ import {
   getTeamKanbanProjectProgress,
   getTeamKanbanStats,
   getTeamSpaceBoard,
-} from "./service";
+} from "@open-doing/core/features/kanban/service";
 
 /**
  * action 用例直接调用 Server Action（不起服务器）。

@@ -14,7 +14,7 @@ import { getCurrentUser } from "@/features/auth/session";
 import { TeamPermissionError } from "@open-doing/core/features/teams/permissions";
 import { DomainError } from "@open-doing/core/lib/domain-error";
 
-import type { ProjectComment, ProjectMilestoneInput } from "./service";
+import type { ProjectComment, ProjectMilestoneInput } from "@open-doing/core/features/projects/service";
 import {
   addProjectComment,
   addTeamProjectDependency,
@@ -28,7 +28,7 @@ import {
   updateTeamProject,
   updateTeamProjectMilestone,
   updateTeamProjectStatus,
-} from "./service";
+} from "@open-doing/core/features/projects/service";
 import { standardFailuresForRequest } from "@/lib/action-failure";
 
 type Failure = Extract<ActionResult<never>, { ok: false }>;

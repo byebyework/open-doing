@@ -11,7 +11,7 @@ import {
   ProjectListTable,
   type ProjectListRow,
 } from "@/features/projects/components/ProjectListTable";
-import { getTeamProjectListWithStats } from "@/features/projects/service";
+import { getTeamProjectListWithStats } from "@open-doing/core/features/projects/service";
 import { listTags, tagsByProjectId } from "@open-doing/core/features/tags/service";
 import { can, getMembership } from "@open-doing/core/features/teams/permissions";
 import { getTeamBySlug, listMembers } from "@open-doing/core/features/teams/service";

@@ -2,8 +2,8 @@ import { desc, eq, inArray } from "drizzle-orm";
 
 import { displayName, type ProjectActivityType } from "@open-doing/types";
 
-import type { DbClient } from "@open-doing/core/server/db/client";
-import { db } from "@open-doing/core/server/db/client";
+import type { DbClient } from "../../server/db/client";
+import { db } from "../../server/db/client";
 import {
   projectActivities,
   projectComments,
@@ -11,7 +11,7 @@ import {
   tags,
   users,
   type ProjectActivityPayload,
-} from "@open-doing/core/server/db/schema";
+} from "../../server/db/schema";
 
 type ProjectRow = typeof projects.$inferSelect;
 

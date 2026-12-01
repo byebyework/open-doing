@@ -3,7 +3,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import type { NotificationType } from "@open-doing/types";
 
-import { addTeamProjectMilestone, createTeamProject } from "@/features/projects/service";
+import { addTeamProjectMilestone, createTeamProject } from "@open-doing/core/features/projects/service";
 import { projectMilestones } from "@open-doing/core/server/db/schema";
 import { createTag } from "@open-doing/core/features/tags/service";
 import { createTeam } from "@open-doing/core/features/teams/service";

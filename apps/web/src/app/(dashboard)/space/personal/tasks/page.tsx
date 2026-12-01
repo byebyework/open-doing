@@ -13,9 +13,9 @@ import {
   getOlderDonePersonalTasks,
   getPersonalKanbanStats,
   getPersonalSpaceBoard,
-} from "@/features/kanban/service";
+} from "@open-doing/core/features/kanban/service";
 import { parseStatFilterParams } from "@/features/kanban/stat-filter";
-import { listPersonalProjectMilestones, listPersonalProjects } from "@/features/personal/projects/service";
+import { listPersonalProjectMilestones, listPersonalProjects } from "@open-doing/core/features/personal/projects/service";
 import { listTags } from "@open-doing/core/features/tags/service";
 import { moduleHref, personalTaskHref } from "@open-doing/core/lib/routes";
 import { parseTaskPage, parseTaskPageSize } from "@/lib/task-origin";

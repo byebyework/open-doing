@@ -38,7 +38,7 @@ import type {
   SpaceBoard,
   TeamKanbanCardItem,
   TeamSpaceBoard,
-} from "../service";
+} from "@open-doing/core/features/kanban/service";
 import { useIsDesktop } from "./useIsDesktop";
 
 /** 列状态 -> e2e data-testid（与列文案无关）。 */

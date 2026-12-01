@@ -6,9 +6,9 @@ import { requireUser } from "@/features/auth/session";
 import { listTags } from "@open-doing/core/features/tags/service";
 import { personalProjectHref, spaceDashboardHref } from "@open-doing/core/lib/routes";
 import { parseTaskOrigin, projectTasksBackHref, taskModuleBackHref } from "@/lib/task-origin";
-import { listPersonalProjects } from "@/features/personal/projects/service";
+import { listPersonalProjects } from "@open-doing/core/features/personal/projects/service";
 import { TaskDetailClient } from "@/features/personal/tasks/components/TaskDetailClient";
-import { listPersonalProjectMilestonesWithProgress } from "@/features/personal/projects/service";
+import { listPersonalProjectMilestonesWithProgress } from "@open-doing/core/features/personal/projects/service";
 import { getPersonalTaskDetail } from "@/features/personal/tasks/service";
 
 interface PersonalTaskDetailPageProps {

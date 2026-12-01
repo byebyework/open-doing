@@ -8,7 +8,7 @@ import { projectTags, taskTags, teamMemberships, users } from "@open-doing/core/
 import { closeTestDb, setupTestDb } from "@open-doing/core/server/db/testing";
 import { TeamPermissionError } from "@open-doing/core/features/teams/permissions";
 import { createTeam } from "@open-doing/core/features/teams/service";
-import { createTeamProject } from "@/features/projects/service";
+import { createTeamProject } from "@open-doing/core/features/projects/service";
 import { createTeamTask } from "@/features/tasks/service";
 
 import { TAGS_PER_SPACE_LIMIT } from "@open-doing/core/features/tags/constants";

@@ -8,12 +8,12 @@ import { requireUser } from "@/features/auth/session";
 import {
   getTeamProjectBySlug,
   listTeamProjects,
-} from "@/features/projects/service";
+} from "@open-doing/core/features/projects/service";
 import { ProjectDetailLayout } from "@/features/projects/components/ProjectDetailLayout";
 import { ProjectDetailTabs } from "@/features/projects/components/ProjectDetailTabs";
 import { ProjectTimeline } from "@/features/projects/components/ProjectTimeline";
-import { listProjectTimeline } from "@/features/projects/activities";
-import { listProjectDependencies } from "@/features/projects/dependencies";
+import { listProjectTimeline } from "@open-doing/core/features/projects/activities";
+import { listProjectDependencies } from "@open-doing/core/features/projects/dependencies";
 import { ProjectMilestonesPanel } from "@/features/projects/components/ProjectMilestonesPanel";
 import { ProjectProgressPanel } from "@/features/projects/components/ProjectProgressPanel";
 import { ProjectOverviewPanel } from "@/features/projects/components/ProjectOverviewPanel";
@@ -22,7 +22,7 @@ import {
   buildProjectProgressPercent,
   listTeamProjectMembers,
   listProjectMilestonesWithProgress,
-} from "@/features/projects/service";
+} from "@open-doing/core/features/projects/service";
 import { TeamProjectHeader } from "@/features/tasks/components/TeamProjectHeader";
 import { listTags } from "@open-doing/core/features/tags/service";
 import { listTeamProjectTasks } from "@/features/tasks/service";
@@ -32,7 +32,7 @@ import { SpaceTaskTable } from "@/features/kanban/components/SpaceTaskTable";
 import {
   getOlderDoneTeamTasks,
   getTeamSpaceBoard,
-} from "@/features/kanban/service";
+} from "@open-doing/core/features/kanban/service";
 import { sortTaskRows } from "@/features/kanban/sort-task-rows";
 import { ProjectTasksList } from "@/features/projects/components/ProjectTasksList";
 import { parseProjectTabFrom, parseProjectTaskFilters } from "@/lib/project-tab";
