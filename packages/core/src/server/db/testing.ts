@@ -27,6 +27,7 @@ const TRUNCATE_TABLES = [
   "registration_codes",
   "teams",
   "moments",
+  "api_keys",
   "users",
 ] as const;
 

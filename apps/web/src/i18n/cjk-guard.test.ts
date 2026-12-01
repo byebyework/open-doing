@@ -39,6 +39,7 @@ const SRC_WHITELIST: ReadonlyArray<{ prefix: string; reason: string }> = [
   { prefix: "apps/web/src/features/teams/invites/service.ts", reason: "InviteError zh 兜底" },
   { prefix: "apps/web/src/features/teams/members/service.ts", reason: "Member/Policy/GovernanceError zh 兜底" },
   { prefix: "packages/core/src/lib/task-fields.ts", reason: "DomainError zh 兜底 + 校验标签" },
+  { prefix: "packages/core/src/features/mcp/api-keys.ts", reason: "DomainError zh 兜底（携带 mcp apiKeyNotFound i18n key）+ 生产缺 BETTER_AUTH_SECRET 的启动期 throw（与 auth/server.ts 同口径）" },
 
   // ── Server Action / 客户端 console.error 日志前缀 ──
   // 面向开发者的服务端日志，无 UI。

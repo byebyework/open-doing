@@ -657,3 +657,24 @@ export const moments = pgTable(
     ),
   ],
 );
+
+/** MCP API Key（spec §7.1）：HMAC-SHA256 哈希入库，明文仅在生成响应出现一次；用户删除即级联清除。 */
+export const apiKeys = pgTable(
+  "api_keys",
+  {
+    id: uuidPk(),
+    userId: uuidRef("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name"),
+    keyPrefix: text("key_prefix").notNull(),
+    keyHash: text("key_hash").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+  },
+  (t) => [
+    // resolve 每请求按 key_hash 等值查找，必须走索引。
+    index("api_keys_key_hash_idx").on(t.keyHash),
+    index("api_keys_user_id_idx").on(t.userId),
+  ],
+);
