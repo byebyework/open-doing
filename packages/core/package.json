@@ -1,0 +1,9 @@
+{
+  "name": "@open-doing/core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": { "./*": "./src/*" },
+  "scripts": { "typecheck": "tsc --noEmit" },
+  "devDependencies": { "typescript": "^5", "@types/node": "^20" }
+}
