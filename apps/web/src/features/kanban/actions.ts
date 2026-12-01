@@ -38,7 +38,7 @@ async function toFailure(error: unknown): Promise<Failure> {
 }
 
 /**
- * 看板「查看更早的已完成」展开取数：返回 7 天窗口外、按 updatedAt 降序的 done 卡。
+ * 看板「查看更早的已完成」展开取数：返回 7 天窗口外、按 completed_at 降序的 done 卡。
  *
  * - personal 分支走 `requireUser()`（未登录重定向到 /login，与受保护页面同语义）；
  * - team 分支走 `getCurrentUser()`，未登录 / 团队不存在 / 非成员一律返回

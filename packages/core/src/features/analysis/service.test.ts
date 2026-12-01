@@ -1,5 +1,5 @@
 import type { SpaceType, TaskStatus } from "@open-doing/types";
-import { isNotNull } from "drizzle-orm";
+import { eq, isNotNull } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { generateJoinCode } from "../../lib/join-code";
@@ -138,6 +138,8 @@ async function createTask(
     dueDate?: string | null;
     createdAt: Date;
     updatedAt: Date;
+    /** done 任务的完成时刻；缺省回落到 updatedAt（与迁移回填同口径）。 */
+    completedAt?: Date | null;
   },
 ) {
   const id = crypto.randomUUID();
@@ -154,6 +156,12 @@ async function createTask(
     createdById: input.createdById,
     createdAt: input.createdAt,
     updatedAt: input.updatedAt,
+    completedAt:
+      input.completedAt !== undefined
+        ? input.completedAt
+        : input.status === "done"
+          ? input.updatedAt
+          : null,
   });
   return { id };
 }
@@ -713,6 +721,31 @@ describe.skipIf(!hasTestDatabase)("个人空间 Analysis 聚合", () => {
     expect(byLabel.get("2026-10-16")).toEqual({ label: "2026-10-16", created: 1, completed: 0 });
     expect(byLabel.get("2026-10-15")).toEqual({ label: "2026-10-15", created: 0, completed: 1 });
     expect(byLabel.get("2026-10-14")).toEqual({ label: "2026-10-14", created: 0, completed: 0 });
+  });
+
+  it("编辑已完成任务不移动完成日", async () => {
+    const member = await createUser(db, "member");
+    const { id } = await createTask(db, {
+      title: "完成于十月五日",
+      createdById: member.id,
+      status: "done",
+      createdAt: shanghai("2026-10-01"),
+      updatedAt: shanghai("2026-10-05"),
+      completedAt: shanghai("2026-10-05"),
+    });
+
+    // 模拟编辑标题：写入点推进 updatedAt，completed_at 保持不变。
+    await db
+      .update(tasks)
+      .set({ title: "改过标题的任务", updatedAt: shanghai("2026-10-20") })
+      .where(eq(tasks.id, id));
+
+    const data = await getPersonalSpaceAnalysis(member.id, 30, TODAY, db);
+    const trendByLabel = new Map(
+      data.completionTrend.map((point) => [point.label, point.count]),
+    );
+    expect(trendByLabel.get("2026-10-05")).toBe(1);
+    expect(trendByLabel.get("2026-10-20")).toBe(0);
   });
 });
 

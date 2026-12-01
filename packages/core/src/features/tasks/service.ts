@@ -341,7 +341,7 @@ export interface UpdateTeamTaskInput {
   startDate?: string | null;
   status?: TaskStatus;
   assigneeId?: string;
-  /** 标签全量覆写；仅标签变更不推进 updatedAt（完成日代理口径）。 */
+  /** 标签全量覆写；仅标签变更不推进 updatedAt（updatedAt = 内容编辑语义）。 */
   tagIds?: string[];
 }
 
@@ -475,7 +475,7 @@ export async function updateTeamTask(
 
   if (Object.keys(changes).length === 0 && nextAssigneeId === undefined) {
     // 仅打标（无其他字段变更）：只写 task_tags，不触碰 tasks 行——updated_at
-    // 是完成日的上海日代理口径，打标不得移动完成日。
+    // 是内容编辑语义（打标不推进），完成日只看 completed_at。
     if (input.tagIds !== undefined) {
       // 打标是内容编辑：Server Action 是公开入口，此处必须独立校验 task:edit
       // （requireTeamTask 只校验了成员资格，member 不能借该路径改他人任务）。
@@ -911,9 +911,9 @@ export async function getTeamTaskDetail(
  * 团队任务打标：`tagIds` 全量覆写为任务最终标签集。
  *
  * 权限 = `task:edit`（owner/admin 任意；member 仅被指派给自己的任务）。
- * **只写 task_tags，绝不触碰 tasks 行**——`updated_at` 是完成日的上海日
- * 代理口径（分析 / 通知 / 僵尸任务同源），给已完成任务补标签不得移动完成日。
- * tagIds 必须全部属于该团队标签池，越界抛 DomainError（tags ns）。
+ * **只写 task_tags，绝不触碰 tasks 行**——`updated_at` 是内容编辑语义
+ * （打标不推进），完成日只看 `completed_at`（分析 / 看板同源），补标签
+ * 不会移动完成日。tagIds 必须全部属于该团队标签池，越界抛 DomainError（tags ns）。
  */
 export async function setTeamTaskTags(
   input: {

@@ -87,7 +87,7 @@ async function seedStats(db: DbClient) {
     { spaceType: "personal", title: "明天到期", dueDate: "2026-10-25", assigneeId: member.id, createdById: member.id },
     // 计入逾期。
     { spaceType: "personal", title: "已逾期", dueDate: "2026-10-23", assigneeId: member.id, createdById: member.id },
-    // 已完成任务：即使今天到期也不计入临期；updatedAt 早于本周不计入本周完成。
+    // 已完成任务：即使今天到期也不计入临期；completed_at 早于本周不计入本周完成。
     {
       spaceType: "personal",
       title: "已完成旧任务",
@@ -96,6 +96,7 @@ async function seedStats(db: DbClient) {
       assigneeId: member.id,
       createdById: member.id,
       updatedAt: new Date("2026-10-10T00:00:00Z"),
+      completedAt: new Date("2026-10-10T00:00:00Z"),
     },
     // 计入本周完成。
     {
@@ -105,6 +106,7 @@ async function seedStats(db: DbClient) {
       assigneeId: member.id,
       createdById: member.id,
       updatedAt: new Date("2026-10-20T00:00:00Z"),
+      completedAt: new Date("2026-10-20T00:00:00Z"),
     },
     // 边界：上海时区周一 03:00（UTC 尚是周日）→ 应计入本周完成。
     {
@@ -114,6 +116,7 @@ async function seedStats(db: DbClient) {
       assigneeId: member.id,
       createdById: member.id,
       updatedAt: new Date("2026-10-18T19:00:00Z"),
+      completedAt: new Date("2026-10-18T19:00:00Z"),
     },
     // 边界：上海时区周日 23:30 → 不应计入本周完成。
     {
@@ -123,6 +126,7 @@ async function seedStats(db: DbClient) {
       assigneeId: member.id,
       createdById: member.id,
       updatedAt: new Date("2026-10-18T15:30:00Z"),
+      completedAt: new Date("2026-10-18T15:30:00Z"),
     },
     // 团队任务：本人已指派（无截止日期，不改变三项日期计数）。
     { spaceType: "team", projectId: teamProject.id, title: "我的团队任务", assigneeId: member.id, createdById: other.id },
@@ -403,6 +407,7 @@ describe.skipIf(!hasTestDatabase)("我的任务聚合查询", () => {
         dueDate: TODAY,
         assigneeId: member.id,
         createdById: member.id,
+        completedAt: new Date(),
       },
       {
         spaceType: "personal",

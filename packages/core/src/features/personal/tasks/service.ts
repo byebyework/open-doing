@@ -558,7 +558,7 @@ export async function updatePersonalTask(
     status?: TaskStatus;
     /** 所属里程碑；`null` 清空（须属于任务所填项目）。 */
     milestoneId?: string | null;
-    /** 标签全量覆写；仅标签变更不推进 updatedAt（完成日代理口径）。 */
+    /** 标签全量覆写；仅标签变更不推进 updatedAt（updatedAt = 内容编辑语义）。 */
     tagIds?: string[];
   },
   client: DbClient = db,
@@ -823,9 +823,9 @@ export async function deletePersonalComment(
 /**
  * 个人任务打标：`tagIds` 全量覆写为任务最终标签集（owner-only）。
  *
- * **只写 task_tags，绝不触碰 tasks 行**——`updated_at` 是完成日的上海日
- * 代理口径，给已完成任务补标签不得移动完成日。tagIds 必须全部属于本人
- * 个人标签池，越界抛 DomainError（tags ns）。
+ * **只写 task_tags，绝不触碰 tasks 行**——`updated_at` 是内容编辑语义
+ * （打标不推进），完成日只看 `completed_at`，补标签不会移动完成日。
+ * tagIds 必须全部属于本人个人标签池，越界抛 DomainError（tags ns）。
  */
 export async function setPersonalTaskTags(
   input: {

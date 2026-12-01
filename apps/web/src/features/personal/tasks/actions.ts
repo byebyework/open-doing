@@ -88,7 +88,7 @@ export async function updatePersonalTaskAction(
     status?: TaskStatus;
     /** 所属里程碑（须属于所填项目）；`null` 清空。 */
     milestoneId?: string | null;
-    /** 标签全量覆写；仅标签变更不推进 updatedAt（完成日代理口径）。 */
+    /** 标签全量覆写；仅标签变更不推进 updatedAt（updatedAt = 内容编辑语义）。 */
     tagIds?: string[];
   },
 ): Promise<ActionResult<Task>> {

@@ -59,7 +59,7 @@ export interface KanbanCardItem {
   /** 子任务总数（SQL 聚合，参照 my-tasks service 的派生表模式）。 */
   subtaskTotal: number;
   subtaskDone: number;
-  /** 仅 done 卡有值：任务 updatedAt（无独立完成时间列，完成时间以 updatedAt 为口径）。 */
+  /** 仅 done 卡有值：任务真实 `completed_at`（ISO 字符串）。 */
   completedAt: string | null;
   /** 任务标签（可选扩展；一次 JOIN 组装，看板卡片渲染 pill）。 */
   tags?: Tag[];
@@ -72,7 +72,7 @@ export interface KanbanCardItem {
 export interface SpaceBoard {
   todo: KanbanCardItem[];
   inProgress: KanbanCardItem[];
-  /** updatedAt ∈ 近 7 天（含今天）。 */
+  /** completedAt ∈ 近 7 天（含今天）。 */
   doneRecent: KanbanCardItem[];
   /** 更早已完成数（供「查看更早」展开链接）。 */
   doneOlderCount: number;
@@ -89,7 +89,7 @@ export interface TeamKanbanCardItem extends KanbanCardItem {
 export interface TeamSpaceBoard {
   todo: TeamKanbanCardItem[];
   inProgress: TeamKanbanCardItem[];
-  /** updatedAt ∈ 近 7 天（含今天）。 */
+  /** completedAt ∈ 近 7 天（含今天）。 */
   doneRecent: TeamKanbanCardItem[];
   /** 更早已完成数（供「查看更早」展开链接）。 */
   doneOlderCount: number;
@@ -107,7 +107,7 @@ interface KanbanCardRow {
   projectName: string | null;
   subtaskTotal: number;
   subtaskDone: number;
-  updatedAt: Date;
+  completedAt: Date | null;
   milestoneId: string | null;
   milestoneName: string | null;
 }
@@ -124,8 +124,8 @@ interface TeamKanbanCardRow extends KanbanCardRow {
  *
  * - 查询范围：`space_type = 'personal' AND assignee_id = userId`；
  * - todo / in_progress 按截止日期升序（逾期天然置顶，无截止 `nulls last`）；
- * - done 只取 `updatedAt >= today - 6`（含今天，上海日历日零点起算），
- *   按 updatedAt 降序；`doneOlderCount` 为窗口外数量，`doneTotal` 为两侧之和；
+ * - done 只取 `completedAt >= today - 6`（含今天，上海日历日零点起算），
+ *   按 completedAt 降序；`doneOlderCount` 为窗口外数量，`doneTotal` 为两侧之和；
  * - 子任务计数用派生表一次聚合，避免逐卡查询。
  *
  * 零散个人任务（`project_id` 为空）同样纳入看板；其项目字段映射为空字符串
@@ -176,7 +176,7 @@ export async function getPersonalSpaceBoard(
       and(
         scope,
         eq(tasks.status, "done"),
-        gte(tasks.updatedAt, recentStart),
+        gte(tasks.completedAt, recentStart),
       )!,
       doneOrder,
     ),
@@ -187,7 +187,7 @@ export async function getPersonalSpaceBoard(
         and(
           scope,
           eq(tasks.status, "done"),
-          lt(tasks.updatedAt, recentStart),
+          lt(tasks.completedAt, recentStart),
         ),
       ),
   ]);
@@ -212,7 +212,7 @@ export async function getPersonalSpaceBoard(
 /**
  * 个人空间中完成时间早于近 7 天窗口的全部任务（供「查看更早」展开）。
  *
- * 条件是 `updatedAt < today - 6`，排序与 done 列一致（updatedAt 降序）。
+ * 条件是 `completedAt < today - 6`，排序与 done 列一致（completedAt 降序）。
  * 入参形态与 `getPersonalSpaceBoard` 一致（client / filter 兼容）。
  */
 export async function getOlderDonePersonalTasks(
@@ -236,7 +236,7 @@ export async function getOlderDonePersonalTasks(
     and(
       scope,
       eq(tasks.status, "done"),
-      lt(tasks.updatedAt, doneWindowStart(today)),
+      lt(tasks.completedAt, doneWindowStart(today)),
     )!,
     doneOrder,
   );
@@ -288,7 +288,7 @@ export async function getTeamSpaceBoard(
       andDefined(
         scope,
         eq(tasks.status, "done"),
-        gte(tasks.updatedAt, recentStart),
+        gte(tasks.completedAt, recentStart),
       ),
       doneOrder,
     ),
@@ -300,7 +300,7 @@ export async function getTeamSpaceBoard(
         and(
           scope,
           eq(tasks.status, "done"),
-          lt(tasks.updatedAt, recentStart),
+          lt(tasks.completedAt, recentStart),
         ),
       ),
   ]);
@@ -325,7 +325,7 @@ export async function getTeamSpaceBoard(
 /**
  * 团队空间中完成时间早于近 7 天窗口的全部任务（供「查看更早」展开）。
  *
- * 条件是 `updatedAt < today - 6`，排序与 done 列一致（updatedAt 降序）；
+ * 条件是 `completedAt < today - 6`，排序与 done 列一致（completedAt 降序）；
  * 同样包含未指派任务。调用方负责团队成员资格校验。
  * 入参形态与 `getTeamSpaceBoard` 一致（client / filter 兼容）。
  */
@@ -350,7 +350,7 @@ export async function getOlderDoneTeamTasks(
     andDefined(
       scope,
       eq(tasks.status, "done"),
-      lt(tasks.updatedAt, doneWindowStart(today)),
+      lt(tasks.completedAt, doneWindowStart(today)),
     ),
     doneOrder,
   );
@@ -498,7 +498,7 @@ function activeOrder(): SQL[] {
 
 /** done 列：最近完成在前。 */
 function doneOrder(): SQL[] {
-  return [desc(tasks.updatedAt)];
+  return [desc(tasks.completedAt)];
 }
 
 /**
@@ -535,7 +535,7 @@ async function selectCards(
       projectName: projects.name,
       subtaskTotal: sql<number>`coalesce(${subtaskStats.subtaskTotal}, 0)::int`,
       subtaskDone: sql<number>`coalesce(${subtaskStats.subtaskDone}, 0)::int`,
-      updatedAt: tasks.updatedAt,
+      completedAt: tasks.completedAt,
       milestoneId: projectMilestones.id,
       milestoneName: projectMilestones.name,
     })
@@ -582,7 +582,7 @@ async function selectTeamCards(
       projectName: projects.name,
       subtaskTotal: sql<number>`coalesce(${subtaskStats.subtaskTotal}, 0)::int`,
       subtaskDone: sql<number>`coalesce(${subtaskStats.subtaskDone}, 0)::int`,
-      updatedAt: tasks.updatedAt,
+      completedAt: tasks.completedAt,
       milestoneId: projectMilestones.id,
       milestoneName: projectMilestones.name,
       assigneeId: tasks.assigneeId,
@@ -602,7 +602,7 @@ async function selectTeamCards(
   return rows;
 }
 
-/** SQL 行 → 看板卡片；done 卡的 completedAt 取 updatedAt（ISO 字符串）。 */
+/** SQL 行 → 看板卡片；done 卡的 completedAt 取真实 completed_at（ISO 字符串）。 */
 function toCard(row: KanbanCardRow): KanbanCardItem {
   return {
     id: row.id,
@@ -614,7 +614,7 @@ function toCard(row: KanbanCardRow): KanbanCardItem {
     projectName: row.projectName ?? "",
     subtaskTotal: row.subtaskTotal,
     subtaskDone: row.subtaskDone,
-    completedAt: row.status === "done" ? row.updatedAt.toISOString() : null,
+    completedAt: row.completedAt ? row.completedAt.toISOString() : null,
     milestoneId: row.milestoneId ?? null,
     milestoneName: row.milestoneName ?? null,
   };
@@ -714,7 +714,7 @@ function kanbanStatsSelect(today: string) {
   return {
     todo: sql<number>`(count(*) filter (where ${tasks.status} = 'todo'))::int`,
     inProgress: sql<number>`(count(*) filter (where ${tasks.status} = 'in_progress'))::int`,
-    doneRecent: sql<number>`(count(*) filter (where ${tasks.status} = 'done' and ${tasks.updatedAt} >= ${recentStart}))::int`,
+    doneRecent: sql<number>`(count(*) filter (where ${tasks.status} = 'done' and ${tasks.completedAt} >= ${recentStart}))::int`,
     overdue: sql<number>`(count(*) filter (where ${tasks.dueDate} < ${today} and ${tasks.status} <> 'done'))::int`,
     dueSoon: sql<number>`(count(*) filter (where ${tasks.dueDate} >= ${today} and ${tasks.dueDate} <= ${dueSoonEnd} and ${tasks.status} <> 'done'))::int`,
   };

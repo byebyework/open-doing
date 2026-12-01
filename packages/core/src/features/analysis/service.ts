@@ -155,11 +155,11 @@ export interface TeamSpaceAnalysis {
 /**
  * 上海日历日文本：`timestamptz → 上海本地日期 → YYYY-MM-DD`。
  *
- * 完成日 = `updated_at` 的上海日历日（M3 代理口径，与 Calendar / 通知同源）；
+ * 完成日 = `completed_at` 的上海日历日（真实完成时刻，与看板 / 报表同源）；
  * 显式 `AT TIME ZONE 'Asia/Shanghai'`，不跟随数据库会话时区。SQL 侧先物化成
  * 日期字符串再进 TS 分桶，避免 JS `Date` 的时区漂移。
  */
-const completedDay = sql<string>`(${tasks.updatedAt} AT TIME ZONE 'Asia/Shanghai')::date::text`;
+const completedDay = sql<string>`(${tasks.completedAt} AT TIME ZONE 'Asia/Shanghai')::date::text`;
 
 /** 创建日的上海日历日文本，口径同 `completedDay`。 */
 const createdDay = sql<string>`(${tasks.createdAt} AT TIME ZONE 'Asia/Shanghai')::date::text`;
@@ -220,7 +220,7 @@ interface StatsRow {
  *   `[today - 29, today]`，分母只含有截止日期的 done 任务。
  * - `completionTrend` / `createdVsCompleted` / `projectComparison` 只看
  *   `rangeWindow(range)` 窗口；`futureDue` 固定 14 天。
- * - 完成日 / 创建日均为上海日历日（`updated_at` / `created_at` 的代理口径）。
+ * - 完成日 / 创建日均为上海日历日（`completed_at` / `created_at`）。
  *
  * 五组查询并行执行；趋势桶由 TS 侧按 `bucketIndexForDay` 落桶，桶序天然固定。
  */
@@ -332,20 +332,21 @@ export async function getPersonalSpaceAnalysis(
  * - 范围恒为 `teamScope(teamId)`（`space_type = 'team'` + 任务所属项目属于该
  *   团队），未指派任务天然纳入；与 Kanban / Calendar 团队口径一致。
  * - `stats` / `members` / `projectHealth` 的基础字段来自 `getTeamOverview`
- *   的当前快照（不随 `range` 变化）；`doneThisWeek` 以 `updatedAt` 归入
- *   今天所在自然周（周一为起点，上海时区）。
+ *   的当前快照（不随 `range` 变化）；`doneThisWeek` 以 `completed_at` 的
+ *   上海日归入今天所在自然周（周一为起点）。
  * - `throughput` 只统计 `rangeWindow(range)` 内完成的团队任务，完成日为
- *   `updated_at` 的上海日历日（M3 代理口径）；分桶与个人完成趋势同法。
+ *   `completed_at` 的上海日历日；分桶与个人完成趋势同法。
  * - `projectHealth.weeklyDone` / `doneCount` 固定近 6 个自然周，末桶为本
  *   周；`doneTotal` 为项目全部已完成数（不限窗口）；不足 6 项补 0。
  * - `unassignedCount` 直接取 `getTeamOverview.unassigned.length`（未指派且
  *   未完成），不新增查询。
  * - `zombieTasks`：`in_progress` 且 `updated_at` 早于 **today-14 上海零点**
  *   （恰为 today-14 当天任意时刻不算僵尸），按最后更新升序取前 10；
- *   `stalledDays` 按上海日计算，僵尸因此恒 ≥ 15。
+ *   `stalledDays` 按上海日计算，僵尸因此恒 ≥ 15——进行中任务没有完成时刻，
+ *   此处 `updated_at` 是「最后编辑」语义而非完成日。
  *
- * 已知边界（§M5 数据口径）：完成日以 `updated_at` 近似，删除任务后无法
- * 重建其历史完成记录，趋势会随之失真——本函数不回填已删除任务。
+ * 已知边界（§M5 数据口径）：删除任务后无法重建其历史完成记录，趋势会随之
+ * 失真——本函数不回填已删除任务。
  *
  * 五组查询并行执行：快照 + 本周完成计数 + 吞吐 + 近 6 周完成明细 + 僵尸任务。
  */
@@ -384,9 +385,9 @@ export async function getTeamSpaceAnalysis(
         and(
           scope,
           eq(tasks.status, "done"),
-          // `weekStart` 是上海本地日历日，显式换算为 timestamptz，
+          // 完成日按上海日历日归入本周；`completedDay` 显式 AT TIME ZONE，
           // 不跟随数据库会话时区（沿 `getMyTaskStats` 的注释口径）。
-          sql`${tasks.updatedAt} >= (${weekStart}::timestamp AT TIME ZONE 'Asia/Shanghai')`,
+          sql`${completedDay} >= ${weekStart}`,
         ),
       ),
     client

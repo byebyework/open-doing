@@ -486,8 +486,8 @@ export const subtasks = pgTable("subtasks", {
 
 /**
  * 任务↔标签多对多：复合主键天然去重；任务 / 标签删除均级联清关联，
- * 应用层无需清理。仅标签变更不触碰 tasks 行（不推进 updated_at，
- * 完成日代理口径见分析模块）。
+ * 应用层无需清理。仅标签变更不触碰 tasks 行（不推进 updated_at；
+ * updated_at 表示内容编辑，完成日由 completed_at 维护）。
  */
 export const taskTags = pgTable(
   "task_tags",

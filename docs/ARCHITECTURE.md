@@ -205,7 +205,7 @@ URL query contract (filter state lives in the URL; the RSC filters the three col
 | `assignee=unassigned` | Team only | Only unassigned tasks; can combine with `project` |
 | (none) | Both | All tasks |
 
-- Columns are fixed: `todo / in_progress / done`; the done column converges by default to the last 7 days (`updatedAt >= today-6`), with an in-place "show N older completed" toggle that is reversible. The expanded state is **not in the URL** (ephemeral view state); any action that triggers `router.refresh()` (drag, mobile status button) resets the expanded view back to 7 days.
+- Columns are fixed: `todo / in_progress / done`; the done column converges by default to the last 7 days (`completed_at >= today-6`), with an in-place "show N older completed" toggle that is reversible. The expanded state is **not in the URL** (ephemeral view state); any action that triggers `router.refresh()` (drag, mobile status button) resets the expanded view back to 7 days.
 - Dragging only changes status, never project ownership; permissions follow `canEditTask` (a team member cannot drag others'/unassigned cards); below 861px dragging is disabled in favor of in-card status buttons.
 - The expansion fetches via Server Action `getOlderDoneTasksAction` (`features/kanban/actions.ts`): the personal branch calls `requireUser()`, the team branch calls `getCurrentUser()` + membership check; filter params (`projectSlug` / `unassignedOnly`) are re-resolved to ids inside the action, invalid slugs ignored likewise.
 - The team tasks page header's "＋ New project" renders only for owner / admin, matching the gate on `/space/{teamSlug}/projects/new`.
@@ -243,7 +243,7 @@ One set of components for both spaces (`features/analysis/`; `SpaceAnalysis` dis
 | `/space/{teamSlug}/analysis` | Stat cards + throughput, member load distribution, project health, zombie tasks (`in_progress` and untouched for 14 days, max 10), non-members 404 |
 
 - `?range=7|30|90` determines the trend window; missing / invalid / array params **silently fall back to 30** (same lenient semantics as the calendar's `month`); 7/30 days bucket by day, 90 days by calendar week. Switching is written back to the URL by a client component and the RSC refetches; stat cards are a current snapshot and do not change with range.
-- On-time rate uses a fixed 30-day window (decoupled from the header range); completion day = `updated_at`, creation day = `created_at` (no historical snapshot table — trends cannot be rebuilt after a task is deleted, a known boundary); member load is a current snapshot with no historical lookback.
+- On-time rate uses a fixed 30-day window (decoupled from the header range); completion day = `completed_at` (real completion instant, Shanghai calendar day), creation day = `created_at` (no historical snapshot table — trends cannot be rebuilt after a task is deleted, a known boundary); member load is a current snapshot with no historical lookback.
 - The personal scope predicate is always "tasks assigned to me" (personal tasks + team tasks assigned to me), consistent with the Dashboard; the team view reuses `getTeamOverview` for load and health.
 
 ## 6. Data Model
@@ -333,7 +333,8 @@ tasks
   milestone_id   -> project_milestones.id, nullable (set null on milestone delete; cleared when
                     the task moves to a different project)
   created_by_id -> users.id
-  created_at, updated_at
+  created_at, completed_at (null unless done; status = 'done' ⟺ completed_at not null),
+  updated_at (content-edit semantics)
 
 subtasks
   id, task_id -> tasks.id (cascade delete), title, completed, created_at, completed_at
