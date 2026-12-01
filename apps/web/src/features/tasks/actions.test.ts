@@ -82,6 +82,7 @@ const fakeTask: Task = {
   dueDate: undefined,
   createdAt: "2026-10-23T00:00:00.000Z",
   updatedAt: "2026-10-23T00:00:00.000Z",
+  completedAt: null,
 };
 
 const fakeSubtask: Subtask = {

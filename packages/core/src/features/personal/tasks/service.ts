@@ -95,6 +95,7 @@ function toTask(row: TaskRow): Task {
     startDate: row.startDate ?? undefined,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
+    completedAt: row.completedAt?.toISOString() ?? null,
   };
 }
 
