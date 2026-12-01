@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import en from "@/i18n/messages/en.json";
 import zh from "@/i18n/messages/zh.json";
 
-import type { NotificationListItem } from "../queries";
+import type { NotificationListItem } from "@open-doing/core/features/notifications/queries";
 import { createTranslator, type TranslateFn } from "@open-doing/core/i18n/translate";
 import { formatNotificationBody, parseBoldSegments } from "./notification-format";
 

@@ -1,15 +1,15 @@
 import { asc, and, desc, eq, inArray, sql } from "drizzle-orm";
 import type { Team, TeamInvite } from "@open-doing/types";
 
-import { findByUid } from "@/features/users/service";
+import { findByUid } from "@open-doing/core/features/users/service";
 import type { DomainErrorI18n } from "@open-doing/core/lib/domain-error";
 import { db, type DbClient } from "@open-doing/core/server/db/client";
-import { isUniqueViolation } from "@/server/db/errors";
+import { isUniqueViolation } from "@open-doing/core/server/db/errors";
 import { teamInvites, teamMemberships, teams, users } from "@open-doing/core/server/db/schema";
 
-import { assertCan, getMembership } from "../permissions";
-import { markTeamInviteNotificationsRead } from "@/features/notifications/queries";
-import { createNotification } from "@/features/notifications/service";
+import { assertCan, getMembership } from "@open-doing/core/features/teams/permissions";
+import { markTeamInviteNotificationsRead } from "@open-doing/core/features/notifications/queries";
+import { createNotification } from "@open-doing/core/features/notifications/service";
 
 export type InviteErrorCode =
   | "VALIDATION"

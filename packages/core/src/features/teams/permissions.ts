@@ -1,8 +1,8 @@
 import { eq, and } from "drizzle-orm";
 import type { TeamMembership } from "@open-doing/types";
 
-import { db, type DbClient } from "@open-doing/core/server/db/client";
-import { teamMemberships } from "@open-doing/core/server/db/schema";
+import { db, type DbClient } from "../../server/db/client";
+import { teamMemberships } from "../../server/db/schema";
 
 export type TeamRole = "owner" | "admin" | "member";
 

@@ -12,7 +12,7 @@ import {
   HEALTH_LABEL_KEYS,
   resolveProjectHealthLevel,
 } from "@/features/dashboard/team-overview/constants";
-import { moduleHref, type SpaceRef } from "@/lib/routes";
+import { moduleHref, type SpaceRef } from "@open-doing/core/lib/routes";
 import { getWeekStart } from "@open-doing/core/lib/today";
 
 import {

@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { generateJoinCode } from "@/lib/join-code";
+import { generateJoinCode } from "@open-doing/core/lib/join-code";
 import { generateUid } from "@open-doing/core/lib/uid";
 import type { DbClient } from "@open-doing/core/server/db/client";
 import { projects, tasks, teams, users } from "@open-doing/core/server/db/schema";

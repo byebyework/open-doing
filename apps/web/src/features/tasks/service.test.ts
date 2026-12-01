@@ -5,8 +5,8 @@ import type { NotificationType } from "@open-doing/types";
 
 import { addTeamProjectMilestone, createTeamProject } from "@/features/projects/service";
 import { projectMilestones } from "@open-doing/core/server/db/schema";
-import { createTag } from "@/features/tags/service";
-import { createTeam } from "@/features/teams/service";
+import { createTag } from "@open-doing/core/features/tags/service";
+import { createTeam } from "@open-doing/core/features/teams/service";
 import { DomainError } from "@open-doing/core/lib/domain-error";
 import { generateUid } from "@open-doing/core/lib/uid";
 import type { DbClient } from "@open-doing/core/server/db/client";

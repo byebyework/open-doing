@@ -16,7 +16,7 @@ import {
 import { auth } from "./server";
 import { getCurrentUser } from "./session";
 import { standardFailuresForRequest } from "@/lib/action-failure";
-import { toDomainUser } from "@/features/users/service";
+import { toDomainUser } from "@open-doing/core/features/users/service";
 
 /**
  * Server Action 统一返回值（全仓复用）：

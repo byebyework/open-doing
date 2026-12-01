@@ -28,7 +28,7 @@ import { updatePersonalTaskAction } from "@/features/personal/tasks/actions";
 import { TaskTags } from "@/features/tags/components/TaskTags";
 import { canEditTask } from "@/features/tasks/permissions";
 import { updateTeamTaskAction } from "@/features/tasks/actions";
-import type { TeamRole } from "@/features/teams/permissions";
+import type { TeamRole } from "@open-doing/core/features/teams/permissions";
 import { appendTaskOrigin } from "@/lib/task-origin";
 import { getWeekStart } from "@open-doing/core/lib/today";
 

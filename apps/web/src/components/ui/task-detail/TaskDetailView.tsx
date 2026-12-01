@@ -59,7 +59,7 @@ import {
   TASK_TITLE_MAX_LENGTH,
 } from "@/lib/task-fields";
 import { formatTaskDate } from "@/lib/date-display";
-import { spaceDashboardHref } from "@/lib/routes";
+import { spaceDashboardHref } from "@open-doing/core/lib/routes";
 import { todayInShanghai } from "@open-doing/core/lib/today";
 
 import { assigneeCalloutKey, shouldShowAssigneeCallout } from "./callout";

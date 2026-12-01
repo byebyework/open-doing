@@ -7,7 +7,7 @@ import { toast } from "sonner";
 
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { Button } from "@/components/ui/shadcn/button";
-import { spaceDashboardHref } from "@/lib/routes";
+import { spaceDashboardHref } from "@open-doing/core/lib/routes";
 
 import { leaveTeamAction } from "../actions";
 

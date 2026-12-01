@@ -18,8 +18,8 @@ import {
 } from "@open-doing/core/server/db/schema";
 import { closeTestDb, setupTestDb } from "@open-doing/core/server/db/testing";
 
-import { TeamPermissionError, getMembership } from "../permissions";
-import { createTeam, getTeamBySlug, listMembers } from "../service";
+import { TeamPermissionError, getMembership } from "@open-doing/core/features/teams/permissions";
+import { createTeam, getTeamBySlug, listMembers } from "@open-doing/core/features/teams/service";
 import {
   GovernanceError,
   MemberError,

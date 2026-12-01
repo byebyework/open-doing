@@ -5,8 +5,8 @@ import { generateUid } from "@open-doing/core/lib/uid";
 import type { DbClient } from "@open-doing/core/server/db/client";
 import { projectActivities, projectDependencies, projects, teamMemberships, users } from "@open-doing/core/server/db/schema";
 import { closeTestDb, setupTestDb } from "@open-doing/core/server/db/testing";
-import { TeamPermissionError } from "@/features/teams/permissions";
-import { createTeam } from "@/features/teams/service";
+import { TeamPermissionError } from "@open-doing/core/features/teams/permissions";
+import { createTeam } from "@open-doing/core/features/teams/service";
 
 import { addTeamProjectDependency, createTeamProject } from "./service";
 import {

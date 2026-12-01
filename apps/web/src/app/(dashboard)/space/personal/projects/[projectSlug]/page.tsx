@@ -27,11 +27,11 @@ import {
 } from "@/features/kanban/service";
 import { sortTaskRows } from "@/features/kanban/sort-task-rows";
 import { ProjectTasksList } from "@/features/projects/components/ProjectTasksList";
-import { listTags } from "@/features/tags/service";
+import { listTags } from "@open-doing/core/features/tags/service";
 import { listPersonalProjectTasks } from "@/features/personal/tasks/service";
 import { parseProjectTabFrom, parseProjectTaskFilters } from "@/lib/project-tab";
 import { parseTaskPage, parseTaskPageSize } from "@/lib/task-origin";
-import { personalTaskHref } from "@/lib/routes";
+import { personalTaskHref } from "@open-doing/core/lib/routes";
 import { todayInShanghai } from "@open-doing/core/lib/today";
 
 interface PersonalProjectPageProps {

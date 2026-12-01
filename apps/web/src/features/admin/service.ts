@@ -85,7 +85,7 @@ export interface AdminUserDetail {
 /**
  * 管理台领域错误。
  *
- * 与 `features/teams/service.ts` 的 TeamError 同构：`message` 是 zh 兜底，
+ * 与 `@open-doing/core/features/teams/service.ts` 的 TeamError 同构：`message` 是 zh 兜底，
  * 不直接展示；`i18n` 携带 admin 命名空间的 key（如 "selfOperation"），
  * Task 6 的 action 层按请求语言翻译并通过 `field ?? "form"` 回填表单。
  */

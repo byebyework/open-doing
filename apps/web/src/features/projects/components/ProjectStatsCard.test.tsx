@@ -6,7 +6,7 @@ import { createRoot } from "react-dom/client";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import type { AppLocale } from "@/i18n/config";
+import type { AppLocale } from "@open-doing/core/i18n/config";
 import zh from "@/i18n/messages/zh.json";
 
 import { PROJECT_CARD_TEST_ID, ProjectStatsCard } from "./ProjectStatsCard";

@@ -1,4 +1,4 @@
-import type { AppLocale } from "@/i18n/config";
+import type { AppLocale } from "@open-doing/core/i18n/config";
 import type { AppMessages } from "@/i18n/messages";
 import zh from "@/i18n/messages/zh.json";
 import { getRequestLocale, loadMessages } from "@/i18n/server";

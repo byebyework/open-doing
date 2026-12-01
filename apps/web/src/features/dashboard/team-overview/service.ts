@@ -8,8 +8,8 @@ import {
 } from "@open-doing/types";
 import { and, asc, eq, sql } from "drizzle-orm";
 
-import { listMembers } from "@/features/teams/service";
-import { teamTaskHref } from "@/lib/routes";
+import { listMembers } from "@open-doing/core/features/teams/service";
+import { teamTaskHref } from "@open-doing/core/lib/routes";
 import { db, type DbClient } from "@open-doing/core/server/db/client";
 import { projects, subtasks, tasks, users } from "@open-doing/core/server/db/schema";
 

@@ -22,8 +22,8 @@ import {
   GENDER_VALUES,
   NICKNAME_MAX_LENGTH,
   PHONE_PATTERN,
-} from "../constants";
-import type { UserProfile } from "../service";
+} from "@open-doing/core/features/users/constants";
+import type { UserProfile } from "@open-doing/core/features/users/service";
 
 /** 性别单选的展示顺序与文案 key（与服务端 Gender 枚举一致）。 */
 const GENDER_OPTIONS = [

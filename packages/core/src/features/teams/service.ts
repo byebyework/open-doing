@@ -1,12 +1,12 @@
 import { asc, eq, like } from "drizzle-orm";
 import type { Gender, Team, TeamMembership } from "@open-doing/types";
 
-import { generateJoinCode } from "@/lib/join-code";
-import type { DomainErrorI18n } from "@open-doing/core/lib/domain-error";
-import { RESERVED_SPACE_SLUGS, slugWithCounter, slugifyName } from "@open-doing/core/lib/slug";
-import { db, type DbClient } from "@open-doing/core/server/db/client";
-import { isUniqueViolation } from "@/server/db/errors";
-import { teamMemberships, teams, users } from "@open-doing/core/server/db/schema";
+import { generateJoinCode } from "../../lib/join-code";
+import type { DomainErrorI18n } from "../../lib/domain-error";
+import { RESERVED_SPACE_SLUGS, slugWithCounter, slugifyName } from "../../lib/slug";
+import { db, type DbClient } from "../../server/db/client";
+import { isUniqueViolation } from "../../server/db/errors";
+import { teamMemberships, teams, users } from "../../server/db/schema";
 
 import { assertCan, getMembership, toMembership } from "./permissions";
 

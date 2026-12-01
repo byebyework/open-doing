@@ -1,8 +1,8 @@
 import { notFound } from "next/navigation";
 
 import { requireUser } from "@/features/auth/session";
-import { getMembership } from "@/features/teams/permissions";
-import { getTeamBySlug } from "@/features/teams/service";
+import { getMembership } from "@open-doing/core/features/teams/permissions";
+import { getTeamBySlug } from "@open-doing/core/features/teams/service";
 
 // WHY: 成员校验必须在任何 loading 边界之上执行——若放在页面里，页面 await
 // 后才抛 notFound()，会被最近的 loading 边界以 200 提前冲刷（soft-404），

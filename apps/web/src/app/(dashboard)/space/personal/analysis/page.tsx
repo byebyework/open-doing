@@ -5,7 +5,7 @@ import { parseAnalysisRange } from "@/features/analysis/buckets";
 import { SpaceAnalysis } from "@/features/analysis/components/SpaceAnalysis";
 import { getPersonalSpaceAnalysis } from "@/features/analysis/service";
 import { requireUser } from "@/features/auth/session";
-import { moduleHref } from "@/lib/routes";
+import { moduleHref } from "@open-doing/core/lib/routes";
 import { todayInShanghai } from "@open-doing/core/lib/today";
 
 export async function generateMetadata(): Promise<Metadata> {

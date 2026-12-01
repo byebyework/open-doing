@@ -2,7 +2,7 @@ import type { Tag } from "@open-doing/types";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { getCurrentUser } from "@/features/auth/session";
-import { TeamPermissionError } from "@/features/teams/permissions";
+import { TeamPermissionError } from "@open-doing/core/features/teams/permissions";
 import { DomainError } from "@open-doing/core/lib/domain-error";
 
 import {
@@ -10,7 +10,7 @@ import {
   deleteTagAction,
   updateTagAction,
 } from "./actions";
-import { createTag, deleteTag, updateTag } from "./service";
+import { createTag, deleteTag, updateTag } from "@open-doing/core/features/tags/service";
 
 /**
  * actions 层只负责 session -> actorId -> service 的衔接与错误映射；
@@ -21,8 +21,8 @@ vi.mock("@/features/auth/session", async (importOriginal) => {
   return { ...actual, getCurrentUser: vi.fn() };
 });
 
-vi.mock("./service", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("./service")>();
+vi.mock("@open-doing/core/features/tags/service", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@open-doing/core/features/tags/service")>();
   return {
     ...actual,
     createTag: vi.fn(),

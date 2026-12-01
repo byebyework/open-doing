@@ -14,7 +14,7 @@ import {
   getMembership,
   TeamPermissionError,
   type TeamAction,
-} from "../permissions";
+} from "@open-doing/core/features/teams/permissions";
 
 export type MemberErrorCode = "NOT_FOUND";
 

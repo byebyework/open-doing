@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import { EmptyState } from "@/components/ui/EmptyState";
 import type { MilestoneTaskItem } from "@/features/dashboard/team-overview/service";
-import { moduleHref } from "@/lib/routes";
+import { moduleHref } from "@open-doing/core/lib/routes";
 
 import { MilestoneCarousel } from "./MilestoneCarousel";
 

@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/shadcn/button";
 import { Input } from "@/components/ui/shadcn/input";
 import { Label } from "@/components/ui/shadcn/label";
 import { applyActionErrors } from "@/lib/action-form";
-import { invitesHref } from "@/lib/routes";
+import { invitesHref } from "@open-doing/core/lib/routes";
 
 import { createJoinRequestAction } from "../actions";
 

@@ -26,8 +26,8 @@ import { isUuid, validateCommentContent } from "@/lib/task-fields";
 import type { DbClient } from "@open-doing/core/server/db/client";
 import { db } from "@open-doing/core/server/db/client";
 import { projectComments, projectMembers, projectMilestones, projectTags, projects, subtasks, tasks, users } from "@open-doing/core/server/db/schema";
-import { assertCan, getMembership } from "@/features/teams/permissions";
-import { assertTagsAreProjectTags, assertTagsBelongToSpace, getTagsByIds, tagsByProjectId } from "@/features/tags/service";
+import { assertCan, getMembership } from "@open-doing/core/features/teams/permissions";
+import { assertTagsAreProjectTags, assertTagsBelongToSpace, getTagsByIds, tagsByProjectId } from "@open-doing/core/features/tags/service";
 
 import {
   recordProjectActivity,

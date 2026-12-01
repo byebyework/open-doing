@@ -19,10 +19,10 @@ import {
   users,
 } from "@open-doing/core/server/db/schema";
 import { closeTestDb, setupTestDb } from "@open-doing/core/server/db/testing";
-import { TeamPermissionError } from "@/features/teams/permissions";
-import { createTag } from "@/features/tags/service";
+import { TeamPermissionError } from "@open-doing/core/features/teams/permissions";
+import { createTag } from "@open-doing/core/features/tags/service";
 import { applyProjectTags, buildProjectProgressPercent } from "./service";
-import { createTeam } from "@/features/teams/service";
+import { createTeam } from "@open-doing/core/features/teams/service";
 import { addPersonalProjectMilestone, createPersonalProject, listPersonalProjectMilestonesWithProgress } from "@/features/personal/projects/service";
 
 import {

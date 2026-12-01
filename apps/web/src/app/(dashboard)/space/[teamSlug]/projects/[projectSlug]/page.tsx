@@ -24,10 +24,10 @@ import {
   listProjectMilestonesWithProgress,
 } from "@/features/projects/service";
 import { TeamProjectHeader } from "@/features/tasks/components/TeamProjectHeader";
-import { listTags } from "@/features/tags/service";
+import { listTags } from "@open-doing/core/features/tags/service";
 import { listTeamProjectTasks } from "@/features/tasks/service";
-import { can, getMembership } from "@/features/teams/permissions";
-import { getTeamBySlug, listMembers } from "@/features/teams/service";
+import { can, getMembership } from "@open-doing/core/features/teams/permissions";
+import { getTeamBySlug, listMembers } from "@open-doing/core/features/teams/service";
 import { SpaceTaskTable } from "@/features/kanban/components/SpaceTaskTable";
 import {
   getOlderDoneTeamTasks,
@@ -37,7 +37,7 @@ import { sortTaskRows } from "@/features/kanban/sort-task-rows";
 import { ProjectTasksList } from "@/features/projects/components/ProjectTasksList";
 import { parseProjectTabFrom, parseProjectTaskFilters } from "@/lib/project-tab";
 import { parseTaskPage, parseTaskPageSize } from "@/lib/task-origin";
-import { teamTaskHref } from "@/lib/routes";
+import { teamTaskHref } from "@open-doing/core/lib/routes";
 import { todayInShanghai } from "@open-doing/core/lib/today";
 
 interface TeamProjectPageProps {

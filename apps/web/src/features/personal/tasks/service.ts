@@ -9,7 +9,7 @@ import type {
 import { getTaskProgress } from "@open-doing/types";
 import { and, asc, eq, inArray, notInArray } from "drizzle-orm";
 
-import { assertTagsAreTaskTags, assertTagsBelongToSpace, getTagsByIds, tagsByTaskId } from "@/features/tags/service";
+import { assertTagsAreTaskTags, assertTagsBelongToSpace, getTagsByIds, tagsByTaskId } from "@open-doing/core/features/tags/service";
 import { DomainError } from "@open-doing/core/lib/domain-error";
 import { db, type DbClient } from "@open-doing/core/server/db/client";
 import {

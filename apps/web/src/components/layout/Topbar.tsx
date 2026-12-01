@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/shadcn/dropdown-menu";
 import { logoutAction } from "@/features/auth/actions";
 import { NotificationBell } from "@/features/notifications/components/NotificationBell";
-import { personalSettingsHref } from "@/lib/routes";
+import { personalSettingsHref } from "@open-doing/core/lib/routes";
 
 import {
   toggleSidebarCollapsed,

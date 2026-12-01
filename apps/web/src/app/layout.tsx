@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { NextIntlClientProvider } from "next-intl";
 import { getTranslations } from "next-intl/server";
 
-import { LOCALE_HTML_LANG } from "@/i18n/config";
+import { LOCALE_HTML_LANG } from "@open-doing/core/i18n/config";
 import { getRequestLocale } from "@/i18n/server";
 
 import { Providers } from "./providers";

@@ -19,7 +19,7 @@ import {
 import { createTranslator } from "@open-doing/core/i18n/translate";
 
 import { markAllNotificationsReadAction, markNotificationReadAction } from "../actions";
-import type { NotificationListItem } from "../queries";
+import type { NotificationListItem } from "@open-doing/core/features/notifications/queries";
 import { formatNotificationBody } from "./notification-format";
 
 // 相对时间插件全局注册一次；dayjs locale 由根 Providers 按当前语言统一设置。

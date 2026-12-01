@@ -4,8 +4,8 @@ import type { ActionResult } from "@/features/auth/actions";
 import { getCurrentUser, requireUser } from "@/features/auth/session";
 import { getPersonalProjectBySlug } from "@/features/personal/projects/service";
 import { listTeamProjects } from "@/features/projects/service";
-import { getMembership } from "@/features/teams/permissions";
-import { getTeamBySlug } from "@/features/teams/service";
+import { getMembership } from "@open-doing/core/features/teams/permissions";
+import { getTeamBySlug } from "@open-doing/core/features/teams/service";
 import { todayInShanghai } from "@open-doing/core/lib/today";
 
 import {

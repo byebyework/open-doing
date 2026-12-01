@@ -36,7 +36,7 @@ import {
 } from "@/features/projects/activities";
 import { generateUniqueSlug } from "@open-doing/core/lib/slug";
 import { db, type DbClient } from "@open-doing/core/server/db/client";
-import { assertTagsAreProjectTags, assertTagsBelongToSpace, getTagsByIds, tagsByProjectId } from "@/features/tags/service";
+import { assertTagsAreProjectTags, assertTagsBelongToSpace, getTagsByIds, tagsByProjectId } from "@open-doing/core/features/tags/service";
 import { projectMilestones, projectTags, projects, tasks } from "@open-doing/core/server/db/schema";
 
 /** 项目名称长度上限（与表单校验一致）。 */

@@ -6,8 +6,8 @@ import type { DbClient } from "@open-doing/core/server/db/client";
 import { notifications, teamInvites, teamMemberships, teams, users } from "@open-doing/core/server/db/schema";
 import { closeTestDb, setupTestDb } from "@open-doing/core/server/db/testing";
 
-import { TeamPermissionError, getMembership } from "../permissions";
-import { createTeam, listTeamsForUser } from "../service";
+import { TeamPermissionError, getMembership } from "@open-doing/core/features/teams/permissions";
+import { createTeam, listTeamsForUser } from "@open-doing/core/features/teams/service";
 import {
   InviteError,
   createInvite,

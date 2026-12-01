@@ -32,7 +32,7 @@ import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { fileURLToPath } from "node:url";
 import postgres from "postgres";
 
-import { generateJoinCode } from "../../lib/join-code";
+import { generateJoinCode } from "@open-doing/core/lib/join-code";
 import { todayInShanghai } from "@open-doing/core/lib/today";
 import * as schema from "@open-doing/core/server/db/schema";
 import {

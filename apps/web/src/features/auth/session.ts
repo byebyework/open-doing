@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 
-import { toDomainUser } from "@/features/users/service";
+import { toDomainUser } from "@open-doing/core/features/users/service";
 import { db } from "@open-doing/core/server/db/client";
 import { sessions } from "@open-doing/core/server/db/schema";
 

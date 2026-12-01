@@ -14,8 +14,8 @@ import {
   users,
 } from "@open-doing/core/server/db/schema";
 import { closeTestDb, setupTestDb } from "@open-doing/core/server/db/testing";
-import { createTag } from "@/features/tags/service";
-import { createTeam } from "@/features/teams/service";
+import { createTag } from "@open-doing/core/features/tags/service";
+import { createTeam } from "@open-doing/core/features/teams/service";
 
 import {
   listProjectTimeline,

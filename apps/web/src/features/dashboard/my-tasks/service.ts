@@ -11,7 +11,7 @@ import {
   sql,
 } from "drizzle-orm";
 
-import { personalTaskHref, teamTaskHref } from "@/lib/routes";
+import { personalTaskHref, teamTaskHref } from "@open-doing/core/lib/routes";
 import { db, type DbClient } from "@open-doing/core/server/db/client";
 import {
   projects,
@@ -95,7 +95,7 @@ export interface MyTaskListItem {
   spaceType: SpaceType;
   subtaskCount: number;
   completedSubtaskCount: number;
-  /** 个人任务详情页 / 团队任务详情页，见 lib/routes。 */
+  /** 个人任务详情页 / 团队任务详情页，见 @open-doing/core/lib/routes。 */
   href: string;
 }
 

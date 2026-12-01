@@ -1,8 +1,8 @@
 import { and, desc, eq, lt, sql } from "drizzle-orm";
 
-import { generateJoinCode } from "@/lib/join-code";
+import { generateJoinCode } from "@open-doing/core/lib/join-code";
 import { db, type DbClient } from "@open-doing/core/server/db/client";
-import { isUniqueViolation } from "@/server/db/errors";
+import { isUniqueViolation } from "@open-doing/core/server/db/errors";
 import { registrationCodes } from "@open-doing/core/server/db/schema";
 
 /** 每个注册码的固定使用次数上限（封测策略，一码多用）。 */

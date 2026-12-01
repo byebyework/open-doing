@@ -12,7 +12,7 @@ import {
   moduleHref,
   resolveAmbientSpaceRef,
   type SpaceModule,
-} from "@/lib/routes";
+} from "@open-doing/core/lib/routes";
 
 import type { SpaceNavData } from "./SpaceNavData";
 

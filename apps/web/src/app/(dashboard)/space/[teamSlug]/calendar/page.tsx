@@ -5,13 +5,13 @@ import { notFound } from "next/navigation";
 
 import { PageHeader } from "@/components/ui/PageHeader";
 import { requireUser } from "@/features/auth/session";
-import { listTags } from "@/features/tags/service";
+import { listTags } from "@open-doing/core/features/tags/service";
 import { SpaceCalendar } from "@/features/calendar/components/SpaceCalendar";
 import { getTeamSpaceCalendar } from "@/features/calendar/service";
 import { listTeamProjects } from "@/features/projects/service";
-import { getMembership } from "@/features/teams/permissions";
-import { getTeamBySlug, listMembers } from "@/features/teams/service";
-import { moduleHref, teamTaskHref } from "@/lib/routes";
+import { getMembership } from "@open-doing/core/features/teams/permissions";
+import { getTeamBySlug, listMembers } from "@open-doing/core/features/teams/service";
+import { moduleHref, teamTaskHref } from "@open-doing/core/lib/routes";
 import { todayInShanghai } from "@open-doing/core/lib/today";
 
 export async function generateMetadata(

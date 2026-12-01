@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { addPersonalProjectMilestone, createPersonalProject } from "@/features/personal/projects/service";
-import { createTag } from "@/features/tags/service";
+import { createTag } from "@open-doing/core/features/tags/service";
 import { DomainError } from "@open-doing/core/lib/domain-error";
 import { generateUid } from "@open-doing/core/lib/uid";
 import type { DbClient } from "@open-doing/core/server/db/client";

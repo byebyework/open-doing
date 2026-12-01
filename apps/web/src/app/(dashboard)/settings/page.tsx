@@ -17,7 +17,7 @@ import {
   getProfile,
   getReminderPrefs,
   getUserLanguage,
-} from "@/features/users/service";
+} from "@open-doing/core/features/users/service";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("meta");

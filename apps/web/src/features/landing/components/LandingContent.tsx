@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { motion } from "motion/react";
 
 import { OD_EASE } from "@/components/ui/overlay-motion";
-import type { AppLocale } from "@/i18n/config";
+import type { AppLocale } from "@open-doing/core/i18n/config";
 
 /** LandingContent 入参：请求级 locale 与 RSC 组合好的全部区块。 */
 export interface LandingContentProps {

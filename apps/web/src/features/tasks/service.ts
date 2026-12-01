@@ -13,9 +13,9 @@ import { alias } from "drizzle-orm/pg-core";
 import {
   createNotification,
   type CreateNotificationInput,
-} from "@/features/notifications/service";
-import { getMembership, type TeamRole } from "@/features/teams/permissions";
-import { assertTagsAreTaskTags, assertTagsBelongToSpace, getTagsByIds, tagsByTaskId } from "@/features/tags/service";
+} from "@open-doing/core/features/notifications/service";
+import { getMembership, type TeamRole } from "@open-doing/core/features/teams/permissions";
+import { assertTagsAreTaskTags, assertTagsBelongToSpace, getTagsByIds, tagsByTaskId } from "@open-doing/core/features/tags/service";
 import { DomainError } from "@open-doing/core/lib/domain-error";
 import {
   assertStartNotAfterTaskDue,
@@ -29,7 +29,7 @@ import {
   validateTaskTitle,
 } from "@/lib/task-fields";
 import { db, type DbClient } from "@open-doing/core/server/db/client";
-import { isUniqueViolation } from "@/server/db/errors";
+import { isUniqueViolation } from "@open-doing/core/server/db/errors";
 import {
   comments,
   projectMilestones,

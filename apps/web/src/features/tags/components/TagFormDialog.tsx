@@ -20,7 +20,7 @@ import { Input } from "@/components/ui/shadcn/input";
 import { Label } from "@/components/ui/shadcn/label";
 import { Textarea } from "@/components/ui/shadcn/textarea";
 
-import { TAG_DESCRIPTION_MAX_LENGTH, TAG_NAME_MAX_LENGTH } from "../constants";
+import { TAG_DESCRIPTION_MAX_LENGTH, TAG_NAME_MAX_LENGTH } from "@open-doing/core/features/tags/constants";
 import { createTagAction, updateTagAction } from "../actions";
 import { tagColorStyle } from "./tag-colors";
 import { TagPill } from "./TagPill";

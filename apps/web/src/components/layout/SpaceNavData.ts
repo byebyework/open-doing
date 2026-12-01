@@ -1,6 +1,6 @@
 import { getCurrentUser } from "@/features/auth/session";
 import { listReceivedInvites } from "@/features/teams/invites/service";
-import { listTeamsForUser } from "@/features/teams/service";
+import { listTeamsForUser } from "@open-doing/core/features/teams/service";
 
 /** 侧栏 / 移动 Drawer 共用的导航数据（可序列化，供 client 组件消费）。 */
 export interface SpaceNavData {

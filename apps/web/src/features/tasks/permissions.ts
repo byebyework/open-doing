@@ -1,4 +1,4 @@
-import type { TeamRole } from "@/features/teams/permissions";
+import type { TeamRole } from "@open-doing/core/features/teams/permissions";
 
 /**
  * 团队任务权限（纯函数，禁止 import DB）。
@@ -8,7 +8,7 @@ import type { TeamRole } from "@/features/teams/permissions";
  * - 任务的内容编辑 / 删除 / 改派：owner、admin 可操作任意任务，
  *   member 只能操作**指派给自己的**任务（未指派任务 member 不可操作）。
  *
- * 这里只做类型擦除引用 `TeamRole`：`features/teams/permissions` 含 DB
+ * 这里只做类型擦除引用 `TeamRole`：`@open-doing/core/features/teams/permissions` 含 DB
  * import，纯函数模块不能把连接池带进来。
  */
 

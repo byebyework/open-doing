@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import type { TeamRole } from "@/features/teams/permissions";
+import type { TeamRole } from "@open-doing/core/features/teams/permissions";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { StatusTag } from "@/components/ui/StatusTag";
 import { Button } from "@/components/ui/shadcn/button";

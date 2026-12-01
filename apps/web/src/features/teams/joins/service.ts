@@ -1,16 +1,16 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import type { TeamJoinRequest } from "@open-doing/types";
 
-import { markTeamJoinNotificationsRead } from "@/features/notifications/queries";
-import { createNotification } from "@/features/notifications/service";
-import { generateJoinCode } from "@/lib/join-code";
+import { markTeamJoinNotificationsRead } from "@open-doing/core/features/notifications/queries";
+import { createNotification } from "@open-doing/core/features/notifications/service";
+import { generateJoinCode } from "@open-doing/core/lib/join-code";
 import type { DomainErrorI18n } from "@open-doing/core/lib/domain-error";
 import { isUuid } from "@/lib/task-fields";
 import { db, type DbClient } from "@open-doing/core/server/db/client";
-import { isUniqueViolation } from "@/server/db/errors";
+import { isUniqueViolation } from "@open-doing/core/server/db/errors";
 import { teamJoinRequests, teamMemberships, teams, users } from "@open-doing/core/server/db/schema";
 
-import { assertCan, getMembership } from "../permissions";
+import { assertCan, getMembership } from "@open-doing/core/features/teams/permissions";
 
 export type JoinErrorCode =
   | "VALIDATION"

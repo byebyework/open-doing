@@ -6,9 +6,9 @@ import {
   personalTaskHref,
   teamSettingsHref,
   teamTaskHref,
-} from "@/lib/routes";
-import { db, type DbClient } from "@open-doing/core/server/db/client";
-import { notifications, projects, tasks, teams, users } from "@open-doing/core/server/db/schema";
+} from "../../lib/routes";
+import { db, type DbClient } from "../../server/db/client";
+import { notifications, projects, tasks, teams, users } from "../../server/db/schema";
 
 /** 通知中心列表项（读模型，可直接序列化给客户端组件）。 */
 export interface NotificationListItem {

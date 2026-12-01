@@ -11,11 +11,11 @@ import {
   canDeleteTask,
   canEditTask,
 } from "@/features/tasks/permissions";
-import { listTags } from "@/features/tags/service";
+import { listTags } from "@open-doing/core/features/tags/service";
 import { getTeamTaskDetail } from "@/features/tasks/service";
-import { getMembership } from "@/features/teams/permissions";
-import { getTeamBySlug, listMembers } from "@/features/teams/service";
-import { teamProjectHref } from "@/lib/routes";
+import { getMembership } from "@open-doing/core/features/teams/permissions";
+import { getTeamBySlug, listMembers } from "@open-doing/core/features/teams/service";
+import { teamProjectHref } from "@open-doing/core/lib/routes";
 import { parseTaskOrigin, projectTasksBackHref, taskModuleBackHref } from "@/lib/task-origin";
 
 interface TeamTaskDetailPageProps {

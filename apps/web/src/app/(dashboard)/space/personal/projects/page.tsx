@@ -13,8 +13,8 @@ import {
   ProjectListTable,
   type ProjectListRow,
 } from "@/features/projects/components/ProjectListTable";
-import { listTags, tagsByProjectId } from "@/features/tags/service";
-import { personalProjectHref } from "@/lib/routes";
+import { listTags, tagsByProjectId } from "@open-doing/core/features/tags/service";
+import { personalProjectHref } from "@open-doing/core/lib/routes";
 import { todayInShanghai } from "@open-doing/core/lib/today";
 
 export async function generateMetadata(): Promise<Metadata> {

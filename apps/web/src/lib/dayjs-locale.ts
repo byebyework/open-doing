@@ -2,7 +2,7 @@ import dayjs from "dayjs";
 import "dayjs/locale/en";
 import "dayjs/locale/zh-cn";
 
-import type { AppLocale } from "@/i18n/config";
+import type { AppLocale } from "@open-doing/core/i18n/config";
 
 const DAYJS_NAME = { zh: "zh-cn", en: "en" } as const;
 

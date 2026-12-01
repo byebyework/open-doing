@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { Switch } from "@/components/ui/shadcn/switch";
 
 import { updateReminderPrefsAction } from "../actions";
-import type { ReminderPrefs } from "../service";
+import type { ReminderPrefs } from "@open-doing/core/features/users/service";
 
 type ReminderKey = keyof ReminderPrefs;
 

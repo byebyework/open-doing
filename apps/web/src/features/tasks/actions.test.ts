@@ -2,7 +2,7 @@ import type { Comment, Subtask, Task } from "@open-doing/types";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { getCurrentUser } from "@/features/auth/session";
-import { TeamPermissionError } from "@/features/teams/permissions";
+import { TeamPermissionError } from "@open-doing/core/features/teams/permissions";
 import { DomainError } from "@open-doing/core/lib/domain-error";
 
 import {
