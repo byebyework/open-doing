@@ -662,6 +662,7 @@ async function seed(): Promise<void> {
             ),
             createdAt,
             updatedAt,
+            completedAt: seedTask.status === "done" ? updatedAt : null,
           })
           .returning({ id: tasks.id });
         if (!task) throw new Error(`seed 内部错误：任务「${seedTask.title}」创建失败`);
