@@ -694,3 +694,121 @@ describe.skipIf(!hasTestDatabase)("个人任务里程碑关联", () => {
     expect(cleared.milestoneId).toBeUndefined();
   });
 });
+
+describe.skipIf(!hasTestDatabase)("个人任务换项目", () => {
+  let db: DbClient;
+  let userSeq = 0;
+
+  beforeEach(async () => {
+    db = await setupTestDb();
+    userSeq = 0;
+  });
+
+  afterAll(async () => {
+    await closeTestDb();
+  });
+
+  async function createUser(): Promise<string> {
+    const id = crypto.randomUUID();
+    userSeq += 1;
+    await db.insert(users).values({
+      id,
+      uid: generateUid(),
+      username: `mover_${userSeq}_${id.slice(0, 8)}`,
+      name: "换项目用户",
+      email: `${id}@test.local`,
+      displayUsername: `mover_${userSeq}_${id.slice(0, 8)}`,
+    });
+    return id;
+  }
+
+  it("换项目：写入新项目并清空里程碑", async () => {
+    const userId = await createUser();
+    const projectA = await createPersonalProject(userId, { name: "A" }, db);
+    const projectB = await createPersonalProject(userId, { name: "B" }, db);
+    const milestone = await addPersonalProjectMilestone(
+      userId,
+      projectA.id,
+      { name: "节点", dueDate: "2026-12-20" },
+      db,
+    );
+    const task = await createPersonalTask(
+      userId,
+      { title: "搬家任务", projectId: projectA.id, milestoneId: milestone.id },
+      db,
+    );
+
+    const updated = await updatePersonalTask(
+      userId,
+      task.id,
+      { projectId: projectB.id },
+      db,
+    );
+
+    expect(updated.projectId).toBe(projectB.id);
+    expect(updated.milestoneId).toBeUndefined();
+  });
+
+  it("挪出项目：projectId null → 无项目且里程碑清空", async () => {
+    const userId = await createUser();
+    const project = await createPersonalProject(userId, { name: "A" }, db);
+    const milestone = await addPersonalProjectMilestone(
+      userId,
+      project.id,
+      { name: "节点", dueDate: "2026-12-20" },
+      db,
+    );
+    const task = await createPersonalTask(
+      userId,
+      { title: "零散化任务", projectId: project.id, milestoneId: milestone.id },
+      db,
+    );
+
+    const updated = await updatePersonalTask(
+      userId,
+      task.id,
+      { projectId: null },
+      db,
+    );
+
+    expect(updated.projectId).toBeNull();
+    expect(updated.milestoneId).toBeUndefined();
+  });
+
+  it("他人的项目 → projectNotFound", async () => {
+    const userId = await createUser();
+    const stranger = await createUser();
+    const foreign = await createPersonalProject(stranger, { name: "别人的" }, db);
+    const task = await createPersonalTask(userId, { title: "我的任务" }, db);
+
+    await expect(
+      updatePersonalTask(userId, task.id, { projectId: foreign.id }, db),
+    ).rejects.toMatchObject({ field: "projectId", i18n: { key: "projectNotFound" } });
+  });
+
+  it("换项目：带旧项目 milestoneId → milestoneInvalid", async () => {
+    const userId = await createUser();
+    const projectA = await createPersonalProject(userId, { name: "A" }, db);
+    const projectB = await createPersonalProject(userId, { name: "B" }, db);
+    const milestone = await addPersonalProjectMilestone(
+      userId,
+      projectA.id,
+      { name: "节点", dueDate: "2026-12-20" },
+      db,
+    );
+    const task = await createPersonalTask(
+      userId,
+      { title: "任务", projectId: projectA.id, milestoneId: milestone.id },
+      db,
+    );
+
+    await expect(
+      updatePersonalTask(
+        userId,
+        task.id,
+        { projectId: projectB.id, milestoneId: milestone.id },
+        db,
+      ),
+    ).rejects.toMatchObject({ field: "milestoneId", i18n: { key: "milestoneInvalid" } });
+  });
+});

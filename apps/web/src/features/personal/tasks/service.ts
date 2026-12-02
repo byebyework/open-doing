@@ -555,6 +555,8 @@ export async function updatePersonalTask(
     dueDate?: string | null;
     startDate?: string | null;
     status?: TaskStatus;
+    /** 所属项目（本人项目；`null` 挪出项目）。换项目清空里程碑。 */
+    projectId?: string | null;
     /** 所属里程碑；`null` 清空（须属于任务所填项目）。 */
     milestoneId?: string | null;
     /** 标签全量覆写；仅标签变更不推进 updatedAt（完成日代理口径）。 */
@@ -569,6 +571,7 @@ export async function updatePersonalTask(
       TaskRow,
       | "title"
       | "description"
+      | "projectId"
       | "milestoneId"
       | "priority"
       | "dueDate"
@@ -596,10 +599,23 @@ export async function updatePersonalTask(
   if (input?.priority !== undefined) {
     changes.priority = validatePriority(input.priority);
   }
+  if (input?.projectId !== undefined && input.projectId !== (existing.projectId ?? null)) {
+    if (
+      input.projectId !== null &&
+      !(await isOwnedPersonalProject(userId, input.projectId, client))
+    ) {
+      throw new DomainError("项目不存在或无权访问", "projectId", { key: "projectNotFound" });
+    }
+    changes.projectId = input.projectId;
+    changes.milestoneId = null;
+  }
+  const finalProjectId =
+    changes.projectId !== undefined ? changes.projectId : existing.projectId;
+
   if (input?.milestoneId !== undefined) {
     changes.milestoneId = await resolvePersonalTaskMilestone(
       userId,
-      existing.projectId,
+      finalProjectId,
       input.milestoneId,
       client,
     );
