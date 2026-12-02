@@ -331,6 +331,8 @@ export interface UpdateTeamTaskInput {
   actorId: string;
   title?: string;
   description?: string;
+  /** 所属项目（同团队内换项目；换项目清空里程碑）。 */
+  projectId?: string;
   /** 所属里程碑（须属于任务所在项目）；`null` 清空。 */
   milestoneId?: string | null;
   /** 优先级三档；作为内容字段纳入 `task:edit` 权限判定。 */
@@ -364,6 +366,7 @@ export async function updateTeamTask(
       TaskRow,
       | "title"
       | "description"
+      | "projectId"
       | "milestoneId"
       | "priority"
       | "dueDate"
@@ -394,10 +397,21 @@ export async function updateTeamTask(
       hasValueChange = true;
     }
   }
+  if (input.projectId !== undefined) {
+    hasContentChange = true;
+    if (input.projectId !== existing.task.projectId) {
+      await requireTeamProject(teamId, input.projectId, client);
+      changes.projectId = input.projectId;
+      changes.milestoneId = null;
+      hasValueChange = true;
+    }
+  }
+  const finalProjectId = changes.projectId ?? existing.task.projectId ?? "";
+
   if (input.milestoneId !== undefined) {
     hasContentChange = true;
     const milestoneId = await resolveTaskMilestone(
-      existing.task.projectId ?? "",
+      finalProjectId,
       input.milestoneId,
       client,
     );
@@ -502,7 +516,7 @@ export async function updateTeamTask(
         userId: nextAssigneeId,
         type: "task_assigned",
         teamId,
-        projectId: existing.projectId,
+        projectId: changes.projectId ?? existing.projectId,
         taskId,
         actorId,
       });
@@ -519,7 +533,7 @@ export async function updateTeamTask(
         userId: currentAssigneeId,
         type: "task_changed_by_admin",
         teamId,
-        projectId: existing.projectId,
+        projectId: changes.projectId ?? existing.projectId,
         taskId,
         actorId,
       });

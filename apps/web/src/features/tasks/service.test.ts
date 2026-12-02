@@ -1103,3 +1103,189 @@ describe.skipIf(!hasTestDatabase)("任务里程碑关联", () => {
     expect(rows[0]!.milestoneId).toBeNull();
   });
 });
+
+describe.skipIf(!hasTestDatabase)("团队任务换项目", () => {
+  let db: DbClient;
+
+  beforeEach(async () => {
+    db = await setupTestDb();
+  });
+
+  afterAll(async () => {
+    await closeTestDb();
+  });
+
+  it("换项目：projectId 变更写入新项目并清空里程碑", async () => {
+    const { owner, team, project } = await setupTeamWithProject(db);
+    const target = await createTeamProject(
+      { teamId: team.id, actorId: owner.id, name: uniqueName("Target") },
+      db,
+    );
+    const milestone = await addTeamProjectMilestone(
+      {
+        teamId: team.id,
+        projectId: project.id,
+        actorId: owner.id,
+        name: uniqueName("M"),
+        dueDate: "2026-12-20",
+      },
+      db,
+    );
+    const task = await createTeamTask(
+      {
+        teamId: team.id,
+        projectId: project.id,
+        actorId: owner.id,
+        title: uniqueName("T"),
+        milestoneId: milestone.id,
+      },
+      db,
+    );
+
+    const updated = await updateTeamTask(
+      { teamId: team.id, taskId: task.id, actorId: owner.id, projectId: target.id },
+      db,
+    );
+
+    expect(updated.projectId).toBe(target.id);
+    expect(updated.milestoneId).toBeUndefined();
+  });
+
+  it("换项目：他团队的项目 → projectNotFound", async () => {
+    const { owner, team, project } = await setupTeamWithProject(db);
+    const other = await setupTeamWithProject(db);
+    const task = await createTeamTask(
+      { teamId: team.id, projectId: project.id, actorId: owner.id, title: uniqueName("T") },
+      db,
+    );
+
+    await expect(
+      updateTeamTask(
+        { teamId: team.id, taskId: task.id, actorId: owner.id, projectId: other.project.id },
+        db,
+      ),
+    ).rejects.toMatchObject({ field: "projectId", i18n: { key: "projectNotFound" } });
+  });
+
+  it("member 换他人任务的项目 → TaskPermissionError", async () => {
+    const { owner, team, project } = await setupTeamWithProject(db);
+    const member = await createUser(db, uniqueName("member"));
+    await addMember(db, team.id, member.id, "member");
+    const target = await createTeamProject(
+      { teamId: team.id, actorId: owner.id, name: uniqueName("Target") },
+      db,
+    );
+    const task = await createTeamTask(
+      {
+        teamId: team.id,
+        projectId: project.id,
+        actorId: owner.id,
+        title: uniqueName("T"),
+        assigneeId: owner.id,
+      },
+      db,
+    );
+
+    await expect(
+      updateTeamTask(
+        { teamId: team.id, taskId: task.id, actorId: member.id, projectId: target.id },
+        db,
+      ),
+    ).rejects.toBeInstanceOf(TaskPermissionError);
+  });
+
+  it("projectId 传 null → projectNotFound", async () => {
+    const { owner, team, project } = await setupTeamWithProject(db);
+    const task = await createTeamTask(
+      { teamId: team.id, projectId: project.id, actorId: owner.id, title: uniqueName("T") },
+      db,
+    );
+
+    await expect(
+      updateTeamTask(
+        { teamId: team.id, taskId: task.id, actorId: owner.id, projectId: null as unknown as string },
+        db,
+      ),
+    ).rejects.toMatchObject({ field: "projectId", i18n: { key: "projectNotFound" } });
+  });
+
+  it("换项目：带旧项目 milestoneId → milestoneInvalid", async () => {
+    const { owner, team, project } = await setupTeamWithProject(db);
+    const target = await createTeamProject(
+      { teamId: team.id, actorId: owner.id, name: uniqueName("Target") },
+      db,
+    );
+    const milestone = await addTeamProjectMilestone(
+      {
+        teamId: team.id,
+        projectId: project.id,
+        actorId: owner.id,
+        name: uniqueName("M"),
+        dueDate: "2026-12-20",
+      },
+      db,
+    );
+    const task = await createTeamTask(
+      {
+        teamId: team.id,
+        projectId: project.id,
+        actorId: owner.id,
+        title: uniqueName("T"),
+        milestoneId: milestone.id,
+      },
+      db,
+    );
+
+    await expect(
+      updateTeamTask(
+        {
+          teamId: team.id,
+          taskId: task.id,
+          actorId: owner.id,
+          projectId: target.id,
+          milestoneId: milestone.id,
+        },
+        db,
+      ),
+    ).rejects.toMatchObject({ field: "milestoneId", i18n: { key: "milestoneInvalid" } });
+  });
+
+  it("projectId 传原值：不写库、updatedAt 不变", async () => {
+    const { owner, team, project } = await setupTeamWithProject(db);
+    const task = await createTeamTask(
+      { teamId: team.id, projectId: project.id, actorId: owner.id, title: uniqueName("T") },
+      db,
+    );
+
+    const updated = await updateTeamTask(
+      { teamId: team.id, taskId: task.id, actorId: owner.id, projectId: project.id },
+      db,
+    );
+
+    expect(updated.updatedAt).toBe(task.updatedAt);
+    expect(updated.projectId).toBe(project.id);
+  });
+
+  it("member 传原值 projectId 也走权限门 → TaskPermissionError", async () => {
+    const { owner, team, project } = await setupTeamWithProject(db);
+    const member = await createUser(db, uniqueName("member"));
+    await addMember(db, team.id, member.id, "member");
+    const task = await createTeamTask(
+      {
+        teamId: team.id,
+        projectId: project.id,
+        actorId: owner.id,
+        title: uniqueName("T"),
+        assigneeId: owner.id,
+      },
+      db,
+    );
+
+    await expect(
+      updateTeamTask(
+        { teamId: team.id, taskId: task.id, actorId: member.id, projectId: project.id },
+        db,
+      ),
+    ).rejects.toBeInstanceOf(TaskPermissionError);
+  });
+});
