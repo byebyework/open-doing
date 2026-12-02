@@ -224,6 +224,38 @@ describe("团队任务 actions", () => {
     });
   });
 
+  it("updateTeamTaskAction 透传 projectId", async () => {
+    mockGetCurrentUser.mockResolvedValue(sessionUser);
+    mockUpdate.mockResolvedValue(fakeTask);
+
+    const result = await updateTeamTaskAction(TASK_ID, {
+      teamId: TEAM_ID,
+      projectId: PROJECT_ID,
+    });
+
+    expect(result.ok).toBe(true);
+    expect(mockUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ projectId: PROJECT_ID }),
+    );
+  });
+
+  it("updateTeamTaskAction 把 projectNotFound 映射到 projectId 字段错误", async () => {
+    mockGetCurrentUser.mockResolvedValue(sessionUser);
+    mockUpdate.mockRejectedValue(
+      new DomainError("项目不存在或无权访问", "projectId", { key: "projectNotFound" }),
+    );
+
+    const result = await updateTeamTaskAction(TASK_ID, {
+      teamId: TEAM_ID,
+      projectId: PROJECT_ID,
+    });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.errors.projectId).toBeTruthy();
+    }
+  });
+
   it("打标 action：标签领域错误映射到 tags 域文案（field 保留）", async () => {
     mockGetCurrentUser.mockResolvedValue(sessionUser);
     mockSetTags.mockRejectedValue(

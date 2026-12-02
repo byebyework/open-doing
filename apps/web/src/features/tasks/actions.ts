@@ -99,6 +99,8 @@ export async function updateTeamTaskAction(
     startDate?: string | null;
     status?: TaskStatus;
     assigneeId?: string;
+    /** 所属项目（同团队内换项目）。 */
+    projectId?: string;
     /** 所属里程碑（须属于项目）；`null` 清空。 */
     milestoneId?: string | null;
     tagIds?: string[];
