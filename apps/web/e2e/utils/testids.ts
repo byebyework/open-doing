@@ -47,6 +47,8 @@ export const TEST_IDS = {
     subtaskAddButton: "subtask-add-button",
     /** 新建 / 编辑弹窗里的优先级 Select 触发器。 */
     prioritySelect: "task-priority-select",
+    /** 编辑弹窗里的项目 Select 触发器。 */
+    editTaskProjectSelect: "edit-task-project-select",
     /** 列表页优先级 chip（含 data-priority 档位）。 */
     priorityChip: "priority-chip",
     /** 看板卡优先级色点（含 data-priority 档位）。 */
