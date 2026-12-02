@@ -3,7 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 
 import { requireUser } from "@/features/auth/session";
-import { getTeamProjectBySlug } from "@/features/projects/service";
+import { getTeamProjectBySlug, listTeamProjects } from "@/features/projects/service";
 import { TeamTaskDetailClient } from "@/features/tasks/components/TeamTaskDetailClient";
 import { listProjectMilestonesWithProgress } from "@/features/projects/service";
 import {
@@ -51,6 +51,8 @@ export default async function TeamTaskDetailPage({
   const membership = await getMembership(team.id, user.id);
   if (!membership) notFound();
 
+  const projects = await listTeamProjects(team.id);
+
   const project = await getTeamProjectBySlug(team.id, projectSlug);
   if (!project) notFound();
 
@@ -89,6 +91,8 @@ export default async function TeamTaskDetailPage({
       task={task}
       milestoneOptions={milestoneOptions}
       teamId={team.id}
+      teamSlug={team.slug}
+      projectOptions={projects.map(({ id, name, slug }) => ({ id, name, slug }))}
       backHref={
         origin.fromTasks
           ? taskModuleBackHref(team.slug, origin)
