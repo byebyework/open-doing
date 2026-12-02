@@ -75,6 +75,8 @@ export interface TaskDetailViewActions {
   updateTask: (input: {
     title?: string;
     description?: string;
+    /** 所属项目（同团队内换项目 / 个人可传 null 挪出项目）。 */
+    projectId?: string | null;
     milestoneId?: string | null;
     priority?: TaskPriority;
     dueDate?: string | null;
@@ -92,6 +94,11 @@ export interface TaskDetailViewProps {
   task: TaskDetailModel;
   /** 项目里程碑选项（页面注入；非空才渲染里程碑行）。 */
   milestoneOptions?: { id: string; name: string }[];
+  /**
+   * 项目选择器选项（编辑弹窗用；RSC 注入，含 slug 供换项目导航）。
+   * 缺省时不渲染项目字段，行为零变化。
+   */
+  projectOptions?: { id: string; name: string; slug: string }[];
   /** personal 时隐藏责任人选择器与管理员类控件。 */
   space: "personal" | "team";
   permissions: TaskDetailPermissions;
