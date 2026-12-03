@@ -101,7 +101,7 @@ export default async function PersonalSettingsPage() {
             caption={t("apiAccess.caption")}
           />
 
-          <ApiKeyCard keys={apiKeys} />
+          <ApiKeyCard keys={apiKeys} mcpOrigin={process.env.MCP_PUBLIC_ORIGIN} />
         </section>
 
         <section className={CARD_CLASS}>

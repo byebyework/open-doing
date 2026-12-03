@@ -43,7 +43,15 @@ function buildMcpJsonConfig(origin: string, key: string): string {
   );
 }
 
-export function ApiKeyCard({ keys }: { keys: ApiKeyView[] }) {
+export function ApiKeyCard({
+  keys,
+  mcpOrigin,
+}: {
+  keys: ApiKeyView[];
+  // WHY: dev 下 web(:3000) 与 mcp(:3001) 不同源，由 RSC 用 MCP_PUBLIC_ORIGIN
+  // 覆盖；未设置时回退当前站点源（生产反代同域即正确）。
+  mcpOrigin?: string;
+}) {
   const t = useTranslations("settings.apiAccess");
   const tCommon = useTranslations("common");
   const router = useRouter();
@@ -59,10 +67,11 @@ export function ApiKeyCard({ keys }: { keys: ApiKeyView[] }) {
         toast.error(result.errors.form ?? t("createFailed"));
         return;
       }
+      const origin = mcpOrigin || window.location.origin;
       setCreated({
         key: result.data.key,
-        config: buildMcpConfig(window.location.origin, result.data.key),
-        jsonConfig: buildMcpJsonConfig(window.location.origin, result.data.key),
+        config: buildMcpConfig(origin, result.data.key),
+        jsonConfig: buildMcpJsonConfig(origin, result.data.key),
         copiedKey: false,
         copiedConfig: false,
         copiedJson: false,
