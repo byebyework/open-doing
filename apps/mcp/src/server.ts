@@ -4,7 +4,10 @@ import { pathToFileURL } from "node:url";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { resolveApiKey } from "@open-doing/core/features/mcp/api-keys";
+import { getUserLanguage } from "@open-doing/core/features/users/service";
 import type { User } from "@open-doing/types";
+
+import type { LocalizedUser } from "./i18n";
 
 const SERVER_INFO = { name: "open-doing-mcp", version: "0.0.0" } as const;
 
@@ -34,21 +37,28 @@ async function authenticate(req: IncomingMessage): Promise<User | null> {
   return resolved?.user ?? null;
 }
 
-// WHY: the key owner is threaded into per-request assembly ahead of tool
-// registration so later tasks can build the translator from the owner's
-// users.language; unused until tools.ts lands.
-function createMcpServer(user: User): McpServer {
+// WHY: domain User carries no language, so users.language is fetched here and
+// attached — tool registration (later tasks) builds translators from this value.
+export async function loadRequestUser(user: User): Promise<LocalizedUser> {
+  const language = await getUserLanguage(user.id);
+  return { ...user, language };
+}
+
+// WHY: the localized key owner is threaded into per-request assembly ahead of
+// tool registration; unused until tools.ts lands.
+function createMcpServer(user: LocalizedUser): McpServer {
   const server = new McpServer(SERVER_INFO);
   return server;
 }
 
 async function handlePost(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  const user = await authenticate(req);
-  if (!user) {
+  const authenticated = await authenticate(req);
+  if (!authenticated) {
     writeUnauthorized(res);
     return;
   }
 
+  const user = await loadRequestUser(authenticated);
   const mcpServer = createMcpServer(user);
   const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
   res.on("close", () => {

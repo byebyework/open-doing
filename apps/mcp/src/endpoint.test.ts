@@ -9,16 +9,17 @@ vi.hoisted(() => {
   }
 });
 
-import { createApiKey, revokeApiKey } from "@open-doing/core/features/mcp/api-keys";
+import { createApiKey, resolveApiKey, revokeApiKey } from "@open-doing/core/features/mcp/api-keys";
 import { DomainError } from "@open-doing/core/lib/domain-error";
 import { generateUid } from "@open-doing/core/lib/uid";
 import type { DbClient } from "@open-doing/core/server/db/client";
 import { users } from "@open-doing/core/server/db/schema";
 import { closeTestDb, setupTestDb } from "@open-doing/core/server/db/testing";
+import type { User } from "@open-doing/types";
 
 import { toToolError } from "./errors";
 import { translatorForUser } from "./i18n";
-import { startServer } from "./server";
+import { loadRequestUser, startServer } from "./server";
 
 const hasTestDatabase = Boolean(process.env.TEST_DATABASE_URL);
 
@@ -40,7 +41,11 @@ async function listen() {
   return server;
 }
 
-async function createUser(db: DbClient, username: string): Promise<{ id: string }> {
+async function createUser(
+  db: DbClient,
+  username: string,
+  language: "zh" | "en" = "zh",
+): Promise<{ id: string }> {
   const id = crypto.randomUUID();
   await db.insert(users).values({
     id,
@@ -49,6 +54,7 @@ async function createUser(db: DbClient, username: string): Promise<{ id: string 
     name: `nick-${username}`,
     email: `${id}@test.local`,
     displayUsername: username,
+    language,
   });
   return { id };
 }
@@ -139,6 +145,21 @@ describe.skipIf(!hasTestDatabase)("POST /mcp api key auth + stateless handshake"
       version: expect.any(String),
     });
   });
+
+  it("assembly fetches the key owner's users.language and feeds the translator", async () => {
+    const owner = await createUser(db, "mcp-lang-owner", "en");
+    const { key } = await createApiKey(owner.id, null, db);
+
+    const resolved = await resolveApiKey(key);
+    expect(resolved).not.toBeNull();
+
+    const assembled = await loadRequestUser(resolved!.user);
+    expect(assembled.language).toBe("en");
+
+    const t = translatorForUser(assembled);
+    expect(t("errors.forbidden")).toBe(translatorForUser({ language: "en" })("errors.forbidden"));
+    expect(t("errors.forbidden")).not.toBe(translatorForUser({ language: "zh" })("errors.forbidden"));
+  });
 });
 
 describe("toToolError localization", () => {
@@ -172,5 +193,10 @@ describe("toToolError localization", () => {
     expect(result.content).toHaveLength(2);
     expect(result.content[0]!.text).toBe(t("errors.operationFailed"));
     expect(result.content[1]!.text).toBe("internalError");
+  });
+
+  it("rejects a bare domain User at compile time", () => {
+    // @ts-expect-error domain User carries no language — an optional param would silently take the zh branch for an en user
+    translatorForUser({} as User);
   });
 });
