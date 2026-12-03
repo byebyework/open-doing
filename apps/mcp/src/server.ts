@@ -1,21 +1,109 @@
-import { createServer } from "node:http";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
+import { resolveApiKey } from "@open-doing/core/features/mcp/api-keys";
+import type { User } from "@open-doing/types";
+
+const SERVER_INFO = { name: "open-doing-mcp", version: "0.0.0" } as const;
+
+// WHY: missing / invalid / revoked keys must be indistinguishable — one shared
+// body and headers so responses stay byte-identical (no existence oracle).
+const UNAUTHORIZED_BODY = "Unauthorized";
+
+function writeUnauthorized(res: ServerResponse): void {
+  res
+    .writeHead(401, {
+      "content-type": "text/plain; charset=utf-8",
+      "www-authenticate": "Bearer",
+    })
+    .end(UNAUTHORIZED_BODY);
+}
+
+function bearerToken(req: IncomingMessage): string | null {
+  const header = req.headers.authorization;
+  if (!header) return null;
+  return /^Bearer\s+(\S+)$/i.exec(header.trim())?.[1] ?? null;
+}
+
+async function authenticate(req: IncomingMessage): Promise<User | null> {
+  const token = bearerToken(req);
+  if (!token) return null;
+  const resolved = await resolveApiKey(token);
+  return resolved?.user ?? null;
+}
+
+// WHY: the key owner is threaded into per-request assembly ahead of tool
+// registration so later tasks can build the translator from the owner's
+// users.language; unused until tools.ts lands.
+function createMcpServer(user: User): McpServer {
+  const server = new McpServer(SERVER_INFO);
+  return server;
+}
+
+async function handlePost(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  const user = await authenticate(req);
+  if (!user) {
+    writeUnauthorized(res);
+    return;
+  }
+
+  const mcpServer = createMcpServer(user);
+  const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
+  res.on("close", () => {
+    void transport.close();
+    void mcpServer.close();
+  });
+
+  try {
+    await mcpServer.connect(transport);
+    await transport.handleRequest(req, res);
+  } catch (error) {
+    console.error("Error handling MCP request:", error);
+    if (!res.headersSent) {
+      res
+        .writeHead(500, { "content-type": "application/json" })
+        .end(
+          JSON.stringify({
+            jsonrpc: "2.0",
+            error: { code: -32603, message: "Internal server error" },
+            id: null,
+          }),
+        );
+    }
+  }
+}
+
+function dispatch(req: IncomingMessage, res: ServerResponse): void {
+  const pathname = new URL(req.url ?? "/", "http://localhost").pathname;
+  if (pathname !== "/mcp") {
+    res.writeHead(404).end();
+    return;
+  }
+  if (req.method === "GET" || req.method === "DELETE") {
+    res.writeHead(405).end();
+    return;
+  }
+  if (req.method !== "POST") {
+    res.writeHead(404).end();
+    return;
+  }
+  handlePost(req, res).catch((error) => {
+    console.error("Error handling MCP request:", error);
+    if (!res.headersSent) {
+      res
+        .writeHead(500, { "content-type": "text/plain; charset=utf-8" })
+        .end("Internal Server Error");
+    } else {
+      res.end();
+    }
+  });
+}
 
 export function startServer(port?: number): Promise<{ url: string; close(): Promise<void> }> {
   const requestedPort = port ?? Number(process.env.PORT ?? 3001);
-  const server = createServer((req, res) => {
-    const pathname = new URL(req.url ?? "/", "http://localhost").pathname;
-    if (pathname === "/mcp" && req.method === "POST") {
-      res.writeHead(401).end();
-      return;
-    }
-    if (pathname === "/mcp" && req.method === "GET") {
-      res.writeHead(405).end();
-      return;
-    }
-    res.writeHead(404).end();
-  });
+  const server = createServer(dispatch);
 
   return new Promise((resolve, reject) => {
     const onListenError = (error: Error) => reject(error);
