@@ -8,7 +8,11 @@ import {
   getPersonalProjectBySlug,
   getPersonalProjectListWithStats,
 } from "@open-doing/core/features/personal/projects/service";
-import { getPersonalTaskDetail } from "@open-doing/core/features/personal/tasks/service";
+import {
+  addPersonalComment,
+  getPersonalTaskDetail,
+  updatePersonalTask,
+} from "@open-doing/core/features/personal/tasks/service";
 import {
   getProjectProgress,
   getTeamProjectBySlug,
@@ -17,10 +21,13 @@ import {
   resolveVisibleProject,
   type ProjectListItem,
 } from "@open-doing/core/features/projects/service";
+import { TaskPermissionError } from "@open-doing/core/features/tasks/permissions";
 import {
+  addTeamComment,
   getTeamTaskDetail,
   listMyTasks,
   resolveVisibleTask,
+  updateTeamTask,
 } from "@open-doing/core/features/tasks/service";
 import { listMembers, listTeamsForUser } from "@open-doing/core/features/teams/service";
 import { DomainError } from "@open-doing/core/lib/domain-error";
@@ -38,8 +45,28 @@ async function respond(t: TranslateFn, run: () => Promise<unknown>): Promise<Cal
   try {
     return { content: [{ type: "text", text: JSON.stringify(await run()) }] };
   } catch (error) {
-    return toToolError(error, t);
+    return toToolError(normalizeToolError(error), t);
   }
+}
+
+// WHY: core task services throw bare i18n keys (taskNotFound, dueDateFormat, …)
+// meant for the action layer's `tasks.` prefixing (features/*/actions.ts); the
+// MCP translator resolves full catalog paths only, so bare keys are namespaced
+// here before translation. TaskPermissionError carries no i18n channel — map it
+// to errors.forbidden the same way the web actions do. Task services are the
+// only bare-key throwers reachable from these tools; other read paths return
+// null instead of throwing.
+function normalizeToolError(error: unknown): unknown {
+  if (error instanceof TaskPermissionError) {
+    return new DomainError(error.message, undefined, { key: "errors.forbidden" });
+  }
+  if (error instanceof DomainError && error.i18n && !error.i18n.key.includes(".")) {
+    return new DomainError(error.message, error.field, {
+      key: `tasks.${error.i18n.key}`,
+      params: error.i18n.params,
+    });
+  }
+  return error;
 }
 
 // WHY: 未命中与无权限必须同码同文（防存在性探测）。key 是消息目录全路径——
@@ -150,6 +177,71 @@ async function getVisibleTask(user: LocalizedUser, taskId: string) {
   return { ...detail, spaceKind, spaceRef };
 }
 
+async function updateVisibleTask(
+  user: LocalizedUser,
+  args: {
+    task_id: string;
+    title?: string;
+    description?: string | null;
+    status?: "todo" | "in_progress" | "done";
+    due_date?: string | null;
+  },
+) {
+  const context = await resolveVisibleTask(user.id, args.task_id);
+  if (!context) throw taskNotFound();
+
+  const input: {
+    title?: string;
+    description?: string;
+    status?: "todo" | "in_progress" | "done";
+    dueDate?: string | null;
+  } = {};
+  if (args.title !== undefined) input.title = args.title;
+  // WHY: the tool contract admits null (clear), but the service input types
+  // description as string — "" validates to null exactly like null would.
+  if (args.description !== undefined) input.description = args.description ?? "";
+  if (args.status !== undefined) input.status = args.status;
+  if (args.due_date !== undefined) input.dueDate = args.due_date;
+
+  const task =
+    context.kind === "personal"
+      ? await updatePersonalTask(user.id, args.task_id, input)
+      : await updateTeamTask({
+          teamId: context.teamId,
+          taskId: args.task_id,
+          actorId: user.id,
+          ...input,
+        });
+
+  return {
+    id: task.id,
+    title: task.title,
+    status: task.status,
+    updatedAt: task.updatedAt,
+    completedAt: task.completedAt,
+  };
+}
+
+async function addVisibleTaskComment(
+  user: LocalizedUser,
+  args: { task_id: string; content: string },
+) {
+  const context = await resolveVisibleTask(user.id, args.task_id);
+  if (!context) throw taskNotFound();
+
+  const comment =
+    context.kind === "personal"
+      ? await addPersonalComment(user.id, args.task_id, args.content)
+      : await addTeamComment({
+          teamId: context.teamId,
+          taskId: args.task_id,
+          actorId: user.id,
+          content: args.content,
+        });
+
+  return { id: comment.id, content: comment.content, createdAt: comment.createdAt };
+}
+
 export function registerTools(server: McpServer, user: LocalizedUser): void {
   const t = translatorForUser(user);
 
@@ -218,5 +310,33 @@ export function registerTools(server: McpServer, user: LocalizedUser): void {
         assertDateRange(from, to);
         return getWorkSummary(user.id, from, to);
       }),
+  );
+
+  server.registerTool(
+    "update_task",
+    {
+      description:
+        "Update a task's title, description, status, or due date; only provided fields change",
+      inputSchema: {
+        task_id: z.string().uuid(),
+        title: z.string().optional(),
+        description: z.string().nullable().optional(),
+        status: z.enum(["todo", "in_progress", "done"]).optional(),
+        due_date: z.string().nullable().optional(),
+      },
+    },
+    async (args) => respond(t, () => updateVisibleTask(user, args)),
+  );
+
+  server.registerTool(
+    "add_task_comment",
+    {
+      description: "Add a comment to a task visible to the authenticated user",
+      inputSchema: {
+        task_id: z.string().uuid(),
+        content: z.string(),
+      },
+    },
+    async (args) => respond(t, () => addVisibleTaskComment(user, args)),
   );
 }
