@@ -30,6 +30,7 @@ import {
   addTeamProjectMilestone,
   createTeamProject,
   deleteProjectComment,
+  getProjectProgress,
   listProjectMilestonesWithProgress,
   deleteTeamProject,
   deleteTeamProjectMilestone,
@@ -42,6 +43,7 @@ import {
   normalizeMilestoneInputs,
   normalizePriority,
   normalizeProjectStatus,
+  resolveVisibleProject,
   updateTeamProject,
   updateTeamProjectMilestone,
   updateTeamProjectStatus,
@@ -1677,5 +1679,73 @@ describe.skipIf(!hasTestDatabase)("项目评论 service", () => {
       .from(projectComments)
       .where(eq(projectComments.projectId, projectA.id));
     expect(remaining).toHaveLength(0);
+  });
+});
+
+describe.skipIf(!hasTestDatabase)("resolveVisibleProject / getProjectProgress", () => {
+  let db: DbClient;
+
+  beforeEach(async () => {
+    db = await setupTestDb();
+  });
+
+  afterAll(async () => {
+    await closeTestDb();
+  });
+
+  it("他人 personal 项目与随机 uuid 同为 null，本人命中 personal 上下文", async () => {
+    const owner = await createUser(db, "resolver-owner");
+    const stranger = await createUser(db, "resolver-stranger");
+    const project = await createPersonalProject(owner.id, { name: "Owner Notes" }, db);
+
+    expect(await resolveVisibleProject(stranger.id, project.id, db)).toBeNull();
+    expect(await resolveVisibleProject(owner.id, crypto.randomUUID(), db)).toBeNull();
+    expect(await resolveVisibleProject(owner.id, project.id, db)).toEqual({
+      kind: "personal",
+      projectSlug: project.slug,
+    });
+  });
+
+  it("非成员团队项目 null；成员与 owner 返回 teamSlug", async () => {
+    const { owner, team } = await setupTeam(db);
+    const project = await createTeamProject(
+      { teamId: team.id, actorId: owner.id, name: "Squad Site" },
+      db,
+    );
+    const outsider = await createUser(db, "resolver-outsider");
+    const member = await createUser(db, "resolver-member");
+    await addMember(db, team.id, member.id, "member");
+
+    expect(await resolveVisibleProject(outsider.id, project.id, db)).toBeNull();
+
+    const expected = {
+      kind: "team",
+      teamId: team.id,
+      teamSlug: team.slug,
+      projectSlug: project.slug,
+    };
+    expect(await resolveVisibleProject(member.id, project.id, db)).toEqual(expected);
+    expect(await resolveVisibleProject(owner.id, project.id, db)).toEqual(expected);
+  });
+
+  it("getProjectProgress：空项目 0，任务全部完成 100", async () => {
+    const { owner, team } = await setupTeam(db);
+    const project = await createTeamProject(
+      { teamId: team.id, actorId: owner.id, name: "Progress Track" },
+      db,
+    );
+
+    expect(await getProjectProgress(project.id, db)).toBe(0);
+
+    await db.insert(tasks).values({
+      id: crypto.randomUUID(),
+      projectId: project.id,
+      spaceType: "team",
+      title: "shipped",
+      status: "done",
+      createdById: owner.id,
+    });
+
+    expect(await getProjectProgress(project.id, db)).toBe(100);
   });
 });

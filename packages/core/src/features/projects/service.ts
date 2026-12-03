@@ -23,9 +23,10 @@ import { alias } from "drizzle-orm/pg-core";
 import { DomainError } from "../../lib/domain-error";
 import { generateUniqueSlug } from "../../lib/slug";
 import { isUuid, validateCommentContent } from "../../lib/task-fields";
+import { todayInShanghai } from "../../lib/today";
 import type { DbClient } from "../../server/db/client";
 import { db } from "../../server/db/client";
-import { projectComments, projectMembers, projectMilestones, projectTags, projects, subtasks, tasks, users } from "../../server/db/schema";
+import { projectComments, projectMembers, projectMilestones, projectTags, projects, subtasks, tasks, teams, users } from "../../server/db/schema";
 import { assertCan, getMembership } from "../teams/permissions";
 import { assertTagsAreProjectTags, assertTagsBelongToSpace, getTagsByIds, tagsByProjectId } from "../tags/service";
 
@@ -1498,6 +1499,62 @@ export async function getTeamProjectListWithStats(
       milestoneCount: milestoneCounts.get(item.row.id) ?? 0,
     };
   });
+}
+
+/** 项目 id 的可见空间上下文：personal 仅 owner，team 需成员关系。 */
+export type ProjectSpaceContext =
+  | { kind: "personal"; projectSlug: string }
+  | { kind: "team"; teamId: string; teamSlug: string; projectSlug: string };
+
+/**
+ * 按 id 定位项目并判定可见性。
+ *
+ * WHY: 不存在、无权限、非法 id 一律返回同一个 null —— 响应不可区分，
+ * 否则可用差异探测他人项目是否存在（与 `getTeamProjectBySlug` 同口径）。
+ */
+export async function resolveVisibleProject(
+  actorId: string,
+  projectId: string,
+  client: DbClient = db,
+): Promise<ProjectSpaceContext | null> {
+  if (!isUuid(projectId)) return null;
+
+  const [row] = await client
+    .select({
+      teamId: projects.teamId,
+      ownerId: projects.ownerId,
+      slug: projects.slug,
+      teamSlug: teams.slug,
+    })
+    .from(projects)
+    .leftJoin(teams, eq(projects.teamId, teams.id))
+    .where(eq(projects.id, projectId))
+    .limit(1);
+
+  if (!row) return null;
+  if (row.teamId === null) {
+    return row.ownerId === actorId ? { kind: "personal", projectSlug: row.slug } : null;
+  }
+  if (!row.teamSlug) return null;
+
+  const membership = await getMembership(row.teamId, actorId, client);
+  if (!membership) return null;
+  return { kind: "team", teamId: row.teamId, teamSlug: row.teamSlug, projectSlug: row.slug };
+}
+
+/**
+ * 项目进度（0–100 整数）。
+ *
+ * WHY: 聚合口径复用 `buildProjectStats`（子任务感知的任务进度均值），与列表
+ * `stats.progress` 同源；`today` 只参与逾期/临期计数、不参与进度，取上海
+ * 当日仅因该函数签名需要一个基准日。
+ */
+export async function getProjectProgress(
+  projectId: string,
+  client: DbClient = db,
+): Promise<number> {
+  const rows = await listProjectTaskStatRows([projectId], client);
+  return Math.round(buildProjectStats(rows, todayInShanghai()).progress * 100);
 }
 
 /**

@@ -8,6 +8,7 @@ import { getUserLanguage } from "@open-doing/core/features/users/service";
 import type { User } from "@open-doing/types";
 
 import type { LocalizedUser } from "./i18n";
+import { registerTools } from "./tools";
 
 const SERVER_INFO = { name: "open-doing-mcp", version: "0.0.0" } as const;
 
@@ -38,16 +39,17 @@ async function authenticate(req: IncomingMessage): Promise<User | null> {
 }
 
 // WHY: domain User carries no language, so users.language is fetched here and
-// attached — tool registration (later tasks) builds translators from this value.
+// attached — tool registration builds translators from this value.
 export async function loadRequestUser(user: User): Promise<LocalizedUser> {
   const language = await getUserLanguage(user.id);
   return { ...user, language };
 }
 
-// WHY: the localized key owner is threaded into per-request assembly ahead of
-// tool registration; unused until tools.ts lands.
-function createMcpServer(user: LocalizedUser): McpServer {
+// WHY: per-request assembly — the localized key owner (users.language) is
+// threaded into tool registration so every handler translates via translatorForUser.
+export function createMcpServer(user: LocalizedUser): McpServer {
   const server = new McpServer(SERVER_INFO);
+  registerTools(server, user);
   return server;
 }
 
