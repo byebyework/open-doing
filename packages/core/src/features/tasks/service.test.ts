@@ -1,13 +1,16 @@
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
-import type { NotificationType } from "@open-doing/types";
+import { addDays, type NotificationType } from "@open-doing/types";
 
+import { createPersonalProject } from "../personal/projects/service";
+import { createPersonalTask, updatePersonalTask } from "../personal/tasks/service";
 import { addTeamProjectMilestone, createTeamProject } from "../projects/service";
 import { projectMilestones } from "../../server/db/schema";
 import { createTag } from "../tags/service";
 import { createTeam } from "../teams/service";
 import { DomainError } from "../../lib/domain-error";
+import { todayInShanghai } from "../../lib/today";
 import { generateUid } from "../../lib/uid";
 import type { DbClient } from "../../server/db/client";
 import {
@@ -29,8 +32,10 @@ import {
   deleteTeamComment,
   deleteTeamTask,
   getTeamTaskDetail,
+  listMyTasks,
   listTeamProjectTasks,
   removeTeamSubtask,
+  resolveVisibleTask,
   setTeamTaskTags,
   toggleTeamSubtask,
   updateTeamTask,
@@ -1147,5 +1152,271 @@ describe.skipIf(!hasTestDatabase)("任务里程碑关联", () => {
 
     const rows = await db.select().from(tasks).where(eq(tasks.id, task.id));
     expect(rows[0]!.milestoneId).toBeNull();
+  });
+});
+
+describe.skipIf(!hasTestDatabase)("resolveVisibleTask", () => {
+  let db: DbClient;
+
+  beforeEach(async () => {
+    db = await setupTestDb();
+  });
+
+  afterAll(async () => {
+    await closeTestDb();
+  });
+
+  it("他人 personal 任务、非成员团队任务、随机与非法 id 一律 null", async () => {
+    const actor = await createUser(db, uniqueName("actor"));
+    const stranger = await createUser(db, uniqueName("stranger"));
+    const strangerPersonal = await createPersonalTask(
+      stranger.id,
+      { title: "Stranger notes" },
+      db,
+    );
+    const foreign = await setupTeamWithProject(db);
+    const foreignTask = await createTeamTask(
+      {
+        teamId: foreign.team.id,
+        projectId: foreign.project.id,
+        actorId: foreign.owner.id,
+        title: "Foreign task",
+      },
+      db,
+    );
+
+    expect(await resolveVisibleTask(actor.id, strangerPersonal.id, db)).toBeNull();
+    expect(await resolveVisibleTask(actor.id, foreignTask.id, db)).toBeNull();
+    expect(await resolveVisibleTask(actor.id, crypto.randomUUID(), db)).toBeNull();
+    expect(await resolveVisibleTask(actor.id, "not-a-uuid", db)).toBeNull();
+  });
+
+  it("本人 personal 任务返回 personal；团队成员（非 assignee）返回 teamId/teamSlug", async () => {
+    const actor = await createUser(db, uniqueName("actor"));
+    const own = await createPersonalTask(actor.id, { title: "Mine" }, db);
+    expect(await resolveVisibleTask(actor.id, own.id, db)).toEqual({ kind: "personal" });
+
+    const { owner, team, project } = await setupTeamWithProject(db);
+    await addMember(db, team.id, actor.id, "member");
+    const teammateTask = await createTeamTask(
+      {
+        teamId: team.id,
+        projectId: project.id,
+        actorId: owner.id,
+        assigneeId: owner.id,
+        title: "Owner task",
+      },
+      db,
+    );
+    expect(await resolveVisibleTask(actor.id, teammateTask.id, db)).toEqual({
+      kind: "team",
+      teamId: team.id,
+      teamSlug: team.slug,
+    });
+  });
+});
+
+describe.skipIf(!hasTestDatabase)("listMyTasks", () => {
+  let db: DbClient;
+
+  beforeEach(async () => {
+    db = await setupTestDb();
+  });
+
+  afterAll(async () => {
+    await closeTestDb();
+  });
+
+  it("合并 personal owner 与团队 assignee 任务，排除他人与非本团队任务", async () => {
+    const actor = await createUser(db, uniqueName("actor"));
+    const stranger = await createUser(db, uniqueName("stranger"));
+
+    const personalProject = await createPersonalProject(
+      actor.id,
+      { name: uniqueName("Personal Proj") },
+      db,
+    );
+    const personal = await createPersonalTask(
+      actor.id,
+      { title: "Personal in", projectId: personalProject.id, dueDate: "2026-12-15" },
+      db,
+    );
+    const personalNoProject = await createPersonalTask(
+      actor.id,
+      { title: "Personal loose" },
+      db,
+    );
+    const strangerPersonal = await createPersonalTask(
+      stranger.id,
+      { title: "Stranger", dueDate: "2026-12-15" },
+      db,
+    );
+
+    const { owner, team, project } = await setupTeamWithProject(db);
+    await addMember(db, team.id, actor.id, "member");
+    const teamMine = await createTeamTask(
+      { teamId: team.id, projectId: project.id, actorId: actor.id, title: "Team mine", dueDate: "2026-12-16" },
+      db,
+    );
+    const teamTheirs = await createTeamTask(
+      {
+        teamId: team.id,
+        projectId: project.id,
+        actorId: owner.id,
+        assigneeId: owner.id,
+        title: "Team theirs",
+        dueDate: "2026-12-17",
+      },
+      db,
+    );
+
+    const foreign = await setupTeamWithProject(db);
+    const [foreignAssigned] = await db
+      .insert(tasks)
+      .values({
+        projectId: foreign.project.id,
+        spaceType: "team",
+        title: "Foreign assigned",
+        status: "todo",
+        assigneeId: actor.id,
+        createdById: foreign.owner.id,
+        dueDate: "2026-12-18",
+      })
+      .returning({ id: tasks.id });
+
+    const items = await listMyTasks(actor.id, {}, db);
+    const ids = items.map((item) => item.id);
+
+    expect(ids).toHaveLength(3);
+    expect(ids).toEqual(expect.arrayContaining([personal.id, personalNoProject.id, teamMine.id]));
+    expect(ids).not.toContain(strangerPersonal.id);
+    expect(ids).not.toContain(teamTheirs.id);
+    expect(ids).not.toContain(foreignAssigned!.id);
+
+    const byId = new Map(items.map((item) => [item.id, item]));
+    expect(byId.get(personal.id)).toMatchObject({
+      spaceKind: "personal",
+      spaceRef: "personal",
+      projectSlug: personalProject.slug,
+      assigneeId: actor.id,
+      dueDate: "2026-12-15",
+      status: "todo",
+      priority: "medium",
+    });
+    expect(byId.get(personalNoProject.id)).toMatchObject({
+      spaceKind: "personal",
+      spaceRef: "personal",
+      projectSlug: null,
+      dueDate: null,
+    });
+    expect(byId.get(teamMine.id)).toMatchObject({
+      spaceKind: "team",
+      spaceRef: team.slug,
+      projectSlug: project.slug,
+      assigneeId: actor.id,
+      dueDate: "2026-12-16",
+    });
+    expect(Object.keys(byId.get(personal.id)!).sort()).toEqual([
+      "assigneeId",
+      "completedAt",
+      "description",
+      "dueDate",
+      "id",
+      "priority",
+      "projectSlug",
+      "spaceKind",
+      "spaceRef",
+      "startDate",
+      "status",
+      "title",
+      "updatedAt",
+    ]);
+    expect(typeof byId.get(personal.id)!.updatedAt).toBe("string");
+    expect(byId.get(personal.id)!.completedAt).toBeNull();
+  });
+
+  it("from/to 按 due_date 含端点过滤：窗内与端点命中，窗外与无截止排除", async () => {
+    const actor = await createUser(db, uniqueName("actor"));
+    const onFrom = await createPersonalTask(
+      actor.id,
+      { title: "On from", dueDate: "2026-12-10" },
+      db,
+    );
+    const inside = await createPersonalTask(
+      actor.id,
+      { title: "Inside", dueDate: "2026-12-15" },
+      db,
+    );
+    const onTo = await createPersonalTask(
+      actor.id,
+      { title: "On to", dueDate: "2026-12-20" },
+      db,
+    );
+    const before = await createPersonalTask(
+      actor.id,
+      { title: "Before", dueDate: "2026-12-09" },
+      db,
+    );
+    const after = await createPersonalTask(
+      actor.id,
+      { title: "After", dueDate: "2026-12-21" },
+      db,
+    );
+    const noDue = await createPersonalTask(actor.id, { title: "No due" }, db);
+
+    const items = await listMyTasks(actor.id, { from: "2026-12-10", to: "2026-12-20" }, db);
+    const ids = items.map((item) => item.id);
+
+    expect(ids).toHaveLength(3);
+    expect(ids).toEqual(expect.arrayContaining([onFrom.id, inside.id, onTo.id]));
+    expect(ids).not.toContain(before.id);
+    expect(ids).not.toContain(after.id);
+    expect(ids).not.toContain(noDue.id);
+  });
+
+  it("overdue / dueSoon / status 过滤按服务端上海今日判定", async () => {
+    const actor = await createUser(db, uniqueName("actor"));
+    const today = todayInShanghai();
+
+    const overdue = await createPersonalTask(
+      actor.id,
+      { title: "Late", dueDate: addDays(today, -2) },
+      db,
+    );
+    const dueToday = await createPersonalTask(
+      actor.id,
+      { title: "Today", dueDate: today },
+      db,
+    );
+    const dueTomorrow = await createPersonalTask(
+      actor.id,
+      { title: "Tomorrow", dueDate: addDays(today, 1) },
+      db,
+    );
+    const donePast = await createPersonalTask(
+      actor.id,
+      { title: "Done late", dueDate: addDays(today, -3) },
+      db,
+    );
+    await updatePersonalTask(actor.id, donePast.id, { status: "done" }, db);
+    const future = await createPersonalTask(
+      actor.id,
+      { title: "Future", dueDate: addDays(today, 5) },
+      db,
+    );
+
+    const overdueItems = await listMyTasks(actor.id, { overdue: true }, db);
+    expect(overdueItems.map((item) => item.id)).toEqual([overdue.id]);
+
+    const dueSoonItems = await listMyTasks(actor.id, { dueSoon: true }, db);
+    expect(dueSoonItems.map((item) => item.id).sort()).toEqual(
+      [dueToday.id, dueTomorrow.id].sort(),
+    );
+
+    const doneItems = await listMyTasks(actor.id, { status: "done" }, db);
+    expect(doneItems.map((item) => item.id)).toEqual([donePast.id]);
+
+    const futureIds = (await listMyTasks(actor.id, {}, db)).map((item) => item.id);
+    expect(futureIds).toContain(future.id);
   });
 });

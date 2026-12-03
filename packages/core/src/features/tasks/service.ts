@@ -1,13 +1,14 @@
 import type {
   Comment,
+  SpaceType,
   Subtask,
   Task,
   TaskDetailModel,
   TaskPriority,
   TaskStatus,
 } from "@open-doing/types";
-import { getTaskProgress } from "@open-doing/types";
-import { and, asc, eq, inArray, notInArray } from "drizzle-orm";
+import { addDays, getTaskProgress } from "@open-doing/types";
+import { and, asc, eq, gte, inArray, isNotNull, lt, lte, ne, notInArray, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
 import {
@@ -28,6 +29,7 @@ import {
   validateTaskStatus,
   validateTaskTitle,
 } from "../../lib/task-fields";
+import { todayInShanghai } from "../../lib/today";
 import { db, type DbClient } from "../../server/db/client";
 import { isUniqueViolation } from "../../server/db/errors";
 import {
@@ -37,6 +39,8 @@ import {
   subtasks,
   taskTags,
   tasks,
+  teamMemberships,
+  teams,
   users,
 } from "../../server/db/schema";
 
@@ -975,4 +979,160 @@ async function applyTaskTags(
         .onConflictDoNothing();
     }
   });
+}
+
+/** 任务 id 的可见空间上下文：personal 无附加字段，team 携带 teamId/teamSlug 供详情路由。 */
+export type TaskSpaceContext =
+  | { kind: "personal" }
+  | { kind: "team"; teamId: string; teamSlug: string };
+
+/**
+ * 按 id 定位任务并判定可见性。
+ *
+ * WHY: 不存在、无权限、非法 id 一律返回同一个 null —— 响应不可区分，
+ * 否则可用差异探测他人任务是否存在（与 resolveVisibleProject 同口径）。
+ * personal 看 assignee（即 owner，个人任务不可转派）；team 看成员关系，
+ * 与 getTeamTaskDetail 一致：成员可读任意团队任务，不看 assignee。
+ */
+export async function resolveVisibleTask(
+  actorId: string,
+  taskId: string,
+  client: DbClient = db,
+): Promise<TaskSpaceContext | null> {
+  if (!isUuid(taskId)) return null;
+
+  const [row] = await client
+    .select({
+      spaceType: tasks.spaceType,
+      assigneeId: tasks.assigneeId,
+      teamId: projects.teamId,
+      teamSlug: teams.slug,
+    })
+    .from(tasks)
+    .leftJoin(projects, eq(tasks.projectId, projects.id))
+    .leftJoin(teams, eq(projects.teamId, teams.id))
+    .where(eq(tasks.id, taskId))
+    .limit(1);
+
+  if (!row) return null;
+  if (row.spaceType === "personal") {
+    return row.assigneeId === actorId ? { kind: "personal" } : null;
+  }
+  if (row.teamId === null || row.teamSlug === null) return null;
+
+  const membership = await getMembership(row.teamId, actorId, client);
+  if (!membership) return null;
+  return { kind: "team", teamId: row.teamId, teamSlug: row.teamSlug };
+}
+
+/** 我的任务筛选项；from/to 为 due_date 闭区间，overdue/dueSoon 服务端按上海今日判定。 */
+export interface MyTaskFilter {
+  status?: TaskStatus;
+  overdue?: boolean;
+  dueSoon?: boolean;
+  from?: string;
+  to?: string;
+  projectId?: string;
+}
+
+/** 我的任务列表行：personal 与团队任务统一形状，spaceRef = "personal" | 团队 slug。 */
+export interface MyTaskItem {
+  id: string;
+  title: string;
+  description: string | null;
+  status: TaskStatus;
+  priority: TaskPriority;
+  dueDate: string | null;
+  startDate: string | null;
+  spaceKind: SpaceType;
+  spaceRef: string;
+  projectSlug: string | null;
+  assigneeId: string | null;
+  updatedAt: string;
+  completedAt: string | null;
+}
+
+/**
+ * 指派给我的任务（个人 owner 任务 ∪ 各团队 assignee=我的任务），单查询合并。
+ *
+ * WHY: 可见基况 = assigneeId = actor ∧ (personal ∨ (team ∧ project.teamId ∈
+ * 我的团队))——团队分支用 team_memberships 左连接判定成员关系（连接键含
+ * userId，个人任务 projects.teamId 为 null 恒不命中，不产生行增殖）；
+ * overdue/dueSoon 以服务端 todayInShanghai() 判定且 done 不计，与
+ * isOverdue / isDueSoon / getMyTaskStats 同口径。
+ */
+export async function listMyTasks(
+  actorId: string,
+  filter: MyTaskFilter,
+  client: DbClient = db,
+): Promise<MyTaskItem[]> {
+  const today = todayInShanghai();
+  const conditions = [
+    eq(tasks.assigneeId, actorId),
+    or(
+      eq(tasks.spaceType, "personal"),
+      and(eq(tasks.spaceType, "team"), isNotNull(teamMemberships.userId)),
+    ),
+  ];
+
+  if (filter.status) conditions.push(eq(tasks.status, filter.status));
+  if (filter.projectId) conditions.push(eq(tasks.projectId, filter.projectId));
+  if (filter.from) conditions.push(gte(tasks.dueDate, filter.from));
+  if (filter.to) conditions.push(lte(tasks.dueDate, filter.to));
+  if (filter.overdue) {
+    conditions.push(and(lt(tasks.dueDate, today), ne(tasks.status, "done")));
+  }
+  if (filter.dueSoon) {
+    conditions.push(
+      and(
+        gte(tasks.dueDate, today),
+        lte(tasks.dueDate, addDays(today, 1)),
+        ne(tasks.status, "done"),
+      ),
+    );
+  }
+
+  const rows = await client
+    .select({
+      id: tasks.id,
+      title: tasks.title,
+      description: tasks.description,
+      status: tasks.status,
+      priority: tasks.priority,
+      dueDate: tasks.dueDate,
+      startDate: tasks.startDate,
+      spaceType: tasks.spaceType,
+      assigneeId: tasks.assigneeId,
+      updatedAt: tasks.updatedAt,
+      completedAt: tasks.completedAt,
+      projectSlug: projects.slug,
+      teamSlug: teams.slug,
+    })
+    .from(tasks)
+    .leftJoin(projects, eq(tasks.projectId, projects.id))
+    .leftJoin(teams, eq(projects.teamId, teams.id))
+    .leftJoin(
+      teamMemberships,
+      and(eq(teamMemberships.teamId, projects.teamId), eq(teamMemberships.userId, actorId)),
+    )
+    .where(and(...conditions))
+    .orderBy(asc(tasks.dueDate), asc(tasks.createdAt));
+
+  return rows.map((row) => ({
+    id: row.id,
+    title: row.title,
+    description: row.description,
+    status: row.status,
+    priority: row.priority,
+    dueDate: row.dueDate,
+    startDate: row.startDate,
+    spaceKind: row.spaceType,
+    // WHY: 可见性条件已保证团队行的 project.teamId 命中成员关系，teams 行必然存在
+    // （FK）；个人行恒走 "personal" 分支，此断言不可达失败。
+    spaceRef: row.spaceType === "personal" ? "personal" : row.teamSlug!,
+    projectSlug: row.projectSlug,
+    assigneeId: row.assigneeId,
+    updatedAt: row.updatedAt.toISOString(),
+    completedAt: row.completedAt?.toISOString() ?? null,
+  }));
 }

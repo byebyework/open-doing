@@ -7,6 +7,7 @@ import {
   getPersonalProjectBySlug,
   getPersonalProjectListWithStats,
 } from "@open-doing/core/features/personal/projects/service";
+import { getPersonalTaskDetail } from "@open-doing/core/features/personal/tasks/service";
 import {
   getProjectProgress,
   getTeamProjectBySlug,
@@ -15,6 +16,11 @@ import {
   resolveVisibleProject,
   type ProjectListItem,
 } from "@open-doing/core/features/projects/service";
+import {
+  getTeamTaskDetail,
+  listMyTasks,
+  resolveVisibleTask,
+} from "@open-doing/core/features/tasks/service";
 import { listMembers, listTeamsForUser } from "@open-doing/core/features/teams/service";
 import { DomainError } from "@open-doing/core/lib/domain-error";
 import { todayInShanghai } from "@open-doing/core/lib/today";
@@ -39,6 +45,10 @@ async function respond(t: TranslateFn, run: () => Promise<unknown>): Promise<Cal
 // TranslateFn 按点号取词、不补命名空间，裸 key 会直接抛 missing key。
 function projectNotFound(): DomainError {
   return new DomainError("项目不存在或无权访问", undefined, { key: "projects.projectNotFound" });
+}
+
+function taskNotFound(): DomainError {
+  return new DomainError("任务不存在或无权访问", undefined, { key: "tasks.taskNotFound" });
 }
 
 async function listVisibleProjects(user: LocalizedUser): Promise<VisibleProjectListRow[]> {
@@ -93,6 +103,21 @@ async function getVisibleProject(user: LocalizedUser, projectId: string) {
   };
 }
 
+async function getVisibleTask(user: LocalizedUser, taskId: string) {
+  const context = await resolveVisibleTask(user.id, taskId);
+  if (!context) throw taskNotFound();
+
+  const detail =
+    context.kind === "personal"
+      ? await getPersonalTaskDetail(user.id, taskId)
+      : await getTeamTaskDetail({ teamId: context.teamId, taskId, actorId: user.id });
+  if (!detail) throw taskNotFound();
+
+  const spaceKind = context.kind;
+  const spaceRef = context.kind === "personal" ? "personal" : context.teamSlug;
+  return { ...detail, spaceKind, spaceRef };
+}
+
 export function registerTools(server: McpServer, user: LocalizedUser): void {
   const t = translatorForUser(user);
 
@@ -112,5 +137,40 @@ export function registerTools(server: McpServer, user: LocalizedUser): void {
       inputSchema: { project_id: z.string().uuid() },
     },
     async ({ project_id }) => respond(t, () => getVisibleProject(user, project_id)),
+  );
+
+  server.registerTool(
+    "list_my_tasks",
+    {
+      description: "List tasks assigned to the authenticated user across personal and team spaces",
+      inputSchema: {
+        status: z.enum(["todo", "in_progress", "done"]).optional(),
+        overdue: z.boolean().optional(),
+        due_soon: z.boolean().optional(),
+        from: z.string().optional(),
+        to: z.string().optional(),
+        project_id: z.string().uuid().optional(),
+      },
+    },
+    async (args) =>
+      respond(t, () =>
+        listMyTasks(user.id, {
+          status: args.status,
+          overdue: args.overdue,
+          dueSoon: args.due_soon,
+          from: args.from,
+          to: args.to,
+          projectId: args.project_id,
+        }),
+      ),
+  );
+
+  server.registerTool(
+    "get_task",
+    {
+      description: "Get a task by id with its description, subtasks, comments, and tags",
+      inputSchema: { task_id: z.string().uuid() },
+    },
+    async ({ task_id }) => respond(t, () => getVisibleTask(user, task_id)),
   );
 }
