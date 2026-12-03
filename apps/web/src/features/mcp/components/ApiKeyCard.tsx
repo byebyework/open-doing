@@ -17,12 +17,30 @@ import { generateApiKeyAction, revokeApiKeyAction } from "../actions";
 interface CreatedKey {
   key: string;
   config: string;
+  jsonConfig: string;
   copiedKey: boolean;
   copiedConfig: boolean;
+  copiedJson: boolean;
 }
 
 function buildMcpConfig(origin: string, key: string): string {
   return `claude mcp add --transport http open-doing ${origin}/mcp --header "Authorization: Bearer ${key}"`;
+}
+
+function buildMcpJsonConfig(origin: string, key: string): string {
+  return JSON.stringify(
+    {
+      mcpServers: {
+        "open-doing": {
+          type: "http",
+          url: `${origin}/mcp`,
+          headers: { Authorization: `Bearer ${key}` },
+        },
+      },
+    },
+    null,
+    2,
+  );
 }
 
 export function ApiKeyCard({ keys }: { keys: ApiKeyView[] }) {
@@ -44,8 +62,10 @@ export function ApiKeyCard({ keys }: { keys: ApiKeyView[] }) {
       setCreated({
         key: result.data.key,
         config: buildMcpConfig(window.location.origin, result.data.key),
+        jsonConfig: buildMcpJsonConfig(window.location.origin, result.data.key),
         copiedKey: false,
         copiedConfig: false,
+        copiedJson: false,
       });
       router.refresh();
     });
@@ -53,16 +73,18 @@ export function ApiKeyCard({ keys }: { keys: ApiKeyView[] }) {
 
   async function copyText(
     text: string,
-    mark: "copiedKey" | "copiedConfig",
+    mark: "copiedKey" | "copiedConfig" | "copiedJson",
   ) {
     if (!created) return;
     try {
       await navigator.clipboard.writeText(text);
       toast.success(t("copied"));
       const next = { ...created, [mark]: true };
-      // WHY: 明文只在一次性展示态存活；两处都复制（或手动关闭）后立即离场，
+      // WHY: 明文只在一次性展示态存活；三处都复制（或手动关闭）后立即离场，
       // 绝不落进列表 state。
-      setCreated(next.copiedKey && next.copiedConfig ? null : next);
+      setCreated(
+        next.copiedKey && next.copiedConfig && next.copiedJson ? null : next,
+      );
     } catch {
       toast.error(tCommon("copyFailed"));
     }
@@ -140,6 +162,18 @@ export function ApiKeyCard({ keys }: { keys: ApiKeyView[] }) {
               onClick={() => void copyText(created.config, "copiedConfig")}
             >
               {t("copyConfig")}
+            </Button>
+          </div>
+          <div className="mt-3 flex items-start gap-2">
+            <code className="min-w-0 flex-1 whitespace-pre-wrap break-all font-mono text-[12px] text-[var(--ink-500)]">
+              {created.jsonConfig}
+            </code>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void copyText(created.jsonConfig, "copiedJson")}
+            >
+              {t("copyJson")}
             </Button>
           </div>
         </div>

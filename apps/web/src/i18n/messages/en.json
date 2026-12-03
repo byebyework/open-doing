@@ -17,6 +17,7 @@
       "createdAtLabel": "Created",
       "copyKey": "Copy key",
       "copyConfig": "Copy config",
+      "copyJson": "Copy JSON",
       "copied": "Copied",
       "createFailed": "Failed to generate key, please try again later",
       "revokeFailed": "Failed to revoke key, please try again later"

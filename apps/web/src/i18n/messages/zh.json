@@ -17,6 +17,7 @@
       "createdAtLabel": "创建时间",
       "copyKey": "复制密钥",
       "copyConfig": "复制配置",
+      "copyJson": "复制 JSON",
       "copied": "已复制",
       "createFailed": "生成失败，请稍后重试",
       "revokeFailed": "吊销失败，请稍后重试"
