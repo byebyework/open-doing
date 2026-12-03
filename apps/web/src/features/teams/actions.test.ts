@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { getCurrentUser } from "@/features/auth/session";
-import { TeamPermissionError } from "@/features/teams/permissions";
+import { TeamPermissionError } from "@open-doing/core/features/teams/permissions";
 import type { Team } from "@open-doing/types";
 
 import { createTeamAction, renameTeamAction } from "./actions";
-import { TeamError, createTeam, renameTeam } from "./service";
+import { TeamError, createTeam, renameTeam } from "@open-doing/core/features/teams/service";
 
 /**
  * actions 层只负责 session -> actorId -> service 的衔接与错误映射。
@@ -18,8 +18,8 @@ vi.mock("@/features/auth/session", async (importOriginal) => {
   return { ...actual, getCurrentUser: vi.fn() };
 });
 
-vi.mock("./service", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("./service")>();
+vi.mock("@open-doing/core/features/teams/service", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@open-doing/core/features/teams/service")>();
   return { ...actual, createTeam: vi.fn(), renameTeam: vi.fn() };
 });
 

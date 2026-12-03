@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { getCurrentUser } from "@/features/auth/session";
-import { TeamPermissionError, getMembership } from "@/features/teams/permissions";
-import { getTeamBySlug } from "@/features/teams/service";
+import { TeamPermissionError, getMembership } from "@open-doing/core/features/teams/permissions";
+import { getTeamBySlug } from "@open-doing/core/features/teams/service";
 import { revalidatePath } from "next/cache";
 
 import {
@@ -32,13 +32,13 @@ vi.mock("@/features/auth/session", async (importOriginal) => {
   return { ...actual, getCurrentUser: vi.fn() };
 });
 
-vi.mock("@/features/teams/permissions", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/features/teams/permissions")>();
+vi.mock("@open-doing/core/features/teams/permissions", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@open-doing/core/features/teams/permissions")>();
   return { ...actual, getMembership: vi.fn() };
 });
 
-vi.mock("@/features/teams/service", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/features/teams/service")>();
+vi.mock("@open-doing/core/features/teams/service", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@open-doing/core/features/teams/service")>();
   return { ...actual, getTeamBySlug: vi.fn() };
 });
 

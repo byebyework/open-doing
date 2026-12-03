@@ -7,7 +7,7 @@ import {
   getUnreadNotificationCount,
   markAllNotificationsRead,
   markNotificationRead,
-} from "./queries";
+} from "@open-doing/core/features/notifications/queries";
 
 /**
  * actions 层只负责 session -> userId -> queries 的衔接与结果映射
@@ -18,8 +18,8 @@ vi.mock("@/features/auth/session", async (importOriginal) => {
   return { ...actual, getCurrentUser: vi.fn() };
 });
 
-vi.mock("./queries", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("./queries")>();
+vi.mock("@open-doing/core/features/notifications/queries", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@open-doing/core/features/notifications/queries")>();
   return {
     ...actual,
     getUnreadNotificationCount: vi.fn(),

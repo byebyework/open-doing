@@ -39,7 +39,7 @@ import { createPersonalTaskAction } from "@/features/personal/tasks/actions";
 import {
   TASK_DESCRIPTION_MAX_LENGTH,
   TASK_TITLE_MAX_LENGTH,
-} from "@/lib/task-fields";
+} from "@open-doing/core/lib/task-fields";
 import { createTeamTaskAction } from "@/features/tasks/actions";
 
 import type { CrossSpaceProjectOption } from "../service";

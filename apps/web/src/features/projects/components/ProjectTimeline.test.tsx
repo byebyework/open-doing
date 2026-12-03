@@ -6,11 +6,11 @@ import { createRoot, type Root } from "react-dom/client";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { AppLocale } from "@/i18n/config";
+import type { AppLocale } from "@open-doing/core/i18n/config";
 import zh from "@/i18n/messages/zh.json";
 
 import { addProjectCommentAction, deleteProjectCommentAction } from "../actions";
-import type { TimelineItem } from "../activities";
+import type { TimelineItem } from "@open-doing/core/features/projects/activities";
 import { ProjectTimeline } from "./ProjectTimeline";
 
 const refresh = vi.fn();

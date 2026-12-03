@@ -30,7 +30,7 @@ import { TagPill } from "@/features/tags/components/TagPill";
 import { updatePersonalProjectStatusAction } from "@/features/personal/projects/actions";
 import { deleteTeamProjectAction, updateTeamProjectStatusAction } from "../actions";
 import { deletePersonalProjectAction } from "@/features/personal/projects/actions";
-import { PROJECT_STATUS_COLORS } from "../constants";
+import { PROJECT_STATUS_COLORS } from "@open-doing/core/features/projects/constants";
 import type { ProjectFormSpace } from "./ProjectForm";
 import { ProjectStatusPill } from "./ProjectStatusPill";
 

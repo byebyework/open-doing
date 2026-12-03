@@ -12,7 +12,7 @@ import type {
   TaskDetailModel,
   TaskDetailPermissions,
   TaskDetailViewActions,
-} from "./types";
+} from "@open-doing/types";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }),

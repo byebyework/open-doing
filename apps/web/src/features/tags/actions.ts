@@ -5,15 +5,15 @@ import { eq } from "drizzle-orm";
 
 import type { ActionResult } from "@/features/auth/actions";
 import { getCurrentUser } from "@/features/auth/session";
-import { TeamPermissionError } from "@/features/teams/permissions";
-import { db } from "@/server/db/client";
-import { projects, tasks } from "@/server/db/schema";
-import { DomainError } from "@/lib/domain-error";
+import { TeamPermissionError } from "@open-doing/core/features/teams/permissions";
+import { db } from "@open-doing/core/server/db/client";
+import { projects, tasks } from "@open-doing/core/server/db/schema";
+import { DomainError } from "@open-doing/core/lib/domain-error";
 import { standardFailuresForRequest } from "@/lib/action-failure";
 
-import { createTag, deleteTag, updateTag } from "./service";
-import { setTeamTaskTags } from "@/features/tasks/service";
-import { setPersonalTaskTags } from "@/features/personal/tasks/service";
+import { createTag, deleteTag, updateTag } from "@open-doing/core/features/tags/service";
+import { setTeamTaskTags } from "@open-doing/core/features/tasks/service";
+import { setPersonalTaskTags } from "@open-doing/core/features/personal/tasks/service";
 
 type Failure = Extract<ActionResult<never>, { ok: false }>;
 

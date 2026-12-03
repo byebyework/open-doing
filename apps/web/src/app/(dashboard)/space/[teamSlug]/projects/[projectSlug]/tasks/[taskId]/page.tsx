@@ -3,19 +3,19 @@ import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 
 import { requireUser } from "@/features/auth/session";
-import { getTeamProjectBySlug, listTeamProjects } from "@/features/projects/service";
+import { getTeamProjectBySlug, listTeamProjects } from "@open-doing/core/features/projects/service";
 import { TeamTaskDetailClient } from "@/features/tasks/components/TeamTaskDetailClient";
-import { listProjectMilestonesWithProgress } from "@/features/projects/service";
+import { listProjectMilestonesWithProgress } from "@open-doing/core/features/projects/service";
 import {
   canAssignTask,
   canDeleteTask,
   canEditTask,
-} from "@/features/tasks/permissions";
-import { listTags } from "@/features/tags/service";
-import { getTeamTaskDetail } from "@/features/tasks/service";
-import { getMembership } from "@/features/teams/permissions";
-import { getTeamBySlug, listMembers } from "@/features/teams/service";
-import { teamProjectHref } from "@/lib/routes";
+} from "@open-doing/core/features/tasks/permissions";
+import { listTags } from "@open-doing/core/features/tags/service";
+import { getTeamTaskDetail } from "@open-doing/core/features/tasks/service";
+import { getMembership } from "@open-doing/core/features/teams/permissions";
+import { getTeamBySlug, listMembers } from "@open-doing/core/features/teams/service";
+import { teamProjectHref } from "@open-doing/core/lib/routes";
 import { parseTaskOrigin, projectTasksBackHref, taskModuleBackHref } from "@/lib/task-origin";
 
 interface TeamTaskDetailPageProps {

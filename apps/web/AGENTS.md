@@ -10,16 +10,16 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 # @open-doing/web
 
-The only application in the monorepo: pages + Server Actions + Route Handlers + DB access. For repo-wide conventions, commands, and the permission/i18n/date rules, read the root `AGENTS.md` first — this file covers only what is specific to this package.
+The Next.js web app of the monorepo: pages + Server Actions + Route Handlers + UI (the data layer lives in `@open-doing/core`; the MCP server is the separate `apps/mcp` workspace). For repo-wide conventions, commands, and the permission/i18n/date rules, read the root `AGENTS.md` first — this file covers only what is specific to this package.
 
 ## Quick facts
 
 - Next.js App Router, React Server Components by default; mutations go through Server Actions (no public REST API — Route Handlers exist only for cron).
-- PostgreSQL 16 via Drizzle ORM (`pg-core`); schema at `src/server/db/schema.ts`, migrations in `drizzle/`. Primary keys are native `uuid`s with `gen_random_uuid()`; timestamps are `timestamptz` (absolute instants, no custom timestamp type).
+- PostgreSQL 16 via Drizzle ORM (`pg-core`); schema at `@open-doing/core` (`packages/core/src/server/db/schema.ts`), migrations in `packages/core/drizzle/` (drizzle-kit scripts live in `@open-doing/core`, invoked via root `pnpm db:generate` / `pnpm db:migrate`). Primary keys are native `uuid`s with `gen_random_uuid()`; timestamps are `timestamptz` (absolute instants, no custom timestamp type).
 - UI is the vendored shadcn/ui set (`src/components/ui/shadcn/`, Radix + cva) + Tailwind 4 (preflight enabled in `globals.css`); there is no runtime theme — colors come from design tokens in `src/app/tokens.css` (1:1 with the prototypes), and antd must not be reintroduced (a guard test pins this).
 - All UI animation is Motion (`motion/react`) — no CSS keyframes. Vendored overlays share the exit-hold bridge in `src/components/ui/overlay-motion.ts` (`createHeldOverlayRoot`: `onOpenChange` fires immediately, exiting content stays mounted 150–300ms; the pop family runs in immediate mode with a `forceMount` exit). Gate destructive/submit handlers on `open`/`loading` so they cannot double-fire during the exit window.
 - All user-visible copy lives in `src/i18n/messages/{zh,en}.json` (next-intl). Hardcoded CJK strings fail the cjk-guard test; new features must ship both locales.
-- "Today" is computed in Asia/Shanghai (`src/lib/today.ts`); RSCs pass `today` down as a prop — never read the local timezone in components.
+- "Today" is computed in Asia/Shanghai (`packages/core/src/lib/today.ts`); RSCs pass `today` down as a prop — never read the local timezone in components.
 - Authentication is better-auth (`features/auth/server.ts`): DB-backed sessions (`sessions`), password in `accounts.password`, `users` as its user model, email required at registration, registration codes consumed via hooks. `nextCookies()` must remain the last plugin.
 
 ## Directory map (`src/`)
@@ -29,15 +29,22 @@ app/            Routes: page.tsx (landing for anonymous / redirect for logged in
                 (auth)/, (dashboard)/, api/cron/. (dashboard) is guarded by requireUser()
 features/       Domain modules: auth, users, teams, projects, tasks, kanban
                 (the tasks module's view implementation directory), calendar,
-                analysis, notifications, personal, dashboard, landing.
-                Each has actions.ts (Server Actions) / service.ts (data access +
-                business rules) / components/ — landing is the exception (showcase
-                components + one anonymous locale action, no service/DB access)
+                analysis, notifications, personal, dashboard, landing, mcp
+                (settings API-access card: actions.ts + ApiKeyCard).
+                Each has actions.ts (Server Actions) / components/; domain
+                services (data access + business rules) live in
+                @open-doing/core (packages/core/src/features/) — web keeps only
+                the web-local services (auth, admin, calendar, moments,
+                dashboard my-tasks, team invites/joins/members). landing is the
+                exception (showcase components + one anonymous locale action,
+                no service/DB access)
 components/     ui/ shared components (ConfirmModal, StatCard, … + vendored shadcn/
                 primitives in ui/shadcn/), layout/ frame layout (AppShell etc.)
 hooks/          Generic client hooks
-lib/            Pure utilities (slug, today, domain-failure, ...)
-server/         db client, auth/session, cron entry points
+lib/            Pure utilities web-side (task-origin, action-failure,
+                date-display, project-tab, task-sort, ...)
+server/db/      seed.ts, register-codes.ts, schema.test.ts (db client / schema /
+                testing live in packages/core/src/server/db/)
 i18n/           server.ts (request locale), messages/{zh,en}.json
 ```
 
@@ -59,13 +66,15 @@ TEST_DATABASE_URL=...
 
 Gotcha: vitest and drizzle-kit do NOT read `.env.local` — export the variables in the shell before running tests or migrations.
 
+`PORT` in this directory's `.env.local` moves the web process only — the mcp process never inherits `PORT` from here (it takes its own, default 3001, from the shell or `apps/mcp/.env.local`; see root `AGENTS.md`). A shell-exported `PORT` reaches both processes and would collide during `pnpm dev`.
+
 ## App-scoped commands (from repo root)
 
 ```bash
-pnpm dev                                        # dev server, http://localhost:3000
+pnpm dev                                        # dual process: web (http://localhost:3000) + mcp (http://localhost:3001/mcp); web only = pnpm --filter @open-doing/web dev
 pnpm --filter @open-doing/web exec next typegen # generate route types BEFORE pnpm typecheck on a clean checkout
-pnpm --filter @open-doing/web db:generate      # generate a migration after editing schema.ts
-pnpm --filter @open-doing/web db:migrate
+pnpm db:generate                               # generate a migration after editing packages/core schema.ts (forwards to @open-doing/core)
+pnpm db:migrate                                # applies migrations (forwards to @open-doing/core)
 pnpm --filter @open-doing/web db:seed          # idempotent sample data, development only
 pnpm --filter @open-doing/web test:e2e         # Playwright e2e, port 3100, separate DB open_doing_e2e
 pnpm --filter @open-doing/web exec playwright install chromium   # first e2e run only

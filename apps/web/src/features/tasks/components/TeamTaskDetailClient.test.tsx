@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import zh from "@/i18n/messages/zh.json";
 
-import type { TaskDetailModel } from "@/components/ui/task-detail/types";
+import type { TaskDetailModel } from "@open-doing/types";
 
 const routerMock = vi.hoisted(() => ({
   push: vi.fn(),

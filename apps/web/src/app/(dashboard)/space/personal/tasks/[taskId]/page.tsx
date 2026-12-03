@@ -3,13 +3,13 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 
 import { requireUser } from "@/features/auth/session";
-import { listTags } from "@/features/tags/service";
-import { personalProjectHref, spaceDashboardHref } from "@/lib/routes";
+import { listTags } from "@open-doing/core/features/tags/service";
+import { personalProjectHref, spaceDashboardHref } from "@open-doing/core/lib/routes";
 import { parseTaskOrigin, projectTasksBackHref, taskModuleBackHref } from "@/lib/task-origin";
-import { listPersonalProjects } from "@/features/personal/projects/service";
+import { listPersonalProjects } from "@open-doing/core/features/personal/projects/service";
 import { TaskDetailClient } from "@/features/personal/tasks/components/TaskDetailClient";
-import { listPersonalProjectMilestonesWithProgress } from "@/features/personal/projects/service";
-import { getPersonalTaskDetail } from "@/features/personal/tasks/service";
+import { listPersonalProjectMilestonesWithProgress } from "@open-doing/core/features/personal/projects/service";
+import { getPersonalTaskDetail } from "@open-doing/core/features/personal/tasks/service";
 
 interface PersonalTaskDetailPageProps {
   /** Next 16：动态路由参数为 Promise，必须 await。 */

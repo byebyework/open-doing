@@ -4,12 +4,12 @@ import type { Team } from "@open-doing/types";
 
 import { getCurrentUser } from "@/features/auth/session";
 import type { ActionResult } from "@/features/auth/actions";
-import { TeamPermissionError } from "./permissions";
+import { TeamPermissionError } from "@open-doing/core/features/teams/permissions";
 
-import { TeamError, createTeam, renameTeam, type CreateTeamInput } from "./service";
+import { TeamError, createTeam, renameTeam, type CreateTeamInput } from "@open-doing/core/features/teams/service";
 import { standardFailuresForRequest } from "@/lib/action-failure";
 
-export type { CreateTeamInput } from "./service";
+export type { CreateTeamInput } from "@open-doing/core/features/teams/service";
 
 /**
  * 领域错误 -> 字段错误；未知错误只返回通用提示，避免泄露内部信息。

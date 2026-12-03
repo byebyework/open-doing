@@ -18,7 +18,7 @@ import {
 
 import { tickDisplayLabel, xTickIndexes } from "../axis";
 import { columnTitle, type TrendSeries } from "../chart-title";
-import type { TrendBucket } from "../buckets";
+import type { TrendBucket } from "@open-doing/core/features/analysis/buckets";
 
 /**
  * 趋势柱状图（recharts 版，客户端）。

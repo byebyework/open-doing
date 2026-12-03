@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { getCurrentUser } from "@/features/auth/session";
-import { TeamPermissionError } from "@/features/teams/permissions";
+import { TeamPermissionError } from "@open-doing/core/features/teams/permissions";
 import type { TeamJoinRequest } from "@open-doing/types";
 import { revalidatePath } from "next/cache";
 

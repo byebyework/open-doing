@@ -9,7 +9,7 @@ vi.hoisted(() => {
   }
 });
 
-import type { DbClient } from "@/server/db/client";
+import type { DbClient } from "@open-doing/core/server/db/client";
 import {
   projects,
   registrationCodes,
@@ -18,8 +18,8 @@ import {
   teamMemberships,
   teams,
   users,
-} from "@/server/db/schema";
-import { closeTestDb, setupTestDb } from "@/server/db/testing";
+} from "@open-doing/core/server/db/schema";
+import { closeTestDb, setupTestDb } from "@open-doing/core/server/db/testing";
 
 import {
   AdminError,

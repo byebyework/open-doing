@@ -28,6 +28,7 @@ FROM base AS deps
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/web/package.json apps/web/
 COPY packages/types/package.json packages/types/
+COPY packages/core/package.json packages/core/
 RUN pnpm install --frozen-lockfile
 
 # ---- build：Turbopack 生产构建（产物 .next）----
@@ -46,7 +47,9 @@ COPY --from=deps /repo/package.json /repo/pnpm-lock.yaml /repo/pnpm-workspace.ya
 COPY --from=deps /repo/node_modules node_modules
 COPY --from=deps /repo/apps/web/node_modules apps/web/node_modules
 COPY --from=deps /repo/packages/types/node_modules packages/types/node_modules
+COPY --from=deps /repo/packages/core/node_modules packages/core/node_modules
 COPY packages/types packages/types
+COPY packages/core packages/core
 COPY apps/web apps/web
 # 构建期不注入真实密钥：页面按会话取数均为动态渲染，构建不发生数据库连接、
 # 不签发任何会话。但收集页面数据时会 import db client 与 better-auth 初始化
@@ -65,6 +68,7 @@ FROM base AS prod-deps
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/web/package.json apps/web/
 COPY packages/types/package.json packages/types/
+COPY packages/core/package.json packages/core/
 RUN pnpm install --prod --frozen-lockfile
 
 # ---- runtime：生产运行时 ----
@@ -80,10 +84,11 @@ COPY --from=build --chown=node:node /repo/apps/web/.next apps/web/.next
 COPY apps/web/package.json apps/web/next.config.ts apps/web/
 COPY apps/web/public apps/web/public
 # 迁移脚本与其重放的迁移目录（entrypoint 在启动前执行）
-COPY apps/web/drizzle apps/web/drizzle
+COPY packages/core/drizzle packages/core/drizzle
 COPY apps/web/scripts/migrate.mjs apps/web/scripts/migrate.mjs
-# packages/types 为 TS 源码包（构建期已内联），此处冗余拷贝仅为模块解析兜底
+# packages/types / packages/core 为 TS 源码包（构建期已内联），此处冗余拷贝仅为模块解析兜底
 COPY packages/types packages/types
+COPY packages/core packages/core
 COPY docker/entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 

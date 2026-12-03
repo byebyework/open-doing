@@ -1,19 +1,19 @@
 "use client";
 
-import type { Tag } from "@open-doing/types";
+import type {
+  Tag,
+  TaskDetailModel,
+  TaskDetailPermissions,
+  TaskDetailViewActions,
+} from "@open-doing/types";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { TaskDetailView } from "@/components/ui/task-detail/TaskDetailView";
-import type {
-  TaskDetailModel,
-  TaskDetailPermissions,
-  TaskDetailViewActions,
-} from "@/components/ui/task-detail/types";
 import type { ActionResult } from "@/features/auth/actions";
 import { TaskTagsCell } from "@/features/tags/components/TaskTagsCell";
-import { teamTaskHref } from "@/lib/routes";
+import { teamTaskHref } from "@open-doing/core/lib/routes";
 
 import {
   addTeamCommentAction,

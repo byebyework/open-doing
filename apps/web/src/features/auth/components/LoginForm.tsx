@@ -14,7 +14,7 @@ import { Alert } from "@/components/ui/shadcn/alert";
 import { Button } from "@/components/ui/shadcn/button";
 import { Input } from "@/components/ui/shadcn/input";
 import { Label } from "@/components/ui/shadcn/label";
-import { spaceDashboardHref } from "@/lib/routes";
+import { spaceDashboardHref } from "@open-doing/core/lib/routes";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { applyActionErrors } from "@/lib/action-form";
 

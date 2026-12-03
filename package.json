@@ -4,11 +4,11 @@
   "private": true,
   "packageManager": "pnpm@10.32.1",
   "scripts": {
-    "dev": "pnpm --filter @open-doing/web dev",
+    "dev": "concurrently -k -n web,mcp \"pnpm --filter @open-doing/web dev\" \"pnpm --filter @open-doing/mcp dev\"",
     "build": "pnpm --filter @open-doing/web build",
     "start": "pnpm --filter @open-doing/web start",
-    "db:generate": "pnpm --filter @open-doing/web db:generate",
-    "db:migrate": "pnpm --filter @open-doing/web db:migrate",
+    "db:generate": "pnpm --filter @open-doing/core db:generate",
+    "db:migrate": "pnpm --filter @open-doing/core db:migrate",
     "db:seed": "pnpm --filter @open-doing/web db:seed",
     "register-codes": "pnpm --filter @open-doing/web register-codes",
     "lint": "pnpm -r lint",
@@ -18,6 +18,7 @@
   },
   "devDependencies": {
     "@vitest/coverage-v8": "^5.0.5",
+    "concurrently": "^10.0.7",
     "typescript": "^5",
     "vitest": "^5.0.5"
   }

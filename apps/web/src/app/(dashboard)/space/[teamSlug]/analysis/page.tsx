@@ -2,14 +2,14 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 
-import { parseAnalysisRange } from "@/features/analysis/buckets";
+import { parseAnalysisRange } from "@open-doing/core/features/analysis/buckets";
 import { SpaceAnalysis } from "@/features/analysis/components/SpaceAnalysis";
-import { getTeamSpaceAnalysis } from "@/features/analysis/service";
+import { getTeamSpaceAnalysis } from "@open-doing/core/features/analysis/service";
 import { requireUser } from "@/features/auth/session";
-import { getMembership } from "@/features/teams/permissions";
-import { getTeamBySlug } from "@/features/teams/service";
-import { moduleHref } from "@/lib/routes";
-import { todayInShanghai } from "@/lib/today";
+import { getMembership } from "@open-doing/core/features/teams/permissions";
+import { getTeamBySlug } from "@open-doing/core/features/teams/service";
+import { moduleHref } from "@open-doing/core/lib/routes";
+import { todayInShanghai } from "@open-doing/core/lib/today";
 
 export async function generateMetadata(
   props: PageProps<"/space/[teamSlug]/analysis">,

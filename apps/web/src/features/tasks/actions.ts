@@ -10,10 +10,10 @@ import type {
 
 import type { ActionResult } from "@/features/auth/actions";
 import { getCurrentUser } from "@/features/auth/session";
-import { TeamPermissionError } from "@/features/teams/permissions";
-import { DomainError } from "@/lib/domain-error";
+import { TeamPermissionError } from "@open-doing/core/features/teams/permissions";
+import { DomainError } from "@open-doing/core/lib/domain-error";
 
-import { TaskPermissionError } from "./permissions";
+import { TaskPermissionError } from "@open-doing/core/features/tasks/permissions";
 import {
   addTeamComment,
   addTeamSubtask,
@@ -24,7 +24,7 @@ import {
   setTeamTaskTags,
   toggleTeamSubtask,
   updateTeamTask,
-} from "./service";
+} from "@open-doing/core/features/tasks/service";
 import { standardFailuresForRequest } from "@/lib/action-failure";
 
 type Failure = Extract<ActionResult<never>, { ok: false }>;

@@ -3,9 +3,9 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getCurrentUser, requireUser } from "@/features/auth/session";
-import { generateJoinCode } from "@/lib/join-code";
-import { generateUid } from "@/lib/uid";
-import type { DbClient } from "@/server/db/client";
+import { generateJoinCode } from "@open-doing/core/lib/join-code";
+import { generateUid } from "@open-doing/core/lib/uid";
+import type { DbClient } from "@open-doing/core/server/db/client";
 import {
   projectMilestones,
   projects,
@@ -14,8 +14,8 @@ import {
   teamMemberships,
   teams,
   users,
-} from "@/server/db/schema";
-import { closeTestDb, setupTestDb } from "@/server/db/testing";
+} from "@open-doing/core/server/db/schema";
+import { closeTestDb, setupTestDb } from "@open-doing/core/server/db/testing";
 
 import { getOlderDoneTasksAction } from "./actions";
 import {
@@ -26,12 +26,12 @@ import {
   getTeamKanbanProjectProgress,
   getTeamKanbanStats,
   getTeamSpaceBoard,
-} from "./service";
+} from "@open-doing/core/features/kanban/service";
 
 /**
  * action 用例直接调用 Server Action（不起服务器）。
  *
- * action 内部走 `@/server/db/client` 的默认 `db`（模块作用域解析，无法传测试
+ * action 内部走 `@open-doing/core/server/db/client` 的默认 `db`（模块作用域解析，无法传测试
  * client），这里把该模块的 `db` 劫持为当前用例的测试库实例：Proxy 在每次
  * 属性访问时读取 `testDbRef.current`，从而让 action → service 的默认参数
  * 落到 `TEST_DATABASE_URL` 指向的库。
@@ -44,7 +44,7 @@ const testDbRef = vi.hoisted(() => ({
   current: null as DbClient | null,
 }));
 
-vi.mock("@/server/db/client", () => ({
+vi.mock("@open-doing/core/server/db/client", () => ({
   db: new Proxy(
     {},
     {
@@ -217,6 +217,7 @@ async function seedBoard(db: DbClient) {
         assigneeId: member.id,
         createdById: member.id,
         updatedAt: RECENT_START,
+        completedAt: RECENT_START,
       },
       {
         spaceType: "personal",
@@ -226,6 +227,7 @@ async function seedBoard(db: DbClient) {
         assigneeId: member.id,
         createdById: member.id,
         updatedAt: new Date("2026-10-19T09:30:00+08:00"),
+        completedAt: new Date("2026-10-19T09:30:00+08:00"),
       },
       // ---- done：窗口外（含上边界 today-7） ----
       {
@@ -236,6 +238,7 @@ async function seedBoard(db: DbClient) {
         assigneeId: member.id,
         createdById: member.id,
         updatedAt: OLDER_START,
+        completedAt: OLDER_START,
       },
       {
         spaceType: "personal",
@@ -245,6 +248,7 @@ async function seedBoard(db: DbClient) {
         assigneeId: member.id,
         createdById: member.id,
         updatedAt: new Date("2026-09-01T12:00:00+08:00"),
+        completedAt: new Date("2026-09-01T12:00:00+08:00"),
       },
       // ---- 排除项 ----
       {
@@ -340,7 +344,7 @@ describe.skipIf(!hasTestDatabase)("个人空间看板聚合", () => {
     expect(board.doneRecent).toHaveLength(2);
   });
 
-  it("doneRecent 按 updatedAt 降序，completedAt 等于 updatedAt", async () => {
+  it("doneRecent 按 completed_at 降序，completedAt 等于真实 completed_at", async () => {
     const { member } = await seedBoard(db);
 
     const board = await getPersonalSpaceBoard(member.id, TODAY, db);
@@ -353,6 +357,29 @@ describe.skipIf(!hasTestDatabase)("个人空间看板聚合", () => {
       new Date("2026-10-19T09:30:00+08:00").toISOString(),
     );
     expect(board.doneRecent[1]!.completedAt).toBe(RECENT_START.toISOString());
+  });
+
+  it("done 卡 completedAt 取真实 completed_at，不被后续编辑的 updatedAt 改写", async () => {
+    const { member, study } = await seedBoard(db);
+    const completedAt = new Date("2026-10-16T10:00:00+08:00");
+    const editedAt = new Date("2026-10-20T10:00:00+08:00");
+    await db.insert(tasks).values({
+      id: crypto.randomUUID(),
+      spaceType: "personal",
+      projectId: study.id,
+      title: "完成早编辑晚",
+      status: "done",
+      assigneeId: member.id,
+      createdById: member.id,
+      completedAt,
+      updatedAt: editedAt,
+    });
+
+    const board = await getPersonalSpaceBoard(member.id, TODAY, db);
+    const card = board.doneRecent.find((item) => item.title === "完成早编辑晚")!;
+
+    expect(card.completedAt).toBe(completedAt.toISOString());
+    expect(card.completedAt).not.toBe(editedAt.toISOString());
   });
 
   it("doneOlderCount / doneTotal 覆盖 7 天窗口两侧", async () => {
@@ -444,6 +471,7 @@ describe.skipIf(!hasTestDatabase)("个人空间看板聚合", () => {
         createdById: user.id,
         milestoneId: milestone!.id,
         updatedAt: new Date("2026-09-01T12:00:00+08:00"),
+        completedAt: new Date("2026-09-01T12:00:00+08:00"),
       },
     ] satisfies (typeof tasks.$inferInsert)[]);
 
@@ -477,7 +505,7 @@ describe.skipIf(!hasTestDatabase)("个人空间看板聚合", () => {
     expect(board.todo).toHaveLength(6);
   });
 
-  it("getOlderDonePersonalTasks 返回窗口外全部已完成，排序同 done 列（updatedAt 降序）", async () => {
+  it("getOlderDonePersonalTasks 返回窗口外全部已完成，排序同 done 列（completed_at 降序）", async () => {
     const { member } = await seedBoard(db);
 
     const older = await getOlderDonePersonalTasks(member.id, TODAY, db);
@@ -715,6 +743,7 @@ async function seedTeamBoard(db: DbClient) {
         assigneeId: alice.id,
         createdById: alice.id,
         updatedAt: RECENT_START,
+        completedAt: RECENT_START,
       },
       {
         spaceType: "team",
@@ -724,6 +753,7 @@ async function seedTeamBoard(db: DbClient) {
         assigneeId: bob.id,
         createdById: alice.id,
         updatedAt: new Date("2026-10-19T09:30:00+08:00"),
+        completedAt: new Date("2026-10-19T09:30:00+08:00"),
       },
       // ---- done：窗口外（含上边界 today-7） ----
       {
@@ -734,6 +764,7 @@ async function seedTeamBoard(db: DbClient) {
         assigneeId: alice.id,
         createdById: alice.id,
         updatedAt: OLDER_START,
+        completedAt: OLDER_START,
       },
       {
         spaceType: "team",
@@ -743,6 +774,7 @@ async function seedTeamBoard(db: DbClient) {
         assigneeId: null,
         createdById: alice.id,
         updatedAt: new Date("2026-09-01T12:00:00+08:00"),
+        completedAt: new Date("2026-09-01T12:00:00+08:00"),
       },
       // ---- 排除项：团队 B / 个人空间 ----
       {
@@ -902,7 +934,7 @@ describe.skipIf(!hasTestDatabase)("团队空间看板聚合", () => {
     expect(board.doneRecent).toHaveLength(2);
   });
 
-  it("doneRecent 按 updatedAt 降序，completedAt 等于 updatedAt，带 assignee 信息", async () => {
+  it("doneRecent 按 completed_at 降序，completedAt 等于真实 completed_at，带 assignee 信息", async () => {
     const { teamA, alice, bob } = await seedTeamBoard(db);
 
     const board = await getTeamSpaceBoard(teamA.id, TODAY, db);
@@ -1031,7 +1063,7 @@ describe.skipIf(!hasTestDatabase)("团队空间看板聚合", () => {
     expect(boardB.doneTotal).toBe(0);
   });
 
-  it("getOlderDoneTeamTasks 返回窗口外全部已完成，排序同 done 列（updatedAt 降序），保留 assignee / project", async () => {
+  it("getOlderDoneTeamTasks 返回窗口外全部已完成，排序同 done 列（completed_at 降序），保留 assignee / project", async () => {
     const { teamA, alice } = await seedTeamBoard(db);
 
     const older = await getOlderDoneTeamTasks(teamA.id, TODAY, db);
@@ -1159,7 +1191,7 @@ function asUser(row: { id: string; username: string }): User {
  *
  * done 卡分成两组：
  * - 窗口外：2020 年的两条（永远早于 `today - 6`，不依赖真实时钟）；
- * - 窗口内：`updatedAt` 默认 now（永远落在近 7 天窗口内），用于验证 action
+ * - 窗口内：`completedAt` 默认 now（永远落在近 7 天窗口内），用于验证 action
  *   透传的就是「窗口外」结果，而不是全量 done。
  */
 async function seedActionFixture(db: DbClient) {
@@ -1196,6 +1228,7 @@ async function seedActionFixture(db: DbClient) {
       assigneeId: alice.id,
       createdById: alice.id,
       updatedAt: new Date("2020-01-01T00:00:00+08:00"),
+      completedAt: new Date("2020-01-01T00:00:00+08:00"),
     },
     {
       spaceType: "team",
@@ -1205,6 +1238,7 @@ async function seedActionFixture(db: DbClient) {
       assigneeId: alice.id,
       createdById: alice.id,
       updatedAt: new Date("2020-06-01T00:00:00+08:00"),
+      completedAt: new Date("2020-06-01T00:00:00+08:00"),
     },
     // ---- 团队：窗口内 / 未完成（都不应返回） ----
     {
@@ -1214,6 +1248,7 @@ async function seedActionFixture(db: DbClient) {
       status: "done",
       assigneeId: alice.id,
       createdById: alice.id,
+      completedAt: new Date(),
     },
     {
       spaceType: "team",
@@ -1232,6 +1267,7 @@ async function seedActionFixture(db: DbClient) {
       assigneeId: alice.id,
       createdById: alice.id,
       updatedAt: new Date("2019-01-01T00:00:00+08:00"),
+      completedAt: new Date("2019-01-01T00:00:00+08:00"),
     },
     {
       spaceType: "personal",
@@ -1241,6 +1277,7 @@ async function seedActionFixture(db: DbClient) {
       assigneeId: alice.id,
       createdById: alice.id,
       updatedAt: new Date("2019-05-01T00:00:00+08:00"),
+      completedAt: new Date("2019-05-01T00:00:00+08:00"),
     },
     {
       spaceType: "personal",
@@ -1249,6 +1286,7 @@ async function seedActionFixture(db: DbClient) {
       status: "done",
       assigneeId: alice.id,
       createdById: alice.id,
+      completedAt: new Date(),
     },
   ]);
 
@@ -1281,6 +1319,7 @@ describe.skipIf(!hasTestDatabase)("看板统计（统计即筛选，Phase 0 口�
         dueDate: "2026-10-01",
         assigneeId: member.id,
         createdById: member.id,
+        completedAt: new Date(),
       },
       {
         spaceType: "personal",
@@ -1316,7 +1355,7 @@ describe.skipIf(!hasTestDatabase)("看板统计（统计即筛选，Phase 0 口�
     // seedBoard：todo 6 / inProgress 1 / doneRecent 2 / 逾期 2（两条逾期 todo）/
     // 临期 2（今天到期 10-21 + 进行中任务 10-22）。
     // 补充：3 张 todo（10-24 上边界临期 / 10-25 未来 / 10-20 逾期）+
-    // 1 张 done（默认 updatedAt 落在近 7 天窗口内）；「已逾期的已完成任务」
+    // 1 张 done（默认 completedAt 落在近 7 天窗口内）；「已逾期的已完成任务」
     // 被排除在 overdue 之外，「昨天到期」落逾期而非临期。
     expect(stats).toEqual({
       todo: 9,
@@ -1470,7 +1509,7 @@ describe.skipIf(!hasTestDatabase)("展开取数 action（getOlderDoneTasksAction
     expect(notMember).toEqual({ ok: false, errors: { form: "没有权限查看该团队" } });
   });
 
-  it("team 分支：成员返回窗口外 done 卡，按 updatedAt 降序（与 getOlderDoneTeamTasks 一致）", async () => {
+  it("team 分支：成员返回窗口外 done 卡，按 completed_at 降序（与 getOlderDoneTeamTasks 一致）", async () => {
     const { alice, team, teamProject } = await seedActionFixture(db);
     mockGetCurrentUser.mockResolvedValue(asUser(alice));
 
@@ -1498,7 +1537,7 @@ describe.skipIf(!hasTestDatabase)("展开取数 action（getOlderDoneTasksAction
     expect(titles).not.toContain("团队未完成任务");
   });
 
-  it("personal 分支：已登录返回本人的窗口外 done 卡，按 updatedAt 降序", async () => {
+  it("personal 分支：已登录返回本人的窗口外 done 卡，按 completed_at 降序", async () => {
     const { alice } = await seedActionFixture(db);
     mockRequireUser.mockResolvedValue(asUser(alice));
 
@@ -1534,6 +1573,7 @@ describe.skipIf(!hasTestDatabase)("展开取数 action（getOlderDoneTasksAction
       assigneeId: alice.id,
       createdById: alice.id,
       updatedAt: new Date("2018-01-01T00:00:00+08:00"),
+      completedAt: new Date("2018-01-01T00:00:00+08:00"),
     });
     mockRequireUser.mockResolvedValue(asUser(alice));
 
@@ -1582,6 +1622,7 @@ describe.skipIf(!hasTestDatabase)("展开取数 action（getOlderDoneTasksAction
       assigneeId: null,
       createdById: alice.id,
       updatedAt: new Date("2018-06-01T00:00:00+08:00"),
+      completedAt: new Date("2018-06-01T00:00:00+08:00"),
     });
     mockGetCurrentUser.mockResolvedValue(asUser(alice));
 
@@ -1615,6 +1656,7 @@ describe.skipIf(!hasTestDatabase)("展开取数 action（getOlderDoneTasksAction
         assigneeId: null,
         createdById: alice.id,
         updatedAt: new Date("2018-06-01T00:00:00+08:00"),
+        completedAt: new Date("2018-06-01T00:00:00+08:00"),
       },
       {
         spaceType: "team",
@@ -1624,6 +1666,7 @@ describe.skipIf(!hasTestDatabase)("展开取数 action（getOlderDoneTasksAction
         assigneeId: bob.id,
         createdById: alice.id,
         updatedAt: new Date("2018-03-01T00:00:00+08:00"),
+        completedAt: new Date("2018-03-01T00:00:00+08:00"),
       },
     ]);
     mockGetCurrentUser.mockResolvedValue(asUser(alice));

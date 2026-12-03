@@ -10,9 +10,9 @@ vi.hoisted(() => {
   }
 });
 
-import type { DbClient } from "@/server/db/client";
-import { closeTestDb, setupTestDb } from "@/server/db/testing";
-import { registrationCodes, users } from "@/server/db/schema";
+import type { DbClient } from "@open-doing/core/server/db/client";
+import { closeTestDb, setupTestDb } from "@open-doing/core/server/db/testing";
+import { registrationCodes, users } from "@open-doing/core/server/db/schema";
 
 import { generateRegistrationCodes } from "./registration-codes";
 import { auth } from "./server";

@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import type { TeamRole } from "@/features/teams/permissions";
+import type { TeamRole } from "@open-doing/core/features/teams/permissions";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { StatusTag } from "@/components/ui/StatusTag";
 import { Button } from "@/components/ui/shadcn/button";
@@ -19,8 +19,8 @@ import {
 } from "@/components/ui/shadcn/dropdown-menu";
 
 import { deleteTeamTaskAction, updateTeamTaskAction } from "../actions";
-import { canDeleteTask, canEditTask } from "../permissions";
-import type { TeamTaskRow } from "../service";
+import { canDeleteTask, canEditTask } from "@open-doing/core/features/tasks/permissions";
+import type { TeamTaskRow } from "@open-doing/core/features/tasks/service";
 
 /** 状态展示顺序（列表徽标菜单 / 看板列序共用）。 */
 export const TEAM_TASK_STATUS_ORDER: readonly TaskStatus[] = [

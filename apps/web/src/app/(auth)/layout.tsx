@@ -4,7 +4,7 @@ import { getTranslations } from "next-intl/server";
 
 import { BrandMark } from "@/components/ui/BrandMark";
 import { getCurrentUser } from "@/features/auth/session";
-import { spaceDashboardHref } from "@/lib/routes";
+import { spaceDashboardHref } from "@open-doing/core/lib/routes";
 
 /**
  * 认证路由布局：左侧品牌渐变侧板 + 右侧居中表单区。

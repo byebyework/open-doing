@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 
 import type { Gender } from "@open-doing/types";
 
-import type { DomainErrorI18n } from "@/lib/domain-error";
+import type { DomainErrorI18n } from "@open-doing/core/lib/domain-error";
 
 import {
   EMAIL_MAX_LENGTH,

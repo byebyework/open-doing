@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 
-import { parseAnalysisRange } from "@/features/analysis/buckets";
+import { parseAnalysisRange } from "@open-doing/core/features/analysis/buckets";
 import { SpaceAnalysis } from "@/features/analysis/components/SpaceAnalysis";
-import { getPersonalSpaceAnalysis } from "@/features/analysis/service";
+import { getPersonalSpaceAnalysis } from "@open-doing/core/features/analysis/service";
 import { requireUser } from "@/features/auth/session";
-import { moduleHref } from "@/lib/routes";
-import { todayInShanghai } from "@/lib/today";
+import { moduleHref } from "@open-doing/core/lib/routes";
+import { todayInShanghai } from "@open-doing/core/lib/today";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("meta");

@@ -1,7 +1,7 @@
 "use server";
 
 import type { ActionResult } from "@/features/auth/actions";
-import { LOCALE_COOKIE, LOCALE_COOKIE_MAX_AGE, normalizeLocale } from "@/i18n/config";
+import { LOCALE_COOKIE, LOCALE_COOKIE_MAX_AGE, normalizeLocale } from "@open-doing/core/i18n/config";
 import { standardFailuresForRequest } from "@/lib/action-failure";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";

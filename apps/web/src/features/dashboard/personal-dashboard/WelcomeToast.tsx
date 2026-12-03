@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { useEffect } from "react";
 import { toast } from "sonner";
 
-import { greetingKey, type GreetingKey } from "@/lib/today";
+import { greetingKey, type GreetingKey } from "@open-doing/core/lib/today";
 
 /** 登录欢迎标记的 sessionStorage key（LoginForm 成功路径写入）。 */
 const WELCOME_FLAG = "od_welcome";

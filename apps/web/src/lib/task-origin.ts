@@ -14,7 +14,7 @@
 // 详情页据此决定 backHref / backLabel；没有 `from` 的入口（项目页概览、
 // 日历、仪表盘、通知）维持「返回项目」（概览）。纯函数，无 React / 无 IO。
 
-import { moduleHref, type SpaceRef } from "./routes";
+import { moduleHref, type SpaceRef } from "@open-doing/core/lib/routes";
 
 /** 来源参数名与取值（`?from=tasks` / `?from=project`）。 */
 export const TASK_ORIGIN_PARAM = "from";

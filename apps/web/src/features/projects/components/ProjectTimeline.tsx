@@ -28,12 +28,12 @@ import { OD_EASE } from "@/components/ui/overlay-motion";
 import { Button } from "@/components/ui/shadcn/button";
 import { Textarea } from "@/components/ui/shadcn/textarea";
 import { CollapseReveal } from "./CollapseReveal";
-import { COMMENT_MAX_LENGTH } from "@/lib/task-fields";
+import { COMMENT_MAX_LENGTH } from "@open-doing/core/lib/task-fields";
 import { formatTaskTimestamp } from "@/lib/date-display";
 import { toast } from "sonner";
 
 import { addProjectCommentAction, deleteProjectCommentAction } from "../actions";
-import type { TimelineItem } from "../activities";
+import type { TimelineItem } from "@open-doing/core/features/projects/activities";
 
 export interface ProjectTimelineProps {
   projectId: string;

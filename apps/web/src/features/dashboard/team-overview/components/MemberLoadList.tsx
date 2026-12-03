@@ -10,7 +10,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { StatusTag } from "@/components/ui/StatusTag";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 
-import type { MemberLoad } from "../service";
+import type { MemberLoad } from "@open-doing/core/features/dashboard/team-overview/service";
 
 /** 成员负载列表入参。 */
 export interface MemberLoadListProps {

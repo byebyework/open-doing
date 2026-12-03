@@ -23,7 +23,7 @@ import { useState } from "react";
 import Link from "next/link";
 
 import { OD_EASE, OD_MS } from "@/components/ui/overlay-motion";
-import type { MilestoneTaskItem } from "@/features/dashboard/team-overview/service";
+import type { MilestoneTaskItem } from "@open-doing/core/features/dashboard/team-overview/service";
 import { formatTaskDate } from "@/lib/date-display";
 
 /** 三态节点的原型配色与图标。 */

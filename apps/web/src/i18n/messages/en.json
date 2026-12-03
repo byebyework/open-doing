@@ -4,6 +4,23 @@
     "subtitle": "Account security and preferences — changes apply instantly and only affect your own view.",
     "accountSecurity": "Account security",
     "accountSecurityCaption": "Changing your password regularly helps keep your account safe.",
+    "apiAccess": {
+      "title": "API Access",
+      "caption": "Generate and manage API keys",
+      "empty": "No API keys",
+      "generate": "Generate API key",
+      "generating": "Generating...",
+      "revoke": "Revoke",
+      "revokeConfirmTitle": "Revoke API key?",
+      "revokeConfirmDescription": "The key stops working immediately and cannot be restored.",
+      "keyLabel": "Key",
+      "createdAtLabel": "Created",
+      "copyKey": "Copy key",
+      "copyConfig": "Copy config",
+      "copied": "Copied",
+      "createFailed": "Failed to generate key, please try again later",
+      "revokeFailed": "Failed to revoke key, please try again later"
+    },
     "passwordMinLength": "New password must be at least {min} characters",
     "passwordUpdated": "Password updated",
     "oldPassword": "Old password",
@@ -64,7 +81,8 @@
     "forbidden": "You do not have permission to perform this action",
     "operationFailed": "Operation failed, please try again later",
     "invalidLanguage": "Unsupported language",
-    "teamForbidden": "You do not have permission to view this team"
+    "teamForbidden": "You do not have permission to view this team",
+    "invalidDateRange": "Invalid date range: expected YYYY-MM-DD dates with the start date on or before the end date"
   },
   "status": {
     "notStarted": "Not started",

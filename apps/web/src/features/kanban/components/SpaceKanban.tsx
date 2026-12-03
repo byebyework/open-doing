@@ -26,11 +26,11 @@ import { UserAvatar } from "@/components/ui/UserAvatar";
 import { Button } from "@/components/ui/shadcn/button";
 import { updatePersonalTaskAction } from "@/features/personal/tasks/actions";
 import { TaskTags } from "@/features/tags/components/TaskTags";
-import { canEditTask } from "@/features/tasks/permissions";
+import { canEditTask } from "@open-doing/core/features/tasks/permissions";
 import { updateTeamTaskAction } from "@/features/tasks/actions";
-import type { TeamRole } from "@/features/teams/permissions";
+import type { TeamRole } from "@open-doing/core/features/teams/permissions";
 import { appendTaskOrigin } from "@/lib/task-origin";
-import { getWeekStart } from "@/lib/today";
+import { getWeekStart } from "@open-doing/core/lib/today";
 
 import { getOlderDoneTasksAction } from "../actions";
 import type {
@@ -38,7 +38,7 @@ import type {
   SpaceBoard,
   TeamKanbanCardItem,
   TeamSpaceBoard,
-} from "../service";
+} from "@open-doing/core/features/kanban/service";
 import { useIsDesktop } from "./useIsDesktop";
 
 /** 列状态 -> e2e data-testid（与列文案无关）。 */

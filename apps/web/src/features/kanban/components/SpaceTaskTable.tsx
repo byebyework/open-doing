@@ -28,9 +28,9 @@ import {
 } from "@/components/ui/shadcn/dropdown-menu";
 import { updatePersonalTaskAction } from "@/features/personal/tasks/actions";
 import { TaskTags } from "@/features/tags/components/TaskTags";
-import { canEditTask } from "@/features/tasks/permissions";
+import { canEditTask } from "@open-doing/core/features/tasks/permissions";
 import { updateTeamTaskAction } from "@/features/tasks/actions";
-import type { TeamRole } from "@/features/teams/permissions";
+import type { TeamRole } from "@open-doing/core/features/teams/permissions";
 import {
   appendTaskOrigin,
   DEFAULT_TASK_PAGE_SIZE,
@@ -40,7 +40,7 @@ import {
 
 import { useListFilters } from "../list-filters-context";
 import { filterTaskRows, sortTaskRows } from "../sort-task-rows";
-import type { KanbanCardItem, TeamKanbanCardItem } from "../service";
+import type { KanbanCardItem, TeamKanbanCardItem } from "@open-doing/core/features/kanban/service";
 import {
   DueLabel,
   firstError,

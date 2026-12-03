@@ -17,15 +17,15 @@ import {
   getTeamKanbanProjectProgress,
   getTeamKanbanStats,
   getTeamSpaceBoard,
-} from "@/features/kanban/service";
+} from "@open-doing/core/features/kanban/service";
 import { parseStatFilterParams } from "@/features/kanban/stat-filter";
-import { listTeamProjectMilestones, listTeamProjects } from "@/features/projects/service";
-import { listTags } from "@/features/tags/service";
-import { getMembership } from "@/features/teams/permissions";
-import { getTeamBySlug, listMembers } from "@/features/teams/service";
-import { moduleHref, teamTaskHref } from "@/lib/routes";
+import { listTeamProjectMilestones, listTeamProjects } from "@open-doing/core/features/projects/service";
+import { listTags } from "@open-doing/core/features/tags/service";
+import { getMembership } from "@open-doing/core/features/teams/permissions";
+import { getTeamBySlug, listMembers } from "@open-doing/core/features/teams/service";
+import { moduleHref, teamTaskHref } from "@open-doing/core/lib/routes";
 import { parseTaskPage, parseTaskPageSize } from "@/lib/task-origin";
-import { todayInShanghai } from "@/lib/today";
+import { todayInShanghai } from "@open-doing/core/lib/today";
 
 export async function generateMetadata(
   props: PageProps<"/space/[teamSlug]/tasks">,

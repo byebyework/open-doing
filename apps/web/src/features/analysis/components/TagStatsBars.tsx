@@ -1,4 +1,4 @@
-import type { TagStatsRow } from "../service";
+import type { TagStatsRow } from "@open-doing/core/features/analysis/service";
 import { TagPill } from "@/features/tags/components/TagPill";
 
 /** TagStatsBars 入参：聚合好的标签统计行（服务端算好，纯展示）。 */

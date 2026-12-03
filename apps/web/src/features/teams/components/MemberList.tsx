@@ -6,7 +6,7 @@ import { formatTaskTimestamp } from "@/lib/date-display";
 import { Badge } from "@/components/ui/shadcn/badge";
 
 import { RemoveMemberButton } from "../members/components/RemoveMemberButton";
-import type { MemberView } from "../service";
+import type { MemberView } from "@open-doing/core/features/teams/service";
 
 /** 角色 -> Badge 变体（语言无关，取 tokens.css 状态色组）；文案 key 见 ROLE_KEYS。 */
 const ROLE_VARIANTS: Record<MemberView["membership"]["role"], "info" | "neutral"> = {

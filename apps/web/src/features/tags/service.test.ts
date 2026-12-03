@@ -1,18 +1,18 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
-import { DomainError } from "@/lib/domain-error";
-import { generateUid } from "@/lib/uid";
-import type { DbClient } from "@/server/db/client";
-import { projectTags, taskTags, teamMemberships, users } from "@/server/db/schema";
-import { closeTestDb, setupTestDb } from "@/server/db/testing";
-import { TeamPermissionError } from "@/features/teams/permissions";
-import { createTeam } from "@/features/teams/service";
-import { createTeamProject } from "@/features/projects/service";
-import { createTeamTask } from "@/features/tasks/service";
+import { DomainError } from "@open-doing/core/lib/domain-error";
+import { generateUid } from "@open-doing/core/lib/uid";
+import type { DbClient } from "@open-doing/core/server/db/client";
+import { projectTags, taskTags, teamMemberships, users } from "@open-doing/core/server/db/schema";
+import { closeTestDb, setupTestDb } from "@open-doing/core/server/db/testing";
+import { TeamPermissionError } from "@open-doing/core/features/teams/permissions";
+import { createTeam } from "@open-doing/core/features/teams/service";
+import { createTeamProject } from "@open-doing/core/features/projects/service";
+import { createTeamTask } from "@open-doing/core/features/tasks/service";
 
-import { TAGS_PER_SPACE_LIMIT } from "./constants";
-import { createTag, deleteTag, listTags, updateTag } from "./service";
+import { TAGS_PER_SPACE_LIMIT } from "@open-doing/core/features/tags/constants";
+import { createTag, deleteTag, listTags, updateTag } from "@open-doing/core/features/tags/service";
 
 const hasTestDatabase = Boolean(process.env.TEST_DATABASE_URL);
 

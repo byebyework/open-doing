@@ -7,7 +7,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/shadcn/button";
 import { Input } from "@/components/ui/shadcn/input";
 import { MilestoneDatePopover } from "./MilestoneDatePopover";
-import { MILESTONE_DESCRIPTION_MAX_LENGTH, MILESTONE_NAME_MAX_LENGTH } from "../constants";
+import { MILESTONE_DESCRIPTION_MAX_LENGTH, MILESTONE_NAME_MAX_LENGTH } from "@open-doing/core/features/projects/constants";
 
 /** 里程碑编辑卡片提交值（时间节点为空串时不可提交）。 */
 export interface MilestoneDraftInput {

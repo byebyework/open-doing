@@ -27,7 +27,7 @@ import { applyActionErrors } from "@/lib/action-form";
 import {
   TASK_DESCRIPTION_MAX_LENGTH,
   TASK_TITLE_MAX_LENGTH,
-} from "@/lib/task-fields";
+} from "@open-doing/core/lib/task-fields";
 
 import { AttrPill } from "@/features/projects/components/AttrPill";
 import { listTeamProjectMilestonesAction } from "@/features/projects/actions";

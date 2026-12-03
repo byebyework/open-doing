@@ -3,8 +3,8 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
 import { username } from "better-auth/plugins";
 
-import { db } from "@/server/db/client";
-import { accounts, sessions, users, verifications } from "@/server/db/schema";
+import { db } from "@open-doing/core/server/db/client";
+import { accounts, sessions, users, verifications } from "@open-doing/core/server/db/schema";
 
 import { authDatabaseHooks, authRequestHooks } from "./hooks";
 

@@ -14,7 +14,7 @@ import { listReceivedInvites } from "@/features/teams/invites/service";
 import { InviteRespondButtons } from "@/features/teams/invites/components/InviteRespondButtons";
 import { CancelJoinRequestButton } from "@/features/teams/joins/components/CancelJoinRequestButton";
 import { listMyJoinRequests } from "@/features/teams/joins/service";
-import { joinTeamHref } from "@/lib/routes";
+import { joinTeamHref } from "@open-doing/core/lib/routes";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("meta");

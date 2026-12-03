@@ -11,15 +11,15 @@ import {
   sql,
 } from "drizzle-orm";
 
-import { personalTaskHref, teamTaskHref } from "@/lib/routes";
-import { db, type DbClient } from "@/server/db/client";
+import { personalTaskHref, teamTaskHref } from "@open-doing/core/lib/routes";
+import { db, type DbClient } from "@open-doing/core/server/db/client";
 import {
   projects,
   subtasks,
   tasks,
   teamMemberships,
   teams,
-} from "@/server/db/schema";
+} from "@open-doing/core/server/db/schema";
 
 /** Dashboard 顶部统计（四项指标；进行中额外按空间拆分供卡片 delta 展示）。 */
 export interface MyTaskStats {
@@ -60,9 +60,9 @@ export async function getMyTaskStats(
       dueToday: sql<number>`(count(*) filter (where ${tasks.status} <> 'done' and ${tasks.dueDate} = ${today}::date))::int`,
       // 逾期：未完成且截止日期早于今天（当天不算逾期）。
       overdue: sql<number>`(count(*) filter (where ${tasks.status} <> 'done' and ${tasks.dueDate} < ${today}::date))::int`,
-      // 本周完成：以 updatedAt 归入本周（周一为起点）。`weekStart` 是上海本地
-      // 日历日，显式按 Asia/Shanghai 换算为 timestamptz，避免跟随数据库会话时区。
-      doneThisWeek: sql<number>`(count(*) filter (where ${tasks.status} = 'done' and ${tasks.updatedAt} >= (${weekStart}::timestamp AT TIME ZONE 'Asia/Shanghai')))::int`,
+      // 本周完成：以 completed_at 的上海日归入本周（周一为起点）。显式
+      // AT TIME ZONE 不跟随数据库会话时区。
+      doneThisWeek: sql<number>`(count(*) filter (where ${tasks.status} = 'done' and (${tasks.completedAt} AT TIME ZONE 'Asia/Shanghai')::date >= ${weekStart}))::int`,
     })
     .from(tasks)
     .where(eq(tasks.assigneeId, userId));
@@ -95,7 +95,7 @@ export interface MyTaskListItem {
   spaceType: SpaceType;
   subtaskCount: number;
   completedSubtaskCount: number;
-  /** 个人任务详情页 / 团队任务详情页，见 lib/routes。 */
+  /** 个人任务详情页 / 团队任务详情页，见 @open-doing/core/lib/routes。 */
   href: string;
 }
 
@@ -262,8 +262,8 @@ export async function listCrossSpaceProjects(
 /**
  * 计算今天所在自然周的周一日期（Asia/Shanghai 口径）。
  *
- * 实现已下沉到纯模块 `lib/today`：客户端组件也要用它做「本周完成」计数，
+ * 实现已下沉到纯模块 `@open-doing/core/lib/today`：客户端组件也要用它做「本周完成」计数，
  * 若从本 service 导入会把数据库驱动带进浏览器包。此处 re-export 保持
  * 既有调用方（本 service / dashboard 页 / 测试）的导入路径不变。
  */
-export { getWeekStart } from "@/lib/today";
+export { getWeekStart } from "@open-doing/core/lib/today";

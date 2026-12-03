@@ -5,7 +5,7 @@ import { getTranslations } from "next-intl/server";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { Badge } from "@/components/ui/shadcn/badge";
-import { spaceDashboardHref } from "@/lib/routes";
+import { spaceDashboardHref } from "@open-doing/core/lib/routes";
 
 import { AdminNav } from "./admin-nav";
 

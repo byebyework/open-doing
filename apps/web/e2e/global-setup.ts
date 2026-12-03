@@ -9,7 +9,7 @@ import postgres from "postgres";
 import { E2E_DATABASE_URL, assertE2EDatabaseUrl } from "./utils/env";
 import { E2E_REGISTRATION_CODE } from "./utils/flows";
 
-/** 需要清空的业务表（单条 TRUNCATE ... CASCADE 一次清空）；必须与 schema.ts 的业务表保持一致，并与 src/server/db/testing.ts 的列表逐表同步。 */
+/** 需要清空的业务表（单条 TRUNCATE ... CASCADE 一次清空）；必须与 packages/core/src/server/db/schema.ts 的业务表保持一致，并与 packages/core/src/server/db/testing.ts 的列表逐表同步。 */
 const TRUNCATE_TABLES = [
   "sessions",
   "accounts",
@@ -27,13 +27,14 @@ const TRUNCATE_TABLES = [
   "registration_codes",
   "teams",
   "moments",
+  "api_keys",
   "users",
 ] as const;
 
 /**
  * Playwright 全局准备：
  * 1. 先断言 DATABASE_URL 的库名恰好是 `open_doing_e2e`（否则抛错阻止清库）；
- * 2. 重放 `apps/web/drizzle` 迁移（空库可建、已有库可重复执行）；
+ * 2. 重放 `packages/core/drizzle` 迁移（空库可建、已有库可重复执行）；
  * 3. TRUNCATE 全部业务表（RESTART IDENTITY CASCADE），保证每次 e2e 运行都从干净状态开始。
  *
  * 只触碰 e2e 库；开发库与 Vitest 测试库不参与本流程。
@@ -47,7 +48,7 @@ export default async function globalSetup(): Promise<void> {
     const db = drizzle(pool);
 
     // 相对本文件定位，避免依赖 playwright 进程的 cwd。
-    const migrationsFolder = path.resolve(__dirname, "../drizzle");
+    const migrationsFolder = path.resolve(__dirname, "../../../packages/core/drizzle");
     await migrate(db, { migrationsFolder });
 
     // 表名为静态常量，不存在注入面；单条语句即可原子清空全部业务表。

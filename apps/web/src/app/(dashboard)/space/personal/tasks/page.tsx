@@ -13,13 +13,13 @@ import {
   getOlderDonePersonalTasks,
   getPersonalKanbanStats,
   getPersonalSpaceBoard,
-} from "@/features/kanban/service";
+} from "@open-doing/core/features/kanban/service";
 import { parseStatFilterParams } from "@/features/kanban/stat-filter";
-import { listPersonalProjectMilestones, listPersonalProjects } from "@/features/personal/projects/service";
-import { listTags } from "@/features/tags/service";
-import { moduleHref, personalTaskHref } from "@/lib/routes";
+import { listPersonalProjectMilestones, listPersonalProjects } from "@open-doing/core/features/personal/projects/service";
+import { listTags } from "@open-doing/core/features/tags/service";
+import { moduleHref, personalTaskHref } from "@open-doing/core/lib/routes";
 import { parseTaskPage, parseTaskPageSize } from "@/lib/task-origin";
-import { todayInShanghai } from "@/lib/today";
+import { todayInShanghai } from "@open-doing/core/lib/today";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("meta");
