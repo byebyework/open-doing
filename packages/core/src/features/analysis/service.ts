@@ -3,9 +3,18 @@ import { and, asc, desc, eq, gte, lte, ne, sql, type SQL } from "drizzle-orm";
 
 import { getTeamOverview } from "../dashboard/team-overview/service";
 import { teamScope } from "../kanban/service";
+import { myTasksScope } from "../tasks/service";
 import { daysBetween, getWeekStart } from "../../lib/today";
 import { db, type DbClient } from "../../server/db/client";
-import { projects, tags, taskTags, tasks, users } from "../../server/db/schema";
+import {
+  projects,
+  tags,
+  taskTags,
+  tasks,
+  teamMemberships,
+  teams,
+  users,
+} from "../../server/db/schema";
 
 import {
   bucketIndexForDay,
@@ -150,6 +159,37 @@ export interface TeamSpaceAnalysis {
   tagStats: TagStatsRow[];
   /** 单项目下钻（`projectHealth` 行展开用；一次 GROUP BY 聚合，无 N+1）。 */
   projectTagDrillDowns: ProjectTagDrillDown[];
+}
+
+/**
+ * 工作汇总条目：`date` 语义随桶而定——overdue 为 dueDate，completed / updated
+ * 为对应窗口事件的上海日，inProgress 为最后更新上海日（快照无窗口事件）。
+ */
+export interface WorkSummaryItem {
+  id: string;
+  title: string;
+  date: string;
+  spaceKind: SpaceType;
+  spaceRef: string;
+}
+
+/**
+ * 工作汇总（MCP `get_progress_summary`，spec §7.3 / §8.5）：
+ * `counts` 恒等于对应数组长度。四窗口口径：
+ * - completed：`completed_at` 上海日 ∈ [from, to]（精确）；
+ * - overdue：按 `to` 时点精确——`due_date < to` ∧ `created_at` 上海日 ≤ to ∧
+ *   (`completed_at` IS NULL ∨ `completed_at` 上海日 > to)；
+ * - inProgress：当前 `status = 'in_progress'`（唯一近似，无状态历史表）；
+ * - updated：`updated_at` 上海日 ∈ [from, to]。
+ */
+export interface WorkSummary {
+  from: string;
+  to: string;
+  counts: { completed: number; overdue: number; inProgress: number; updated: number };
+  completed: WorkSummaryItem[];
+  overdue: WorkSummaryItem[];
+  inProgress: WorkSummaryItem[];
+  updated: WorkSummaryItem[];
 }
 
 /**
@@ -717,4 +757,103 @@ function toFutureDue(
     label: bucket.label,
     count: counts[index]!,
   }));
+}
+
+/**
+ * 工作汇总（MCP `get_progress_summary`，spec §7.3/§8.5）：按 [from, to] 窗口
+ * 聚合指派给我的任务，可见域与 `listMyTasks` 同源（`myTasksScope`）。
+ *
+ * 四桶口径：
+ * - completed：`completed_at` 上海日 ∈ [from, to]（精确）；
+ * - overdue：按 `to` 时点精确——`due_date < to` ∧ `created_at` 上海日 ≤ to ∧
+ *   (`completed_at` IS NULL ∨ `completed_at` 上海日 > to)；
+ * - inProgress：当前 `status = 'in_progress'`（唯一近似，无状态历史表）；
+ * - updated：`updated_at` 上海日 ∈ [from, to]。
+ *
+ * 单查询取可见行，TS 侧按 `shanghaiDay`（与 SQL `AT TIME ZONE 'Asia/Shanghai'`
+ * 同口径）分桶；`counts` 恒等于对应数组长度。
+ */
+export async function getWorkSummary(
+  userId: string,
+  from: string,
+  to: string,
+  client: DbClient = db,
+): Promise<WorkSummary> {
+  const scope = myTasksScope(userId);
+  const rows = await client
+    .select({
+      id: tasks.id,
+      title: tasks.title,
+      status: tasks.status,
+      dueDate: tasks.dueDate,
+      spaceType: tasks.spaceType,
+      teamSlug: teams.slug,
+      createdAt: tasks.createdAt,
+      updatedAt: tasks.updatedAt,
+      completedAt: tasks.completedAt,
+    })
+    .from(tasks)
+    .leftJoin(projects, eq(tasks.projectId, projects.id))
+    .leftJoin(teams, eq(projects.teamId, teams.id))
+    .leftJoin(teamMemberships, scope.membershipJoin)
+    .where(scope.where)
+    .orderBy(asc(tasks.createdAt));
+
+  const completed: WorkSummaryItem[] = [];
+  const overdue: WorkSummaryItem[] = [];
+  const inProgress: WorkSummaryItem[] = [];
+  const updated: WorkSummaryItem[] = [];
+
+  for (const row of rows) {
+    const base = {
+      id: row.id,
+      title: row.title,
+      spaceKind: row.spaceType,
+      // WHY: 可见性条件已保证团队行的 project.teamId 命中成员关系，teams 行必然存在（FK）
+      spaceRef: row.spaceType === "personal" ? "personal" : row.teamSlug!,
+    };
+    const completedDay = row.completedAt ? shanghaiDay(row.completedAt) : null;
+    const createdDay = shanghaiDay(row.createdAt);
+    const updatedDay = shanghaiDay(row.updatedAt);
+
+    if (completedDay !== null && completedDay >= from && completedDay <= to) {
+      completed.push({ ...base, date: completedDay });
+    }
+    if (
+      row.dueDate !== null &&
+      row.dueDate < to &&
+      createdDay <= to &&
+      (completedDay === null || completedDay > to)
+    ) {
+      overdue.push({ ...base, date: row.dueDate });
+    }
+    if (row.status === "in_progress") {
+      inProgress.push({ ...base, date: updatedDay });
+    }
+    if (updatedDay >= from && updatedDay <= to) {
+      updated.push({ ...base, date: updatedDay });
+    }
+  }
+
+  const byDate = (a: WorkSummaryItem, b: WorkSummaryItem) =>
+    a.date.localeCompare(b.date);
+  completed.sort(byDate);
+  overdue.sort(byDate);
+  inProgress.sort(byDate);
+  updated.sort(byDate);
+
+  return {
+    from,
+    to,
+    counts: {
+      completed: completed.length,
+      overdue: overdue.length,
+      inProgress: inProgress.length,
+      updated: updated.length,
+    },
+    completed,
+    overdue,
+    inProgress,
+    updated,
+  };
 }

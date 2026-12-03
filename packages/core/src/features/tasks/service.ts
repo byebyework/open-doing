@@ -8,7 +8,20 @@ import type {
   TaskStatus,
 } from "@open-doing/types";
 import { addDays, getTaskProgress } from "@open-doing/types";
-import { and, asc, eq, gte, inArray, isNotNull, lt, lte, ne, notInArray, or } from "drizzle-orm";
+import {
+  and,
+  asc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  lt,
+  lte,
+  ne,
+  notInArray,
+  or,
+  type SQL,
+} from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
 import {
@@ -1053,12 +1066,38 @@ export interface MyTaskItem {
 }
 
 /**
+ * 指派给我的任务可见域（`listMyTasks` 与 analysis `getWorkSummary` 共用）：
+ * `assigneeId = actor ∧ (personal ∨ (team ∧ project.teamId ∈ 我的团队))`。
+ *
+ * WHY: 团队分支依赖调用方按 `membershipJoin` 左连接 `teamMemberships`——
+ * 连接键含 userId，个人任务 `projects.teamId` 为 null 恒不命中，不产生行增殖；
+ * 抽成单源防止两个消费方各自漂移可见口径。
+ */
+export function myTasksScope(actorId: string): {
+  where: SQL;
+  membershipJoin: SQL;
+} {
+  return {
+    where: and(
+      eq(tasks.assigneeId, actorId),
+      or(
+        eq(tasks.spaceType, "personal"),
+        and(eq(tasks.spaceType, "team"), isNotNull(teamMemberships.userId)),
+      ),
+    )!,
+    membershipJoin: and(
+      eq(teamMemberships.teamId, projects.teamId),
+      eq(teamMemberships.userId, actorId),
+    )!,
+  };
+}
+
+/**
  * 指派给我的任务（个人 owner 任务 ∪ 各团队 assignee=我的任务），单查询合并。
  *
- * WHY: 可见基况 = assigneeId = actor ∧ (personal ∨ (team ∧ project.teamId ∈
- * 我的团队))——团队分支用 team_memberships 左连接判定成员关系（连接键含
- * userId，个人任务 projects.teamId 为 null 恒不命中，不产生行增殖）；
- * overdue/dueSoon 以服务端 todayInShanghai() 判定且 done 不计，与
+ * WHY: 可见基况 = `myTasksScope`（assigneeId = actor ∧ (personal ∨ (team ∧
+ * project.teamId ∈ 我的团队))）——团队分支用 team_memberships 左连接判定成员
+ * 关系；overdue/dueSoon 以服务端 todayInShanghai() 判定且 done 不计，与
  * isOverdue / isDueSoon / getMyTaskStats 同口径。
  */
 export async function listMyTasks(
@@ -1067,13 +1106,8 @@ export async function listMyTasks(
   client: DbClient = db,
 ): Promise<MyTaskItem[]> {
   const today = todayInShanghai();
-  const conditions = [
-    eq(tasks.assigneeId, actorId),
-    or(
-      eq(tasks.spaceType, "personal"),
-      and(eq(tasks.spaceType, "team"), isNotNull(teamMemberships.userId)),
-    ),
-  ];
+  const scope = myTasksScope(actorId);
+  const conditions: (SQL | undefined)[] = [scope.where];
 
   if (filter.status) conditions.push(eq(tasks.status, filter.status));
   if (filter.projectId) conditions.push(eq(tasks.projectId, filter.projectId));
@@ -1111,10 +1145,7 @@ export async function listMyTasks(
     .from(tasks)
     .leftJoin(projects, eq(tasks.projectId, projects.id))
     .leftJoin(teams, eq(projects.teamId, teams.id))
-    .leftJoin(
-      teamMemberships,
-      and(eq(teamMemberships.teamId, projects.teamId), eq(teamMemberships.userId, actorId)),
-    )
+    .leftJoin(teamMemberships, scope.membershipJoin)
     .where(and(...conditions))
     .orderBy(asc(tasks.dueDate), asc(tasks.createdAt));
 

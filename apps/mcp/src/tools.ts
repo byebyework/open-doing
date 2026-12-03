@@ -3,6 +3,7 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 
 import type { TranslateFn } from "@open-doing/core/i18n/translate";
+import { getWorkSummary } from "@open-doing/core/features/analysis/service";
 import {
   getPersonalProjectBySlug,
   getPersonalProjectListWithStats,
@@ -49,6 +50,37 @@ function projectNotFound(): DomainError {
 
 function taskNotFound(): DomainError {
   return new DomainError("任务不存在或无权访问", undefined, { key: "tasks.taskNotFound" });
+}
+
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
+// WHY: 校验必须在工具边界给出 keyed 错误——否则坏值漏进窗口比较后只能落进
+// internalError 兜底，调用方无法区分参数错误与服务故障。
+function assertDateRange(from: string, to: string): void {
+  const valid =
+    DATE_ONLY.test(from) &&
+    DATE_ONLY.test(to) &&
+    isRealDate(from) &&
+    isRealDate(to) &&
+    from <= to;
+  if (!valid) {
+    throw new DomainError("日期范围无效", undefined, {
+      key: "errors.invalidDateRange",
+    });
+  }
+}
+
+function isRealDate(value: string): boolean {
+  const [year, month, day] = value.split("-").map(Number);
+  if (year === undefined || month === undefined || day === undefined) {
+    return false;
+  }
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  return (
+    parsed.getUTCFullYear() === year &&
+    parsed.getUTCMonth() === month - 1 &&
+    parsed.getUTCDate() === day
+  );
 }
 
 async function listVisibleProjects(user: LocalizedUser): Promise<VisibleProjectListRow[]> {
@@ -172,5 +204,19 @@ export function registerTools(server: McpServer, user: LocalizedUser): void {
       inputSchema: { task_id: z.string().uuid() },
     },
     async ({ task_id }) => respond(t, () => getVisibleTask(user, task_id)),
+  );
+
+  server.registerTool(
+    "get_progress_summary",
+    {
+      description:
+        "Summarize tasks assigned to the user for a date window: completed in range, overdue as of the end date, in progress (current status, as of now), and updated in range",
+      inputSchema: { from: z.string(), to: z.string() },
+    },
+    async ({ from, to }) =>
+      respond(t, () => {
+        assertDateRange(from, to);
+        return getWorkSummary(user.id, from, to);
+      }),
   );
 }

@@ -11,12 +11,14 @@ vi.hoisted(() => {
 
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { addDays } from "@open-doing/types";
 import { createPersonalProject } from "@open-doing/core/features/personal/projects/service";
 import {
   addPersonalComment,
   addPersonalSubtask,
   createPersonalTask,
   setPersonalTaskTags,
+  updatePersonalTask,
 } from "@open-doing/core/features/personal/tasks/service";
 import { createTeamProject } from "@open-doing/core/features/projects/service";
 import { createTag } from "@open-doing/core/features/tags/service";
@@ -27,12 +29,13 @@ import {
   setTeamTaskTags,
 } from "@open-doing/core/features/tasks/service";
 import { createTeam } from "@open-doing/core/features/teams/service";
+import { todayInShanghai } from "@open-doing/core/lib/today";
 import { generateUid } from "@open-doing/core/lib/uid";
 import type { DbClient } from "@open-doing/core/server/db/client";
 import { users } from "@open-doing/core/server/db/schema";
 import { closeTestDb, setupTestDb } from "@open-doing/core/server/db/testing";
 
-import type { LocalizedUser } from "./i18n";
+import { translatorForUser, type LocalizedUser } from "./i18n";
 import { createMcpServer } from "./server";
 
 const hasTestDatabase = Boolean(process.env.TEST_DATABASE_URL);
@@ -316,5 +319,72 @@ describe.skipIf(!hasTestDatabase)("mcp task tools", () => {
     expect(teamItem.spaceKind).toBe("team");
     expect(teamItem.spaceRef).toBe(team.slug);
     expect(teamItem.projectSlug).toBe(teamProject.slug);
+  });
+
+  it("tools/list exposes get_progress_summary whose description notes in-progress is as-of-now", async () => {
+    const { client } = await connectActor();
+    const { tools } = await client.listTools();
+    const tool = tools.find((entry) => entry.name === "get_progress_summary");
+
+    expect(tool).toBeDefined();
+    expect(tool!.description).toMatch(/as of now/i);
+    expect(tool!.description).toMatch(/^[\x20-\x7e]+$/);
+  });
+
+  it("get_progress_summary rejects malformed or reversed ranges with a keyed validation error", async () => {
+    const { client } = await connectActor();
+    const t = translatorForUser({ language: "zh" });
+    const invalidRanges = [
+      { from: "2026-1-1", to: "2026-10-30" },
+      { from: "20261020", to: "2026-10-30" },
+      { from: "2026-10-30", to: "2026-10-20" },
+      { from: "2026-02-30", to: "2026-10-30" },
+    ];
+
+    for (const range of invalidRanges) {
+      const result = await callTool(client, "get_progress_summary", range);
+      expect(result.isError).toBe(true);
+      expect(result.content).toHaveLength(2);
+      expect(result.content[1]!.text).toBe("errors.invalidDateRange");
+      expect(result.content[0]!.text).toBe(t("errors.invalidDateRange"));
+    }
+  });
+
+  it("get_progress_summary aggregates completed / overdue / in-progress / updated counts", async () => {
+    const today = todayInShanghai();
+    const window = { from: addDays(today, -1), to: today };
+
+    const done = await createPersonalTask(actor.id, { title: "Shipped" }, db);
+    await updatePersonalTask(actor.id, done.id, { status: "done" }, db);
+    const wip = await createPersonalTask(actor.id, { title: "Writing" }, db);
+    await updatePersonalTask(actor.id, wip.id, { status: "in_progress" }, db);
+    const overdue = await createPersonalTask(
+      actor.id,
+      { title: "Late", dueDate: addDays(today, -3) },
+      db,
+    );
+
+    const { client } = await connectActor();
+    const result = await callTool(client, "get_progress_summary", window);
+
+    expect(result.isError).toBeFalsy();
+    const body = payload(result) as unknown as {
+      from: string;
+      to: string;
+      counts: { completed: number; overdue: number; inProgress: number; updated: number };
+      completed: Array<Record<string, unknown>>;
+      overdue: Array<Record<string, unknown>>;
+      inProgress: Array<Record<string, unknown>>;
+      updated: Array<Record<string, unknown>>;
+    };
+
+    expect(body.from).toBe(window.from);
+    expect(body.to).toBe(window.to);
+    expect(body.counts).toEqual({ completed: 1, overdue: 1, inProgress: 1, updated: 3 });
+    expect(body.completed.map((item) => item.id)).toEqual([done.id]);
+    expect(body.overdue.map((item) => item.id)).toEqual([overdue.id]);
+    expect(body.inProgress.map((item) => item.id)).toEqual([wip.id]);
+    expect(body.updated).toHaveLength(3);
+    expect(body.completed[0]).toMatchObject({ spaceKind: "personal", spaceRef: "personal" });
   });
 });

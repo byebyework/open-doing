@@ -16,7 +16,11 @@ import {
 } from "../../server/db/schema";
 import { closeTestDb, setupTestDb } from "../../server/db/testing";
 
-import { getPersonalSpaceAnalysis, getTeamSpaceAnalysis } from "./service";
+import {
+  getPersonalSpaceAnalysis,
+  getTeamSpaceAnalysis,
+  getWorkSummary,
+} from "./service";
 
 /**
  * service 通过默认参数 `= db` 惰性消费 `@open-doing/core/server/db/client` 的 `db`；本用例
@@ -1697,5 +1701,275 @@ describe.skipIf(!hasTestDatabase)("分析标签维度统计", () => {
       statusCounts: { todo: 1, inProgress: 0, done: 1 },
     });
     expect(drill?.tagStats[0]).toMatchObject({ tagName: "DrillTag", doneCount: 1, openCount: 1 });
+  });
+});
+
+describe.skipIf(!hasTestDatabase)("getWorkSummary 工作汇总", () => {
+  let db: DbClient;
+
+  beforeEach(async () => {
+    db = await setupTestDb();
+    testDbRef.current = db;
+  });
+
+  afterAll(async () => {
+    await closeTestDb();
+  });
+
+  const FROM = "2026-10-20";
+  const TO = "2026-10-30";
+
+  it("完成按 completed_at 上海日落窗：完成于 to+1 的任务不计入", async () => {
+    const me = await createUser(db, "ws-done-me");
+
+    const edgeFrom = await createTask(db, {
+      title: "completed on from",
+      createdById: me.id,
+      status: "done",
+      createdAt: shanghai("2026-10-15"),
+      // WHY: 上海日 10-20 00:30 的 UTC 日仍是 10-19——同时卡住 from 端点与 UTC 归日两种错法
+      updatedAt: shanghai("2026-10-20", "00:30"),
+      completedAt: shanghai("2026-10-20", "00:30"),
+    });
+    const midWindow = await createTask(db, {
+      title: "completed mid window",
+      createdById: me.id,
+      status: "done",
+      createdAt: shanghai("2026-10-15"),
+      updatedAt: shanghai("2026-10-28", "10:00"),
+      completedAt: shanghai("2026-10-28", "10:00"),
+    });
+    const toPlusOne = await createTask(db, {
+      title: "completed on to plus one",
+      createdById: me.id,
+      status: "done",
+      createdAt: shanghai("2026-10-15"),
+      // WHY: 上海日 10-31 00:30 的 UTC 日仍是 10-30——UTC 归日会把它错计进窗口
+      updatedAt: shanghai("2026-10-31", "00:30"),
+      completedAt: shanghai("2026-10-31", "00:30"),
+    });
+    const beforeFrom = await createTask(db, {
+      title: "completed before from",
+      createdById: me.id,
+      status: "done",
+      createdAt: shanghai("2026-10-10"),
+      updatedAt: shanghai("2026-10-19", "23:30"),
+      completedAt: shanghai("2026-10-19", "23:30"),
+    });
+
+    const summary = await getWorkSummary(me.id, FROM, TO, db);
+
+    expect(summary.completed.map((item) => item.id).sort()).toEqual(
+      [edgeFrom.id, midWindow.id].sort(),
+    );
+    expect(summary.completed.find((item) => item.id === edgeFrom.id)?.date).toBe("2026-10-20");
+    expect(summary.completed.find((item) => item.id === midWindow.id)?.date).toBe("2026-10-28");
+    expect(summary.completed.map((item) => item.id)).not.toContain(toPlusOne.id);
+    expect(summary.completed.map((item) => item.id)).not.toContain(beforeFrom.id);
+    expect(summary.counts.completed).toBe(summary.completed.length);
+  });
+
+  it("逾期按 to 时点：due<to 且 completed_at>to 计入；completed_at<to 不计", async () => {
+    const me = await createUser(db, "ws-overdue-me");
+
+    const completedAfterTo = await createTask(db, {
+      title: "late completion",
+      createdById: me.id,
+      status: "done",
+      dueDate: "2026-10-25",
+      createdAt: shanghai("2026-10-01"),
+      updatedAt: shanghai("2026-10-31"),
+      completedAt: shanghai("2026-10-31", "10:00"),
+    });
+    const completedBeforeTo = await createTask(db, {
+      title: "on time completion",
+      createdById: me.id,
+      status: "done",
+      dueDate: "2026-10-25",
+      createdAt: shanghai("2026-10-01"),
+      updatedAt: shanghai("2026-10-20"),
+      completedAt: shanghai("2026-10-20", "10:00"),
+    });
+    const stillOpen = await createTask(db, {
+      title: "still open overdue",
+      createdById: me.id,
+      status: "todo",
+      dueDate: "2026-10-25",
+      createdAt: shanghai("2026-10-01"),
+      updatedAt: shanghai("2026-10-01"),
+    });
+    const dueOnTo = await createTask(db, {
+      title: "due exactly on to",
+      createdById: me.id,
+      status: "todo",
+      dueDate: TO,
+      createdAt: shanghai("2026-10-01"),
+      updatedAt: shanghai("2026-10-01"),
+    });
+    const createdAfterTo = await createTask(db, {
+      title: "created after to",
+      createdById: me.id,
+      status: "todo",
+      dueDate: "2026-10-25",
+      createdAt: shanghai("2026-10-31"),
+      updatedAt: shanghai("2026-10-31"),
+    });
+
+    const summary = await getWorkSummary(me.id, FROM, TO, db);
+
+    expect(summary.overdue.map((item) => item.id).sort()).toEqual(
+      [completedAfterTo.id, stillOpen.id].sort(),
+    );
+    const late = summary.overdue.find((item) => item.id === completedAfterTo.id);
+    expect(late?.date).toBe("2026-10-25");
+    expect(summary.overdue.map((item) => item.id)).not.toContain(completedBeforeTo.id);
+    expect(summary.overdue.map((item) => item.id)).not.toContain(dueOnTo.id);
+    expect(summary.overdue.map((item) => item.id)).not.toContain(createdAfterTo.id);
+    expect(summary.completed.map((item) => item.id)).not.toContain(completedAfterTo.id);
+    expect(summary.counts.overdue).toBe(summary.overdue.length);
+  });
+
+  it("只统计 assignee=我的任务（他人的 done 任务不进 completed）", async () => {
+    const me = await createUser(db, "ws-assignee-me");
+    const stranger = await createUser(db, "ws-assignee-stranger");
+    const mate = await createUser(db, "ws-assignee-mate");
+
+    const mine = await createTask(db, {
+      title: "my personal done",
+      createdById: me.id,
+      status: "done",
+      createdAt: shanghai("2026-10-18"),
+      updatedAt: shanghai("2026-10-25"),
+      completedAt: shanghai("2026-10-25"),
+    });
+    const theirs = await createTask(db, {
+      title: "stranger personal done",
+      createdById: stranger.id,
+      status: "done",
+      createdAt: shanghai("2026-10-18"),
+      updatedAt: shanghai("2026-10-25"),
+      completedAt: shanghai("2026-10-25"),
+    });
+
+    const team = await createTeam(db, { ownerId: me.id, name: "WS Squad", slug: "ws-squad" });
+    await addTeamMember(db, {
+      teamId: team.id,
+      userId: me.id,
+      role: "owner",
+      joinedAt: shanghai("2026-10-01"),
+    });
+    await addTeamMember(db, {
+      teamId: team.id,
+      userId: mate.id,
+      role: "member",
+      joinedAt: shanghai("2026-10-01"),
+    });
+    const project = await createTeamProject(db, {
+      teamId: team.id,
+      name: "WS Proj",
+      slug: "ws-proj",
+    });
+
+    const teamMine = await createTask(db, {
+      title: "team task assigned to me",
+      createdById: me.id,
+      spaceType: "team",
+      projectId: project.id,
+      status: "done",
+      createdAt: shanghai("2026-10-18"),
+      updatedAt: shanghai("2026-10-26"),
+      completedAt: shanghai("2026-10-26"),
+    });
+    const teamTheirs = await createTask(db, {
+      title: "team task assigned to mate",
+      createdById: mate.id,
+      assigneeId: mate.id,
+      spaceType: "team",
+      projectId: project.id,
+      status: "done",
+      createdAt: shanghai("2026-10-18"),
+      updatedAt: shanghai("2026-10-26"),
+      completedAt: shanghai("2026-10-26"),
+    });
+
+    const foreign = await createTeam(db, {
+      ownerId: stranger.id,
+      name: "WS Foreign",
+      slug: "ws-foreign",
+    });
+    const foreignProject = await createTeamProject(db, {
+      teamId: foreign.id,
+      name: "WS Foreign Proj",
+      slug: "ws-foreign-proj",
+    });
+    const assignedButNotMember = await createTask(db, {
+      title: "assigned in foreign team",
+      createdById: stranger.id,
+      assigneeId: me.id,
+      spaceType: "team",
+      projectId: foreignProject.id,
+      status: "done",
+      createdAt: shanghai("2026-10-18"),
+      updatedAt: shanghai("2026-10-26"),
+      completedAt: shanghai("2026-10-26"),
+    });
+
+    const summary = await getWorkSummary(me.id, FROM, TO, db);
+
+    expect(summary.completed.map((item) => item.id).sort()).toEqual(
+      [mine.id, teamMine.id].sort(),
+    );
+    expect(summary.completed.map((item) => item.id)).not.toContain(theirs.id);
+    expect(summary.completed.map((item) => item.id)).not.toContain(teamTheirs.id);
+    expect(summary.completed.map((item) => item.id)).not.toContain(assignedButNotMember.id);
+
+    const personalItem = summary.completed.find((item) => item.id === mine.id);
+    expect(personalItem).toMatchObject({ spaceKind: "personal", spaceRef: "personal" });
+    const teamItem = summary.completed.find((item) => item.id === teamMine.id);
+    expect(teamItem).toMatchObject({ spaceKind: "team", spaceRef: "ws-squad" });
+    expect(summary.counts.completed).toBe(summary.completed.length);
+  });
+
+  it("inProgress 为 as-of-now 快照不看窗口；updated 按 updated_at 上海日落窗；counts 恒等于数组长度", async () => {
+    const me = await createUser(db, "ws-snapshot-me");
+
+    const wipOutsideWindow = await createTask(db, {
+      title: "wip last touched before window",
+      createdById: me.id,
+      status: "in_progress",
+      createdAt: shanghai("2026-10-01"),
+      updatedAt: shanghai("2026-10-05"),
+    });
+    const touchedInWindow = await createTask(db, {
+      title: "touched inside window",
+      createdById: me.id,
+      status: "todo",
+      createdAt: shanghai("2026-10-01"),
+      updatedAt: shanghai("2026-10-25", "09:00"),
+    });
+    const untouchedOutside = await createTask(db, {
+      title: "untouched outside window",
+      createdById: me.id,
+      status: "todo",
+      createdAt: shanghai("2026-10-01"),
+      updatedAt: shanghai("2026-10-15"),
+    });
+
+    const summary = await getWorkSummary(me.id, FROM, TO, db);
+
+    expect(summary.from).toBe(FROM);
+    expect(summary.to).toBe(TO);
+    expect(summary.inProgress.map((item) => item.id)).toEqual([wipOutsideWindow.id]);
+    expect(summary.inProgress[0]?.date).toBe("2026-10-05");
+    expect(summary.updated.map((item) => item.id)).toEqual([touchedInWindow.id]);
+    expect(summary.updated[0]?.date).toBe("2026-10-25");
+    expect(summary.updated.map((item) => item.id)).not.toContain(untouchedOutside.id);
+    expect(summary.counts).toEqual({
+      completed: summary.completed.length,
+      overdue: summary.overdue.length,
+      inProgress: summary.inProgress.length,
+      updated: summary.updated.length,
+    });
+    expect(summary.counts).toEqual({ completed: 0, overdue: 0, inProgress: 1, updated: 1 });
   });
 });
