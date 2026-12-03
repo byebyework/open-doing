@@ -16,7 +16,7 @@ import { createTeamProject } from "@open-doing/core/features/projects/service";
 import { createTeam } from "@open-doing/core/features/teams/service";
 import { generateUid } from "@open-doing/core/lib/uid";
 import type { DbClient } from "@open-doing/core/server/db/client";
-import { users } from "@open-doing/core/server/db/schema";
+import { teamMemberships, users } from "@open-doing/core/server/db/schema";
 import { closeTestDb, setupTestDb } from "@open-doing/core/server/db/testing";
 
 import type { LocalizedUser } from "./i18n";
@@ -186,6 +186,44 @@ describe.skipIf(!hasTestDatabase)("mcp project tools", () => {
       spaceKind: "team",
       spaceRef: team.slug,
     });
+  });
+
+  it("get_project team branch returns members with their real team roles", async () => {
+    const team = await createTeam({ name: "Role Crew" }, actor.id, db);
+    const teammate = await createUser(db, "mcp16-teammate");
+    await db.insert(teamMemberships).values({
+      teamId: team.id,
+      userId: teammate.id,
+      role: "member",
+    });
+    const project = await createTeamProject(
+      {
+        teamId: team.id,
+        actorId: actor.id,
+        name: "Shared Work",
+        leadId: actor.id,
+        memberIds: [teammate.id],
+      },
+      db,
+    );
+
+    const { client } = await connectActor();
+    const result = await callTool(client, "get_project", { project_id: project.id });
+
+    expect(result.isError).toBeFalsy();
+    const body = payload(result);
+    expect(body.spaceKind).toBe("team");
+    expect(body.spaceRef).toBe(team.slug);
+    expect(typeof body.progress).toBe("number");
+
+    const members = body.members as Array<{ userId: string; name: string; role: string }>;
+    expect(members).toHaveLength(2);
+    expect(members).toEqual(
+      expect.arrayContaining([
+        { userId: actor.id, name: "mcp16-actor", role: "owner" },
+        { userId: teammate.id, name: "mcp16-teammate", role: "member" },
+      ]),
+    );
   });
 
   it("get_project answers other's personal / non-member team / random uuid with the same error code", async () => {
