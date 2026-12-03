@@ -4,7 +4,7 @@ This file provides guidance to AI coding agents (Claude Code, CodeBuddy, etc.) w
 
 ## Project Overview
 
-Open Doing: a personal + team task and project management system. Monolithic Next.js (App Router, React, Turbopack) + PostgreSQL 16 + Drizzle ORM + vendored shadcn/ui (Radix primitives) + Tailwind CSS 4, with **better-auth** owning authentication and **Motion (`motion/react`)** driving all UI animation. The UI is fully localized (zh/en via next-intl, no URL locale prefix). The root route `/` is a marketing landing page (`features/landing`) for anonymous visitors — product showcase with Motion-driven effects, full zh/en copy, anonymous locale preference via the `od_locale` cookie; logged-in users are redirected server-side to their personal dashboard. Pages are RSC by default; write operations go through Server Actions. After login, the app is organized by spaces: the personal space and each team space share the same Dashboard / Projects / Tasks / Calendar / Moments(personal) / Analysis / Tags / Settings module navigation, with routes unified as `/space/{spaceRef}/{module}` (`spaceRef` = `personal` or a team slug).
+Open Doing: a personal + team task and project management system. Monolithic Next.js (App Router, React, Turbopack) + PostgreSQL 16 + Drizzle ORM + vendored shadcn/ui (Radix primitives) + Tailwind CSS 4, with **better-auth** owning authentication and **Motion (`motion/react`)** driving all UI animation. A second process, `apps/mcp`, exposes an MCP Streamable-HTTP endpoint (`POST /mcp`) for AI clients over the same database and `@open-doing/core` services (see the "MCP server" section). The UI is fully localized (zh/en via next-intl, no URL locale prefix). The root route `/` is a marketing landing page (`features/landing`) for anonymous visitors — product showcase with Motion-driven effects, full zh/en copy, anonymous locale preference via the `od_locale` cookie; logged-in users are redirected server-side to their personal dashboard. Pages are RSC by default; write operations go through Server Actions. After login, the app is organized by spaces: the personal space and each team space share the same Dashboard / Projects / Tasks / Calendar / Moments(personal) / Analysis / Tags / Settings module navigation, with routes unified as `/space/{spaceRef}/{module}` (`spaceRef` = `personal` or a team slug).
 
 Authoritative docs (read the relevant section before changing code):
 
@@ -23,15 +23,17 @@ Frozen contracts (e.g. `AppShell`, the import relationships in `(dashboard)/layo
 docker compose up -d --wait   # Start PostgreSQL 16 (dev db open_doing + test db open_doing_test + e2e db open_doing_e2e, host port 5433)
 pnpm install
 cp .env.example apps/web/.env.local   # Next.js resolves env from apps/web, not the repo root
-pnpm dev                      # web app, http://localhost:3000
+pnpm dev                      # dual process: web (http://localhost:3000) + mcp (http://localhost:3001/mcp) via concurrently -k
 pnpm build
 pnpm lint                     # all packages
 pnpm typecheck                # see ordering requirement below
-pnpm test                     # all Vitest tests
+pnpm test                     # all Vitest tests (projects: types / core / mcp / web, serial)
 pnpm vitest run packages/core/src/lib/slug.test.ts   # a single test file
 pnpm db:generate              # generate a migration after changing packages/core/src/server/db/schema.ts (forwards to @open-doing/core)
-pnpm db:migrate
-pnpm db:seed                  # idempotent sample data (login 林夏 / seed-password, uid doing_x7k2m9)
+pnpm db:migrate               # applies migrations (forwards to @open-doing/core)
+pnpm db:seed                  # idempotent sample data, runs in @open-doing/web (login 林夏 / seed-password, uid doing_x7k2m9)
+pnpm --filter @open-doing/mcp dev              # the mcp process alone (tsx watch, PORT 3001)
+pnpm --filter @open-doing/mcp typecheck        # typecheck the mcp workspace (also covered by pnpm typecheck)
 pnpm --filter @open-doing/web test:e2e          # Playwright e2e (port 3100, separate db open_doing_e2e)
 pnpm --filter @open-doing/web test:e2e -- flows/04-cron-reminder.spec.ts   # a single e2e flow
 ```
@@ -40,6 +42,7 @@ Environment variable gotchas:
 
 - **vitest and drizzle-kit do NOT read `apps/web/.env.local`**. Run `set -a; source apps/web/.env.local; set +a` first (or export the vars another way) before running tests/migrations, otherwise database tests silently skip.
 - The database pointed to by `TEST_DATABASE_URL` is **wiped by tests**; it must be a different database from the dev `DATABASE_URL`.
+- **`PORT` (3001) belongs to the mcp process only — do not `source` it into the web shell.** `next dev` also reads `PORT` from the environment, so an exported `PORT=3001` makes web and mcp fight over the same port; keep `PORT` out of `apps/web/.env.local` (the mcp process defaults to 3001 without it).
 - Typecheck ordering: on a clean checkout, run `pnpm build` (or `pnpm --filter @open-doing/web exec next typegen`) before `pnpm typecheck` — Next.js route types are generated at build time.
 - Before running e2e for the first time: `pnpm --filter @open-doing/web exec playwright install chromium`.
 - **Full dev-DB reset after regenerating migrations**: run `DROP SCHEMA public CASCADE; DROP SCHEMA IF EXISTS drizzle CASCADE;` before `pnpm db:migrate`. Drizzle-kit records applied migrations in its own `drizzle` schema; dropping only `public` leaves the journal behind, so `db:migrate` silently skips table creation.
@@ -49,12 +52,13 @@ Environment variable gotchas:
 ### Monorepo (pnpm workspaces)
 
 - `apps/web` (`@open-doing/web`) — the Next.js app: pages + Server Actions + Route Handlers + UI.
-- `packages/core` (`@open-doing/core`) — the data layer: Drizzle schema/client/migrations (`src/server/db/`, `drizzle/`), domain services (`src/features/*/service.ts`, `permissions.ts`, …), shared pure lib (`src/lib/`) and translator (`src/i18n/`), imported by `apps/web` via `@open-doing/core/*` subpath exports. Import direction is apps → core only: `packages/core` must never import from `apps/web`.
+- `apps/mcp` (`@open-doing/mcp`) — the MCP server: a plain `node:http` process (no Next runtime) exposing `POST /mcp` (Streamable HTTP, stateless) with API-key Bearer auth, registering the 7 MCP tools over `@open-doing/core` services. Import direction is the same: apps → core only.
+- `packages/core` (`@open-doing/core`) — the data layer: Drizzle schema/client/migrations (`src/server/db/`, `drizzle/`), domain services (`src/features/*/service.ts`, `permissions.ts`, …), shared pure lib (`src/lib/`) and translator (`src/i18n/`), imported by `apps/web` and `apps/mcp` via `@open-doing/core/*` subpath exports. Import direction is apps → core only: `packages/core` must never import from `apps/web` or `apps/mcp`.
 - `packages/types` (`@open-doing/types`) — **serializable types and pure functions** shared between frontend and backend (e.g. `getTaskProgress`, `isOverdue`, `PROJECT_STATUSES`). Rules: no React dependency, no database access, no IO. Drizzle row types stay inside `packages/core`; when crossing the boundary, map them to domain models in the features layer.
 
 ### Feature domain modules (services in `packages/core/src/features/`, actions/components in `apps/web/src/features/`)
 
-Self-contained by domain: auth / users / teams / projects / tasks / tags / kanban / calendar / moments / analysis / notifications / personal / dashboard / landing (`kanban` is the tasks module's view implementation directory, not a user-facing module). Domain services (data access + business rules) live in `packages/core/src/features/` and are imported as `@open-doing/core/features/<domain>/…`; Server Actions and components stay in `apps/web/src/features/` (web-only services — auth / admin / calendar / moments / dashboard my-tasks / team invites·joins·members — also remain there). Each domain has:
+Self-contained by domain: auth / users / teams / projects / tasks / tags / kanban / calendar / moments / analysis / notifications / personal / dashboard / landing / mcp (`kanban` is the tasks module's view implementation directory, not a user-facing module). Domain services (data access + business rules) live in `packages/core/src/features/` and are imported as `@open-doing/core/features/<domain>/…`; Server Actions and components stay in `apps/web/src/features/` (web-only services — auth / admin / calendar / moments / dashboard my-tasks / team invites·joins·members — also remain there). The `mcp` domain holds API-key management: `packages/core/src/features/mcp/api-keys.ts` (create/list/revoke/resolve) plus the settings-card Server Actions and `ApiKeyCard` in `apps/web/src/features/mcp/`. Each domain has:
 
 - `actions.ts` (`apps/web/src/features/`) — Server Actions: validate input → check permissions → call service → return `ActionResult<T>` (`{ ok: true, data }` or `{ ok: false, errors: { form?, <field>?: string } }`). Field errors are mapped back to the corresponding form fields by client forms.
 - `service.ts` (`packages/core/src/features/`, or web-local when it stayed) — data access and business rules (e.g. "a member cannot edit others' tasks"); never scattered inside pages.
@@ -67,6 +71,15 @@ Self-contained by domain: auth / users / teams / projects / tasks / tags / kanba
 - Login is by username (username plugin; case-sensitive). `changePasswordAction` calls `changePassword` with `revokeOtherSessions: true`: **all** sessions are deleted and a new session/cookie is issued for the current device, so the user stays signed in while other devices are signed out. The action's re-render still carries the old cookie, so the current device routes through `/login` and lands on the personal dashboard.
 - Env: `BETTER_AUTH_SECRET` signs sessions (production throws when missing); `BETTER_AUTH_URL` is optional and inferred from the request. Playwright injects `BETTER_AUTH_URL=http://localhost:3100` plus a test-only secret.
 - Security-sensitive auth flows must keep `nextCookies()` as the last plugin; it is what writes session cookies from Server Actions.
+
+### MCP server (`apps/mcp`)
+
+- **Endpoint**: `POST /mcp` on `PORT` (dev 3001), Streamable HTTP, stateless (`sessionIdGenerator: undefined` — every request re-handshakes, no session tracking). `GET`/`DELETE /mcp` → 405; other paths → 404.
+- **Auth is API-key only** (no session/cookie surface): `Authorization: Bearer <key>`. Keys are created in `/settings` → "API 访问" (`generateApiKeyAction` → `createApiKey`); the plaintext key is shown once, the list keeps only `key_prefix` (`od_` + 11 base64url chars). Storage is `HMAC-SHA256(key, BETTER_AUTH_SECRET)` in `api_keys.key_hash`; `resolveApiKey` returns null on every failure (unknown/revoked/malformed/disabled account alike — uniform `401` + `WWW-Authenticate: Bearer`, no existence oracle) and refreshes `last_used_at` only when older than 60s. Revoke = hard `DELETE`, owner-scoped.
+- **7 tools** (`list_my_projects`, `get_project`, `list_my_tasks`, `get_task`, `get_progress_summary`, `update_task`, `add_task_comment`) — thin wrappers: zod input validation + call into `@open-doing/core` services (same authorization as the UI) + JSON-serialized domain models; errors translate via the key owner's `users.language` (see `docs/ARCHITECTURE.md` for the tool → service table).
+- **Connect a client**: `claude mcp add --transport http open-doing <origin>/mcp --header "Authorization: Bearer <key>"`. The settings card pre-fills `<origin>` from `window.location.origin` (the web origin) plus the fresh key; in dev the mcp process is on `http://localhost:3001`, so swap the port (or run behind a reverse proxy that routes `/mcp` to the mcp process in production — path vs subdomain is a deployment decision; the endpoint path is Host-independent).
+- **Env**: the mcp process reads `DATABASE_URL`, `BETTER_AUTH_SECRET` (must match web's — it is the HMAC key), and `PORT` from the shell environment; it does not load dotenv itself (root `pnpm dev` inherits whatever you exported, e.g. `set -a; source apps/web/.env.local; set +a` first; templates in `apps/mcp/.env.example`).
+- **Dev lifecycle**: root `pnpm dev` runs web + mcp via `concurrently -k` (one exiting kills the other); `pnpm --filter @open-doing/mcp dev` runs mcp alone.
 
 ### Server/client boundary
 
@@ -113,6 +126,7 @@ Project **dependencies** (`project_dependencies`, `blocker_id`/`blocked_id`, pai
 
 - Schema: `packages/core/src/server/db/schema.ts` (Drizzle `pg-core`); migrations in `packages/core/drizzle/` (replayable on an empty database). Tables use native `uuid` primary keys with `gen_random_uuid()`; timestamps are `timestamptz` (absolute instants, no custom timestamp type). Slugs locate teams/projects; task details use opaque IDs.
 - Auth tables: `users` doubles as better-auth's user model (`name` carries the display name); `sessions` / `accounts` / `verifications` are better-auth's core tables. There is no `users.password_hash` / `users.nickname` column — credentials live in `accounts.password` and `email` is NOT NULL.
+- `api_keys` (MCP credentials): `user_id` (cascade delete), optional `name`, `key_prefix` (display, `od_` + 11 base64url chars), `key_hash` (HMAC-SHA256 of the raw key keyed by `BETTER_AUTH_SECRET` — the plaintext exists only in the generate response), `created_at`, `last_used_at` (throttled refresh, >60s). Revocation is a hard `DELETE`; there is no tombstone. Written/read only by `packages/core/src/features/mcp/api-keys.ts`.
 - First-admin bootstrap: run `UPDATE users SET is_admin = true WHERE uid = 'doing_xxxx';` manually once before the admin workbench is usable — there is no self-service escalation. After that, grant/revoke via the admin UI.
 - Cascading deletes rely on foreign keys `ON DELETE CASCADE` as the safety net; removing a member only deletes the membership and nulls the tasks' `assignee_id` — it does not delete tasks. Tasks link to milestones via nullable `tasks.milestone_id` (set null on milestone delete; cleared on task project move).
 - `packages/core/src/server/db/testing.ts` replays migrations + truncates the test database.
@@ -149,6 +163,7 @@ Project **dependencies** (`project_dependencies`, `blocker_id`/`blocked_id`, pai
 - Database tests require the local PostgreSQL 16 container (`docker compose up -d --wait`); they replay the Drizzle migrations and TRUNCATE the test database between tests.
 - The test database (`TEST_DATABASE_URL`) is truncated between tests; it must never be the dev database.
 - e2e tests: Playwright, port 3100, against the separate `open_doing_e2e` database. Install chromium first (`pnpm --filter @open-doing/web exec playwright install chromium`).
+- **Stop the dev server before running e2e**: Next 16 holds a per-directory dev lock — with `pnpm dev` already running, Playwright's `next dev` fails with "Another next dev server is already running." (it prints the existing PID and a `kill <PID>` hint). Root `pnpm dev` now starts **two** processes (web + mcp) via `concurrently -k`; Ctrl-C stops both, but `concurrently -k` can leave orphaned children (e.g. a surviving `tsx watch`/`next` grandchild) — verify with `lsof -i:3000 -i:3001` and kill leftovers by port/PID before e2e, then restart `pnpm dev` afterwards.
 - Running e2e (or `pnpm dev`) from an agent session needs `env -u AI_AGENT -u CLAUDECODE`: Next 16's detect-agent nudge otherwise kills the e2e dev server on the first agent-triggered run.
 - Before `pnpm typecheck` on a clean checkout, generate route types via `pnpm build` or `pnpm --filter @open-doing/web exec next typegen`.
 
@@ -178,9 +193,9 @@ Commit messages follow Conventional Commits:
 
 ## Deployment Notes
 
-- The app is a single Next.js deployment (`apps/web`); PostgreSQL 16 is the only external service.
+- The web app is a single Next.js deployment (`apps/web`); PostgreSQL 16 is the only external service. `apps/mcp` is a second, optional process — production Docker/compose configs currently ship web only; exposing `/mcp` (reverse-proxy path vs subdomain) is a deployment decision made when the mcp process is added to the target environment.
 - Database schema changes are applied via Drizzle migrations (`pnpm db:generate` then `pnpm db:migrate`); migrations are replayable on an empty database.
-- Env vars are resolved from `apps/web` (Next.js), not the repo root — configure production env accordingly.
+- Web env vars are resolved from `apps/web` (Next.js), not the repo root — configure production env accordingly. The mcp process reads `DATABASE_URL` / `BETTER_AUTH_SECRET` / `PORT` straight from its process environment (no dotenv).
 
 ## Documentation Maintenance
 - **Keep docs in sync**: Whenever your changes alter the directory structure, database schema, build/test commands, environment variables, or core architectural patterns, you MUST update `AGENTS.md` / `apps/web/AGENTS.md` (or `docs/ARCHITECTURE.md`) in the same task before finishing.

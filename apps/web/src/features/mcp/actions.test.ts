@@ -1,8 +1,8 @@
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
 vi.hoisted(() => {
-  // better-auth / db 单例在模块加载时读 DATABASE_URL；指向测试库，action 里的
-  // 真实 service 调用绝不触达开发库。
+  // WHY: better-auth / db 单例在模块加载时读 DATABASE_URL；必须在 import 前指向
+  // 测试库，action 里的真实 service 调用才绝不触达开发库。
   if (process.env.TEST_DATABASE_URL) {
     process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
   }
@@ -23,11 +23,8 @@ import { closeTestDb, setupTestDb } from "@open-doing/core/server/db/testing";
 
 import { generateApiKeyAction, revokeApiKeyAction } from "./actions";
 
-/**
- * actions 层只负责 session -> core service 的衔接与错误映射；
- * session mock + 真实测试库（ownership 语义必须真实可达，mock service
- * 无法证明「非本人 key 仍在 owner 列表里」）。
- */
+// WHY: actions 层只负责 session -> core service 的衔接与错误映射——用 session mock +
+// 真实测试库：ownership 语义必须真实可达，mock service 无法证明「非本人 key 仍在 owner 列表里」。
 vi.mock("next/headers", () => ({
   headers: vi.fn(async () => new Headers()),
   cookies: vi.fn(async () => ({

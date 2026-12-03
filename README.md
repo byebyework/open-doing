@@ -176,7 +176,7 @@ docker compose -f docker-compose.prod.yml up -d --wait
 以下命令均在仓库根目录执行：
 
 ```bash
-pnpm dev          # 启动 web 应用（等价于 pnpm --filter @open-doing/web dev）
+pnpm dev          # 双进程启动 web（:3000）与 MCP（:3001/mcp）；仅 web 用 pnpm --filter @open-doing/web dev
 pnpm build        # 构建 web 应用
 pnpm start        # 以生产构建启动
 pnpm db:generate  # 生成 Drizzle 迁移（转发到 packages/core）

@@ -10,7 +10,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 # @open-doing/web
 
-The only application in the monorepo: pages + Server Actions + Route Handlers + DB access. For repo-wide conventions, commands, and the permission/i18n/date rules, read the root `AGENTS.md` first — this file covers only what is specific to this package.
+The Next.js web app of the monorepo: pages + Server Actions + Route Handlers + UI (the data layer lives in `@open-doing/core`; the MCP server is the separate `apps/mcp` workspace). For repo-wide conventions, commands, and the permission/i18n/date rules, read the root `AGENTS.md` first — this file covers only what is specific to this package.
 
 ## Quick facts
 
@@ -29,7 +29,8 @@ app/            Routes: page.tsx (landing for anonymous / redirect for logged in
                 (auth)/, (dashboard)/, api/cron/. (dashboard) is guarded by requireUser()
 features/       Domain modules: auth, users, teams, projects, tasks, kanban
                 (the tasks module's view implementation directory), calendar,
-                analysis, notifications, personal, dashboard, landing.
+                analysis, notifications, personal, dashboard, landing, mcp
+                (settings API-access card: actions.ts + ApiKeyCard).
                 Each has actions.ts (Server Actions) / components/; domain
                 services (data access + business rules) live in
                 @open-doing/core (packages/core/src/features/) — web keeps only
@@ -42,7 +43,8 @@ components/     ui/ shared components (ConfirmModal, StatCard, … + vendored sh
 hooks/          Generic client hooks
 lib/            Pure utilities web-side (task-origin, action-failure,
                 date-display, project-tab, task-sort, ...)
-server/         seed data, register codes
+server/db/      seed.ts, register-codes.ts, schema.test.ts (db client / schema /
+                testing live in packages/core/src/server/db/)
 i18n/           server.ts (request locale), messages/{zh,en}.json
 ```
 
@@ -64,10 +66,12 @@ TEST_DATABASE_URL=...
 
 Gotcha: vitest and drizzle-kit do NOT read `.env.local` — export the variables in the shell before running tests or migrations.
 
+`PORT` (3001) is the mcp process's variable (see root `AGENTS.md`) — keep it out of this directory's `.env.local`; `next dev` also reads `PORT` from the environment and would collide with `apps/mcp`.
+
 ## App-scoped commands (from repo root)
 
 ```bash
-pnpm dev                                        # dev server, http://localhost:3000
+pnpm dev                                        # dual process: web (http://localhost:3000) + mcp (http://localhost:3001/mcp); web only = pnpm --filter @open-doing/web dev
 pnpm --filter @open-doing/web exec next typegen # generate route types BEFORE pnpm typecheck on a clean checkout
 pnpm db:generate                               # generate a migration after editing packages/core schema.ts (forwards to @open-doing/core)
 pnpm db:migrate                                # applies migrations (forwards to @open-doing/core)
