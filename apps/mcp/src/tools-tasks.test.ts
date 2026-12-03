@@ -37,6 +37,7 @@ import { closeTestDb, setupTestDb } from "@open-doing/core/server/db/testing";
 
 import { translatorForUser, type LocalizedUser } from "./i18n";
 import { createMcpServer } from "./server";
+import { TASK_NOT_FOUND_KEY } from "./tools";
 
 const hasTestDatabase = Boolean(process.env.TEST_DATABASE_URL);
 
@@ -149,7 +150,7 @@ describe.skipIf(!hasTestDatabase)("mcp task tools", () => {
 
     const listTool = tools.find((tool) => tool.name === "list_my_tasks")!;
     expect(listTool.description).toBe(
-      "List tasks assigned to the authenticated user across personal and team spaces",
+      "List tasks assigned to the authenticated user across personal and team spaces; overdue and due_soon filter only when true (false or omitted means no filter)",
     );
     const getTool = tools.find((tool) => tool.name === "get_task")!;
     expect(getTool.description).toBeTruthy();
@@ -259,7 +260,7 @@ describe.skipIf(!hasTestDatabase)("mcp task tools", () => {
       expect(result.content).toHaveLength(2);
     }
     const codes = results.map((result) => result.content[1]!.text);
-    expect(codes[0]).toBe("tasks.taskNotFound");
+    expect(codes[0]).toBe(TASK_NOT_FOUND_KEY);
     expect(codes[1]).toBe(codes[0]);
     expect(codes[2]).toBe(codes[0]);
   });

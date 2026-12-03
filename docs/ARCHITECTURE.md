@@ -440,7 +440,7 @@ BETTER_AUTH_SECRET=...            # required in production; signs sessions
 CRON_SECRET=...
 ```
 
-The `apps/mcp` process reads `DATABASE_URL`, `BETTER_AUTH_SECRET` (the API-key HMAC key — must equal the web app's value), and `PORT` (default 3001) from its process environment; it does not load dotenv itself. Root `pnpm dev` inherits whatever is exported in the shell (e.g. after `set -a; source apps/web/.env.local; set +a`); templates live in `apps/mcp/.env.example` and the repo-root `.env.example`. `PORT` must stay out of the web shell — `next dev` also reads `PORT` and would collide with the mcp process.
+The `apps/mcp` process fills `DATABASE_URL` and `BETTER_AUTH_SECRET` (the API-key HMAC key — must equal the web app's value) from `apps/web/.env.local` at startup unless the shell already exported them (bare `pnpm dev` needs no `source` step; `apps/mcp/src/env.ts`); `apps/mcp/.env.local` optionally overrides mcp-only values, notably `PORT` (default 3001 — `PORT` is never inherited from the web file because `next dev` reads it there). Shell exports win over both files; templates live in `apps/mcp/.env.example` and the repo-root `.env.example`.
 
 - `docker-compose.yml` at the repo root starts the local PostgreSQL 16 (host port 5433, overridable via `PG_PORT`).
 - Drizzle config and migration files live in `packages/core` (`src/server/db/` + `drizzle/`), run via `pnpm db:generate / db:migrate` (root scripts delegate to `--filter @open-doing/core`).

@@ -66,7 +66,7 @@ TEST_DATABASE_URL=...
 
 Gotcha: vitest and drizzle-kit do NOT read `.env.local` — export the variables in the shell before running tests or migrations.
 
-`PORT` (3001) is the mcp process's variable (see root `AGENTS.md`) — keep it out of this directory's `.env.local`; `next dev` also reads `PORT` from the environment and would collide with `apps/mcp`.
+`PORT` in this directory's `.env.local` moves the web process only — the mcp process never inherits `PORT` from here (it takes its own, default 3001, from the shell or `apps/mcp/.env.local`; see root `AGENTS.md`). A shell-exported `PORT` reaches both processes and would collide during `pnpm dev`.
 
 ## App-scoped commands (from repo root)
 

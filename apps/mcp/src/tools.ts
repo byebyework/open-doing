@@ -75,8 +75,13 @@ function projectNotFound(): DomainError {
   return new DomainError("项目不存在或无权访问", undefined, { key: "projects.projectNotFound" });
 }
 
+// WHY: exported as the single anti-oracle reference — every task tool (read and
+// write) must answer with this exact code, and the tests assert against the same
+// constant so the write path cannot drift from get_task.
+export const TASK_NOT_FOUND_KEY = "tasks.taskNotFound";
+
 function taskNotFound(): DomainError {
-  return new DomainError("任务不存在或无权访问", undefined, { key: "tasks.taskNotFound" });
+  return new DomainError("任务不存在或无权访问", undefined, { key: TASK_NOT_FOUND_KEY });
 }
 
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
@@ -266,7 +271,8 @@ export function registerTools(server: McpServer, user: LocalizedUser): void {
   server.registerTool(
     "list_my_tasks",
     {
-      description: "List tasks assigned to the authenticated user across personal and team spaces",
+      description:
+        "List tasks assigned to the authenticated user across personal and team spaces; overdue and due_soon filter only when true (false or omitted means no filter)",
       inputSchema: {
         status: z.enum(["todo", "in_progress", "done"]).optional(),
         overdue: z.boolean().optional(),

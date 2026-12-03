@@ -22,6 +22,7 @@ import { closeTestDb, setupTestDb } from "@open-doing/core/server/db/testing";
 
 import { translatorForUser, type LocalizedUser } from "./i18n";
 import { createMcpServer } from "./server";
+import { TASK_NOT_FOUND_KEY } from "./tools";
 
 const hasTestDatabase = Boolean(process.env.TEST_DATABASE_URL);
 
@@ -232,9 +233,9 @@ describe.skipIf(!hasTestDatabase)("mcp write tools", () => {
         expect(result.content).toHaveLength(2);
       }
       expect(results.map((result) => result.content[1]!.text)).toEqual([
-        "tasks.taskNotFound",
-        "tasks.taskNotFound",
-        "tasks.taskNotFound",
+        TASK_NOT_FOUND_KEY,
+        TASK_NOT_FOUND_KEY,
+        TASK_NOT_FOUND_KEY,
       ]);
     }
   });

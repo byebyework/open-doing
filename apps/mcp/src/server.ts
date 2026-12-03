@@ -1,3 +1,6 @@
+// WHY: must stay the first import — @open-doing/core's db client binds
+// DATABASE_URL when it is imported, so the local env files have to load first.
+import "./env";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -64,8 +67,8 @@ async function handlePost(req: IncomingMessage, res: ServerResponse): Promise<vo
   const mcpServer = createMcpServer(user);
   const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
   res.on("close", () => {
-    void transport.close();
-    void mcpServer.close();
+    void transport.close().catch((error) => console.error("Error closing transport:", error));
+    void mcpServer.close().catch((error) => console.error("Error closing MCP server:", error));
   });
 
   try {

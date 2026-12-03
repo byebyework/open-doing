@@ -5,7 +5,8 @@ import { describe, expect, it } from "vitest";
 /**
  * 防硬编码中文守卫（i18n 计划 Task 21）。
  *
- * 遍历 `apps/web/src`、`apps/web/e2e` 与 `packages/core/src` 的 .ts/.tsx
+ * 遍历 `apps/web/src`、`apps/web/e2e`、`packages/core/src` 与 `apps/mcp/src`
+ * 的 .ts/.tsx
  * （排除 *.test.* 与 i18n/messages/**），剥掉注释后仍含 CJK 即失败并列出
  * file:line。文案必须走 next-intl 消息包；白名单内是**非 UI 文案**或
  * **刻意中文**的存量，按类别给出理由（brief 要求逐个给出）。
@@ -40,6 +41,7 @@ const SRC_WHITELIST: ReadonlyArray<{ prefix: string; reason: string }> = [
   { prefix: "apps/web/src/features/teams/members/service.ts", reason: "Member/Policy/GovernanceError zh 兜底" },
   { prefix: "packages/core/src/lib/task-fields.ts", reason: "DomainError zh 兜底 + 校验标签" },
   { prefix: "packages/core/src/features/mcp/api-keys.ts", reason: "DomainError zh 兜底（携带 mcp apiKeyNotFound i18n key）+ 生产缺 BETTER_AUTH_SECRET 的启动期 throw（与 auth/server.ts 同口径）" },
+  { prefix: "apps/mcp/src/tools.ts", reason: "DomainError zh 兜底（构造参数均携带 projects.projectNotFound / tasks.taskNotFound / errors.invalidDateRange i18n key，MCP 客户端按 key 渲染）" },
 
   // ── Server Action / 客户端 console.error 日志前缀 ──
   // 面向开发者的服务端日志，无 UI。
@@ -115,6 +117,7 @@ const SCAN_ROOTS = [
   join(import.meta.dirname, ".."),
   join(import.meta.dirname, "../../e2e"),
   join(REPO_ROOT, "packages/core/src"),
+  join(REPO_ROOT, "apps/mcp/src"),
 ];
 
 function isWhitelisted(file: string): boolean {
