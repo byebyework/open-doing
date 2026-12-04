@@ -466,7 +466,7 @@ A second process exposing a Model Context Protocol endpoint so AI clients can re
 - **Storage**: `HMAC-SHA256(raw key, BETTER_AUTH_SECRET)` hex in `api_keys.key_hash` (indexed). High-entropy keys need no slow hash; reusing `BETTER_AUTH_SECRET` means no new secret — but it **must match between the web app and the mcp process**, or keys minted by web won't resolve.
 - **Resolve flow** (`resolveApiKey` in `packages/core/src/features/mcp/api-keys.ts`): compute HMAC → lookup by `key_hash` → load user → reject `isDisabled` → return the domain `User`. **Every failure returns the same `401`** with `WWW-Authenticate: Bearer` and a byte-identical body — malformed / unknown / revoked / disabled-account are indistinguishable (no existence oracle). On success, `last_used_at` is refreshed fire-and-forget only when older than 60s (write-amplification guard).
 - **Revoke = hard `DELETE`** (owner-scoped; no tombstone — v1). Non-owner and missing id throw the same `DomainError`, so revocation also leaks nothing.
-- Key management UI: `/mcp-integration` page (`apps/web/src/features/mcp/`, `McpIntegrationPanel`) — token list, revoke, and the `users.mcp_enabled` kill switch; generate/revoke/toggle are ordinary Server Actions that authorize via `getCurrentUser()` and call the core service.
+- Key management UI: `/mcp-integration` page (`apps/web/src/features/mcp/`, `McpIntegrationPanel`) in three blocks — A: token list, revoke, and the `users.mcp_enabled` kill switch (page header); B: client setup config tabs; C: the 7-tool capability list (tool name + scope badge + localized description). Block C renders `MCP_TOOL_MANIFEST` (`apps/web/src/features/mcp/tools-manifest.ts`), derived from `TOOL_SCOPES` in `packages/core/src/features/mcp/tool-scope.ts` — the single source shared with the mcp guard; consistency tests on both sides pin the 7-name contract. generate/revoke/toggle are ordinary Server Actions that authorize via `getCurrentUser()` and call the core service.
 
 ### 12.3 The 7 tools → core service mapping
 
@@ -484,6 +484,7 @@ Tools are thin: zod input schema → call `@open-doing/core` services (identical
 
 - Resolvers return the space context on hit and `null` on miss; the tool maps `null` to the same not-found error for unknown and invisible ids (no existence leak, matching `getTeamProjectBySlug`).
 - `update_task` writes through the same status-transition code as the UI, so `status='done' ⟺ completed_at` (§6) holds for agent edits too; tag-only semantics (`updated_at` = content edit) are unchanged.
+- **Scope model**: each tool's required scope is `TOOL_SCOPES[tool]` (`packages/core/src/features/mcp/tool-scope.ts` — the single source, also consumed by the web tools manifest in §12.2); `requireScope` (`apps/mcp/src/guard.ts`) rejects the call before the handler runs when the key lacks that scope.
 - Tool descriptions are English (model-facing); user-facing error copy goes through the catalogs (zh/en parity enforced by the existing tests).
 
 ### 12.4 Client connection

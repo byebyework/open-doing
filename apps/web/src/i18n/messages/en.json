@@ -101,7 +101,15 @@
     "bindTeamHint": "Binds to: {team}",
     "submit": "Generate",
     "scopeRequired": "Select at least one scope",
-    "projectRequired": "Select at least one project"
+    "projectRequired": "Select at least one project",
+    "blockCTitle": "Available tools",
+    "toolDesc_list_my_projects": "List visible projects with progress stats",
+    "toolDesc_get_project": "Get a project's detail, progress, and members",
+    "toolDesc_list_my_tasks": "List your tasks with status and overdue filters",
+    "toolDesc_get_task": "Get a task's detail, subtasks, comments, and tags",
+    "toolDesc_get_progress_summary": "Summarize completed, overdue, and in-progress tasks for a date range",
+    "toolDesc_update_task": "Update a task's title, description, status, or due date",
+    "toolDesc_add_task_comment": "Add a comment to a task"
   },
   "common": {
     "save": "Save",

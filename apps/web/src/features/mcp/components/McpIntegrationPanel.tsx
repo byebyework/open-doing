@@ -25,6 +25,7 @@ import type { ApiKeyView } from "@open-doing/core/features/mcp/api-keys";
 import type { McpScope } from "@open-doing/core/features/mcp/tool-scope";
 
 import { revokeApiKeyAction, toggleMcpEnabledAction } from "../actions";
+import { MCP_TOOL_MANIFEST } from "../tools-manifest";
 import { buildClientConfig, type ClientTab } from "./client-config";
 import { GenerateTokenDialog } from "./GenerateTokenDialog";
 
@@ -69,7 +70,7 @@ function formatDateOnly(value: Date): string {
 
 /**
  * MCP 集成页交互层（区块 A：token 列表 + 熔断开关 + 生成弹窗；区块 B：
- * 四 tab 客户端配置 + 填充 Token 下拉）。
+ * 四 tab 客户端配置 + 填充 Token 下拉；区块 C：7 工具能力清单）。
  *
  * 开关与吊销均乐观更新 + 失败回滚，成功后 `router.refresh()` 让 RSC 重新
  * 取数；props → state 走渲染期同步（与 ReminderToggleList 同款），刷新后
@@ -402,6 +403,28 @@ export function McpIntegrationPanel({
             </pre>
           </div>
         )}
+      </section>
+
+      <section className={`${CARD_SHELL} p-5`}>
+        <h2 className="mb-2 text-[16px] font-semibold text-[var(--ink-900)]">
+          {t("blockCTitle")}
+        </h2>
+        <ul className="divide-y divide-[var(--border-default)]">
+          {MCP_TOOL_MANIFEST.map((tool) => (
+            <li
+              key={tool.name}
+              className="flex flex-wrap items-center gap-2 py-2.5"
+            >
+              <span className="font-mono text-[12.5px] text-[var(--ink-900)]">
+                {tool.name}
+              </span>
+              <Badge variant="info">{t(SCOPE_LABEL_KEYS[tool.scope])}</Badge>
+              <span className="text-[12px] text-[color:var(--color-text-muted)]">
+                {t(`toolDesc_${tool.name}`)}
+              </span>
+            </li>
+          ))}
+        </ul>
       </section>
 
       <ConfirmModal

@@ -101,7 +101,15 @@
     "bindTeamHint": "将绑定到：{team}",
     "submit": "生成",
     "scopeRequired": "至少选择一项权限",
-    "projectRequired": "至少选择一个项目"
+    "projectRequired": "至少选择一个项目",
+    "blockCTitle": "可用工具",
+    "toolDesc_list_my_projects": "列出你可见的项目及进度统计",
+    "toolDesc_get_project": "获取项目详情、进度与成员",
+    "toolDesc_list_my_tasks": "列出分配给你的任务，支持状态与逾期筛选",
+    "toolDesc_get_task": "获取任务详情、子任务、评论与标签",
+    "toolDesc_get_progress_summary": "按日期区间汇总完成、逾期与进行中的任务",
+    "toolDesc_update_task": "更新任务的标题、描述、状态或截止日期",
+    "toolDesc_add_task_comment": "为任务添加一条评论"
   },
   "common": {
     "save": "保存",
