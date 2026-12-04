@@ -109,7 +109,7 @@ features/                       # domain directory, present in both packages as 
 ├── personal/   Personal space: personal tasks (kanban/detail) and personal projects
 ├── dashboard/  Personal Dashboard (personal-dashboard / my-tasks) and team Dashboard (team-dashboard / team-overview)
 ├── landing/    Anonymous landing page at `/`: nav/hero/features/audiences/faq/cta/footer, anonymous locale action (cookie only)
-├── mcp/        API-key management for the MCP server: core service (packages/core/src/features/mcp/api-keys.ts) + settings-card Server Actions / ApiKeyCard (apps/web)
+├── mcp/        API-key management for the MCP server: core service (packages/core/src/features/mcp/api-keys.ts) + /mcp-integration page Server Actions / McpIntegrationPanel (apps/web)
 └── notifications/ Notifications, read state, due-date scan
 ```
 
@@ -294,7 +294,7 @@ registration_codes            -- closed-beta registration gate
 api_keys                      -- MCP API keys (Bearer auth for apps/mcp, §12)
   id            uuid primary key
   user_id -> users.id (cascade delete: deleting the user deletes their keys)
-  name          nullable label shown in the settings list
+  name          nullable label shown in the /mcp-integration token list
   key_prefix    first 14 chars (od_ + 11 base64url) — display only, not secret
   key_hash      HMAC-SHA256(raw key, BETTER_AUTH_SECRET) as hex; indexed, the
                 only form stored (plaintext exists once, in the generate response)
@@ -462,11 +462,11 @@ A second process exposing a Model Context Protocol endpoint so AI clients can re
 
 ### 12.2 API-key authentication
 
-- **Key format**: `od_` + base64url(32 random bytes) (~46 chars, 256-bit entropy). The plaintext exists only in the `generateApiKeyAction` response; the settings list shows `key_prefix` (`od_` + 11 chars, 14 total) plus the optional name.
+- **Key format**: `od_` + base64url(32 random bytes) (~46 chars, 256-bit entropy). The plaintext exists only in the `generateApiKeyAction` response; the `/mcp-integration` list shows `key_prefix` (`od_` + 11 chars, 14 total) plus the optional name.
 - **Storage**: `HMAC-SHA256(raw key, BETTER_AUTH_SECRET)` hex in `api_keys.key_hash` (indexed). High-entropy keys need no slow hash; reusing `BETTER_AUTH_SECRET` means no new secret — but it **must match between the web app and the mcp process**, or keys minted by web won't resolve.
 - **Resolve flow** (`resolveApiKey` in `packages/core/src/features/mcp/api-keys.ts`): compute HMAC → lookup by `key_hash` → load user → reject `isDisabled` → return the domain `User`. **Every failure returns the same `401`** with `WWW-Authenticate: Bearer` and a byte-identical body — malformed / unknown / revoked / disabled-account are indistinguishable (no existence oracle). On success, `last_used_at` is refreshed fire-and-forget only when older than 60s (write-amplification guard).
 - **Revoke = hard `DELETE`** (owner-scoped; no tombstone — v1). Non-owner and missing id throw the same `DomainError`, so revocation also leaks nothing.
-- Key management UI: `/settings` → "API 访问" card (`apps/web/src/features/mcp/`); generate/revoke are ordinary Server Actions that authorize via `getCurrentUser()` and call the core service.
+- Key management UI: `/mcp-integration` page (`apps/web/src/features/mcp/`, `McpIntegrationPanel`) — token list, revoke, and the `users.mcp_enabled` kill switch; generate/revoke/toggle are ordinary Server Actions that authorize via `getCurrentUser()` and call the core service.
 
 ### 12.3 The 7 tools → core service mapping
 
@@ -492,4 +492,4 @@ Tools are thin: zod input schema → call `@open-doing/core` services (identical
 claude mcp add --transport http open-doing <origin>/mcp --header "Authorization: Bearer od_..."
 ```
 
-The settings card pre-fills `<origin>` from `window.location.origin` (the web origin) plus the freshly generated key. In dev the mcp process listens on `http://localhost:3001`, so swap the port in the copied line; in production the intended shape is a reverse proxy routing `<origin>/mcp` to the mcp process (path vs subdomain is a deployment decision, §12.1).
+The `/mcp-integration` page pre-fills `<origin>` from `window.location.origin` (the web origin) plus the freshly generated key. In dev the mcp process listens on `http://localhost:3001`, so swap the port in the copied line; in production the intended shape is a reverse proxy routing `<origin>/mcp` to the mcp process (path vs subdomain is a deployment decision, §12.1).

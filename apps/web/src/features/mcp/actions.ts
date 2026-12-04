@@ -8,6 +8,7 @@ import {
   revokeApiKey,
 } from "@open-doing/core/features/mcp/api-keys";
 import { listTeamsForUser } from "@open-doing/core/features/teams/service";
+import { toggleMcpEnabled } from "@open-doing/core/features/users/service";
 import { DomainError } from "@open-doing/core/lib/domain-error";
 
 export async function generateApiKeyAction(
@@ -24,7 +25,7 @@ export async function generateApiKeyAction(
     const [team] = await listTeamsForUser(user.id);
     if (!team) {
       return (await standardFailuresForRequest()).custom(
-        "settings.apiAccess.createFailed",
+        "mcpPage.createFailed",
       );
     }
     const created = await createApiKey(user.id, {
@@ -35,7 +36,7 @@ export async function generateApiKeyAction(
   } catch (error) {
     console.error("[mcp] generateApiKeyAction failed", error);
     return (await standardFailuresForRequest()).custom(
-      "settings.apiAccess.createFailed",
+      "mcpPage.createFailed",
     );
   }
 }
@@ -56,12 +57,32 @@ export async function revokeApiKeyAction(
     // createTranslator 缺键会抛——任何 DomainError 必须先固定映射到 revokeFailed 再翻译。
     if (error instanceof DomainError) {
       return (await standardFailuresForRequest()).custom(
-        "settings.apiAccess.revokeFailed",
+        "mcpPage.revokeFailed",
       );
     }
     console.error("[mcp] revokeApiKeyAction failed", error);
     return (await standardFailuresForRequest()).custom(
-      "settings.apiAccess.revokeFailed",
+      "mcpPage.revokeFailed",
+    );
+  }
+}
+
+/** 熔断开关只作用于会话本人：`toggleMcpEnabled` 以 getCurrentUser 的 id 为 where 条件。 */
+export async function toggleMcpEnabledAction(): Promise<
+  ActionResult<{ enabled: boolean }>
+> {
+  const user = await getCurrentUser();
+  if (!user) {
+    return (await standardFailuresForRequest()).notLoggedIn();
+  }
+
+  try {
+    const enabled = await toggleMcpEnabled(user.id);
+    return { ok: true, data: { enabled } };
+  } catch (error) {
+    console.error("[mcp] toggleMcpEnabledAction failed", error);
+    return (await standardFailuresForRequest()).custom(
+      "mcpPage.toggleFailed",
     );
   }
 }

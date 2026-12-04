@@ -9,6 +9,7 @@ vi.hoisted(() => {
 });
 
 import type { User } from "@open-doing/types";
+import { eq } from "drizzle-orm";
 
 import { getCurrentUser } from "@/features/auth/session";
 import zh from "@/i18n/messages/zh.json";
@@ -22,7 +23,11 @@ import type { DbClient } from "@open-doing/core/server/db/client";
 import { teamMemberships, teams, users } from "@open-doing/core/server/db/schema";
 import { closeTestDb, setupTestDb } from "@open-doing/core/server/db/testing";
 
-import { generateApiKeyAction, revokeApiKeyAction } from "./actions";
+import {
+  generateApiKeyAction,
+  revokeApiKeyAction,
+  toggleMcpEnabledAction,
+} from "./actions";
 
 // WHY: actions 层只负责 session -> core service 的衔接与错误映射——用 session mock +
 // 真实测试库：ownership 语义必须真实可达，mock service 无法证明「非本人 key 仍在 owner 列表里」。
@@ -144,7 +149,7 @@ describe.skipIf(!hasTestDatabase)("mcp api key actions", () => {
 
       expect(await revokeApiKeyAction(key.id)).toEqual({
         ok: false,
-        errors: { form: zh.settings.apiAccess.revokeFailed },
+        errors: { form: zh.mcpPage.revokeFailed },
       });
       expect((await listApiKeys(owner.id)).map((k) => k.id)).toContain(key.id);
     });
@@ -161,6 +166,50 @@ describe.skipIf(!hasTestDatabase)("mcp api key actions", () => {
         data: undefined,
       });
       expect((await listApiKeys(owner.id)).map((k) => k.id)).not.toContain(key.id);
+    });
+  });
+
+  describe("toggleMcpEnabledAction", () => {
+    async function readMcpEnabled(db: DbClient, userId: string): Promise<boolean> {
+      const [row] = await db
+        .select({ mcpEnabled: users.mcpEnabled })
+        .from(users)
+        .where(eq(users.id, userId))
+        .limit(1);
+      return row!.mcpEnabled;
+    }
+
+    it("未登录：返回「请先登录」，库值不变", async () => {
+      const db = await setupTestDb();
+      const owner = await createUser(db, "owner");
+      mockGetCurrentUser.mockResolvedValue(null);
+
+      expect(await toggleMcpEnabledAction()).toEqual({
+        ok: false,
+        errors: { form: zh.errors.notLoggedIn },
+      });
+      expect(await readMcpEnabled(db, owner.id)).toBe(true);
+    });
+
+    it("已登录：本人 mcpEnabled 两次调用翻转，他人不受影响", async () => {
+      const db = await setupTestDb();
+      const owner = await createUser(db, "owner");
+      const other = await createUser(db, "other");
+      mockGetCurrentUser.mockResolvedValue(owner);
+
+      expect(await toggleMcpEnabledAction()).toEqual({
+        ok: true,
+        data: { enabled: false },
+      });
+      expect(await readMcpEnabled(db, owner.id)).toBe(false);
+      expect(await readMcpEnabled(db, other.id)).toBe(true);
+
+      expect(await toggleMcpEnabledAction()).toEqual({
+        ok: true,
+        data: { enabled: true },
+      });
+      expect(await readMcpEnabled(db, owner.id)).toBe(true);
+      expect(await readMcpEnabled(db, other.id)).toBe(true);
     });
   });
 });

@@ -1,5 +1,5 @@
 import type { Gender, User } from "@open-doing/types";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
 import { DomainError, type DomainErrorI18n } from "../../lib/domain-error";
 import type { AppLocale } from "../../i18n/config";
@@ -144,6 +144,40 @@ export async function updateUserLanguage(
 
   if (!row) throw new DomainError("user not found");
   return row.language as AppLocale;
+}
+
+/**
+ * 读取用户 MCP 熔断开关（`users.mcp_enabled`，页面 RSC 展示状态用）。
+ * 仅单列查询；用户不存在抛 DomainError。
+ */
+export async function getMcpEnabled(
+  userId: string,
+  client: DbClient = db,
+): Promise<boolean> {
+  const [row] = await client
+    .select({ mcpEnabled: users.mcpEnabled })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+  if (!row) throw new DomainError("user not found");
+  return row.mcpEnabled;
+}
+
+/**
+ * 原子翻转用户 MCP 熔断开关并返回翻转后的值。
+ * WHY: `SET … = NOT …` 单语句完成读改写，避免「读旧值再写」的并发交错。
+ */
+export async function toggleMcpEnabled(
+  userId: string,
+  client: DbClient = db,
+): Promise<boolean> {
+  const [row] = await client
+    .update(users)
+    .set({ mcpEnabled: sql`NOT ${users.mcpEnabled}`, updatedAt: new Date() })
+    .where(eq(users.id, userId))
+    .returning({ mcpEnabled: users.mcpEnabled });
+  if (!row) throw new DomainError("user not found");
+  return row.mcpEnabled;
 }
 
 /**

@@ -8,13 +8,11 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { Alert } from "@/components/ui/shadcn/alert";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { requireUser } from "@/features/auth/session";
-import { ApiKeyCard } from "@/features/mcp/components/ApiKeyCard";
 import { ChangePasswordForm } from "@/features/users/components/ChangePasswordForm";
 import { LanguageSetting } from "@/features/users/components/LanguageSetting";
 import { ProfileForm } from "@/features/users/components/ProfileForm";
 import { ReminderToggleList } from "@/features/users/components/ReminderToggleList";
 import { UidCopyField } from "@/features/users/components/UidCopyField";
-import { listApiKeys } from "@open-doing/core/features/mcp/api-keys";
 import {
   getProfile,
   getReminderPrefs,
@@ -55,16 +53,16 @@ function SettingsCardHeader({
  * 个人设置页（RSC，`/settings` 系统级路由）。
  *
  * 文案与版式对照 `docs/prototypes/space-settings-personal.html`：个人资料
- * （昵称 / 性别 / 邮箱 / 电话）、账户安全（改密码）、API 访问（MCP 密钥
- * 生成 / 吊销）、任务提醒（临期 / 逾期开关，作用于 due-scan）、项目排序
- * （服务端按最近活动排序的静态说明）。交互下沉到 client 包装件。
+ * （昵称 / 性别 / 邮箱 / 电话）、账户安全（改密码）、任务提醒（临期 /
+ * 逾期开关，作用于 due-scan）、项目排序（服务端按最近活动排序的静态
+ * 说明）。MCP 密钥与熔断开关在 `/mcp-integration` 页面。交互下沉到
+ * client 包装件。
  */
 export default async function PersonalSettingsPage() {
   const user = await requireUser();
   const profile = await getProfile(user.id);
   const prefs = await getReminderPrefs(user.id);
   const userLanguage = await getUserLanguage(user.id);
-  const apiKeys = await listApiKeys(user.id);
   const t = await getTranslations("settings");
   const tProfile = await getTranslations("users.profile");
 
@@ -93,15 +91,6 @@ export default async function PersonalSettingsPage() {
           />
 
           <ChangePasswordForm />
-        </section>
-
-        <section className={CARD_CLASS}>
-          <SettingsCardHeader
-            title={t("apiAccess.title")}
-            caption={t("apiAccess.caption")}
-          />
-
-          <ApiKeyCard keys={apiKeys} mcpOrigin={process.env.MCP_PUBLIC_ORIGIN} />
         </section>
 
         <section className={CARD_CLASS}>
