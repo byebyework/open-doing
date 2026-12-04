@@ -139,7 +139,8 @@ app/
 │   ├── login/page.tsx
 │   └── register/page.tsx
 ├── (dashboard)/                     # logged-in layout: sidebar + top bar (with notification badge)
-│   ├── settings/page.tsx            # personal settings (system-level): profile, password, reminders, language, project ordering, API access (MCP keys)
+│   ├── settings/page.tsx            # personal settings (system-level): profile, password, reminders, language, project ordering
+│   ├── mcp-integration/page.tsx     # /mcp-integration: MCP token list + generate dialog + client config + tools list (§12.2)
 │   ├── invites/page.tsx             # pending invites (accept/decline), not a space page
 │   ├── teams/
 │   │   ├── new/page.tsx             # create team, static page
@@ -171,7 +172,7 @@ app/
 
 - Both space types render the same domain pages; personal space has four modules (`dashboard` / `tasks` / `calendar` / `analysis`), team space has five (the same four plus `settings`, displayed as 团队管理). The pages share domain components, differentiated by `spaceType` / variant (see §5.2–§5.5).
 - The root `/` route (`app/page.tsx`) calls `getCurrentUser()`: logged-in users are redirected to `/space/personal/dashboard`; anonymous visitors get the landing page (`features/landing`), a client-motion showcase whose copy is fully localized. Anonymous locale preference lives in the `od_locale` cookie (`setAnonymousLocaleAction`, no DB access); logged-in language preference stays `users.language` via personal settings.
-- Personal settings are a **system-level page** at `/settings`, inside the `(dashboard)` group so it inherits AppShell and `requireUser()`: profile fields, change password, reminder toggles, language, project ordering, and the **API access card** (generate/revoke MCP API keys — one-time plaintext display, `claude mcp add` config line; see §12.2). The former `/space/personal/settings` route was removed outright (404, no redirect).
+- Personal settings are a **system-level page** at `/settings`, inside the `(dashboard)` group so it inherits AppShell and `requireUser()`: profile fields, change password, reminder toggles, language, project ordering. MCP API keys are **not** on this page — they live on the separate `/mcp-integration` page (§12.2). The former `/space/personal/settings` route was removed outright (404, no redirect).
 - `personal` is a reserved spaceRef: team slug generation treats `personal` as taken (`RESERVED_SPACE_SLUGS` in `packages/core/src/lib/slug.ts`); a team named "Personal" falls back to `personal-2`, leaving personal-space routing unaffected.
 - Route parameters always use slugs (teams/projects); task details use opaque internal IDs.
 - Personal and team tasks reuse the same task detail component; differences are handled via `spaceType` and the permission context.
@@ -194,7 +195,7 @@ app/
 ### 5.2 Navigation (AppShell / SpaceNav)
 
 - `AppShell` props: `{ nav, mobileNav, user, children }`.
-- `SpaceNav`, `SpaceNavData` (`getSpaceNavData()` fetches everything in one pass), `SpaceNavMenu` (personal space: Dashboard / Tasks / Calendar / Analysis, no settings entry; team space: the same four plus Settings, labeled 团队管理 (team management), route unchanged; the item arrays are hardcoded per space type and shared by the desktop sidebar and the mobile drawer; a separate account group holds the pending-invites entry), and `MobileNav` (hamburger button below 861px, `aria-label="打开导航"` + Radix Sheet drawer).
+- `SpaceNav`, `SpaceNavData` (`getSpaceNavData()` fetches everything in one pass), `SpaceNavMenu` (personal space: Dashboard / Tasks / Calendar / Analysis, no settings entry; team space: the same four plus Settings, labeled 团队管理 (team management), route unchanged; the item arrays are hardcoded per space type and shared by the desktop sidebar and the mobile drawer; a separate account group holds the pending-invites, MCP integration (`/mcp-integration`, all logged-in users), admin console (admins only), and about entries), and `MobileNav` (hamburger button below 861px, `aria-label="打开导航"` + Radix Sheet drawer).
 - The desktop sidebar and the mobile Drawer share the same navigation tree; `(dashboard)/layout.tsx` imports are adjusted accordingly.
 
 ### 5.3 Space-level Tasks (Kanban board / list views)
@@ -273,6 +274,8 @@ users                         -- also better-auth's `user` model
   phone         nullable, globally unique
   due_soon_reminder_enabled / overdue_reminder_enabled
   language      zh | en
+  mcp_enabled   boolean, default true — account-level MCP kill switch (§12.2;
+                off makes every API key resolve to 403)
   created_at, updated_at
   -- no password column: password credentials live in accounts.password
 
@@ -294,10 +297,15 @@ registration_codes            -- closed-beta registration gate
 api_keys                      -- MCP API keys (Bearer auth for apps/mcp, §12)
   id            uuid primary key
   user_id -> users.id (cascade delete: deleting the user deletes their keys)
+  team_id -> teams.id (NOT NULL, cascade delete: every key is bound to one team)
   name          nullable label shown in the /mcp-integration token list
   key_prefix    first 14 chars (od_ + 11 base64url) — display only, not secret
   key_hash      HMAC-SHA256(raw key, BETTER_AUTH_SECRET) as hex; indexed, the
                 only form stored (plaintext exists once, in the generate response)
+  scopes        text[] default {read}: read | task_write | project_admin
+  project_ids   uuid[] nullable — per-key project whitelist (null = all of the
+                bound team); no per-element FK, stale ids act as not-found
+  expires_at    timestamptz nullable — null = never expires
   created_at, last_used_at (nullable; refreshed at most once per 60s per key)
 
 teams
@@ -464,9 +472,9 @@ A second process exposing a Model Context Protocol endpoint so AI clients can re
 
 - **Key format**: `od_` + base64url(32 random bytes) (~46 chars, 256-bit entropy). The plaintext exists only in the `generateApiKeyAction` response; the `/mcp-integration` list shows `key_prefix` (`od_` + 11 chars, 14 total) plus the optional name.
 - **Storage**: `HMAC-SHA256(raw key, BETTER_AUTH_SECRET)` hex in `api_keys.key_hash` (indexed). High-entropy keys need no slow hash; reusing `BETTER_AUTH_SECRET` means no new secret — but it **must match between the web app and the mcp process**, or keys minted by web won't resolve.
-- **Resolve flow** (`resolveApiKey` in `packages/core/src/features/mcp/api-keys.ts`): compute HMAC → lookup by `key_hash` → load user → reject `isDisabled` → return the domain `User`. **Every failure returns the same `401`** with `WWW-Authenticate: Bearer` and a byte-identical body — malformed / unknown / revoked / disabled-account are indistinguishable (no existence oracle). On success, `last_used_at` is refreshed fire-and-forget only when older than 60s (write-amplification guard).
+- **Resolve flow** (`resolveApiKey` in `packages/core/src/features/mcp/api-keys.ts`) returns three states: compute HMAC → lookup by `key_hash` → load user → reject `isDisabled` / expired key → `{ status: "ok", user, apiKey }` carrying the key's scope/team/project bounds; malformed / unknown / revoked / expired / disabled-account → `invalid`; `users.mcp_enabled = false` → `disabled`. The endpoint (`apps/mcp/src/server.ts`) maps `invalid` to **`401`** with `WWW-Authenticate: Bearer` and a byte-identical body (all five failure classes indistinguishable, no existence oracle) and `disabled` to a fixed **`403`** body (`Forbidden` — a policy rejection on a valid credential, deliberately distinguishable from credential failure). On success, `last_used_at` is refreshed fire-and-forget only when older than 60s (write-amplification guard).
 - **Revoke = hard `DELETE`** (owner-scoped; no tombstone — v1). Non-owner and missing id throw the same `DomainError`, so revocation also leaks nothing.
-- Key management UI: `/mcp-integration` page (`apps/web/src/features/mcp/`, `McpIntegrationPanel`) in three blocks — A: token list, revoke, and the `users.mcp_enabled` kill switch (page header); B: client setup config tabs; C: the 7-tool capability list (tool name + scope badge + localized description). Block C renders `MCP_TOOL_MANIFEST` (`apps/web/src/features/mcp/tools-manifest.ts`), derived from `TOOL_SCOPES` in `packages/core/src/features/mcp/tool-scope.ts` — the single source shared with the mcp guard; consistency tests on both sides pin the 7-name contract. generate/revoke/toggle are ordinary Server Actions that authorize via `getCurrentUser()` and call the core service.
+- Key management UI: `/mcp-integration` page (`apps/web/src/features/mcp/`, `McpIntegrationPanel`) in three blocks — A: token list, revoke, and the `users.mcp_enabled` kill switch (page header); B: client setup config tabs; C: the 7-tool capability list (tool name + scope badge + localized description). Block C renders `MCP_TOOL_MANIFEST` (`apps/web/src/features/mcp/tools-manifest.ts`), derived from `TOOL_SCOPES` in `packages/core/src/features/mcp/tool-scope.ts` — the single source shared with the mcp guard; consistency tests on both sides pin the 7-name contract. The Block A generate dialog collects name / scope preset (read-only, task collaboration, custom over `SCOPE_VALUES`) / project scope / expiry, binds the ambient `?space=` team (personal space disables generation), and submits `generateApiKeyAction`, which revalidates every field server-side; on success the plaintext enters session-only memory and auto-selects in Block B. generate/revoke/toggle are ordinary Server Actions that authorize via `getCurrentUser()` and call the core service.
 
 ### 12.3 The 7 tools → core service mapping
 
@@ -474,17 +482,17 @@ Tools are thin: zod input schema → call `@open-doing/core` services (identical
 
 | Tool | Args | Core service functions |
 |---|---|---|
-| `list_my_projects` | — | `getPersonalProjectListWithStats` + per-team `getTeamProjectListWithStats` (via `listTeamsForUser`), merged with `spaceKind`/`spaceRef` |
-| `get_project` | `project_id` | `resolveVisibleProject` → `getPersonalProjectBySlug` / `getTeamProjectBySlug` + `getProjectProgress`; team branch adds `listTeamProjectMembers` + `listMembers` (roles) |
-| `list_my_tasks` | `status?`, `overdue?`, `due_soon?`, `from?`, `to?`, `project_id?` | `listMyTasks` (personal owner ∪ team tasks assigned to me; `from`/`to` filter `due_date`) |
-| `get_task` | `task_id` | `resolveVisibleTask` → `getPersonalTaskDetail` / `getTeamTaskDetail` |
-| `get_progress_summary` | `from`, `to` | `getWorkSummary` (completed in range by real `completed_at`, overdue as of `to`, in-progress = current status, updated in range) |
-| `update_task` | `task_id` + `title?`/`description?`/`status?`/`due_date?` | `resolveVisibleTask` → `updatePersonalTask` / `updateTeamTask` (permissions, `completed_at` invariant, notifications built in) |
-| `add_task_comment` | `task_id`, `content` | `resolveVisibleTask` → `addPersonalComment` / `addTeamComment` |
+| `list_my_projects` | — | `listTeamsForUser` → the key's bound team → `getTeamProjectListWithStats`, filtered by the key's `project_ids` whitelist (non-member → `[]`, same as an empty team) |
+| `get_project` | `project_id` | `resolveVisibleProject` → team context must equal the key's `team_id` → `getTeamProjectBySlug` + `getProjectProgress` + `listTeamProjectMembers` + `listMembers` (roles) |
+| `list_my_tasks` | `status?`, `overdue?`, `due_soon?`, `from?`, `to?`, `project_id?` | `listMyTasks` with `teamId` = bound team and `projectIds` = key whitelist (`from`/`to` filter `due_date`) |
+| `get_task` | `task_id` | `resolveVisibleTask` → bound-team context → `getTeamTaskDetail` |
+| `get_progress_summary` | `from`, `to` | `getWorkSummary` with `teamId` = bound team and `projectIds` = key whitelist (completed in range by real `completed_at`, overdue as of `to`, in-progress = current status, updated in range) |
+| `update_task` | `task_id` + `title?`/`description?`/`status?`/`due_date?` | `resolveVisibleTask` → bound-team context → `updateTeamTask` (permissions, `completed_at` invariant, notifications built in) |
+| `add_task_comment` | `task_id`, `content` | `resolveVisibleTask` → bound-team context → `addTeamComment` |
 
-- Resolvers return the space context on hit and `null` on miss; the tool maps `null` to the same not-found error for unknown and invisible ids (no existence leak, matching `getTeamProjectBySlug`).
+- Every key is team-bound (§12.2), so the personal-space service branches are unreachable from MCP: resolvers return the space context on hit and `null` on miss, and the tools additionally require `kind === "team"` with `teamId` equal to the key's `team_id` — unknown, other-team, and personal ids all map to the same not-found error (no existence leak, matching `getTeamProjectBySlug`).
 - `update_task` writes through the same status-transition code as the UI, so `status='done' ⟺ completed_at` (§6) holds for agent edits too; tag-only semantics (`updated_at` = content edit) are unchanged.
-- **Scope model**: each tool's required scope is `TOOL_SCOPES[tool]` (`packages/core/src/features/mcp/tool-scope.ts` — the single source, also consumed by the web tools manifest in §12.2); `requireScope` (`apps/mcp/src/guard.ts`) rejects the call before the handler runs when the key lacks that scope.
+- **Guard layer** (`apps/mcp/src/guard.ts`): `requireScope` rejects the call before the handler runs when the key lacks `TOOL_SCOPES[tool]` (`packages/core/src/features/mcp/tool-scope.ts` — the single source, also consumed by the web tools manifest in §12.2); one keyed `errors.mcpScopeDenied` error never reveals which bit is missing. Data bounds are enforced beside it: every handler resolves against the key's bound team, and `assertProjectInScope` fails closed against the `project_ids` whitelist (null = all), coding out-of-whitelist ids identically to nonexistent ones (anti-oracle).
 - Tool descriptions are English (model-facing); user-facing error copy goes through the catalogs (zh/en parity enforced by the existing tests).
 
 ### 12.4 Client connection
@@ -493,4 +501,4 @@ Tools are thin: zod input schema → call `@open-doing/core` services (identical
 claude mcp add --transport http open-doing <origin>/mcp --header "Authorization: Bearer od_..."
 ```
 
-The `/mcp-integration` page pre-fills `<origin>` from `window.location.origin` (the web origin) plus the freshly generated key. In dev the mcp process listens on `http://localhost:3001`, so swap the port in the copied line; in production the intended shape is a reverse proxy routing `<origin>/mcp` to the mcp process (path vs subdomain is a deployment decision, §12.1).
+Block B on the `/mcp-integration` page builds that config from `MCP_PUBLIC_ORIGIN ?? window.location.origin` (the web origin, overridable to the mcp URL in dev) and the session's plaintext key — auto-selected right after generation; historical keys are shown as re-generate-only. In dev the mcp process listens on `http://localhost:3001`, so swap the port in the copied line; in production the intended shape is a reverse proxy routing `<origin>/mcp` to the mcp process (path vs subdomain is a deployment decision, §12.1).

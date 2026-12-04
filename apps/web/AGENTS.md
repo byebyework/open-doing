@@ -30,7 +30,8 @@ app/            Routes: page.tsx (landing for anonymous / redirect for logged in
 features/       Domain modules: auth, users, teams, projects, tasks, kanban
                 (the tasks module's view implementation directory), calendar,
                 analysis, notifications, personal, dashboard, landing, mcp
-                (mcp integration page: actions.ts + McpIntegrationPanel).
+                (mcp integration page: actions.ts, McpIntegrationPanel,
+                GenerateTokenDialog, client-config).
                 Each has actions.ts (Server Actions) / components/; domain
                 services (data access + business rules) live in
                 @open-doing/core (packages/core/src/features/) — web keeps only
