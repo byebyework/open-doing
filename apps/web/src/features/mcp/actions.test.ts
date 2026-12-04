@@ -17,10 +17,17 @@ import {
   createApiKey,
   listApiKeys,
 } from "@open-doing/core/features/mcp/api-keys";
+import type { McpScope } from "@open-doing/core/features/mcp/tool-scope";
 import { generateJoinCode } from "@open-doing/core/lib/join-code";
 import { generateUid } from "@open-doing/core/lib/uid";
 import type { DbClient } from "@open-doing/core/server/db/client";
-import { teamMemberships, teams, users } from "@open-doing/core/server/db/schema";
+import {
+  apiKeys,
+  projects,
+  teamMemberships,
+  teams,
+  users,
+} from "@open-doing/core/server/db/schema";
 import { closeTestDb, setupTestDb } from "@open-doing/core/server/db/testing";
 
 import {
@@ -93,6 +100,21 @@ async function createTeam(db: DbClient, ownerId: string): Promise<{ id: string }
   return { id };
 }
 
+async function createTeamProject(
+  db: DbClient,
+  teamId: string,
+  name: string,
+): Promise<{ id: string }> {
+  const id = crypto.randomUUID();
+  await db.insert(projects).values({
+    id,
+    teamId,
+    name,
+    slug: `${name}-${id.slice(0, 8)}`,
+  });
+  return { id };
+}
+
 describe.skipIf(!hasTestDatabase)("mcp api key actions", () => {
   afterEach(() => {
     vi.resetAllMocks();
@@ -108,7 +130,13 @@ describe.skipIf(!hasTestDatabase)("mcp api key actions", () => {
       const owner = await createUser(db, "owner");
       mockGetCurrentUser.mockResolvedValue(null);
 
-      expect(await generateApiKeyAction()).toEqual({
+      expect(
+        await generateApiKeyAction({
+          teamId: crypto.randomUUID(),
+          scopes: ["read"],
+          expiresDays: null,
+        }),
+      ).toEqual({
         ok: false,
         errors: { form: zh.errors.notLoggedIn },
       });
@@ -118,10 +146,15 @@ describe.skipIf(!hasTestDatabase)("mcp api key actions", () => {
     it("已登录：创建 key 并返回明文，owner 列表出现该前缀", async () => {
       const db = await setupTestDb();
       const owner = await createUser(db, "owner");
-      await createTeam(db, owner.id);
+      const team = await createTeam(db, owner.id);
       mockGetCurrentUser.mockResolvedValue(owner);
 
-      const result = await generateApiKeyAction("work");
+      const result = await generateApiKeyAction({
+        teamId: team.id,
+        name: "work",
+        scopes: ["read"],
+        expiresDays: null,
+      });
       expect(result.ok).toBe(true);
       if (!result.ok) return;
 
@@ -135,6 +168,175 @@ describe.skipIf(!hasTestDatabase)("mcp api key actions", () => {
         keyPrefix: result.data.keyPrefix,
         name: "work",
       });
+    });
+
+    it("generate：personal 团队（非成员团队同理）→ { ok:false }", async () => {
+      const db = await setupTestDb();
+      const owner = await createUser(db, "owner");
+      const stranger = await createUser(db, "stranger");
+      const ownerTeam = await createTeam(db, owner.id);
+      const strangerTeam = await createTeam(db, stranger.id);
+      mockGetCurrentUser.mockResolvedValue(owner);
+
+      expect(
+        await generateApiKeyAction({
+          teamId: strangerTeam.id,
+          scopes: ["read"],
+          expiresDays: null,
+        }),
+      ).toEqual({ ok: false, errors: { form: zh.mcpPage.createFailed } });
+      expect(
+        await generateApiKeyAction({
+          teamId: crypto.randomUUID(),
+          scopes: ["read"],
+          expiresDays: null,
+        }),
+      ).toEqual({ ok: false, errors: { form: zh.mcpPage.createFailed } });
+      expect(await listApiKeys(owner.id)).toEqual([]);
+
+      // WHY: 本人团队对照通过——隔离拒绝原因为「非成员 teamId」而非入参
+      // 形状误拒，否则任何对入参形状的误拒也会撞出同样的 ok:false。
+      expect(
+        (
+          await generateApiKeyAction({
+            teamId: ownerTeam.id,
+            scopes: ["read"],
+            expiresDays: null,
+          })
+        ).ok,
+      ).toBe(true);
+    });
+
+    it("generate：scopes 含未知值 → { ok:false }", async () => {
+      const db = await setupTestDb();
+      const owner = await createUser(db, "owner");
+      const team = await createTeam(db, owner.id);
+      mockGetCurrentUser.mockResolvedValue(owner);
+
+      expect(
+        await generateApiKeyAction({
+          teamId: team.id,
+          scopes: ["read", "bogus"] as McpScope[],
+          expiresDays: null,
+        }),
+      ).toEqual({ ok: false, errors: { form: zh.mcpPage.createFailed } });
+      expect(await listApiKeys(owner.id)).toEqual([]);
+
+      // WHY: 合法 scopes 对照通过——隔离拒绝原因为未知 scope 位。
+      expect(
+        (
+          await generateApiKeyAction({
+            teamId: team.id,
+            scopes: ["read"],
+            expiresDays: null,
+          })
+        ).ok,
+      ).toBe(true);
+    });
+
+    it("generate：projectIds 含非绑定团队项目 → { ok:false }", async () => {
+      const db = await setupTestDb();
+      const owner = await createUser(db, "owner");
+      const teamA = await createTeam(db, owner.id);
+      const teamB = await createTeam(db, owner.id);
+      const foreignProject = await createTeamProject(db, teamB.id, "foreign");
+      const ownProject = await createTeamProject(db, teamA.id, "own");
+      mockGetCurrentUser.mockResolvedValue(owner);
+
+      expect(
+        await generateApiKeyAction({
+          teamId: teamA.id,
+          scopes: ["read"],
+          projectIds: [foreignProject.id],
+          expiresDays: null,
+        }),
+      ).toEqual({ ok: false, errors: { form: zh.mcpPage.createFailed } });
+      expect(await listApiKeys(owner.id)).toEqual([]);
+
+      // WHY: 绑定团队自己的项目对照通过——隔离拒绝原因为「项目不属绑定团队」。
+      expect(
+        (
+          await generateApiKeyAction({
+            teamId: teamA.id,
+            scopes: ["read"],
+            projectIds: [ownProject.id],
+            expiresDays: null,
+          })
+        ).ok,
+      ).toBe(true);
+    });
+
+    it("generate：expiresDays=90 → 落库 expiresAt ≈ now+90d；null → null", async () => {
+      const db = await setupTestDb();
+      const owner = await createUser(db, "owner");
+      const team = await createTeam(db, owner.id);
+      mockGetCurrentUser.mockResolvedValue(owner);
+
+      const before = Date.now();
+      const ninety = await generateApiKeyAction({
+        teamId: team.id,
+        scopes: ["read"],
+        expiresDays: 90,
+      });
+      const after = Date.now();
+      expect(ninety.ok).toBe(true);
+      if (!ninety.ok) return;
+
+      const [rowNinety] = await db
+        .select()
+        .from(apiKeys)
+        .where(eq(apiKeys.id, ninety.data.id));
+      const ninetyMs = 90 * 24 * 60 * 60 * 1000;
+      expect(rowNinety!.expiresAt).not.toBeNull();
+      expect(rowNinety!.expiresAt!.getTime()).toBeGreaterThanOrEqual(
+        before + ninetyMs,
+      );
+      expect(rowNinety!.expiresAt!.getTime()).toBeLessThanOrEqual(
+        after + ninetyMs,
+      );
+
+      const permanent = await generateApiKeyAction({
+        teamId: team.id,
+        scopes: ["read"],
+        expiresDays: null,
+      });
+      expect(permanent.ok).toBe(true);
+      if (!permanent.ok) return;
+
+      const [rowPermanent] = await db
+        .select()
+        .from(apiKeys)
+        .where(eq(apiKeys.id, permanent.data.id));
+      expect(rowPermanent!.expiresAt).toBeNull();
+    });
+
+    it("生成成功 → 返回一次性明文 key（且 list 结果不含明文）", async () => {
+      const db = await setupTestDb();
+      const owner = await createUser(db, "owner");
+      const team = await createTeam(db, owner.id);
+      mockGetCurrentUser.mockResolvedValue(owner);
+
+      const result = await generateApiKeyAction({
+        teamId: team.id,
+        name: "claude-desktop",
+        scopes: ["read", "task_write"],
+        projectIds: null,
+        expiresDays: 30,
+      });
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+
+      expect(result.data.key).toMatch(/^od_/);
+
+      const list = await listApiKeys(owner.id);
+      expect(list).toHaveLength(1);
+      expect(list[0]).toMatchObject({
+        id: result.data.id,
+        keyPrefix: result.data.keyPrefix,
+        name: "claude-desktop",
+        scopes: ["read", "task_write"],
+      });
+      expect(JSON.stringify(list)).not.toContain(result.data.key);
     });
   });
 

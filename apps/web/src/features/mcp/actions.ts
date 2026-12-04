@@ -7,30 +7,92 @@ import {
   createApiKey,
   revokeApiKey,
 } from "@open-doing/core/features/mcp/api-keys";
+import {
+  SCOPE_VALUES,
+  type McpScope,
+} from "@open-doing/core/features/mcp/tool-scope";
 import { listTeamsForUser } from "@open-doing/core/features/teams/service";
 import { toggleMcpEnabled } from "@open-doing/core/features/users/service";
 import { DomainError } from "@open-doing/core/lib/domain-error";
+import { and, eq, inArray } from "drizzle-orm";
+import { db } from "@open-doing/core/server/db/client";
+import { projects } from "@open-doing/core/server/db/schema";
 
-export async function generateApiKeyAction(
-  name?: string,
-): Promise<ActionResult<{ id: string; key: string; keyPrefix: string }>> {
+const EXPIRES_DAY_OPTIONS = [30, 90, 180] as const;
+
+export async function generateApiKeyAction(input: {
+  name?: string;
+  teamId: string;
+  scopes: McpScope[];
+  projectIds?: string[] | null;
+  expiresDays: 30 | 90 | 180 | null;
+}): Promise<ActionResult<{ id: string; key: string; keyPrefix: string }>> {
   const user = await getCurrentUser();
   if (!user) {
     return (await standardFailuresForRequest()).notLoggedIn();
   }
 
   try {
-    // WHY: interim binding until the action gains an explicit teamId input —
-    // keys are team-scoped (spec D3), so a user with no team cannot mint one.
-    const [team] = await listTeamsForUser(user.id);
-    if (!team) {
-      return (await standardFailuresForRequest()).custom(
-        "mcpPage.createFailed",
-      );
+    const failures = await standardFailuresForRequest();
+    // WHY: Server Action 入参是不可信 JSON——TS 形参类型在运行时不存在，
+    // 每个字段都必须独立重校验（客户端校验只服务于 UX）。
+    if (!input || typeof input !== "object") {
+      return failures.custom("mcpPage.createFailed");
     }
+    const { teamId, name, scopes, projectIds, expiresDays } = input;
+    if (typeof teamId !== "string" || teamId.length === 0) {
+      return failures.custom("mcpPage.createFailed");
+    }
+    if (name !== undefined && typeof name !== "string") {
+      return failures.custom("mcpPage.createFailed");
+    }
+    if (
+      !Array.isArray(scopes) ||
+      scopes.length === 0 ||
+      !scopes.every((scope) =>
+        (SCOPE_VALUES as readonly string[]).includes(scope),
+      )
+    ) {
+      return failures.custom("mcpPage.createFailed");
+    }
+    if (expiresDays !== null && !EXPIRES_DAY_OPTIONS.includes(expiresDays)) {
+      return failures.custom("mcpPage.createFailed");
+    }
+    if (
+      projectIds != null &&
+      (!Array.isArray(projectIds) ||
+        !projectIds.every((projectId) => typeof projectId === "string"))
+    ) {
+      return failures.custom("mcpPage.createFailed");
+    }
+
+    const memberTeams = await listTeamsForUser(user.id);
+    if (!memberTeams.some((team) => team.id === teamId)) {
+      return failures.custom("mcpPage.createFailed");
+    }
+
+    if (projectIds != null && projectIds.length > 0) {
+      const uniqueIds = [...new Set(projectIds)];
+      const ownedRows = await db
+        .select({ id: projects.id })
+        .from(projects)
+        .where(and(eq(projects.teamId, teamId), inArray(projects.id, uniqueIds)));
+      if (ownedRows.length !== uniqueIds.length) {
+        return failures.custom("mcpPage.createFailed");
+      }
+    }
+
+    const expiresAt =
+      expiresDays === null
+        ? null
+        : new Date(Date.now() + expiresDays * 24 * 60 * 60 * 1000);
+
     const created = await createApiKey(user.id, {
-      teamId: team.id,
-      name: name?.trim() || null,
+      teamId,
+      name: typeof name === "string" ? name.trim() || null : null,
+      scopes,
+      projectIds: projectIds ?? null,
+      expiresAt,
     });
     return { ok: true, data: created };
   } catch (error) {

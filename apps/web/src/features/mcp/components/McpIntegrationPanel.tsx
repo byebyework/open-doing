@@ -1,5 +1,6 @@
 "use client";
 
+import { PlusIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -17,6 +18,7 @@ import type { ApiKeyView } from "@open-doing/core/features/mcp/api-keys";
 import type { McpScope } from "@open-doing/core/features/mcp/tool-scope";
 
 import { revokeApiKeyAction, toggleMcpEnabledAction } from "../actions";
+import { GenerateTokenDialog } from "./GenerateTokenDialog";
 
 export interface McpIntegrationPanelProps {
   keys: ApiKeyView[];
@@ -24,6 +26,10 @@ export interface McpIntegrationPanelProps {
   spaceRef: string; // "personal" | team slug（ambient 上下文）
   mcpOrigin?: string;
   mcpEnabled: boolean;
+  /** ambient 团队 id（personal 上下文缺省——token 必须绑团队）。 */
+  teamId?: string;
+  /** ambient 团队项目（RSC 预取；personal 时为空数组）。 */
+  teamProjects: { id: string; name: string }[];
 }
 
 const SCOPE_LABEL_KEYS = {
@@ -39,15 +45,20 @@ function formatDateOnly(value: Date): string {
 }
 
 /**
- * MCP 集成页交互层（区块 A：token 列表 + 熔断开关）。
+ * MCP 集成页交互层（区块 A：token 列表 + 熔断开关 + 生成弹窗）。
  *
  * 开关与吊销均乐观更新 + 失败回滚，成功后 `router.refresh()` 让 RSC 重新
  * 取数；props → state 走渲染期同步（与 ReminderToggleList 同款），刷新后
- * 服务端值与本地态对齐。区块 B/C 与生成弹窗由后续任务扩展本组件。
+ * 服务端值与本地态对齐。`sessionKeys` 只存组件内存（刷新/导航即失），
+ * 区块 B 的明文填充由后续任务消费。
  */
 export function McpIntegrationPanel({
   keys,
+  teams,
+  spaceRef,
   mcpEnabled,
+  teamId,
+  teamProjects,
 }: McpIntegrationPanelProps) {
   const t = useTranslations("mcpPage");
   const tCommon = useTranslations("common");
@@ -60,6 +71,13 @@ export function McpIntegrationPanel({
   const [toggling, setToggling] = useState(false);
   const [pendingRevoke, setPendingRevoke] = useState<ApiKeyView | null>(null);
   const [revoking, setRevoking] = useState(false);
+  const [sessionKeys, setSessionKeys] = useState<
+    { id: string; key: string }[]
+  >([]);
+  const [generateOpen, setGenerateOpen] = useState(false);
+
+  const ambientTeam = teams.find((team) => team.slug === spaceRef) ?? null;
+  const canGenerate = spaceRef !== "personal" && Boolean(teamId);
 
   if (mcpEnabled !== syncedEnabled) {
     setSyncedEnabled(mcpEnabled);
@@ -95,6 +113,13 @@ export function McpIntegrationPanel({
         toast.error(result.errors.form ?? t("revokeFailed"));
         return;
       }
+      // WHY: 吊销后该明文即刻失效——从会话内存剔除，区块 B 不再提供
+      // 已吊销 key 的填充项。
+      setSessionKeys(
+        sessionKeys.filter(
+          (sessionKey) => sessionKey.id !== pendingRevoke.id,
+        ),
+      );
       setPendingRevoke(null);
       router.refresh();
     } catch {
@@ -102,6 +127,10 @@ export function McpIntegrationPanel({
     } finally {
       setRevoking(false);
     }
+  }
+
+  function handleGenerated(sessionKey: { id: string; key: string }) {
+    setSessionKeys((prev) => [sessionKey, ...prev]);
   }
 
   return (
@@ -128,10 +157,27 @@ export function McpIntegrationPanel({
       />
 
       <section className={`${CARD_SHELL} p-5`}>
-        <div className="mb-2 flex items-center gap-3">
+        <div className="mb-2 flex flex-wrap items-center gap-3">
           <h2 className="flex-1 text-[16px] font-semibold text-[var(--ink-900)]">
             {t("blockATitle")}
           </h2>
+          {!canGenerate ? (
+            <span
+              className="text-[12px] text-[color:var(--color-text-muted)]"
+              data-testid="mcp-generate-guard"
+            >
+              {t("personalSpaceGuard")}
+            </span>
+          ) : null}
+          <Button
+            size="sm"
+            disabled={!canGenerate}
+            onClick={() => setGenerateOpen(true)}
+            data-testid="mcp-generate-trigger"
+          >
+            <PlusIcon className="size-4" aria-hidden="true" />
+            {t("generate")}
+          </Button>
         </div>
 
         {keys.length === 0 ? (
@@ -211,6 +257,15 @@ export function McpIntegrationPanel({
         loading={revoking}
         onConfirm={handleRevoke}
         onCancel={() => setPendingRevoke(null)}
+      />
+
+      <GenerateTokenDialog
+        open={generateOpen}
+        onOpenChange={setGenerateOpen}
+        teamId={teamId ?? ""}
+        teamName={ambientTeam?.name ?? ""}
+        teamProjects={teamProjects}
+        onGenerated={handleGenerated}
       />
     </div>
   );
