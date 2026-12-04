@@ -140,6 +140,7 @@ export function McpIntegrationPanel({
         setEnabled(previous);
         return;
       }
+      setEnabled(result.data.enabled);
       router.refresh();
     } catch {
       toast.error(tCommon("networkError"));
@@ -160,10 +161,8 @@ export function McpIntegrationPanel({
       }
       // WHY: 吊销后该明文即刻失效——从会话内存剔除并清掉区块 B 选中态，
       // 不再提供已吊销 key 的填充项。
-      setSessionKeys(
-        sessionKeys.filter(
-          (sessionKey) => sessionKey.id !== pendingRevoke.id,
-        ),
+      setSessionKeys((prev) =>
+        prev.filter((sessionKey) => sessionKey.id !== pendingRevoke.id),
       );
       if (selectedKeyId === pendingRevoke.id) setSelectedKeyId("");
       setPendingRevoke(null);

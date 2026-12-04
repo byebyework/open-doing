@@ -270,7 +270,7 @@ export function registerTools(
   server.registerTool(
     "list_my_projects",
     {
-      description: "List projects visible to the authenticated user with progress stats",
+      description: "List projects in the authenticated user's bound team with progress stats",
       inputSchema: {},
     },
     async () => handle("list_my_projects", () => listVisibleProjects(user, apiKey)),
@@ -289,7 +289,7 @@ export function registerTools(
     "list_my_tasks",
     {
       description:
-        "List tasks assigned to the authenticated user across personal and team spaces; overdue and due_soon filter only when true (false or omitted means no filter)",
+        "List the authenticated user's tasks in their bound team; overdue and due_soon filter only when true (false or omitted means no filter)",
       inputSchema: {
         status: z.enum(["todo", "in_progress", "done"]).optional(),
         overdue: z.boolean().optional(),

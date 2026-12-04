@@ -156,7 +156,7 @@ describe.skipIf(!hasTestDatabase)("mcp task tools", () => {
 
     const listTool = tools.find((tool) => tool.name === "list_my_tasks")!;
     expect(listTool.description).toBe(
-      "List tasks assigned to the authenticated user across personal and team spaces; overdue and due_soon filter only when true (false or omitted means no filter)",
+      "List the authenticated user's tasks in their bound team; overdue and due_soon filter only when true (false or omitted means no filter)",
     );
     const getTool = tools.find((tool) => tool.name === "get_task")!;
     expect(getTool.description).toBeTruthy();

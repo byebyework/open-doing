@@ -145,7 +145,7 @@ describe.skipIf(!hasTestDatabase)("mcp project tools", () => {
 
     const listTool = tools.find((tool) => tool.name === "list_my_projects")!;
     expect(listTool.description).toBe(
-      "List projects visible to the authenticated user with progress stats",
+      "List projects in the authenticated user's bound team with progress stats",
     );
     const getTool = tools.find((tool) => tool.name === "get_project")!;
     expect(getTool.description).toBeTruthy();

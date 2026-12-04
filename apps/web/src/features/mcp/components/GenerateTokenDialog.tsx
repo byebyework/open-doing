@@ -28,7 +28,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/shadcn/select";
-import type { McpScope } from "@open-doing/core/features/mcp/tool-scope";
+import {
+  SCOPE_VALUES,
+  type McpScope,
+} from "@open-doing/core/features/mcp/tool-scope";
 
 import { generateApiKeyAction } from "../actions";
 
@@ -52,25 +55,25 @@ const PRESETS = [
   { value: "custom", labelKey: "presetCustom" },
 ] as const satisfies readonly { value: Preset; labelKey: string }[];
 
-// WHY: 显式字面量联合而非 `as const`——可选 noteKey 需要出现在每个元素
-// 类型上，否则解构联合类型时缺成员属性会报错；labelKey 同理须保持字面量
-// 以通过 next-intl 的消息键类型检查。
+const SCOPE_LABEL_KEYS = {
+  read: "customScopeReadOnly",
+  task_write: "customScopeTaskWrite",
+  project_admin: "customScopeProjectAdmin",
+} as const satisfies Record<McpScope, string>;
+
+// WHY: 遍历 SCOPE_VALUES 而非手写 scope 字面量——新增 scope 时勾选列表自动
+// 跟随（Record 穷举同时强制补齐文案键）；「暂无工具使用」备注按 project_admin
+// 的值挂载而非列表位置。labelKey 保持字面量联合以通过 next-intl 消息键检查，
+// noteKey 显式可选以保证解构时每个元素都有该属性。
 const CUSTOM_SCOPES: readonly {
   scope: McpScope;
-  labelKey:
-    | "customScopeReadOnly"
-    | "customScopeTaskWrite"
-    | "customScopeProjectAdmin";
+  labelKey: (typeof SCOPE_LABEL_KEYS)[McpScope];
   noteKey?: "customScopeProjectAdminNote";
-}[] = [
-  { scope: "read", labelKey: "customScopeReadOnly" },
-  { scope: "task_write", labelKey: "customScopeTaskWrite" },
-  {
-    scope: "project_admin",
-    labelKey: "customScopeProjectAdmin",
-    noteKey: "customScopeProjectAdminNote",
-  },
-];
+}[] = SCOPE_VALUES.map((scope) => ({
+  scope,
+  labelKey: SCOPE_LABEL_KEYS[scope],
+  noteKey: scope === "project_admin" ? "customScopeProjectAdminNote" : undefined,
+}));
 
 const EXPIRY_OPTIONS = [
   { value: "30", labelKey: "expiry30" },

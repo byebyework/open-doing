@@ -129,7 +129,8 @@ export async function revokeApiKeyAction(
   }
 }
 
-/** 熔断开关只作用于会话本人：`toggleMcpEnabled` 以 getCurrentUser 的 id 为 where 条件。 */
+// WHY: 熔断是用户级不变量——更新必须以会话本人的 id 为 where 条件，任何
+// 被篡改的调用都不能翻转其他账号的 mcp_enabled。
 export async function toggleMcpEnabledAction(): Promise<
   ActionResult<{ enabled: boolean }>
 > {
