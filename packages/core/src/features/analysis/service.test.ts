@@ -1757,7 +1757,7 @@ describe.skipIf(!hasTestDatabase)("getWorkSummary 工作汇总", () => {
       completedAt: shanghai("2026-10-19", "23:30"),
     });
 
-    const summary = await getWorkSummary(me.id, FROM, TO, db);
+    const summary = await getWorkSummary(me.id, FROM, TO, undefined, db);
 
     expect(summary.completed.map((item) => item.id).sort()).toEqual(
       [edgeFrom.id, midWindow.id].sort(),
@@ -1815,7 +1815,7 @@ describe.skipIf(!hasTestDatabase)("getWorkSummary 工作汇总", () => {
       updatedAt: shanghai("2026-10-31"),
     });
 
-    const summary = await getWorkSummary(me.id, FROM, TO, db);
+    const summary = await getWorkSummary(me.id, FROM, TO, undefined, db);
 
     expect(summary.overdue.map((item) => item.id).sort()).toEqual(
       [completedAfterTo.id, stillOpen.id].sort(),
@@ -1914,7 +1914,7 @@ describe.skipIf(!hasTestDatabase)("getWorkSummary 工作汇总", () => {
       completedAt: shanghai("2026-10-26"),
     });
 
-    const summary = await getWorkSummary(me.id, FROM, TO, db);
+    const summary = await getWorkSummary(me.id, FROM, TO, undefined, db);
 
     expect(summary.completed.map((item) => item.id).sort()).toEqual(
       [mine.id, teamMine.id].sort(),
@@ -1955,7 +1955,7 @@ describe.skipIf(!hasTestDatabase)("getWorkSummary 工作汇总", () => {
       updatedAt: shanghai("2026-10-15"),
     });
 
-    const summary = await getWorkSummary(me.id, FROM, TO, db);
+    const summary = await getWorkSummary(me.id, FROM, TO, undefined, db);
 
     expect(summary.from).toBe(FROM);
     expect(summary.to).toBe(TO);
@@ -1971,5 +1971,89 @@ describe.skipIf(!hasTestDatabase)("getWorkSummary 工作汇总", () => {
       updated: summary.updated.length,
     });
     expect(summary.counts).toEqual({ completed: 0, overdue: 0, inProgress: 1, updated: 1 });
+  });
+
+  it("scope 进 SQL：teamId 排除他团队行，projectIds 排除白名单外进度", async () => {
+    const me = await createUser(db, "ws-scope-me");
+    const mate = await createUser(db, "ws-scope-mate");
+
+    const team = await createTeam(db, { ownerId: mate.id, name: "WS Scope A", slug: "ws-scope-a" });
+    await addTeamMember(db, {
+      teamId: team.id,
+      userId: me.id,
+      role: "member",
+      joinedAt: shanghai("2026-10-01"),
+    });
+    const p1 = await createTeamProject(db, { teamId: team.id, name: "WS P1", slug: "ws-scope-p1" });
+    const p2 = await createTeamProject(db, { teamId: team.id, name: "WS P2", slug: "ws-scope-p2" });
+
+    const otherTeam = await createTeam(db, {
+      ownerId: mate.id,
+      name: "WS Scope B",
+      slug: "ws-scope-b",
+    });
+    await addTeamMember(db, {
+      teamId: otherTeam.id,
+      userId: me.id,
+      role: "member",
+      joinedAt: shanghai("2026-10-01"),
+    });
+    const otherProject = await createTeamProject(db, {
+      teamId: otherTeam.id,
+      name: "WS Other",
+      slug: "ws-scope-other",
+    });
+
+    const doneWindow = {
+      status: "done" as const,
+      createdAt: shanghai("2026-10-15"),
+      updatedAt: shanghai("2026-10-25"),
+      completedAt: shanghai("2026-10-25"),
+    };
+    const personal = await createTask(db, {
+      title: "ws scope personal",
+      createdById: me.id,
+      ...doneWindow,
+    });
+    const inP1 = await createTask(db, {
+      title: "ws scope p1",
+      createdById: me.id,
+      spaceType: "team",
+      projectId: p1.id,
+      ...doneWindow,
+    });
+    const inP2 = await createTask(db, {
+      title: "ws scope p2",
+      createdById: me.id,
+      spaceType: "team",
+      projectId: p2.id,
+      ...doneWindow,
+    });
+    const inOther = await createTask(db, {
+      title: "ws scope other",
+      createdById: me.id,
+      spaceType: "team",
+      projectId: otherProject.id,
+      ...doneWindow,
+    });
+
+    const unscoped = await getWorkSummary(me.id, FROM, TO, undefined, db);
+    expect(unscoped.completed.map((item) => item.id).sort()).toEqual(
+      [personal.id, inP1.id, inP2.id, inOther.id].sort(),
+    );
+
+    const teamScoped = await getWorkSummary(me.id, FROM, TO, { teamId: team.id }, db);
+    expect(teamScoped.completed.map((item) => item.id).sort()).toEqual(
+      [inP1.id, inP2.id].sort(),
+    );
+
+    const projectScoped = await getWorkSummary(
+      me.id,
+      FROM,
+      TO,
+      { teamId: team.id, projectIds: [p1.id] },
+      db,
+    );
+    expect(projectScoped.completed.map((item) => item.id)).toEqual([inP1.id]);
   });
 });

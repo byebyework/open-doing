@@ -6,7 +6,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import { resolveApiKey } from "@open-doing/core/features/mcp/api-keys";
+import { resolveApiKey, type ResolvedApiKey } from "@open-doing/core/features/mcp/api-keys";
 import { getUserLanguage } from "@open-doing/core/features/users/service";
 import type { User } from "@open-doing/types";
 
@@ -44,7 +44,7 @@ function bearerToken(req: IncomingMessage): string | null {
 }
 
 type AuthResult =
-  | { status: "ok"; user: User }
+  | { status: "ok"; user: User; apiKey: ResolvedApiKey }
   | { status: "unauthorized" }
   | { status: "forbidden" };
 
@@ -52,7 +52,9 @@ async function authenticate(req: IncomingMessage): Promise<AuthResult> {
   const token = bearerToken(req);
   if (!token) return { status: "unauthorized" };
   const resolved = await resolveApiKey(token);
-  if (resolved.status === "ok") return { status: "ok", user: resolved.user };
+  if (resolved.status === "ok") {
+    return { status: "ok", user: resolved.user, apiKey: resolved.apiKey };
+  }
   return resolved.status === "disabled"
     ? { status: "forbidden" }
     : { status: "unauthorized" };
@@ -65,11 +67,12 @@ export async function loadRequestUser(user: User): Promise<LocalizedUser> {
   return { ...user, language };
 }
 
-// WHY: per-request assembly — the localized key owner (users.language) is
-// threaded into tool registration so every handler translates via translatorForUser.
-export function createMcpServer(user: LocalizedUser): McpServer {
+// WHY: per-request assembly — the localized key owner (users.language) and the
+// resolved key's scope/team/project bounds are threaded into tool registration
+// so every handler translates via translatorForUser and filters via the guard.
+export function createMcpServer(user: LocalizedUser, apiKey: ResolvedApiKey): McpServer {
   const server = new McpServer(SERVER_INFO);
-  registerTools(server, user);
+  registerTools(server, user, apiKey);
   return server;
 }
 
@@ -85,7 +88,7 @@ async function handlePost(req: IncomingMessage, res: ServerResponse): Promise<vo
   }
 
   const user = await loadRequestUser(auth.user);
-  const mcpServer = createMcpServer(user);
+  const mcpServer = createMcpServer(user, auth.apiKey);
   const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
   res.on("close", () => {
     void transport.close().catch((error) => console.error("Error closing transport:", error));

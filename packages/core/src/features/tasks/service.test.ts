@@ -1605,4 +1605,62 @@ describe.skipIf(!hasTestDatabase)("listMyTasks", () => {
     const futureIds = (await listMyTasks(actor.id, {}, db)).map((item) => item.id);
     expect(futureIds).toContain(future.id);
   });
+
+  it("teamId / projectIds 范围参数把结果压到指定团队与项目", async () => {
+    const actor = await createUser(db, uniqueName("actor"));
+    const teamA = await setupTeamWithProject(db);
+    await addMember(db, teamA.team.id, actor.id, "member");
+    const teamB = await setupTeamWithProject(db);
+    await addMember(db, teamB.team.id, actor.id, "member");
+
+    const personal = await createPersonalTask(actor.id, { title: uniqueName("Personal") }, db);
+    const inA1 = await createTeamTask(
+      {
+        teamId: teamA.team.id,
+        projectId: teamA.project.id,
+        actorId: actor.id,
+        title: uniqueName("A1"),
+      },
+      db,
+    );
+    const projectA2 = await createTeamProject(
+      { teamId: teamA.team.id, actorId: teamA.owner.id, name: uniqueName("ProjA2") },
+      db,
+    );
+    const inA2 = await createTeamTask(
+      { teamId: teamA.team.id, projectId: projectA2.id, actorId: actor.id, title: uniqueName("A2") },
+      db,
+    );
+    const inB = await createTeamTask(
+      {
+        teamId: teamB.team.id,
+        projectId: teamB.project.id,
+        actorId: actor.id,
+        title: uniqueName("B1"),
+      },
+      db,
+    );
+
+    const unscoped = await listMyTasks(actor.id, {}, db);
+    expect(unscoped.map((item) => item.id)).toEqual(
+      expect.arrayContaining([personal.id, inA1.id, inA2.id, inB.id]),
+    );
+
+    const byTeam = await listMyTasks(actor.id, { teamId: teamA.team.id }, db);
+    expect(byTeam.map((item) => item.id).sort()).toEqual([inA1.id, inA2.id].sort());
+
+    const byProject = await listMyTasks(
+      actor.id,
+      { teamId: teamA.team.id, projectIds: [projectA2.id] },
+      db,
+    );
+    expect(byProject.map((item) => item.id)).toEqual([inA2.id]);
+
+    const byEmptyWhitelist = await listMyTasks(
+      actor.id,
+      { teamId: teamA.team.id, projectIds: [] },
+      db,
+    );
+    expect(byEmptyWhitelist).toEqual([]);
+  });
 });

@@ -42,6 +42,7 @@ const SRC_WHITELIST: ReadonlyArray<{ prefix: string; reason: string }> = [
   { prefix: "packages/core/src/lib/task-fields.ts", reason: "DomainError zh 兜底 + 校验标签" },
   { prefix: "packages/core/src/features/mcp/api-keys.ts", reason: "DomainError zh 兜底（携带 mcp apiKeyNotFound i18n key）+ 生产缺 BETTER_AUTH_SECRET 的启动期 throw（与 auth/server.ts 同口径）" },
   { prefix: "apps/mcp/src/tools.ts", reason: "DomainError zh 兜底（构造参数均携带 projects.projectNotFound / tasks.taskNotFound / errors.invalidDateRange i18n key，MCP 客户端按 key 渲染）" },
+  { prefix: "apps/mcp/src/guard.ts", reason: "DomainError zh 兜底（构造参数携带 errors.mcpScopeDenied i18n key，MCP 客户端按 key 渲染）" },
 
   // ── Server Action / 客户端 console.error 日志前缀 ──
   // 面向开发者的服务端日志，无 UI。

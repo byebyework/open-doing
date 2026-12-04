@@ -1,0 +1,415 @@
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.hoisted(() => {
+  // WHY: the core db singleton binds DATABASE_URL at import time; repoint it at
+  // the test database before server.ts (and therefore tools.ts) loads, so tool
+  // handlers never read development data (same pattern as tools-tasks.test.ts).
+  if (process.env.TEST_DATABASE_URL) {
+    process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
+  }
+});
+
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { addDays } from "@open-doing/types";
+import type { ResolvedApiKey } from "@open-doing/core/features/mcp/api-keys";
+import { createPersonalProject } from "@open-doing/core/features/personal/projects/service";
+import { createPersonalTask } from "@open-doing/core/features/personal/tasks/service";
+import { createTeamProject } from "@open-doing/core/features/projects/service";
+import { createTeamTask } from "@open-doing/core/features/tasks/service";
+import { createTeam } from "@open-doing/core/features/teams/service";
+import { generateUid } from "@open-doing/core/lib/uid";
+import type { DbClient } from "@open-doing/core/server/db/client";
+import { teamMemberships, users } from "@open-doing/core/server/db/schema";
+import { closeTestDb, setupTestDb } from "@open-doing/core/server/db/testing";
+import { todayInShanghai } from "@open-doing/core/lib/today";
+
+import { translatorForUser, type LocalizedUser } from "./i18n";
+import { createMcpServer } from "./server";
+import { TASK_NOT_FOUND_KEY } from "./tools";
+
+const hasTestDatabase = Boolean(process.env.TEST_DATABASE_URL);
+
+if (!hasTestDatabase) {
+  console.warn(
+    "[mcp/tools-scope.test] TEST_DATABASE_URL not set; database-backed cases skipped. Run `docker compose up -d --wait`, source apps/web/.env.local, then `pnpm test`.",
+  );
+}
+
+const SCOPE_DENIED_KEY = "errors.mcpScopeDenied";
+const PROJECT_NOT_FOUND_KEY = "projects.projectNotFound";
+
+const ALL_TOOLS = [
+  "add_task_comment",
+  "get_progress_summary",
+  "get_project",
+  "get_task",
+  "list_my_projects",
+  "list_my_tasks",
+  "update_task",
+];
+
+interface ToolCallResult {
+  content: Array<{ type: string; text?: string }>;
+  isError?: boolean;
+}
+
+interface ConnectedClient {
+  client: Client;
+  close(): Promise<void>;
+}
+
+async function connect(user: LocalizedUser, apiKey: ResolvedApiKey): Promise<ConnectedClient> {
+  const server = createMcpServer(user, apiKey);
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  const client = new Client({ name: "tools-scope-test", version: "0.0.0" });
+  await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+  return {
+    client,
+    close: async () => {
+      await client.close();
+      await server.close();
+    },
+  };
+}
+
+async function callTool(
+  client: Client,
+  name: string,
+  args: Record<string, unknown>,
+): Promise<ToolCallResult> {
+  return (await client.callTool({ name, arguments: args })) as unknown as ToolCallResult;
+}
+
+function textBlocks(result: ToolCallResult): string[] {
+  return result.content
+    .filter((block) => block.type === "text")
+    .map((block) => block.text ?? "");
+}
+
+function payload(result: ToolCallResult): unknown {
+  const [first] = textBlocks(result);
+  return JSON.parse(first!) as unknown;
+}
+
+async function createUser(db: DbClient, username: string): Promise<{ id: string }> {
+  const id = crypto.randomUUID();
+  await db.insert(users).values({
+    id,
+    uid: generateUid(),
+    username,
+    name: username,
+    email: `${id}@test.local`,
+    displayUsername: username,
+  });
+  return { id };
+}
+
+function localizedUser(id: string): LocalizedUser {
+  return {
+    id,
+    uid: "doing_mcp20",
+    username: "mcp20-actor",
+    nickname: null,
+    gender: null,
+    email: null,
+    phone: null,
+    isAdmin: false,
+    isDisabled: false,
+    createdAt: new Date().toISOString(),
+    language: "zh",
+  };
+}
+
+function errorCode(result: ToolCallResult): string | undefined {
+  return result.content[1]?.text;
+}
+
+describe.skipIf(!hasTestDatabase)("mcp token scopes and data bounds", () => {
+  let db: DbClient;
+  let actor: { id: string };
+  let boundTeam: { id: string; slug: string };
+  let p1: { id: string };
+  let p2: { id: string };
+  let taskP1: { id: string };
+  let taskP2: { id: string };
+  let personalProject: { id: string };
+  let personalTask: { id: string };
+  let otherProject: { id: string };
+  let otherTask: { id: string };
+  const opened: ConnectedClient[] = [];
+
+  function token(overrides?: Partial<ResolvedApiKey>): ResolvedApiKey {
+    return {
+      id: crypto.randomUUID(),
+      teamId: boundTeam.id,
+      scopes: ["read", "task_write", "project_admin"],
+      projectIds: null,
+      ...overrides,
+    };
+  }
+
+  async function connectWith(apiKey: ResolvedApiKey): Promise<ConnectedClient> {
+    const connection = await connect(localizedUser(actor.id), apiKey);
+    opened.push(connection);
+    return connection;
+  }
+
+  beforeEach(async () => {
+    db = await setupTestDb();
+    actor = await createUser(db, "mcp20-actor");
+    boundTeam = await createTeam({ name: "Bound Crew" }, actor.id, db);
+    p1 = await createTeamProject(
+      { teamId: boundTeam.id, actorId: actor.id, name: "Alpha" },
+      db,
+    );
+    p2 = await createTeamProject(
+      { teamId: boundTeam.id, actorId: actor.id, name: "Beta" },
+      db,
+    );
+
+    const yesterday = addDays(todayInShanghai(), -1);
+    taskP1 = await createTeamTask(
+      {
+        teamId: boundTeam.id,
+        projectId: p1.id,
+        actorId: actor.id,
+        title: "In Alpha",
+        dueDate: yesterday,
+      },
+      db,
+    );
+    taskP2 = await createTeamTask(
+      {
+        teamId: boundTeam.id,
+        projectId: p2.id,
+        actorId: actor.id,
+        title: "In Beta",
+        dueDate: yesterday,
+      },
+      db,
+    );
+
+    personalProject = await createPersonalProject(actor.id, { name: "Home" }, db);
+    personalTask = await createPersonalTask(
+      actor.id,
+      { title: "Home task", projectId: personalProject.id, dueDate: yesterday },
+      db,
+    );
+
+    const otherOwner = await createUser(db, "mcp20-other-owner");
+    const otherTeam = await createTeam({ name: "Foreign Crew" }, otherOwner.id, db);
+    await db.insert(teamMemberships).values({
+      teamId: otherTeam.id,
+      userId: actor.id,
+      role: "member",
+    });
+    otherProject = await createTeamProject(
+      { teamId: otherTeam.id, actorId: otherOwner.id, name: "Foreign" },
+      db,
+    );
+    otherTask = await createTeamTask(
+      {
+        teamId: otherTeam.id,
+        projectId: otherProject.id,
+        actorId: otherOwner.id,
+        assigneeId: actor.id,
+        title: "Foreign assigned",
+        dueDate: yesterday,
+      },
+      db,
+    );
+  });
+
+  afterAll(async () => {
+    await Promise.all(opened.splice(0).map((connection) => connection.close()));
+    await closeTestDb();
+  });
+
+  it("read-only token is denied update_task and add_task_comment with the shared scope code", async () => {
+    const { client } = await connectWith(token({ scopes: ["read"] }));
+    const t = translatorForUser({ language: "zh" });
+
+    const update = await callTool(client, "update_task", {
+      task_id: taskP1.id,
+      title: "Hijack",
+    });
+    const comment = await callTool(client, "add_task_comment", {
+      task_id: taskP1.id,
+      content: "hi",
+    });
+
+    for (const result of [update, comment]) {
+      expect(result.isError).toBe(true);
+      expect(result.content).toHaveLength(2);
+      expect(errorCode(result)).toBe(SCOPE_DENIED_KEY);
+    }
+    // WHY: one catalog value for every missing bit — the message itself cannot
+    // reveal which scope the token lacks.
+    expect(update.content[0]!.text).toBe(t(SCOPE_DENIED_KEY));
+    expect(comment.content[0]!.text).toBe(update.content[0]!.text);
+  });
+
+  it("task_write-only token is denied get_task with the same scope code (read is not implied)", async () => {
+    const { client } = await connectWith(token({ scopes: ["task_write"] }));
+    const t = translatorForUser({ language: "zh" });
+
+    const result = await callTool(client, "get_task", { task_id: taskP1.id });
+
+    expect(result.isError).toBe(true);
+    expect(errorCode(result)).toBe(SCOPE_DENIED_KEY);
+    expect(result.content[0]!.text).toBe(t(SCOPE_DENIED_KEY));
+  });
+
+  it("whitelist-out project and task answer with the byte-identical not-found codes", async () => {
+    const readOnly = token({ scopes: ["read"] });
+    const scoped = token({ projectIds: [p1.id] });
+    const { client } = await connectWith(scoped);
+
+    const inScopeProject = await callTool(client, "get_project", { project_id: p1.id });
+    const inScopeTask = await callTool(client, "get_task", { task_id: taskP1.id });
+    expect(inScopeProject.isError).toBeFalsy();
+    expect(inScopeTask.isError).toBeFalsy();
+
+    const inScopeUpdate = await callTool(client, "update_task", {
+      task_id: taskP1.id,
+      title: "Renamed in scope",
+    });
+    expect(inScopeUpdate.isError).toBeFalsy();
+    expect(payload(inScopeUpdate)).toMatchObject({ id: taskP1.id, title: "Renamed in scope" });
+
+    const projectResults = await Promise.all([
+      callTool(client, "get_project", { project_id: p2.id }),
+      callTool(client, "get_project", { project_id: crypto.randomUUID() }),
+    ]);
+    for (const result of projectResults) {
+      expect(result.isError).toBe(true);
+      expect(errorCode(result)).toBe(PROJECT_NOT_FOUND_KEY);
+    }
+
+    const taskResults = await Promise.all([
+      callTool(client, "get_task", { task_id: taskP2.id }),
+      callTool(client, "get_task", { task_id: crypto.randomUUID() }),
+    ]);
+    for (const result of taskResults) {
+      expect(result.isError).toBe(true);
+      expect(errorCode(result)).toBe(TASK_NOT_FOUND_KEY);
+    }
+
+    const writeTargets = [taskP2.id, crypto.randomUUID()];
+    for (const name of ["update_task", "add_task_comment"] as const) {
+      const results = await Promise.all(
+        writeTargets.map((task_id) =>
+          callTool(
+            client,
+            name,
+            name === "update_task" ? { task_id, title: "Hijack" } : { task_id, content: "hi" },
+          ),
+        ),
+      );
+      for (const result of results) {
+        expect(result.isError).toBe(true);
+        expect(errorCode(result)).toBe(TASK_NOT_FOUND_KEY);
+      }
+    }
+
+    const { client: reader } = await connectWith(readOnly);
+    const reread = await callTool(reader, "get_task", { task_id: taskP2.id });
+    expect(payload(reread)).toMatchObject({ id: taskP2.id, title: "In Beta" });
+  });
+
+  it("list_my_tasks hides whitelist-out tasks and returns empty for a whitelist-out project_id", async () => {
+    const { client } = await connectWith(token({ projectIds: [p1.id] }));
+
+    const listed = await callTool(client, "list_my_tasks", {});
+    const items = payload(listed) as Array<{ id: string }>;
+    expect(items.map((item) => item.id)).toEqual([taskP1.id]);
+
+    const byP2 = await callTool(client, "list_my_tasks", { project_id: p2.id });
+    expect(payload(byP2)).toEqual([]);
+
+    const byP1 = await callTool(client, "list_my_tasks", { project_id: p1.id });
+    expect((payload(byP1) as Array<{ id: string }>).map((item) => item.id)).toEqual([taskP1.id]);
+  });
+
+  it("list_my_projects and get_progress_summary only carry in-whitelist data", async () => {
+    const today = todayInShanghai();
+    const window = { from: addDays(today, -7), to: today };
+
+    const { client } = await connectWith(token({ projectIds: [p1.id] }));
+    const projects = payload(await callTool(client, "list_my_projects", {})) as Array<{
+      project: { id: string };
+    }>;
+    expect(projects.map((entry) => entry.project.id)).toEqual([p1.id]);
+
+    const scopedSummary = payload(
+      await callTool(client, "get_progress_summary", window),
+    ) as { counts: { overdue: number }; overdue: Array<{ id: string }> };
+    expect(scopedSummary.counts.overdue).toBe(1);
+    expect(scopedSummary.overdue.map((item) => item.id)).toEqual([taskP1.id]);
+
+    const { client: fullClient } = await connectWith(token());
+    const allProjects = payload(await callTool(fullClient, "list_my_projects", {})) as Array<{
+      project: { id: string };
+      spaceKind: string;
+    }>;
+    expect(allProjects.map((entry) => entry.project.id).sort()).toEqual([p1.id, p2.id].sort());
+    expect(allProjects.every((entry) => entry.spaceKind === "team")).toBe(true);
+
+    const fullSummary = payload(
+      await callTool(fullClient, "get_progress_summary", window),
+    ) as { counts: { overdue: number }; overdue: Array<{ id: string }> };
+    expect(fullSummary.counts.overdue).toBe(2);
+    expect(fullSummary.overdue.map((item) => item.id).sort()).toEqual(
+      [taskP1.id, taskP2.id].sort(),
+    );
+    expect(fullSummary.overdue.map((item) => item.id)).not.toContain(otherTask.id);
+    expect(fullSummary.overdue.map((item) => item.id)).not.toContain(personalTask.id);
+  });
+
+  it("other-team and personal data answer with the not-found codes across tools", async () => {
+    const { client } = await connectWith(token());
+
+    const taskTargets = [otherTask.id, personalTask.id, crypto.randomUUID()];
+    for (const name of ["get_task", "update_task", "add_task_comment"] as const) {
+      const results = await Promise.all(
+        taskTargets.map((task_id) =>
+          callTool(
+            client,
+            name,
+            name === "get_task"
+              ? { task_id }
+              : name === "update_task"
+                ? { task_id, title: "x" }
+                : { task_id, content: "x" },
+          ),
+        ),
+      );
+      for (const result of results) {
+        expect(result.isError).toBe(true);
+        expect(errorCode(result)).toBe(TASK_NOT_FOUND_KEY);
+      }
+    }
+
+    const projectTargets = [otherProject.id, personalProject.id, crypto.randomUUID()];
+    const projectResults = await Promise.all(
+      projectTargets.map((project_id) => callTool(client, "get_project", { project_id })),
+    );
+    for (const result of projectResults) {
+      expect(result.isError).toBe(true);
+      expect(errorCode(result)).toBe(PROJECT_NOT_FOUND_KEY);
+    }
+
+    const listed = payload(await callTool(client, "list_my_tasks", {})) as Array<{ id: string }>;
+    expect(listed.map((item) => item.id).sort()).toEqual([taskP1.id, taskP2.id].sort());
+  });
+
+  it("tools/list still returns exactly seven tools regardless of scopes", async () => {
+    const { client } = await connectWith(token({ scopes: ["read"] }));
+    const { tools } = await client.listTools();
+    const names = tools.map((tool) => tool.name);
+
+    expect(names).toHaveLength(7);
+    expect([...names].sort()).toEqual(ALL_TOOLS);
+  });
+});

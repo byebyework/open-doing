@@ -1060,6 +1060,10 @@ export interface MyTaskFilter {
   from?: string;
   to?: string;
   projectId?: string;
+  /** 数据范围（MCP token 团队绑定）：只保留该团队的任务，个人任务与他团队任务一并排除。 */
+  teamId?: string;
+  /** 数据范围（MCP token 项目白名单）：只保留所属项目在名单内的任务；空数组恒空。 */
+  projectIds?: string[];
 }
 
 /** 我的任务列表行：personal 与团队任务统一形状，spaceRef = "personal" | 团队 slug。 */
@@ -1125,6 +1129,10 @@ export async function listMyTasks(
 
   if (filter.status) conditions.push(eq(tasks.status, filter.status));
   if (filter.projectId) conditions.push(eq(tasks.projectId, filter.projectId));
+  if (filter.teamId) {
+    conditions.push(eq(tasks.spaceType, "team"), eq(projects.teamId, filter.teamId));
+  }
+  if (filter.projectIds) conditions.push(inArray(tasks.projectId, filter.projectIds));
   if (filter.from) conditions.push(gte(tasks.dueDate, filter.from));
   if (filter.to) conditions.push(lte(tasks.dueDate, filter.to));
   if (filter.overdue) {

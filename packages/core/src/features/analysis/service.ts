@@ -1,5 +1,5 @@
 import { addDays, type SpaceType, type TagColor } from "@open-doing/types";
-import { and, asc, desc, eq, gte, lte, ne, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lte, ne, sql, type SQL } from "drizzle-orm";
 
 import { getTeamOverview } from "../dashboard/team-overview/service";
 import { teamScope } from "../kanban/service";
@@ -772,14 +772,23 @@ function toFutureDue(
  *
  * 单查询取可见行，TS 侧按 `shanghaiDay`（与 SQL `AT TIME ZONE 'Asia/Shanghai'`
  * 同口径）分桶；`counts` 恒等于对应数组长度。
+ *
+ * `scope` 是可选数据范围（MCP token 团队绑定 + 项目白名单），与 `myTasksScope`
+ * 一同进 WHERE——汇总行不带项目身份，白名单无法在 TS 侧事后过滤；不传则行为不变。
  */
 export async function getWorkSummary(
   userId: string,
   from: string,
   to: string,
+  scope?: { teamId: string; projectIds?: string[] | null },
   client: DbClient = db,
 ): Promise<WorkSummary> {
-  const scope = myTasksScope(userId);
+  const visible = myTasksScope(userId);
+  const conditions: (SQL | undefined)[] = [visible.where];
+  if (scope) {
+    conditions.push(eq(tasks.spaceType, "team"), eq(projects.teamId, scope.teamId));
+    if (scope.projectIds) conditions.push(inArray(tasks.projectId, scope.projectIds));
+  }
   const rows = await client
     .select({
       id: tasks.id,
@@ -795,8 +804,8 @@ export async function getWorkSummary(
     .from(tasks)
     .leftJoin(projects, eq(tasks.projectId, projects.id))
     .leftJoin(teams, eq(projects.teamId, teams.id))
-    .leftJoin(teamMemberships, scope.membershipJoin)
-    .where(scope.where)
+    .leftJoin(teamMemberships, visible.membershipJoin)
+    .where(and(...conditions))
     .orderBy(asc(tasks.createdAt));
 
   const completed: WorkSummaryItem[] = [];

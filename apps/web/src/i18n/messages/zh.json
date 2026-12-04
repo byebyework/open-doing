@@ -83,7 +83,8 @@
     "operationFailed": "操作失败，请稍后重试",
     "invalidLanguage": "暂不支持的语言",
     "teamForbidden": "没有权限查看该团队",
-    "invalidDateRange": "日期范围无效：需为 YYYY-MM-DD 日期，且起始日不晚于结束日"
+    "invalidDateRange": "日期范围无效：需为 YYYY-MM-DD 日期，且起始日不晚于结束日",
+    "mcpScopeDenied": "该 API 密钥没有执行此操作的权限"
   },
   "status": {
     "notStarted": "未开始",

@@ -83,7 +83,8 @@
     "operationFailed": "Operation failed, please try again later",
     "invalidLanguage": "Unsupported language",
     "teamForbidden": "You do not have permission to view this team",
-    "invalidDateRange": "Invalid date range: expected YYYY-MM-DD dates with the start date on or before the end date"
+    "invalidDateRange": "Invalid date range: expected YYYY-MM-DD dates with the start date on or before the end date",
+    "mcpScopeDenied": "This API key does not have permission to perform this action"
   },
   "status": {
     "notStarted": "Not started",

@@ -11,6 +11,7 @@ vi.hoisted(() => {
 
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import type { ResolvedApiKey } from "@open-doing/core/features/mcp/api-keys";
 import { createPersonalProject } from "@open-doing/core/features/personal/projects/service";
 import { createTeamProject } from "@open-doing/core/features/projects/service";
 import { createTeam } from "@open-doing/core/features/teams/service";
@@ -40,8 +41,17 @@ interface ConnectedClient {
   close(): Promise<void>;
 }
 
-async function connect(user: LocalizedUser): Promise<ConnectedClient> {
-  const server = createMcpServer(user);
+function apiKeyFor(teamId: string): ResolvedApiKey {
+  return {
+    id: crypto.randomUUID(),
+    teamId,
+    scopes: ["read", "task_write", "project_admin"],
+    projectIds: null,
+  };
+}
+
+async function connect(user: LocalizedUser, apiKey: ResolvedApiKey): Promise<ConnectedClient> {
+  const server = createMcpServer(user, apiKey);
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "tools-projects-test", version: "0.0.0" });
   await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
@@ -105,11 +115,13 @@ function localizedUser(id: string): LocalizedUser {
 describe.skipIf(!hasTestDatabase)("mcp project tools", () => {
   let db: DbClient;
   let actor: { id: string };
+  let actorTeam: { id: string; slug: string };
   const opened: ConnectedClient[] = [];
 
   beforeEach(async () => {
     db = await setupTestDb();
     actor = await createUser(db, "mcp16-actor");
+    actorTeam = await createTeam({ name: "MCP16 Fixtures" }, actor.id, db);
   });
 
   afterAll(async () => {
@@ -117,8 +129,8 @@ describe.skipIf(!hasTestDatabase)("mcp project tools", () => {
     await closeTestDb();
   });
 
-  async function connectActor(): Promise<ConnectedClient> {
-    const connection = await connect(localizedUser(actor.id));
+  async function connectActor(teamId: string = actorTeam.id): Promise<ConnectedClient> {
+    const connection = await connect(localizedUser(actor.id), apiKeyFor(teamId));
     opened.push(connection);
     return connection;
   }
@@ -141,9 +153,13 @@ describe.skipIf(!hasTestDatabase)("mcp project tools", () => {
   });
 
   it("get_project with a valid id returns description and a numeric progress", async () => {
-    const project = await createPersonalProject(
-      actor.id,
-      { name: "Reading List", description: "Books to read this year" },
+    const project = await createTeamProject(
+      {
+        teamId: actorTeam.id,
+        actorId: actor.id,
+        name: "Reading List",
+        description: "Books to read this year",
+      },
       db,
     );
     const { client } = await connectActor();
@@ -155,15 +171,14 @@ describe.skipIf(!hasTestDatabase)("mcp project tools", () => {
     expect(body.id).toBe(project.id);
     expect(body.description).toBe("Books to read this year");
     expect(typeof body.progress).toBe("number");
-    expect(body.spaceKind).toBe("personal");
-    expect(body.spaceRef).toBe("personal");
+    expect(body.spaceKind).toBe("team");
+    expect(body.spaceRef).toBe(actorTeam.slug);
   });
 
-  it("list_my_projects merges personal and team projects with spaceKind/spaceRef", async () => {
+  it("list_my_projects returns only the bound team's projects with spaceKind/spaceRef", async () => {
     const personal = await createPersonalProject(actor.id, { name: "Mine" }, db);
-    const team = await createTeam({ name: "Alpha Crew" }, actor.id, db);
     const teamProject = await createTeamProject(
-      { teamId: team.id, actorId: actor.id, name: "Ours" },
+      { teamId: actorTeam.id, actorId: actor.id, name: "Ours" },
       db,
     );
     const { client } = await connectActor();
@@ -177,15 +192,13 @@ describe.skipIf(!hasTestDatabase)("mcp project tools", () => {
       spaceRef: string;
       stats: { progress: number };
     }>;
-    expect(items).toHaveLength(2);
-    expect(items.find((item) => item.project.id === personal.id)).toMatchObject({
-      spaceKind: "personal",
-      spaceRef: "personal",
-    });
-    expect(items.find((item) => item.project.id === teamProject.id)).toMatchObject({
+    expect(items).toHaveLength(1);
+    expect(items[0]!.project.id).toBe(teamProject.id);
+    expect(items[0]).toMatchObject({
       spaceKind: "team",
-      spaceRef: team.slug,
+      spaceRef: actorTeam.slug,
     });
+    expect(items.map((item) => item.project.id)).not.toContain(personal.id);
   });
 
   it("get_project team branch returns members with their real team roles", async () => {
@@ -207,7 +220,7 @@ describe.skipIf(!hasTestDatabase)("mcp project tools", () => {
       db,
     );
 
-    const { client } = await connectActor();
+    const { client } = await connectActor(team.id);
     const result = await callTool(client, "get_project", { project_id: project.id });
 
     expect(result.isError).toBeFalsy();

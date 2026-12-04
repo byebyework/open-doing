@@ -4,15 +4,8 @@ import { z } from "zod";
 
 import type { TranslateFn } from "@open-doing/core/i18n/translate";
 import { getWorkSummary } from "@open-doing/core/features/analysis/service";
-import {
-  getPersonalProjectBySlug,
-  getPersonalProjectListWithStats,
-} from "@open-doing/core/features/personal/projects/service";
-import {
-  addPersonalComment,
-  getPersonalTaskDetail,
-  updatePersonalTask,
-} from "@open-doing/core/features/personal/tasks/service";
+import type { ResolvedApiKey } from "@open-doing/core/features/mcp/api-keys";
+import type { McpToolName } from "@open-doing/core/features/mcp/tool-scope";
 import {
   getProjectProgress,
   getTeamProjectBySlug,
@@ -34,6 +27,7 @@ import { DomainError } from "@open-doing/core/lib/domain-error";
 import { todayInShanghai } from "@open-doing/core/lib/today";
 
 import { toToolError } from "./errors";
+import { assertProjectInScope, requireScope } from "./guard";
 import { translatorForUser, type LocalizedUser } from "./i18n";
 
 type VisibleProjectListRow = ProjectListItem & {
@@ -115,49 +109,46 @@ function isRealDate(value: string): boolean {
   );
 }
 
-async function listVisibleProjects(user: LocalizedUser): Promise<VisibleProjectListRow[]> {
+// WHY: token 强绑单一团队（spec D3）——个人空间分支整体不可达，仅列出绑定团队
+// 且通过 listTeamsForUser 复用成员判定（非成员按空列表，与「团队无项目」同码）。
+async function listVisibleProjects(
+  user: LocalizedUser,
+  apiKey: ResolvedApiKey,
+): Promise<VisibleProjectListRow[]> {
   const today = todayInShanghai();
-  const rows: VisibleProjectListRow[] = (
-    await getPersonalProjectListWithStats(user.id, today)
-  ).map((item) => ({ ...item, spaceKind: "personal", spaceRef: "personal" }));
+  const team = (await listTeamsForUser(user.id)).find((entry) => entry.id === apiKey.teamId);
+  if (!team) return [];
 
-  for (const team of await listTeamsForUser(user.id)) {
-    const teamItems = await getTeamProjectListWithStats(team.id, today);
-    rows.push(
-      ...teamItems.map(
-        (item): VisibleProjectListRow => ({ ...item, spaceKind: "team", spaceRef: team.slug }),
-      ),
-    );
-  }
-  return rows;
+  const rows = (await getTeamProjectListWithStats(team.id, today)).map(
+    (item): VisibleProjectListRow => ({ ...item, spaceKind: "team", spaceRef: team.slug }),
+  );
+  const { projectIds } = apiKey;
+  return projectIds === null ? rows : rows.filter((row) => projectIds.includes(row.project.id));
 }
 
-async function getVisibleProject(user: LocalizedUser, projectId: string) {
+async function getVisibleProject(
+  user: LocalizedUser,
+  apiKey: ResolvedApiKey,
+  projectId: string,
+) {
   const context = await resolveVisibleProject(user.id, projectId);
-  if (!context) throw projectNotFound();
+  if (!context || context.kind !== "team" || context.teamId !== apiKey.teamId) {
+    throw projectNotFound();
+  }
+  assertProjectInScope(apiKey, projectId, projectNotFound);
 
-  const project =
-    context.kind === "personal"
-      ? await getPersonalProjectBySlug(user.id, context.projectSlug)
-      : await getTeamProjectBySlug(context.teamId, context.projectSlug);
+  const project = await getTeamProjectBySlug(context.teamId, context.projectSlug);
   if (!project) throw projectNotFound();
 
   const progress = await getProjectProgress(projectId);
-  const spaceKind = context.kind;
-  const spaceRef = context.kind === "personal" ? "personal" : context.teamSlug;
-
-  if (context.kind === "personal") {
-    return { ...project, spaceKind, spaceRef, progress };
-  }
-
   const memberRefs = await listTeamProjectMembers(context.teamId, project.id);
   const rolesByUser = new Map(
     (await listMembers(context.teamId)).map((member) => [member.user.id, member.membership.role]),
   );
   return {
     ...project,
-    spaceKind,
-    spaceRef,
+    spaceKind: "team",
+    spaceRef: context.teamSlug,
     progress,
     members: memberRefs.map((ref) => ({
       userId: ref.id,
@@ -167,23 +158,36 @@ async function getVisibleProject(user: LocalizedUser, projectId: string) {
   };
 }
 
-async function getVisibleTask(user: LocalizedUser, taskId: string) {
+async function getVisibleTask(user: LocalizedUser, apiKey: ResolvedApiKey, taskId: string) {
   const context = await resolveVisibleTask(user.id, taskId);
-  if (!context) throw taskNotFound();
+  if (!context || context.kind !== "team" || context.teamId !== apiKey.teamId) {
+    throw taskNotFound();
+  }
 
-  const detail =
-    context.kind === "personal"
-      ? await getPersonalTaskDetail(user.id, taskId)
-      : await getTeamTaskDetail({ teamId: context.teamId, taskId, actorId: user.id });
+  const detail = await getTeamTaskDetail({ teamId: context.teamId, taskId, actorId: user.id });
   if (!detail) throw taskNotFound();
+  assertProjectInScope(apiKey, detail.projectId, taskNotFound);
 
-  const spaceKind = context.kind;
-  const spaceRef = context.kind === "personal" ? "personal" : context.teamSlug;
-  return { ...detail, spaceKind, spaceRef };
+  return { ...detail, spaceKind: "team", spaceRef: context.teamSlug };
+}
+
+// WHY: 白名单校验必须发生在写入之前；读回 projectId 只在设置了白名单时发生
+// （null = 无项目绑定，省一次查询），出界与不存在同码（anti-oracle）。
+async function assertTaskProjectInScope(
+  user: LocalizedUser,
+  apiKey: ResolvedApiKey,
+  teamId: string,
+  taskId: string,
+): Promise<void> {
+  if (apiKey.projectIds === null) return;
+  const detail = await getTeamTaskDetail({ teamId, taskId, actorId: user.id });
+  if (!detail) throw taskNotFound();
+  assertProjectInScope(apiKey, detail.projectId, taskNotFound);
 }
 
 async function updateVisibleTask(
   user: LocalizedUser,
+  apiKey: ResolvedApiKey,
   args: {
     task_id: string;
     title?: string;
@@ -193,7 +197,10 @@ async function updateVisibleTask(
   },
 ) {
   const context = await resolveVisibleTask(user.id, args.task_id);
-  if (!context) throw taskNotFound();
+  if (!context || context.kind !== "team" || context.teamId !== apiKey.teamId) {
+    throw taskNotFound();
+  }
+  await assertTaskProjectInScope(user, apiKey, context.teamId, args.task_id);
 
   const input: {
     title?: string;
@@ -208,15 +215,12 @@ async function updateVisibleTask(
   if (args.status !== undefined) input.status = args.status;
   if (args.due_date !== undefined) input.dueDate = args.due_date;
 
-  const task =
-    context.kind === "personal"
-      ? await updatePersonalTask(user.id, args.task_id, input)
-      : await updateTeamTask({
-          teamId: context.teamId,
-          taskId: args.task_id,
-          actorId: user.id,
-          ...input,
-        });
+  const task = await updateTeamTask({
+    teamId: context.teamId,
+    taskId: args.task_id,
+    actorId: user.id,
+    ...input,
+  });
 
   return {
     id: task.id,
@@ -229,26 +233,39 @@ async function updateVisibleTask(
 
 async function addVisibleTaskComment(
   user: LocalizedUser,
+  apiKey: ResolvedApiKey,
   args: { task_id: string; content: string },
 ) {
   const context = await resolveVisibleTask(user.id, args.task_id);
-  if (!context) throw taskNotFound();
+  if (!context || context.kind !== "team" || context.teamId !== apiKey.teamId) {
+    throw taskNotFound();
+  }
+  await assertTaskProjectInScope(user, apiKey, context.teamId, args.task_id);
 
-  const comment =
-    context.kind === "personal"
-      ? await addPersonalComment(user.id, args.task_id, args.content)
-      : await addTeamComment({
-          teamId: context.teamId,
-          taskId: args.task_id,
-          actorId: user.id,
-          content: args.content,
-        });
+  const comment = await addTeamComment({
+    teamId: context.teamId,
+    taskId: args.task_id,
+    actorId: user.id,
+    content: args.content,
+  });
 
   return { id: comment.id, content: comment.content, createdAt: comment.createdAt };
 }
 
-export function registerTools(server: McpServer, user: LocalizedUser): void {
+export function registerTools(
+  server: McpServer,
+  user: LocalizedUser,
+  apiKey: ResolvedApiKey,
+): void {
   const t = translatorForUser(user);
+
+  // WHY: scope 校验必须发生在 respond 的 try 内才能落成 keyed tool error；
+  // 单一入口让 7 个 handler 共用同一份 guard，而不是各抄一行。
+  const handle = (tool: McpToolName, run: () => Promise<unknown>): Promise<CallToolResult> =>
+    respond(t, async () => {
+      requireScope(apiKey, tool);
+      return run();
+    });
 
   server.registerTool(
     "list_my_projects",
@@ -256,7 +273,7 @@ export function registerTools(server: McpServer, user: LocalizedUser): void {
       description: "List projects visible to the authenticated user with progress stats",
       inputSchema: {},
     },
-    async () => respond(t, () => listVisibleProjects(user)),
+    async () => handle("list_my_projects", () => listVisibleProjects(user, apiKey)),
   );
 
   server.registerTool(
@@ -265,7 +282,7 @@ export function registerTools(server: McpServer, user: LocalizedUser): void {
       description: "Get a project by id with its status, progress, and members",
       inputSchema: { project_id: z.string().uuid() },
     },
-    async ({ project_id }) => respond(t, () => getVisibleProject(user, project_id)),
+    async ({ project_id }) => handle("get_project", () => getVisibleProject(user, apiKey, project_id)),
   );
 
   server.registerTool(
@@ -283,7 +300,7 @@ export function registerTools(server: McpServer, user: LocalizedUser): void {
       },
     },
     async (args) =>
-      respond(t, () =>
+      handle("list_my_tasks", () =>
         listMyTasks(user.id, {
           status: args.status,
           overdue: args.overdue,
@@ -291,6 +308,8 @@ export function registerTools(server: McpServer, user: LocalizedUser): void {
           from: args.from,
           to: args.to,
           projectId: args.project_id,
+          teamId: apiKey.teamId,
+          projectIds: apiKey.projectIds ?? undefined,
         }),
       ),
   );
@@ -301,7 +320,7 @@ export function registerTools(server: McpServer, user: LocalizedUser): void {
       description: "Get a task by id with its description, subtasks, comments, and tags",
       inputSchema: { task_id: z.string().uuid() },
     },
-    async ({ task_id }) => respond(t, () => getVisibleTask(user, task_id)),
+    async ({ task_id }) => handle("get_task", () => getVisibleTask(user, apiKey, task_id)),
   );
 
   server.registerTool(
@@ -312,9 +331,12 @@ export function registerTools(server: McpServer, user: LocalizedUser): void {
       inputSchema: { from: z.string(), to: z.string() },
     },
     async ({ from, to }) =>
-      respond(t, () => {
+      handle("get_progress_summary", async () => {
         assertDateRange(from, to);
-        return getWorkSummary(user.id, from, to);
+        return getWorkSummary(user.id, from, to, {
+          teamId: apiKey.teamId,
+          projectIds: apiKey.projectIds,
+        });
       }),
   );
 
@@ -331,7 +353,7 @@ export function registerTools(server: McpServer, user: LocalizedUser): void {
         due_date: z.string().nullable().optional(),
       },
     },
-    async (args) => respond(t, () => updateVisibleTask(user, args)),
+    async (args) => handle("update_task", () => updateVisibleTask(user, apiKey, args)),
   );
 
   server.registerTool(
@@ -343,6 +365,6 @@ export function registerTools(server: McpServer, user: LocalizedUser): void {
         content: z.string(),
       },
     },
-    async (args) => respond(t, () => addVisibleTaskComment(user, args)),
+    async (args) => handle("add_task_comment", () => addVisibleTaskComment(user, apiKey, args)),
   );
 }
