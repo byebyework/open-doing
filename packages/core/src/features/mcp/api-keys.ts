@@ -4,15 +4,40 @@ import { and, desc, eq } from "drizzle-orm";
 
 import { DomainError } from "../../lib/domain-error";
 import { db, type DbClient } from "../../server/db/client";
-import { apiKeys, users } from "../../server/db/schema";
+import { apiKeys, teams, users } from "../../server/db/schema";
 import { toUser } from "../users/service";
+import { SCOPE_VALUES, type McpScope } from "./tool-scope";
 
 export interface ApiKeyView {
   id: string;
   name: string | null;
   keyPrefix: string;
+  teamId: string;
+  teamName: string;
+  scopes: McpScope[];
+  expiresAt: Date | null;
+  projectIds: string[] | null;
   createdAt: Date;
   lastUsedAt: Date | null;
+}
+
+export interface ResolvedApiKey {
+  id: string;
+  teamId: string;
+  scopes: McpScope[];
+  projectIds: string[] | null;
+}
+
+export type ResolveApiKeyResult =
+  | { status: "ok"; user: User; apiKey: ResolvedApiKey }
+  | { status: "disabled" }
+  | { status: "invalid" };
+
+/** WHY: persisted scopes are free-form text — unknown bits are ignored on read so stale values cannot leak past the whitelist. */
+function sanitizeScopes(values: readonly string[]): McpScope[] {
+  return values.filter((value): value is McpScope =>
+    (SCOPE_VALUES as readonly string[]).includes(value),
+  );
 }
 
 /** WHY: 展示前缀取 `od_` + 11 位 base64url（共 14 字符）——足以在列表中区分各 key，又不泄露可认证的熵。 */
@@ -46,7 +71,7 @@ export async function createApiKey(
   input: {
     teamId: string;
     name?: string | null;
-    scopes?: string[];
+    scopes?: McpScope[];
     projectIds?: string[] | null;
     expiresAt?: Date | null;
   },
@@ -62,7 +87,7 @@ export async function createApiKey(
       name: input.name ?? null,
       keyPrefix,
       keyHash: hmacHex(key),
-      scopes: input.scopes,
+      scopes: input.scopes ?? ["read"],
       projectIds: input.projectIds,
       expiresAt: input.expiresAt,
     })
@@ -74,17 +99,24 @@ export async function listApiKeys(
   userId: string,
   client: DbClient = db,
 ): Promise<ApiKeyView[]> {
-  return client
+  const rows = await client
     .select({
       id: apiKeys.id,
       name: apiKeys.name,
       keyPrefix: apiKeys.keyPrefix,
+      teamId: apiKeys.teamId,
+      teamName: teams.name,
+      scopes: apiKeys.scopes,
+      expiresAt: apiKeys.expiresAt,
+      projectIds: apiKeys.projectIds,
       createdAt: apiKeys.createdAt,
       lastUsedAt: apiKeys.lastUsedAt,
     })
     .from(apiKeys)
+    .innerJoin(teams, eq(apiKeys.teamId, teams.id))
     .where(eq(apiKeys.userId, userId))
     .orderBy(desc(apiKeys.createdAt));
+  return rows.map((row) => ({ ...row, scopes: sanitizeScopes(row.scopes) }));
 }
 
 /** 吊销 = 硬 DELETE；非本人 / 不存在抛同一 DomainError，不泄露 key 是否存在。 */
@@ -105,30 +137,41 @@ export async function revokeApiKey(
 }
 
 /**
- * Bearer key → 用户。HMAC 匹配 + 账号未禁用；任何失败一律 null
- * （不区分格式错误 / 未知 / 已吊销 / 已禁用，无存在性 oracle）。
- * 成功路径异步节流刷新 last_used_at，写失败不影响返回。
+ * Bearer key → 三态。HMAC 匹配后按固定顺序分流：账号缺失/禁用、已过期 →
+ * invalid（无存在性 oracle，格式错误/未知/已吊销同态）；熔断关闭 → disabled；
+ * 通过 → ok 并携带 key 范围。成功路径异步节流刷新 last_used_at，写失败不影响返回。
  */
 export async function resolveApiKey(
   rawKey: string,
   client: DbClient = db,
-): Promise<{ user: User } | null> {
+): Promise<ResolveApiKeyResult> {
   const keyHash = hmacHex(rawKey);
   const [row] = await client
-    .select({ id: apiKeys.id, userId: apiKeys.userId, lastUsedAt: apiKeys.lastUsedAt })
+    .select({
+      id: apiKeys.id,
+      userId: apiKeys.userId,
+      teamId: apiKeys.teamId,
+      scopes: apiKeys.scopes,
+      expiresAt: apiKeys.expiresAt,
+      projectIds: apiKeys.projectIds,
+      lastUsedAt: apiKeys.lastUsedAt,
+    })
     .from(apiKeys)
     .where(eq(apiKeys.keyHash, keyHash))
     .limit(1);
-  if (!row) return null;
+  if (!row) return { status: "invalid" };
 
   const [userRow] = await client
     .select()
     .from(users)
     .where(eq(users.id, row.userId))
     .limit(1);
-  if (!userRow || userRow.isDisabled) return null;
+  if (!userRow || userRow.isDisabled) return { status: "invalid" };
 
   const now = Date.now();
+  if (row.expiresAt && row.expiresAt.getTime() <= now) return { status: "invalid" };
+  if (!userRow.mcpEnabled) return { status: "disabled" };
+
   if (!row.lastUsedAt || now - row.lastUsedAt.getTime() > LAST_USED_REFRESH_MS) {
     void client
       .update(apiKeys)
@@ -137,5 +180,14 @@ export async function resolveApiKey(
       .catch(() => {});
   }
 
-  return { user: toUser(userRow) };
+  return {
+    status: "ok",
+    user: toUser(userRow),
+    apiKey: {
+      id: row.id,
+      teamId: row.teamId,
+      scopes: sanitizeScopes(row.scopes),
+      projectIds: row.projectIds,
+    },
+  };
 }

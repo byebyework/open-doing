@@ -167,9 +167,10 @@ describe.skipIf(!hasTestDatabase)("POST /mcp api key auth + stateless handshake"
     const { key } = await createApiKey(owner.id, { teamId: team.id }, db);
 
     const resolved = await resolveApiKey(key);
-    expect(resolved).not.toBeNull();
+    expect(resolved.status).toBe("ok");
+    if (resolved.status !== "ok") throw new Error("expected ok");
 
-    const assembled = await loadRequestUser(resolved!.user);
+    const assembled = await loadRequestUser(resolved.user);
     expect(assembled.language).toBe("en");
 
     const t = translatorForUser(assembled);

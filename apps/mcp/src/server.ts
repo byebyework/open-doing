@@ -38,7 +38,8 @@ async function authenticate(req: IncomingMessage): Promise<User | null> {
   const token = bearerToken(req);
   if (!token) return null;
   const resolved = await resolveApiKey(token);
-  return resolved?.user ?? null;
+  // WHY: T3 adds the 401/403 split — for now only a fully ok key proceeds.
+  return resolved.status === "ok" ? resolved.user : null;
 }
 
 // WHY: domain User carries no language, so users.language is fetched here and
