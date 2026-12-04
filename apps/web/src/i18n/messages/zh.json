@@ -237,6 +237,7 @@
     "joinByCode": "凭码加入",
     "accountGroup": "账号",
     "pendingInvites": "待处理邀请",
+    "mcpIntegration": "MCP 集成",
     "adminConsole": "管理控制台",
     "logout": "退出登录",
     "currentUserAria": "当前用户 {name}，打开用户菜单",

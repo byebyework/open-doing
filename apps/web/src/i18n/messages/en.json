@@ -237,6 +237,7 @@
     "joinByCode": "Join by code",
     "accountGroup": "Account",
     "pendingInvites": "Pending invites",
+    "mcpIntegration": "MCP integration",
     "adminConsole": "Admin console",
     "logout": "Sign out",
     "currentUserAria": "Signed in as {name}, open user menu",

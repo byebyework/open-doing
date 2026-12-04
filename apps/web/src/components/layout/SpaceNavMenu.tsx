@@ -198,6 +198,26 @@ function InvitesIcon() {
   );
 }
 
+function McpIntegrationIcon() {
+  return (
+    <svg
+      className={ICON_CLASS}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M9 7V3" />
+      <path d="M15 7V3" />
+      <path d="M7 7h10v4a5 5 0 0 1-5 5v5" />
+      <path d="M9 11h6" />
+    </svg>
+  );
+}
+
 /** 管理控制台图标（盾牌，权限语义）。 */
 function AdminConsoleIcon() {
   return (
@@ -396,6 +416,8 @@ export function SpaceNavMenu({ data }: SpaceNavMenuProps) {
   // 管理控制台独立于业务 Space 体系，active 判定直接按 /admin 前缀。
   const adminActive = pathname === "/admin" || pathname.startsWith("/admin/");
   const aboutActive = pathname === "/about" || pathname.startsWith("/about/");
+  const mcpIntegrationActive =
+    pathname === "/mcp-integration" || pathname.startsWith("/mcp-integration/");
 
   return (
     <>
@@ -447,6 +469,19 @@ export function SpaceNavMenu({ data }: SpaceNavMenuProps) {
                 {data.pendingInviteCount}
               </span>
             ) : null}
+          </NavLinkBody>
+        </Link>
+        <Link
+          href={`/mcp-integration?space=${systemLinkSpace}`}
+          aria-current={mcpIntegrationActive ? "page" : undefined}
+          title={t("mcpIntegration")}
+          className={`${NAV_ITEM_BASE} ${
+            mcpIntegrationActive ? NAV_ITEM_ACTIVE : NAV_ITEM_IDLE
+          }`}
+        >
+          <NavLinkBody>
+            <McpIntegrationIcon />
+            <span className={NAV_LABEL_CLASS}>{t("mcpIntegration")}</span>
           </NavLinkBody>
         </Link>
         {/* 管理控制台入口：仅系统管理员可见（服务端数据判定，普通用户拿不到 DOM）。 */}
