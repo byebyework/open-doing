@@ -43,14 +43,29 @@ export function generateApiKeyRaw(): string {
 
 export async function createApiKey(
   userId: string,
-  name?: string | null,
+  input: {
+    teamId: string;
+    name?: string | null;
+    scopes?: string[];
+    projectIds?: string[] | null;
+    expiresAt?: Date | null;
+  },
   client: DbClient = db,
 ): Promise<{ id: string; key: string; keyPrefix: string }> {
   const key = generateApiKeyRaw();
   const keyPrefix = key.slice(0, KEY_PREFIX_LENGTH);
   const [row] = await client
     .insert(apiKeys)
-    .values({ userId, name: name ?? null, keyPrefix, keyHash: hmacHex(key) })
+    .values({
+      userId,
+      teamId: input.teamId,
+      name: input.name ?? null,
+      keyPrefix,
+      keyHash: hmacHex(key),
+      scopes: input.scopes,
+      projectIds: input.projectIds,
+      expiresAt: input.expiresAt,
+    })
     .returning({ id: apiKeys.id });
   return { id: row.id, key, keyPrefix };
 }

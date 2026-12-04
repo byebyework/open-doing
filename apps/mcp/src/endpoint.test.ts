@@ -11,9 +11,10 @@ vi.hoisted(() => {
 
 import { createApiKey, resolveApiKey, revokeApiKey } from "@open-doing/core/features/mcp/api-keys";
 import { DomainError } from "@open-doing/core/lib/domain-error";
+import { generateJoinCode } from "@open-doing/core/lib/join-code";
 import { generateUid } from "@open-doing/core/lib/uid";
 import type { DbClient } from "@open-doing/core/server/db/client";
-import { users } from "@open-doing/core/server/db/schema";
+import { teams, users } from "@open-doing/core/server/db/schema";
 import { closeTestDb, setupTestDb } from "@open-doing/core/server/db/testing";
 import type { User } from "@open-doing/types";
 
@@ -55,6 +56,18 @@ async function createUser(
     email: `${id}@test.local`,
     displayUsername: username,
     language,
+  });
+  return { id };
+}
+
+async function createTeam(db: DbClient, ownerId: string): Promise<{ id: string }> {
+  const id = crypto.randomUUID();
+  await db.insert(teams).values({
+    id,
+    name: `team-${ownerId.slice(0, 8)}`,
+    slug: `team-${id.slice(0, 8)}`,
+    joinCode: generateJoinCode(),
+    ownerId,
   });
   return { id };
 }
@@ -111,7 +124,8 @@ describe.skipIf(!hasTestDatabase)("POST /mcp api key auth + stateless handshake"
   it("missing header / invalid key / revoked key all answer byte-identical 401", async () => {
     const { url } = await listen();
     const owner = await createUser(db, "mcp-401-owner");
-    const { id, key } = await createApiKey(owner.id, null, db);
+    const team = await createTeam(db, owner.id);
+    const { id, key } = await createApiKey(owner.id, { teamId: team.id }, db);
     await revokeApiKey(owner.id, id, db);
 
     const responses = [
@@ -133,7 +147,8 @@ describe.skipIf(!hasTestDatabase)("POST /mcp api key auth + stateless handshake"
   it("valid key + initialize answers 200 with result.serverInfo and no session id", async () => {
     const { url } = await listen();
     const owner = await createUser(db, "mcp-init-owner");
-    const { key } = await createApiKey(owner.id, null, db);
+    const team = await createTeam(db, owner.id);
+    const { key } = await createApiKey(owner.id, { teamId: team.id }, db);
 
     const response = await postInitialize(url, `Bearer ${key}`);
     expect(response.status).toBe(200);
@@ -148,7 +163,8 @@ describe.skipIf(!hasTestDatabase)("POST /mcp api key auth + stateless handshake"
 
   it("assembly fetches the key owner's users.language and feeds the translator", async () => {
     const owner = await createUser(db, "mcp-lang-owner", "en");
-    const { key } = await createApiKey(owner.id, null, db);
+    const team = await createTeam(db, owner.id);
+    const { key } = await createApiKey(owner.id, { teamId: team.id }, db);
 
     const resolved = await resolveApiKey(key);
     expect(resolved).not.toBeNull();

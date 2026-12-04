@@ -7,6 +7,7 @@ import {
   createApiKey,
   revokeApiKey,
 } from "@open-doing/core/features/mcp/api-keys";
+import { listTeamsForUser } from "@open-doing/core/features/teams/service";
 import { DomainError } from "@open-doing/core/lib/domain-error";
 
 export async function generateApiKeyAction(
@@ -18,7 +19,18 @@ export async function generateApiKeyAction(
   }
 
   try {
-    const created = await createApiKey(user.id, name?.trim() || null);
+    // WHY: interim binding until the action gains an explicit teamId input —
+    // keys are team-scoped (spec D3), so a user with no team cannot mint one.
+    const [team] = await listTeamsForUser(user.id);
+    if (!team) {
+      return (await standardFailuresForRequest()).custom(
+        "settings.apiAccess.createFailed",
+      );
+    }
+    const created = await createApiKey(user.id, {
+      teamId: team.id,
+      name: name?.trim() || null,
+    });
     return { ok: true, data: created };
   } catch (error) {
     console.error("[mcp] generateApiKeyAction failed", error);

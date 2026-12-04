@@ -127,6 +127,13 @@
       "when": 1796163883093,
       "tag": "0017_peaceful_supernaut",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796394906503,
+      "tag": "0018_volatile_midnight",
+      "breakpoints": true
     }
   ]
 }

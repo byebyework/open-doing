@@ -95,6 +95,7 @@ export const users = pgTable("users", {
   overdueReminderEnabled: boolean("overdue_reminder_enabled").notNull().default(true),
   // 个人设置：界面语言（'zh' | 'en'），默认中文；账号级偏好，登录后每请求生效。
   language: text("language").notNull().default("zh"),
+  mcpEnabled: boolean("mcp_enabled").notNull().default(true),
   // 管理员工作台（2026-11-14）：is_admin 权限标记；is_disabled 禁用标记（登录被拒 + 会话清除）；
   // registration_code_id 记录注册时消费的码，支撑管理台「使用者列表」，存量用户为 NULL。
   isAdmin: boolean("is_admin").notNull().default(false),
@@ -666,9 +667,15 @@ export const apiKeys = pgTable(
     userId: uuidRef("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
+    teamId: uuidRef("team_id")
+      .notNull()
+      .references(() => teams.id, { onDelete: "cascade" }),
     name: text("name"),
     keyPrefix: text("key_prefix").notNull(),
     keyHash: text("key_hash").notNull(),
+    scopes: text("scopes").array().notNull().default(sql`'{read}'`),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    projectIds: uuid("project_ids").array(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
   },

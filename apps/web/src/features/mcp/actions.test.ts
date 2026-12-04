@@ -16,9 +16,10 @@ import {
   createApiKey,
   listApiKeys,
 } from "@open-doing/core/features/mcp/api-keys";
+import { generateJoinCode } from "@open-doing/core/lib/join-code";
 import { generateUid } from "@open-doing/core/lib/uid";
 import type { DbClient } from "@open-doing/core/server/db/client";
-import { users } from "@open-doing/core/server/db/schema";
+import { teamMemberships, teams, users } from "@open-doing/core/server/db/schema";
 import { closeTestDb, setupTestDb } from "@open-doing/core/server/db/testing";
 
 import { generateApiKeyAction, revokeApiKeyAction } from "./actions";
@@ -74,6 +75,19 @@ async function createUser(db: DbClient, username: string): Promise<User> {
   };
 }
 
+async function createTeam(db: DbClient, ownerId: string): Promise<{ id: string }> {
+  const id = crypto.randomUUID();
+  await db.insert(teams).values({
+    id,
+    name: `team-${ownerId.slice(0, 8)}`,
+    slug: `team-${id.slice(0, 8)}`,
+    joinCode: generateJoinCode(),
+    ownerId,
+  });
+  await db.insert(teamMemberships).values({ teamId: id, userId: ownerId, role: "owner" });
+  return { id };
+}
+
 describe.skipIf(!hasTestDatabase)("mcp api key actions", () => {
   afterEach(() => {
     vi.resetAllMocks();
@@ -99,6 +113,7 @@ describe.skipIf(!hasTestDatabase)("mcp api key actions", () => {
     it("已登录：创建 key 并返回明文，owner 列表出现该前缀", async () => {
       const db = await setupTestDb();
       const owner = await createUser(db, "owner");
+      await createTeam(db, owner.id);
       mockGetCurrentUser.mockResolvedValue(owner);
 
       const result = await generateApiKeyAction("work");
@@ -123,7 +138,8 @@ describe.skipIf(!hasTestDatabase)("mcp api key actions", () => {
       const db = await setupTestDb();
       const owner = await createUser(db, "owner");
       const attacker = await createUser(db, "attacker");
-      const key = await createApiKey(owner.id, "owner-key");
+      const team = await createTeam(db, owner.id);
+      const key = await createApiKey(owner.id, { teamId: team.id, name: "owner-key" });
       mockGetCurrentUser.mockResolvedValue(attacker);
 
       expect(await revokeApiKeyAction(key.id)).toEqual({
@@ -136,7 +152,8 @@ describe.skipIf(!hasTestDatabase)("mcp api key actions", () => {
     it("本人 key：吊销成功并从列表消失", async () => {
       const db = await setupTestDb();
       const owner = await createUser(db, "owner");
-      const key = await createApiKey(owner.id, "owner-key");
+      const team = await createTeam(db, owner.id);
+      const key = await createApiKey(owner.id, { teamId: team.id, name: "owner-key" });
       mockGetCurrentUser.mockResolvedValue(owner);
 
       expect(await revokeApiKeyAction(key.id)).toEqual({

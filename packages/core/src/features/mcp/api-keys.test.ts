@@ -2,9 +2,10 @@ import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DomainError } from "../../lib/domain-error";
+import { generateJoinCode } from "../../lib/join-code";
 import { generateUid } from "../../lib/uid";
 import type { DbClient } from "../../server/db/client";
-import { apiKeys, users } from "../../server/db/schema";
+import { apiKeys, teams, users } from "../../server/db/schema";
 import { closeTestDb, setupTestDb } from "../../server/db/testing";
 
 import {
@@ -33,6 +34,18 @@ async function createUser(db: DbClient, username: string): Promise<{ id: string 
     name: `nick-${username}`,
     email: `${id}@test.local`,
     displayUsername: username,
+  });
+  return { id };
+}
+
+async function createTeam(db: DbClient, ownerId: string): Promise<{ id: string }> {
+  const id = crypto.randomUUID();
+  await db.insert(teams).values({
+    id,
+    name: `team-${ownerId.slice(0, 8)}`,
+    slug: `team-${id.slice(0, 8)}`,
+    joinCode: generateJoinCode(),
+    ownerId,
   });
   return { id };
 }
@@ -87,7 +100,8 @@ describe.skipIf(!hasTestDatabase)("api_keys service", () => {
 
   it("生成返回 od_ 前缀明文，库内存 key_hash 与 key_prefix，明文不在任何查询结果中", async () => {
     const owner = await createUser(db, "key-owner");
-    const created = await createApiKey(owner.id, "work-laptop", db);
+    const team = await createTeam(db, owner.id);
+    const created = await createApiKey(owner.id, { teamId: team.id, name: "work-laptop" }, db);
 
     expect(created.key.startsWith("od_")).toBe(true);
     expect(created.key).toHaveLength(46);
@@ -116,7 +130,8 @@ describe.skipIf(!hasTestDatabase)("api_keys service", () => {
 
   it("resolve：正确 key → 用户；改一位 → null", async () => {
     const owner = await createUser(db, "key-resolver");
-    const { key } = await createApiKey(owner.id, null, db);
+    const team = await createTeam(db, owner.id);
+    const { key } = await createApiKey(owner.id, { teamId: team.id }, db);
 
     const resolved = await resolveApiKey(key, db);
     expect(resolved?.user.id).toBe(owner.id);
@@ -131,7 +146,8 @@ describe.skipIf(!hasTestDatabase)("api_keys service", () => {
   it("吊销后 resolve → null；revoke 他人 key 与随机 uuid 抛同一 DomainError", async () => {
     const owner = await createUser(db, "key-revoke-owner");
     const stranger = await createUser(db, "key-revoke-stranger");
-    const { id, key } = await createApiKey(owner.id, null, db);
+    const team = await createTeam(db, owner.id);
+    const { id, key } = await createApiKey(owner.id, { teamId: team.id }, db);
 
     const strangerError = await revokeApiKey(stranger.id, id, db).catch((error) => error);
     const missingError = await revokeApiKey(owner.id, crypto.randomUUID(), db).catch((error) => error);
@@ -149,7 +165,8 @@ describe.skipIf(!hasTestDatabase)("api_keys service", () => {
 
   it("禁用用户（isDisabled）的 key resolve → null", async () => {
     const owner = await createUser(db, "key-disabled-owner");
-    const { key } = await createApiKey(owner.id, null, db);
+    const team = await createTeam(db, owner.id);
+    const { key } = await createApiKey(owner.id, { teamId: team.id }, db);
     expect(await resolveApiKey(key, db)).not.toBeNull();
 
     await db.update(users).set({ isDisabled: true }).where(eq(users.id, owner.id));
@@ -160,7 +177,8 @@ describe.skipIf(!hasTestDatabase)("api_keys service", () => {
     const owner = await createUser(db, "key-rotation");
 
     vi.stubEnv("BETTER_AUTH_SECRET", "test-secret-one");
-    const { key } = await createApiKey(owner.id, null, db);
+    const team = await createTeam(db, owner.id);
+    const { key } = await createApiKey(owner.id, { teamId: team.id }, db);
     expect(await resolveApiKey(key, db)).not.toBeNull();
 
     vi.stubEnv("BETTER_AUTH_SECRET", "test-secret-two");
@@ -172,7 +190,8 @@ describe.skipIf(!hasTestDatabase)("api_keys service", () => {
 
   it("resolve 成功后节流刷新 last_used_at：NULL/过期才写，60s 内不重写", async () => {
     const owner = await createUser(db, "key-throttle");
-    const { id, key } = await createApiKey(owner.id, null, db);
+    const team = await createTeam(db, owner.id);
+    const { id, key } = await createApiKey(owner.id, { teamId: team.id }, db);
 
     expect(await readLastUsed(db, id)).toBeNull();
     expect(await resolveApiKey(key, db)).not.toBeNull();
