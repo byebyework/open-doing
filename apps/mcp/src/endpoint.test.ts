@@ -72,6 +72,12 @@ async function createTeam(db: DbClient, ownerId: string): Promise<{ id: string }
   return { id };
 }
 
+// WHY: drizzle-orm is not a dependency of @open-doing/mcp, so the query
+// builder's eq() is unavailable here — plain-SQL execute is the only door.
+async function setUserMcpEnabled(db: DbClient, userId: string, enabled: boolean): Promise<void> {
+  await db.execute(`UPDATE users SET mcp_enabled = ${enabled} WHERE id = '${userId}'`);
+}
+
 const INITIALIZE_BODY = {
   jsonrpc: "2.0",
   id: 1,
@@ -121,27 +127,102 @@ describe.skipIf(!hasTestDatabase)("POST /mcp api key auth + stateless handshake"
     await closeTestDb();
   });
 
-  it("missing header / invalid key / revoked key all answer byte-identical 401", async () => {
+  it("missing header / invalid key / revoked key / expired key all answer byte-identical 401", async () => {
     const { url } = await listen();
     const owner = await createUser(db, "mcp-401-owner");
     const team = await createTeam(db, owner.id);
     const { id, key } = await createApiKey(owner.id, { teamId: team.id }, db);
     await revokeApiKey(owner.id, id, db);
+    const { key: expiredKey } = await createApiKey(
+      owner.id,
+      { teamId: team.id, expiresAt: new Date(Date.now() - 60_000) },
+      db,
+    );
 
     const responses = [
       await postInitialize(url),
       await postInitialize(url, "Bearer bad"),
       await postInitialize(url, `Bearer ${key}`),
+      await postInitialize(url, `Bearer ${expiredKey}`),
     ];
     const bodies = await Promise.all(responses.map((response) => response.text()));
 
-    expect(responses.map((response) => response.status)).toEqual([401, 401, 401]);
-    expect(bodies[0]!.length).toBeGreaterThan(0);
-    expect(bodies[1]).toBe(bodies[0]);
-    expect(bodies[2]).toBe(bodies[0]);
+    expect(responses.map((response) => response.status)).toEqual([401, 401, 401, 401]);
+    for (const body of bodies) {
+      expect(body).toBe("Unauthorized");
+    }
     for (const response of responses) {
       expect(response.headers.get("content-type")).toContain("text/plain");
+      expect(response.headers.get("www-authenticate")).toBe("Bearer");
     }
+  });
+
+  it("valid key with mcp_enabled=false answers 403 with a uniform plain body", async () => {
+    const { url } = await listen();
+    const owner = await createUser(db, "mcp-403-owner");
+    const team = await createTeam(db, owner.id);
+    const { key } = await createApiKey(owner.id, { teamId: team.id }, db);
+    const other = await createUser(db, "mcp-403-other");
+    const otherTeam = await createTeam(db, other.id);
+    const { key: otherKey } = await createApiKey(other.id, { teamId: otherTeam.id }, db);
+    await setUserMcpEnabled(db, owner.id, false);
+    await setUserMcpEnabled(db, other.id, false);
+
+    const responses = [
+      await postInitialize(url, `Bearer ${key}`),
+      await postInitialize(url, `Bearer ${otherKey}`),
+    ];
+    const bodies = await Promise.all(responses.map((response) => response.text()));
+
+    expect(responses.map((response) => response.status)).toEqual([403, 403]);
+    for (const body of bodies) {
+      expect(body).toBe("Forbidden");
+    }
+    for (const response of responses) {
+      expect(response.headers.get("content-type")).toContain("text/plain");
+      expect(response.headers.get("www-authenticate")).toBeNull();
+    }
+  });
+
+  it("after the kill switch is restored the same key answers 200 initialize", async () => {
+    const { url } = await listen();
+    const owner = await createUser(db, "mcp-403-restore");
+    const team = await createTeam(db, owner.id);
+    const { key } = await createApiKey(owner.id, { teamId: team.id }, db);
+
+    await setUserMcpEnabled(db, owner.id, false);
+    const forbidden = await postInitialize(url, `Bearer ${key}`);
+    expect(forbidden.status).toBe(403);
+
+    await setUserMcpEnabled(db, owner.id, true);
+    const allowed = await postInitialize(url, `Bearer ${key}`);
+    expect(allowed.status).toBe(200);
+
+    const payload = await readRpcPayload(allowed);
+    expect(payload.result?.serverInfo).toMatchObject({
+      name: expect.any(String),
+      version: expect.any(String),
+    });
+  });
+
+  it("expired key with mcp_enabled=false still answers the shared 401", async () => {
+    const { url } = await listen();
+    const owner = await createUser(db, "mcp-401-expired-order");
+    const team = await createTeam(db, owner.id);
+    const { key } = await createApiKey(
+      owner.id,
+      { teamId: team.id, expiresAt: new Date(Date.now() - 60_000) },
+      db,
+    );
+    await setUserMcpEnabled(db, owner.id, false);
+
+    const response = await postInitialize(url, `Bearer ${key}`);
+    const body = await response.text();
+
+    expect(response.status).toBe(401);
+    expect(body).toBe("Unauthorized");
+    expect(response.headers.get("content-type")).toContain("text/plain");
+    expect(response.headers.get("www-authenticate")).toBe("Bearer");
   });
 
   it("valid key + initialize answers 200 with result.serverInfo and no session id", async () => {

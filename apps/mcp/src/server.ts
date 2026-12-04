@@ -15,8 +15,8 @@ import { registerTools } from "./tools";
 
 const SERVER_INFO = { name: "open-doing-mcp", version: "0.0.0" } as const;
 
-// WHY: missing / invalid / revoked keys must be indistinguishable — one shared
-// body and headers so responses stay byte-identical (no existence oracle).
+// WHY: missing / invalid / revoked / expired keys must be indistinguishable —
+// one shared body and headers so responses stay byte-identical (no existence oracle).
 const UNAUTHORIZED_BODY = "Unauthorized";
 
 function writeUnauthorized(res: ServerResponse): void {
@@ -28,18 +28,34 @@ function writeUnauthorized(res: ServerResponse): void {
     .end(UNAUTHORIZED_BODY);
 }
 
+// WHY: a key that resolves but hits the MCP kill switch is a policy rejection,
+// not a credential failure — a fixed 403 body keeps the two failure classes
+// distinguishable without localizing or leaking anything about the key.
+const FORBIDDEN_BODY = "Forbidden";
+
+function writeForbidden(res: ServerResponse): void {
+  res.writeHead(403, { "content-type": "text/plain; charset=utf-8" }).end(FORBIDDEN_BODY);
+}
+
 function bearerToken(req: IncomingMessage): string | null {
   const header = req.headers.authorization;
   if (!header) return null;
   return /^Bearer\s+(\S+)$/i.exec(header.trim())?.[1] ?? null;
 }
 
-async function authenticate(req: IncomingMessage): Promise<User | null> {
+type AuthResult =
+  | { status: "ok"; user: User }
+  | { status: "unauthorized" }
+  | { status: "forbidden" };
+
+async function authenticate(req: IncomingMessage): Promise<AuthResult> {
   const token = bearerToken(req);
-  if (!token) return null;
+  if (!token) return { status: "unauthorized" };
   const resolved = await resolveApiKey(token);
-  // WHY: T3 adds the 401/403 split — for now only a fully ok key proceeds.
-  return resolved.status === "ok" ? resolved.user : null;
+  if (resolved.status === "ok") return { status: "ok", user: resolved.user };
+  return resolved.status === "disabled"
+    ? { status: "forbidden" }
+    : { status: "unauthorized" };
 }
 
 // WHY: domain User carries no language, so users.language is fetched here and
@@ -58,13 +74,17 @@ export function createMcpServer(user: LocalizedUser): McpServer {
 }
 
 async function handlePost(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  const authenticated = await authenticate(req);
-  if (!authenticated) {
+  const auth = await authenticate(req);
+  if (auth.status === "forbidden") {
+    writeForbidden(res);
+    return;
+  }
+  if (auth.status === "unauthorized") {
     writeUnauthorized(res);
     return;
   }
 
-  const user = await loadRequestUser(authenticated);
+  const user = await loadRequestUser(auth.user);
   const mcpServer = createMcpServer(user);
   const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
   res.on("close", () => {
