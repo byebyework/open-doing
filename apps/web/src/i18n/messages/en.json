@@ -43,13 +43,13 @@
     "projectOrderingHintAria": "Project ordering explanation"
   },
   "mcpPage": {
-    "title": "MCP integration",
-    "caption": "Authorize AI clients to access your tasks and projects with tokens.",
+    "title": "MCP integration service",
+    "caption": "Authorize AI clients to access your team's tasks and projects with tokens",
     "statusOn": "Running",
     "statusOff": "Disabled",
     "toggleAria": "Toggle MCP service",
     "blockATitle": "Web MCP token authorization",
-    "empty": "No API keys",
+    "empty": "No tokens",
     "scopeRead": "Read",
     "scopeTaskWrite": "Write",
     "scopeProjectAdmin": "Project admin",
@@ -62,8 +62,8 @@
     "expiresLabel": "Expires",
     "expiresPermanent": "Never expires",
     "revoke": "Revoke",
-    "revokeConfirmTitle": "Revoke API key?",
-    "revokeConfirmDescription": "The key stops working immediately and cannot be restored.",
+    "revokeConfirmTitle": "Revoke token?",
+    "revokeConfirmDescription": "The token stops working immediately and cannot be restored.",
     "createFailed": "Failed to generate key, please try again later",
     "revokeFailed": "Failed to revoke key, please try again later",
     "toggleFailed": "Failed to update status, please try again later",
@@ -102,7 +102,7 @@
     "submit": "Generate",
     "scopeRequired": "Select at least one scope",
     "projectRequired": "Select at least one project",
-    "blockCTitle": "Exposed MCP capabilities (Tools)",
+    "blockCTitle": "Exposed MCP capabilities",
     "blockCCount": "{count} tools available",
     "toolDesc_list_my_projects": "List visible projects with progress stats",
     "toolDesc_get_project": "Get a project's detail, progress, and members",
@@ -136,7 +136,7 @@
     "invalidLanguage": "Unsupported language",
     "teamForbidden": "You do not have permission to view this team",
     "invalidDateRange": "Invalid date range: expected YYYY-MM-DD dates with the start date on or before the end date",
-    "mcpScopeDenied": "This API key does not have permission to perform this action"
+    "mcpScopeDenied": "This token does not have permission to perform this action"
   },
   "status": {
     "notStarted": "Not started",

@@ -52,7 +52,7 @@ test.describe("flow 22: MCP 集成", () => {
     const row = page.locator("li").filter({ hasText: tokenName });
     await expect(row).toBeVisible();
     await expect(row).toContainText(teamName);
-    await expect(row).toContainText("只读 · 读写");
+    await expect(row).toContainText("只读 · 可写");
     await expect(row).toContainText("全部项目");
     await expect(row).toContainText("正常");
     const configBlock = page.getByTestId("mcp-config-block");
@@ -62,7 +62,7 @@ test.describe("flow 22: MCP 集成", () => {
     // 吊销：ConfirmModal 二次确认后行从列表消失。
     await row.getByRole("button", { name: "吊销", exact: true }).click();
     const confirmDialog = page.getByRole("dialog");
-    await expect(confirmDialog).toContainText("吊销 API Key？");
+    await expect(confirmDialog).toContainText("吊销 Token？");
     await confirmDialog.getByRole("button", { name: "吊销", exact: true }).click();
     await expect(confirmDialog).toBeHidden();
     await expect(page.getByText(tokenName)).toHaveCount(0);
