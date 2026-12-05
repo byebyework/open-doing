@@ -13,13 +13,6 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { Button } from "@/components/ui/shadcn/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/shadcn/select";
 import { Switch } from "@/components/ui/shadcn/switch";
 import { formatTaskTimestamp } from "@/lib/date-display";
 import type { ApiKeyView } from "@open-doing/core/features/mcp/api-keys";
@@ -33,7 +26,8 @@ import { GenerateTokenDialog } from "./GenerateTokenDialog";
 export interface McpIntegrationPanelProps {
   keys: ApiKeyView[];
   teams: { id: string; name: string }[];
-  mcpOrigin?: string;
+  /** 配置模板 origin——RSC 解析（MCP_PUBLIC_ORIGIN ?? 请求 host），客户端不读 window。 */
+  mcpOrigin: string;
   mcpEnabled: boolean;
 }
 
@@ -77,7 +71,8 @@ function formatDateOnly(value: Date): string {
  * 开关与吊销均乐观更新 + 失败回滚，成功后 `router.refresh()` 让 RSC 重新
  * 取数；props → state 走渲染期同步（与 ReminderToggleList 同款），刷新后
  * 服务端值与本地态对齐。`sessionKeys` 只存组件内存（刷新/导航即失），
- * 区块 B 从中取明文拼配置；生成成功自动选中并滚动到区块 B。
+ * 生成后在区块 A 渲染一次性揭示卡（完整密钥 + 复制 + 关闭）；区块 B 只发
+ * `YOUR_TOKEN` 占位模板、不含明文，无需按 token 切换。
  */
 export function McpIntegrationPanel({
   keys,
@@ -101,25 +96,14 @@ export function McpIntegrationPanel({
   >([]);
   const [generateOpen, setGenerateOpen] = useState(false);
   const [clientTab, setClientTab] = useState<ClientTab>("workbuddy");
-  const [selectedKeyId, setSelectedKeyId] = useState("");
-  const blockBRef = useRef<HTMLElement>(null);
+  const blockARef = useRef<HTMLElement>(null);
 
-  const selectedSessionKey =
-    sessionKeys.find((sessionKey) => sessionKey.id === selectedKeyId) ?? null;
-  // WHY: 仅在选中会话 key 时求值——选中态只可能由客户端交互产生，SSR 首帧
-  // selectedSessionKey 恒为 null，`window` 不会在服务端渲染中被触达。
-  const config = selectedSessionKey
-    ? buildClientConfig(
-        clientTab,
-        mcpOrigin ?? window.location.origin,
-        selectedSessionKey.key,
-      )
-    : null;
+  // WHY: 模板无状态——origin 由 RSC 解析，SSR 与客户端渲染同一值，无需
+  // window 回退。
+  const config = buildClientConfig(clientTab, mcpOrigin);
   const activeFileKey = CLIENT_TABS.find(
     (tab) => tab.value === clientTab,
   )?.fileKey;
-  const sessionKeyIds = new Set(sessionKeys.map((sessionKey) => sessionKey.id));
-  const historicalKeys = keys.filter((key) => !sessionKeyIds.has(key.id));
 
   if (mcpEnabled !== syncedEnabled) {
     setSyncedEnabled(mcpEnabled);
@@ -156,12 +140,10 @@ export function McpIntegrationPanel({
         toast.error(result.errors.form ?? t("revokeFailed"));
         return;
       }
-      // WHY: 吊销后该明文即刻失效——从会话内存剔除并清掉区块 B 选中态，
-      // 不再提供已吊销 key 的填充项。
+      // WHY: 吊销后该明文即刻失效——从会话内存剔除，对应揭示卡随之消失。
       setSessionKeys((prev) =>
         prev.filter((sessionKey) => sessionKey.id !== pendingRevoke.id),
       );
-      if (selectedKeyId === pendingRevoke.id) setSelectedKeyId("");
       setPendingRevoke(null);
       router.refresh();
     } catch {
@@ -173,10 +155,8 @@ export function McpIntegrationPanel({
 
   function handleGenerated(sessionKey: { id: string; key: string }) {
     setSessionKeys((prev) => [sessionKey, ...prev]);
-    setSelectedKeyId(sessionKey.id);
-    // WHY: spec §7.2 要求生成成功后自动滚动并选中到区块 B——在事件处理器里
-    // 直接触发，不引入 effect。
-    blockBRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    // WHY: 生成成功后滚动到区块 A 的一次性揭示卡——明文在那里，不在配置区。
+    blockARef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   return (
@@ -202,7 +182,7 @@ export function McpIntegrationPanel({
         }
       />
 
-      <section className={`${CARD_SHELL} p-5`}>
+      <section ref={blockARef} className={`${CARD_SHELL} p-5`}>
         <div className="mb-2 flex flex-wrap items-center gap-3">
           <h2 className="flex-1 text-[16px] font-semibold text-[var(--ink-900)]">
             {t("blockATitle")}
@@ -231,6 +211,52 @@ export function McpIntegrationPanel({
             {t("generate")}
           </Button>
         </div>
+
+        {sessionKeys.map((sessionKey) => (
+          <div
+            key={sessionKey.id}
+            className="mb-3 rounded-[var(--radius-8)] border border-[var(--purple-600)] bg-[var(--surface-subtle)] p-3"
+            data-testid="mcp-key-reveal"
+          >
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <span className="text-[12px] font-semibold text-[var(--ink-900)]">
+                {t("revealTitle")}
+              </span>
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label={tCommon("close")}
+                onClick={() =>
+                  setSessionKeys((prev) =>
+                    prev.filter((item) => item.id !== sessionKey.id),
+                  )
+                }
+              >
+                {tCommon("close")}
+              </Button>
+            </div>
+            <code className="block break-all font-mono text-[13px] text-[var(--ink-900)]">
+              {sessionKey.key}
+            </code>
+            <div className="mt-2 flex justify-end">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(sessionKey.key);
+                    toast.success(t("copied"));
+                  } catch {
+                    toast.error(tCommon("copyFailed"));
+                  }
+                }}
+                data-testid="mcp-key-copy"
+              >
+                {t("copyKey")}
+              </Button>
+            </div>
+          </div>
+        ))}
 
         {keys.length === 0 ? (
           <EmptyState title={t("empty")} />
@@ -301,67 +327,17 @@ export function McpIntegrationPanel({
       </section>
 
       <section
-        ref={blockBRef}
         className={`${CARD_SHELL} p-5`}
         data-testid="mcp-client-config"
       >
-        <div className="mb-3 flex flex-wrap items-center gap-3">
+        <div className="mb-1 flex flex-wrap items-center gap-3">
           <h2 className="flex-1 text-[16px] font-semibold text-[var(--ink-900)]">
             {t("blockBTitle")}
           </h2>
-          <div className="flex items-center gap-2">
-            <Select value={selectedKeyId} onValueChange={setSelectedKeyId}>
-              <SelectTrigger
-                className="w-[260px]"
-                aria-label={t("tokenSelect")}
-                data-testid="mcp-token-select"
-              >
-                <SelectValue placeholder={t("tokenSelect")} />
-              </SelectTrigger>
-            <SelectContent>
-              {sessionKeys.map((sessionKey) => {
-                const meta = keys.find((key) => key.id === sessionKey.id);
-                // WHY: 优先用列表里的 keyPrefix；refresh 落地前 meta 尚缺，
-                // 从明文截 14 位兜底——与 core KEY_PREFIX_LENGTH 同口径，
-                // 前缀本身是公开展示位（Block A 同样渲染），不新增泄露面。
-                const prefix = meta?.keyPrefix ?? sessionKey.key.slice(0, 14);
-                return (
-                  <SelectItem key={sessionKey.id} value={sessionKey.id}>
-                    {meta?.name ? `${prefix}**** ${meta.name}` : `${prefix}****`}
-                  </SelectItem>
-                );
-              })}
-              {historicalKeys.map((key) => (
-                <SelectItem
-                  key={key.id}
-                  value={`historical-${key.id}`}
-                  disabled
-                  data-testid={`mcp-token-historical-${key.id}`}
-                >
-                  {key.keyPrefix}**** · {t("sessionOnlyMasked")}
-                </SelectItem>
-              ))}
-            </SelectContent>
-            </Select>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={!selectedSessionKey}
-              onClick={async () => {
-                if (!selectedSessionKey) return;
-                try {
-                  await navigator.clipboard.writeText(selectedSessionKey.key);
-                  toast.success(t("copied"));
-                } catch {
-                  toast.error(tCommon("copyFailed"));
-                }
-              }}
-              data-testid="mcp-key-copy"
-            >
-              {t("copyKey")}
-            </Button>
-          </div>
         </div>
+        <p className="mb-3 text-[12px] text-[color:var(--color-text-muted)]">
+          {t("configTokenHint")}
+        </p>
 
         <div
           role="tablist"
@@ -387,18 +363,10 @@ export function McpIntegrationPanel({
           ))}
         </div>
 
-        {config === null ? (
-          <div
-            className="rounded-[var(--radius-8)] border border-dashed border-[var(--border-default)] bg-[var(--surface-subtle)] px-4 py-10 text-center text-[13px] text-[var(--ink-500)]"
-            data-testid="mcp-config-empty"
-          >
-            {t("noToken")}
-          </div>
-        ) : (
-          <div
-            className="overflow-hidden rounded-[var(--radius-8)] border border-[var(--border-default)]"
-            data-testid="mcp-config-block"
-          >
+        <div
+          className="overflow-hidden rounded-[var(--radius-8)] border border-[var(--border-default)]"
+          data-testid="mcp-config-block"
+        >
             <div className="flex items-center justify-between gap-2 border-b border-[var(--border-default)] bg-[var(--surface-subtle)] px-3 py-2">
               <span className="truncate font-mono text-[12px] text-[var(--ink-500)]">
                 {activeFileKey ? t(activeFileKey) : null}
@@ -422,8 +390,7 @@ export function McpIntegrationPanel({
             <pre className="max-h-[420px] overflow-auto bg-[var(--ink-900)] p-4 font-mono text-[12.5px] leading-relaxed text-[var(--surface-white)] whitespace-pre-wrap break-all">
               {config}
             </pre>
-          </div>
-        )}
+        </div>
       </section>
 
       <section className={`${CARD_SHELL} p-5`}>

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { getTranslations } from "next-intl/server";
 
 import { requireUser } from "@/features/auth/session";
@@ -16,23 +17,28 @@ export async function generateMetadata(): Promise<Metadata> {
 /**
  * MCP 集成页（RSC）：账号级 token 列表 + 熔断开关，交互下沉
  * `McpIntegrationPanel`。页面不读空间上下文——绑定团队在生成弹窗内
- * 由用户显式选择（团队列表由本 RSC 传入，项目选项按需经 Server
- * Action 拉取）。
+ * 由用户显式选择。配置模板的 origin 在服务端解析（MCP_PUBLIC_ORIGIN
+ * 优先，回退请求 host），客户端组件因此无需触碰 window 即可 SSR。
  */
 export default async function McpIntegrationPage() {
   const user = await requireUser();
-  const [keys, teams, mcpEnabled] = await Promise.all([
+  const [keys, teams, mcpEnabled, requestHeaders] = await Promise.all([
     listApiKeys(user.id),
     listTeamsForUser(user.id),
     getMcpEnabled(user.id),
+    headers(),
   ]);
+  const host = requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host");
+  const proto = requestHeaders.get("x-forwarded-proto") ?? "http";
+  const mcpOrigin =
+    process.env.MCP_PUBLIC_ORIGIN ?? (host ? `${proto}://${host}` : "");
 
   return (
     <div className="mx-auto w-full min-w-0 max-w-[820px]">
       <McpIntegrationPanel
         keys={keys}
         teams={teams.map((team) => ({ id: team.id, name: team.name }))}
-        mcpOrigin={process.env.MCP_PUBLIC_ORIGIN}
+        mcpOrigin={mcpOrigin}
         mcpEnabled={mcpEnabled}
       />
     </div>

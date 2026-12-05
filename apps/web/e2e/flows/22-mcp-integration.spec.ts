@@ -50,16 +50,21 @@ test.describe("flow 22: MCP 集成", () => {
     await generateDialog.getByTestId("generate-submit").click();
     await expect(generateDialog).toBeHidden();
 
-    // 列表徽章：名称 / 团队 / 权限 / 项目范围 / 状态；区块 B 自动选中明文。
+    // 列表徽章：名称 / 团队 / 权限 / 项目范围 / 状态；区块 A 一次性揭示卡
+    // 持有明文，区块 B 只发 YOUR_TOKEN 占位模板。
     const row = page.locator("li").filter({ hasText: tokenName });
     await expect(row).toBeVisible();
     await expect(row).toContainText(teamName);
     await expect(row).toContainText("只读 · 可写");
     await expect(row).toContainText("全部项目");
     await expect(row).toContainText("正常");
+    const reveal = page.getByTestId("mcp-key-reveal");
+    await expect(reveal).toBeVisible();
+    await expect(reveal).toContainText("od_");
     const configBlock = page.getByTestId("mcp-config-block");
     await expect(configBlock).toBeVisible();
-    await expect(configBlock).toContainText("od_");
+    await expect(configBlock).toContainText("YOUR_TOKEN");
+    await expect(configBlock).not.toContainText("od_");
 
     // 吊销：ConfirmModal 二次确认后行从列表消失。
     await row.getByRole("button", { name: "吊销", exact: true }).click();
@@ -68,6 +73,8 @@ test.describe("flow 22: MCP 集成", () => {
     await confirmDialog.getByRole("button", { name: "吊销", exact: true }).click();
     await expect(confirmDialog).toBeHidden();
     await expect(page.getByText(tokenName)).toHaveCount(0);
-    await expect(page.getByTestId("mcp-config-empty")).toBeVisible();
+    // 吊销后一次性揭示卡消失；占位模板与吊销无关、仍在。
+    await expect(page.getByTestId("mcp-key-reveal")).toHaveCount(0);
+    await expect(configBlock).toContainText("YOUR_TOKEN");
   });
 });
