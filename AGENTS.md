@@ -195,6 +195,7 @@ Commit messages follow Conventional Commits:
 
 - The web app is a single Next.js deployment (`apps/web`); PostgreSQL 16 is the only external service. `apps/mcp` is a second, optional process — production Docker/compose configs currently ship web only; exposing `/mcp` (reverse-proxy path vs subdomain) is a deployment decision made when the mcp process is added to the target environment.
 - Database schema changes are applied via Drizzle migrations (`pnpm db:generate` then `pnpm db:migrate`); migrations are replayable on an empty database.
+- MCP config origin: the `/mcp-integration` page renders `MCP_PUBLIC_ORIGIN ?? request forwarded host` — in production either leave `MCP_PUBLIC_ORIGIN` unset behind a same-origin proxy that routes `/mcp` to the mcp process (configs then read `https://<domain>/mcp` automatically) or set it to the MCP subdomain; never ship the dev value `http://localhost:3001`. Nginx snippet + cutover checklist: ARCHITECTURE §12.4.
 - Web env vars are resolved from `apps/web` (Next.js), not the repo root — configure production env accordingly. The mcp process resolves `DATABASE_URL` / `BETTER_AUTH_SECRET` from its own environment first, falling back to `apps/web/.env.local` at startup (dev convenience only — production must export them), and `PORT` (default 3001) from the environment or `apps/mcp/.env.local`.
 
 ## Documentation Maintenance

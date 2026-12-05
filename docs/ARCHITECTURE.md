@@ -502,3 +502,28 @@ claude mcp add --transport http open-doing <origin>/mcp --header "Authorization:
 ```
 
 Block B on the `/mcp-integration` page has a Claude Code tab emitting exactly that one-liner plus mcpServers JSON tabs, built from the server-resolved origin (`MCP_PUBLIC_ORIGIN` ?? request host, so dev points at the mcp URL) with a `YOUR_TOKEN` placeholder — configs are stateless templates; the full key is revealed once in a one-time dialog after generation. In dev the mcp process listens on `http://localhost:3001`, so swap the port in the copied line; in production the intended shape is a reverse proxy routing `<origin>/mcp` to the mcp process (path vs subdomain is a deployment decision, §12.1).
+
+**Config origin in production.** The rendered origin is `MCP_PUBLIC_ORIGIN ?? (X-Forwarded-Proto / Host from the request)` — nothing is hardcoded, so going live is an env/proxy concern only:
+
+- **Same-domain path proxy (recommended):** leave `MCP_PUBLIC_ORIGIN` unset on the web process and have the reverse proxy route `/mcp` to the mcp process. Copied configs then read `https://<域名>/mcp` out of the box. When `apps/mcp` joins the compose stack, add to `docker/nginx/hk.conf` (longest-prefix wins over `location /`):
+
+  ```nginx
+  location /mcp {
+      proxy_pass http://mcp:3001;   # compose service running apps/mcp
+      proxy_http_version 1.1;
+      proxy_set_header Host $host;
+      proxy_set_header X-Forwarded-Proto $scheme;
+      proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+      proxy_buffering off;          # Streamable HTTP 流式响应不能缓冲
+  }
+  ```
+
+- **Subdomain:** set `MCP_PUBLIC_ORIGIN=https://mcp.<域名>` on the web process and point that vhost at the mcp process.
+
+**Cutover checklist:**
+
+1. Never carry the dev value `MCP_PUBLIC_ORIGIN=http://localhost:3001` into production env — unset it for the path-proxy shape, or set it to the real origin for the subdomain shape.
+2. `X-Forwarded-Proto` must be injected by the proxy (the shipped `docker/nginx/hk.conf` already sends `https`), otherwise configs render `http://` and browsers block mixed content.
+3. `/mcp` requires `proxy_buffering off` (Streamable HTTP streams responses).
+4. `BETTER_AUTH_SECRET` must be identical on the web and mcp processes (it is the API-key HMAC key).
+5. Configs copied while on localhost keep the old origin inside the client — re-copy the template after cutover (the `YOUR_TOKEN` placeholder itself never changes).
