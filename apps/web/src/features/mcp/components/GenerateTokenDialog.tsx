@@ -407,21 +407,22 @@ export function GenerateTokenDialog({
                 {t("projectsAll")}
               </Label>
             </div>
-            {teamProjects.length > 0 ? (
-              <div className="flex items-center gap-2">
-                <RadioGroupItem
-                  id="generate-project-scope-selected"
-                  value="selected"
-                  data-testid="generate-project-scope-selected"
-                />
-                <Label
-                  htmlFor="generate-project-scope-selected"
-                  className="text-[13px] font-normal text-[var(--ink-700)]"
-                >
-                  {t("projectScopeSelected")}
-                </Label>
-              </div>
-            ) : null}
+            {/* WHY: 选项恒在、仅禁用态切换——随团队项目数出没会让弹窗内容
+                高度跳变（切换团队时抖动）。 */}
+            <div className="flex items-center gap-2">
+              <RadioGroupItem
+                id="generate-project-scope-selected"
+                value="selected"
+                disabled={teamProjects.length === 0}
+                data-testid="generate-project-scope-selected"
+              />
+              <Label
+                htmlFor="generate-project-scope-selected"
+                className="text-[13px] font-normal text-[var(--ink-700)]"
+              >
+                {t("projectScopeSelected")}
+              </Label>
+            </div>
           </RadioGroup>
 
           {projectScope === "selected" && teamProjects.length > 0 ? (

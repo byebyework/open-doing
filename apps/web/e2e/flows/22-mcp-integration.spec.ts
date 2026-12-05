@@ -48,19 +48,24 @@ test.describe("flow 22: MCP 集成", () => {
     await page.getByRole("option", { name: teamName, exact: true }).click();
     await generateDialog.getByTestId("generate-preset-collab").click();
     await generateDialog.getByTestId("generate-submit").click();
-    await expect(generateDialog).toBeHidden();
+    // WHY: 提交后揭示弹窗立即可见，getByRole("dialog") 会同时命中两个弹窗
+    // （生成弹窗还有退出保持期）——按 testid 精确等待生成弹窗离场。
+    await expect(page.getByTestId("generate-token-dialog")).toBeHidden();
 
-    // 列表徽章：名称 / 团队 / 权限 / 项目范围 / 状态；区块 A 一次性揭示卡
-    // 持有明文，区块 B 只发 YOUR_TOKEN 占位模板。
+    // 一次性密钥弹窗持有明文；关闭后列表与占位模板继续可用。
+    const reveal = page.getByTestId("mcp-key-reveal");
+    await expect(reveal).toBeVisible();
+    await expect(reveal).toContainText("od_");
+    await reveal.getByTestId("mcp-key-reveal-close").click();
+    await expect(reveal).toBeHidden();
+
+    // 列表徽章：名称 / 团队 / 权限 / 项目范围 / 状态；区块 B 只发 YOUR_TOKEN 占位模板。
     const row = page.locator("li").filter({ hasText: tokenName });
     await expect(row).toBeVisible();
     await expect(row).toContainText(teamName);
     await expect(row).toContainText("只读 · 可写");
     await expect(row).toContainText("全部项目");
     await expect(row).toContainText("正常");
-    const reveal = page.getByTestId("mcp-key-reveal");
-    await expect(reveal).toBeVisible();
-    await expect(reveal).toContainText("od_");
     const configBlock = page.getByTestId("mcp-config-block");
     await expect(configBlock).toBeVisible();
     await expect(configBlock).toContainText("YOUR_TOKEN");
@@ -73,8 +78,7 @@ test.describe("flow 22: MCP 集成", () => {
     await confirmDialog.getByRole("button", { name: "吊销", exact: true }).click();
     await expect(confirmDialog).toBeHidden();
     await expect(page.getByText(tokenName)).toHaveCount(0);
-    // 吊销后一次性揭示卡消失；占位模板与吊销无关、仍在。
-    await expect(page.getByTestId("mcp-key-reveal")).toHaveCount(0);
+    // 占位模板与吊销无关、仍在。
     await expect(configBlock).toContainText("YOUR_TOKEN");
   });
 });

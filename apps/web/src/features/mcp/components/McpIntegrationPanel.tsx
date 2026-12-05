@@ -4,7 +4,7 @@ import { PlusIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import { CARD_SHELL } from "@/components/ui/card";
@@ -22,6 +22,7 @@ import { revokeApiKeyAction, toggleMcpEnabledAction } from "../actions";
 import { MCP_TOOL_MANIFEST } from "../tools-manifest";
 import { buildClientConfig, type ClientTab } from "./client-config";
 import { GenerateTokenDialog } from "./GenerateTokenDialog";
+import { KeyRevealDialog } from "./KeyRevealDialog";
 
 export interface McpIntegrationPanelProps {
   keys: ApiKeyView[];
@@ -70,9 +71,9 @@ function formatDateOnly(value: Date): string {
  *
  * 开关与吊销均乐观更新 + 失败回滚，成功后 `router.refresh()` 让 RSC 重新
  * 取数；props → state 走渲染期同步（与 ReminderToggleList 同款），刷新后
- * 服务端值与本地态对齐。`sessionKeys` 只存组件内存（刷新/导航即失），
- * 生成后在区块 A 渲染一次性揭示卡（完整密钥 + 复制 + 关闭）；区块 B 只发
- * `YOUR_TOKEN` 占位模板、不含明文，无需按 token 切换。
+ * 服务端值与本地态对齐。`revealedKey` 只存组件内存（刷新/导航即失），
+ * 生成后经一次性揭示弹窗交付完整密钥；区块 B 只发 `YOUR_TOKEN` 占位
+ * 模板、不含明文，无需按 token 切换。
  */
 export function McpIntegrationPanel({
   keys,
@@ -91,12 +92,12 @@ export function McpIntegrationPanel({
   const [toggling, setToggling] = useState(false);
   const [pendingRevoke, setPendingRevoke] = useState<ApiKeyView | null>(null);
   const [revoking, setRevoking] = useState(false);
-  const [sessionKeys, setSessionKeys] = useState<
-    { id: string; key: string }[]
-  >([]);
+  const [revealedKey, setRevealedKey] = useState<{
+    id: string;
+    key: string;
+  } | null>(null);
   const [generateOpen, setGenerateOpen] = useState(false);
   const [clientTab, setClientTab] = useState<ClientTab>("workbuddy");
-  const blockARef = useRef<HTMLElement>(null);
 
   // WHY: 模板无状态——origin 由 RSC 解析，SSR 与客户端渲染同一值，无需
   // window 回退。
@@ -140,10 +141,9 @@ export function McpIntegrationPanel({
         toast.error(result.errors.form ?? t("revokeFailed"));
         return;
       }
-      // WHY: 吊销后该明文即刻失效——从会话内存剔除，对应揭示卡随之消失。
-      setSessionKeys((prev) =>
-        prev.filter((sessionKey) => sessionKey.id !== pendingRevoke.id),
-      );
+      // WHY: 吊销后该明文即刻失效——防御性清掉可能残留的揭示弹窗态
+      // （弹窗模态下通常无法同时触达吊销，双保险）。
+      setRevealedKey((prev) => (prev?.id === pendingRevoke.id ? null : prev));
       setPendingRevoke(null);
       router.refresh();
     } catch {
@@ -154,9 +154,7 @@ export function McpIntegrationPanel({
   }
 
   function handleGenerated(sessionKey: { id: string; key: string }) {
-    setSessionKeys((prev) => [sessionKey, ...prev]);
-    // WHY: 生成成功后滚动到区块 A 的一次性揭示卡——明文在那里，不在配置区。
-    blockARef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    setRevealedKey(sessionKey);
   }
 
   return (
@@ -182,7 +180,7 @@ export function McpIntegrationPanel({
         }
       />
 
-      <section ref={blockARef} className={`${CARD_SHELL} p-5`}>
+      <section className={`${CARD_SHELL} p-5`}>
         <div className="mb-2 flex flex-wrap items-center gap-3">
           <h2 className="flex-1 text-[16px] font-semibold text-[var(--ink-900)]">
             {t("blockATitle")}
@@ -212,56 +210,13 @@ export function McpIntegrationPanel({
           </Button>
         </div>
 
-        {sessionKeys.map((sessionKey) => (
-          <div
-            key={sessionKey.id}
-            className="mb-3 rounded-[var(--radius-8)] border border-[var(--purple-600)] bg-[var(--surface-subtle)] p-3"
-            data-testid="mcp-key-reveal"
-          >
-            <div className="mb-1.5 flex items-center justify-between gap-2">
-              <span className="text-[12px] font-semibold text-[var(--ink-900)]">
-                {t("revealTitle")}
-              </span>
-              <Button
-                variant="ghost"
-                size="sm"
-                aria-label={tCommon("close")}
-                onClick={() =>
-                  setSessionKeys((prev) =>
-                    prev.filter((item) => item.id !== sessionKey.id),
-                  )
-                }
-              >
-                {tCommon("close")}
-              </Button>
-            </div>
-            <code className="block break-all font-mono text-[13px] text-[var(--ink-900)]">
-              {sessionKey.key}
-            </code>
-            <div className="mt-2 flex justify-end">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(sessionKey.key);
-                    toast.success(t("copied"));
-                  } catch {
-                    toast.error(tCommon("copyFailed"));
-                  }
-                }}
-                data-testid="mcp-key-copy"
-              >
-                {t("copyKey")}
-              </Button>
-            </div>
-          </div>
-        ))}
-
-        {keys.length === 0 ? (
-          <EmptyState title={t("empty")} />
-        ) : (
-          <ul className="divide-y divide-[var(--border-default)]">
+        {/* WHY: 与空态（图标+py-12 ≈190px）等高的最小高度——首枚 token
+            出现时区块高度不跳变；列表超过时自然增长。 */}
+        <div className="min-h-[190px]">
+          {keys.length === 0 ? (
+            <EmptyState title={t("empty")} />
+          ) : (
+            <ul className="divide-y divide-[var(--border-default)]">
             {keys.map((key) => {
               const expired =
                 key.expiresAt !== null && key.expiresAt.getTime() <= now;
@@ -323,7 +278,8 @@ export function McpIntegrationPanel({
               );
             })}
           </ul>
-        )}
+          )}
+        </div>
       </section>
 
       <section
@@ -464,6 +420,14 @@ export function McpIntegrationPanel({
         onOpenChange={setGenerateOpen}
         teams={teams}
         onGenerated={handleGenerated}
+      />
+
+      <KeyRevealDialog
+        open={revealedKey !== null}
+        onOpenChange={(next) => {
+          if (!next) setRevealedKey(null);
+        }}
+        apiKey={revealedKey?.key ?? ""}
       />
     </div>
   );
