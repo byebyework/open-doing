@@ -103,7 +103,7 @@
     "scopeRequired": "Select at least one scope",
     "projectRequired": "Select at least one project",
     "blockCTitle": "Exposed MCP capabilities (Tools)",
-    "blockCCount": "{{count}} tools available",
+    "blockCCount": "{count} tools available",
     "toolDesc_list_my_projects": "List visible projects with progress stats",
     "toolDesc_get_project": "Get a project's detail, progress, and members",
     "toolDesc_list_my_tasks": "List your tasks with status and overdue filters",
