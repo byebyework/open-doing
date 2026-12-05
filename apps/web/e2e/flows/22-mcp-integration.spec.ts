@@ -38,12 +38,14 @@ test.describe("flow 22: MCP 集成", () => {
     ).toBeVisible();
     await expect(page.getByTestId("mcp-enabled-switch")).toBeVisible();
 
-    // 生成：任务协作预设 + 默认 90 天。
+    // 生成：手选团队（无 ambient 默认）+ 任务协作预设 + 默认 90 天。
     await page.getByTestId("mcp-generate-trigger").click();
     const generateDialog = page.getByRole("dialog");
     await expect(generateDialog).toBeVisible();
     await expect(generateDialog).toContainText("90 天");
     await generateDialog.getByTestId("generate-token-name-input").fill(tokenName);
+    await generateDialog.getByTestId("generate-team-select").click();
+    await page.getByRole("option", { name: teamName, exact: true }).click();
     await generateDialog.getByTestId("generate-preset-collab").click();
     await generateDialog.getByTestId("generate-submit").click();
     await expect(generateDialog).toBeHidden();

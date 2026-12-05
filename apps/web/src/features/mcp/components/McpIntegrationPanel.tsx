@@ -31,14 +31,9 @@ import { GenerateTokenDialog } from "./GenerateTokenDialog";
 
 export interface McpIntegrationPanelProps {
   keys: ApiKeyView[];
-  teams: { slug: string; name: string }[];
-  spaceRef: string; // "personal" | team slug（ambient 上下文）
+  teams: { id: string; name: string }[];
   mcpOrigin?: string;
   mcpEnabled: boolean;
-  /** ambient 团队 id（personal 上下文缺省——token 必须绑团队）。 */
-  teamId?: string;
-  /** ambient 团队项目（RSC 预取；personal 时为空数组）。 */
-  teamProjects: { id: string; name: string }[];
 }
 
 const SCOPE_LABEL_KEYS = {
@@ -80,11 +75,8 @@ function formatDateOnly(value: Date): string {
 export function McpIntegrationPanel({
   keys,
   teams,
-  spaceRef,
   mcpOrigin,
   mcpEnabled,
-  teamId,
-  teamProjects,
 }: McpIntegrationPanelProps) {
   const t = useTranslations("mcpPage");
   const tCommon = useTranslations("common");
@@ -105,8 +97,6 @@ export function McpIntegrationPanel({
   const [selectedKeyId, setSelectedKeyId] = useState("");
   const blockBRef = useRef<HTMLElement>(null);
 
-  const ambientTeam = teams.find((team) => team.slug === spaceRef) ?? null;
-  const canGenerate = spaceRef !== "personal" && Boolean(teamId);
   const selectedSessionKey =
     sessionKeys.find((sessionKey) => sessionKey.id === selectedKeyId) ?? null;
   // WHY: 仅在选中会话 key 时求值——选中态只可能由客户端交互产生，SSR 首帧
@@ -210,17 +200,8 @@ export function McpIntegrationPanel({
           <h2 className="flex-1 text-[16px] font-semibold text-[var(--ink-900)]">
             {t("blockATitle")}
           </h2>
-          {!canGenerate ? (
-            <span
-              className="text-[12px] text-[color:var(--color-text-muted)]"
-              data-testid="mcp-generate-guard"
-            >
-              {t("personalSpaceGuard")}
-            </span>
-          ) : null}
           <Button
             size="sm"
-            disabled={!canGenerate}
             onClick={() => setGenerateOpen(true)}
             data-testid="mcp-generate-trigger"
           >
@@ -473,9 +454,7 @@ export function McpIntegrationPanel({
       <GenerateTokenDialog
         open={generateOpen}
         onOpenChange={setGenerateOpen}
-        teamId={teamId ?? ""}
-        teamName={ambientTeam?.name ?? ""}
-        teamProjects={teamProjects}
+        teams={teams}
         onGenerated={handleGenerated}
       />
     </div>

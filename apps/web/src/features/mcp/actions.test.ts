@@ -32,6 +32,7 @@ import { closeTestDb, setupTestDb } from "@open-doing/core/server/db/testing";
 
 import {
   generateApiKeyAction,
+  listTeamProjectOptionsAction,
   revokeApiKeyAction,
   toggleMcpEnabledAction,
 } from "./actions";
@@ -412,6 +413,46 @@ describe.skipIf(!hasTestDatabase)("mcp api key actions", () => {
       });
       expect(await readMcpEnabled(db, owner.id)).toBe(true);
       expect(await readMcpEnabled(db, other.id)).toBe(true);
+    });
+  });
+
+  describe("listTeamProjectOptionsAction", () => {
+    it("未登录：返回「请先登录」", async () => {
+      const db = await setupTestDb();
+      mockGetCurrentUser.mockResolvedValue(null);
+
+      expect(await listTeamProjectOptionsAction(crypto.randomUUID())).toEqual({
+        ok: false,
+        errors: { form: zh.errors.notLoggedIn },
+      });
+      expect(db).toBeDefined();
+    });
+
+    it("非成员团队：forbidden 文案，不返回任何项目", async () => {
+      const db = await setupTestDb();
+      const owner = await createUser(db, "owner");
+      const stranger = await createUser(db, "stranger");
+      const team = await createTeam(db, owner.id);
+      await createTeamProject(db, team.id, "secret-proj");
+      mockGetCurrentUser.mockResolvedValue(stranger);
+
+      expect(await listTeamProjectOptionsAction(team.id)).toEqual({
+        ok: false,
+        errors: { form: zh.errors.forbidden },
+      });
+    });
+
+    it("成员团队：返回该项目 id/name 列表", async () => {
+      const db = await setupTestDb();
+      const owner = await createUser(db, "owner");
+      const team = await createTeam(db, owner.id);
+      const project = await createTeamProject(db, team.id, "alpha");
+      mockGetCurrentUser.mockResolvedValue(owner);
+
+      const result = await listTeamProjectOptionsAction(team.id);
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(result.data).toEqual([{ id: project.id, name: "alpha" }]);
     });
   });
 });

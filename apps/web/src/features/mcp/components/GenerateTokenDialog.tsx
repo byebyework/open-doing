@@ -33,14 +33,12 @@ import {
   type McpScope,
 } from "@open-doing/core/features/mcp/tool-scope";
 
-import { generateApiKeyAction } from "../actions";
+import { generateApiKeyAction, listTeamProjectOptionsAction } from "../actions";
 
 export interface GenerateTokenDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  teamId: string;
-  teamName: string;
-  teamProjects: { id: string; name: string }[];
+  teams: { id: string; name: string }[];
   /** WHY: 明文只进面板内存态（刷新/导航即失），回调由面板持有、区块 B 消费。 */
   onGenerated: (sessionKey: { id: string; key: string }) => void;
 }
@@ -83,18 +81,17 @@ const EXPIRY_OPTIONS = [
 ] as const satisfies readonly { value: ExpiryValue; labelKey: string }[];
 
 /**
- * 生成 Token 弹窗：权限预设（自定义展开三选）+ 项目范围多选 + 有效期。
+ * 生成 Token 弹窗：手选团队 → 权限预设（自定义展开三选）+ 项目范围多选 + 有效期。
  *
- * 绑定团队取 ambient 上下文（只读展示，不提供团队下拉）；提交走
+ * 团队由用户显式选择（页面是账号级的，不随侧栏空间上下文变动）；项目选项
+ * 在团队切换时经 `listTeamProjectOptionsAction` 按需拉取并清空已选。提交走
  * `generateApiKeyAction`（服务端独立重校验），成功后明文交回面板内存态。
  * 幂等约定同 create-code-dialog：`!open || pending` 防退出保持双发。
  */
 export function GenerateTokenDialog({
   open,
   onOpenChange,
-  teamId,
-  teamName,
-  teamProjects,
+  teams,
   onGenerated,
 }: GenerateTokenDialogProps) {
   const t = useTranslations("mcpPage");
@@ -102,6 +99,10 @@ export function GenerateTokenDialog({
   const router = useRouter();
 
   const [name, setName] = useState("");
+  const [teamId, setTeamId] = useState("");
+  const [teamProjects, setTeamProjects] = useState<
+    { id: string; name: string }[]
+  >([]);
   const [preset, setPreset] = useState<Preset>("collab");
   const [customScopes, setCustomScopes] = useState<McpScope[]>([]);
   const [projectScope, setProjectScope] = useState<ProjectScope>("all");
@@ -117,6 +118,8 @@ export function GenerateTokenDialog({
     setSyncedOpen(open);
     if (open) {
       setName("");
+      setTeamId("");
+      setTeamProjects([]);
       setPreset("collab");
       setCustomScopes([]);
       setProjectScope("all");
@@ -138,8 +141,31 @@ export function GenerateTokenDialog({
     onOpenChange(false);
   }
 
+  // WHY: 事件处理器内拉取（仓库约定业务组件禁 useEffect）；切换团队先清空
+  // 旧项目与已选，避免上一团队的选项在新团队名下短暂可见。
+  async function handleTeamChange(nextTeamId: string): Promise<void> {
+    setTeamId(nextTeamId);
+    setTeamProjects([]);
+    setSelectedProjectIds([]);
+    setFieldError(null);
+    try {
+      const result = await listTeamProjectOptionsAction(nextTeamId);
+      if (result.ok) {
+        setTeamProjects(result.data);
+      } else {
+        toast.error(result.errors.form ?? t("createFailed"));
+      }
+    } catch {
+      toast.error(tCommon("networkError"));
+    }
+  }
+
   async function onSubmit(): Promise<void> {
     if (!open || pending) return;
+    if (!teamId) {
+      setFieldError(t("teamRequired"));
+      return;
+    }
     if (preset === "custom" && customScopes.length === 0) {
       setFieldError(t("scopeRequired"));
       return;
@@ -184,13 +210,6 @@ export function GenerateTokenDialog({
           <DialogTitle>{t("generateDialogTitle")}</DialogTitle>
         </DialogHeader>
 
-        <p
-          className="text-[13px] text-[color:var(--color-text-muted)]"
-          data-testid="generate-bind-hint"
-        >
-          {t("bindTeamHint", { team: teamName })}
-        </p>
-
         <div className="flex flex-col gap-2">
           <Label htmlFor="generate-token-name">{t("nameLabel")}</Label>
           <Input
@@ -203,6 +222,30 @@ export function GenerateTokenDialog({
             disabled={pending}
             data-testid="generate-token-name-input"
           />
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="generate-team">{t("teamLabel")}</Label>
+          <Select
+            value={teamId}
+            onValueChange={(value) => void handleTeamChange(value)}
+            disabled={pending}
+          >
+            <SelectTrigger
+              id="generate-team"
+              className="w-full"
+              data-testid="generate-team-select"
+            >
+              <SelectValue placeholder={t("teamPlaceholder")} />
+            </SelectTrigger>
+            <SelectContent>
+              {teams.map((team) => (
+                <SelectItem key={team.id} value={team.id}>
+                  {team.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
 
         <div className="flex flex-col gap-2">

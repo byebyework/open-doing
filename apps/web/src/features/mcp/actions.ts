@@ -11,6 +11,7 @@ import {
   SCOPE_VALUES,
   type McpScope,
 } from "@open-doing/core/features/mcp/tool-scope";
+import { listTeamProjects } from "@open-doing/core/features/projects/service";
 import { listTeamsForUser } from "@open-doing/core/features/teams/service";
 import { toggleMcpEnabled } from "@open-doing/core/features/users/service";
 import { DomainError } from "@open-doing/core/lib/domain-error";
@@ -146,6 +147,34 @@ export async function toggleMcpEnabledAction(): Promise<
     console.error("[mcp] toggleMcpEnabledAction failed", error);
     return (await standardFailuresForRequest()).custom(
       "mcpPage.toggleFailed",
+    );
+  }
+}
+
+export async function listTeamProjectOptionsAction(
+  teamId: string,
+): Promise<ActionResult<{ id: string; name: string }[]>> {
+  const user = await getCurrentUser();
+  if (!user) {
+    return (await standardFailuresForRequest()).notLoggedIn();
+  }
+
+  try {
+    // WHY: teamId 来自客户端——归属必须服务端复核，非成员与不存在同拒
+    // （forbidden），不给项目枚举留存在性 oracle。
+    const teams = await listTeamsForUser(user.id);
+    if (!teams.some((team) => team.id === teamId)) {
+      return (await standardFailuresForRequest()).forbidden();
+    }
+    const rows = await listTeamProjects(teamId);
+    return {
+      ok: true,
+      data: rows.map((row) => ({ id: row.id, name: row.name })),
+    };
+  } catch (error) {
+    console.error("[mcp] listTeamProjectOptionsAction failed", error);
+    return (await standardFailuresForRequest()).custom(
+      "errors.operationFailed",
     );
   }
 }
