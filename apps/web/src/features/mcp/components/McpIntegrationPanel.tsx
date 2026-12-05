@@ -405,25 +405,58 @@ export function McpIntegrationPanel({
       </section>
 
       <section className={`${CARD_SHELL} p-5`}>
-        <h2 className="mb-2 text-[16px] font-semibold text-[var(--ink-900)]">
-          {t("blockCTitle")}
-        </h2>
-        <ul className="divide-y divide-[var(--border-default)]">
-          {MCP_TOOL_MANIFEST.map((tool) => (
-            <li
-              key={tool.name}
-              className="flex flex-wrap items-center gap-2 py-2.5"
+        <div className="mb-4 flex items-center justify-between gap-2 border-b border-[var(--border-default)] pb-3">
+          <div className="flex items-center gap-2">
+            <svg
+              className="h-4.5 w-4.5 text-[var(--purple-600)]"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
             >
-              <span className="font-mono text-[12.5px] text-[var(--ink-900)]">
-                {tool.name}
-              </span>
-              <Badge variant="info">{t(SCOPE_LABEL_KEYS[tool.scope])}</Badge>
-              <span className="text-[12px] text-[color:var(--color-text-muted)]">
+              <path d="M3 12h4l3-8 4 16 3-8h4" />
+            </svg>
+            <h2 className="text-[16px] font-semibold text-[var(--ink-900)]">
+              {t("blockCTitle")}
+            </h2>
+          </div>
+          <span className="shrink-0 text-[13px] text-[color:var(--color-text-muted)]">
+            {t("blockCCount", { count: MCP_TOOL_MANIFEST.length })}
+          </span>
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {MCP_TOOL_MANIFEST.map((tool) => (
+            <div
+              key={tool.name}
+              className="rounded-[var(--radius-8)] border border-[var(--border-default)] bg-[var(--surface-subtle)] p-4"
+            >
+              <div className="flex items-center gap-2">
+                <svg
+                  className="h-4 w-4 shrink-0 text-[var(--purple-600)]"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.9"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M11 4l1.5 4.5L17 10l-4.5 1.5L11 16l-1.5-4.5L5 10l4.5-1.5z" />
+                  <path d="M18.5 14.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z" />
+                </svg>
+                <span className="min-w-0 truncate font-mono text-[13.5px] font-semibold text-[var(--ink-900)]">
+                  {tool.name}
+                </span>
+              </div>
+              <p className="mt-1.5 text-[12.5px] text-[color:var(--color-text-muted)]">
                 {t(`toolDesc_${tool.name}`)}
-              </span>
-            </li>
+              </p>
+            </div>
           ))}
-        </ul>
+        </div>
       </section>
 
       <ConfirmModal
