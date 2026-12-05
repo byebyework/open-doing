@@ -2,6 +2,7 @@
 
 import { PlusIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
@@ -44,9 +45,15 @@ const SCOPE_LABEL_KEYS = {
 
 const CLIENT_TABS: readonly {
   value: ClientTab;
-  labelKey: "tabWorkbuddy" | "tabCursor" | "tabClaudeDesktop" | "tabGeneric";
-  fileKey?: "fileCursor" | "fileClaudeDesktop";
+  labelKey:
+    | "tabClaudeCode"
+    | "tabWorkbuddy"
+    | "tabCursor"
+    | "tabClaudeDesktop"
+    | "tabGeneric";
+  fileKey?: "fileClaudeCode" | "fileCursor" | "fileClaudeDesktop";
 }[] = [
+  { value: "claude-code", labelKey: "tabClaudeCode", fileKey: "fileClaudeCode" },
   { value: "workbuddy", labelKey: "tabWorkbuddy" },
   { value: "cursor", labelKey: "tabCursor", fileKey: "fileCursor" },
   {
@@ -200,8 +207,23 @@ export function McpIntegrationPanel({
           <h2 className="flex-1 text-[16px] font-semibold text-[var(--ink-900)]">
             {t("blockATitle")}
           </h2>
+          {teams.length === 0 ? (
+            <span
+              className="text-[12px] text-[color:var(--color-text-muted)]"
+              data-testid="mcp-no-teams-hint"
+            >
+              {t("noTeamsHint")}{" "}
+              <Link
+                href="/teams/new"
+                className="font-medium text-[var(--purple-600)] underline-offset-2 hover:underline"
+              >
+                {t("noTeamsAction")}
+              </Link>
+            </span>
+          ) : null}
           <Button
             size="sm"
+            disabled={teams.length === 0}
             onClick={() => setGenerateOpen(true)}
             data-testid="mcp-generate-trigger"
           >
@@ -287,14 +309,15 @@ export function McpIntegrationPanel({
           <h2 className="flex-1 text-[16px] font-semibold text-[var(--ink-900)]">
             {t("blockBTitle")}
           </h2>
-          <Select value={selectedKeyId} onValueChange={setSelectedKeyId}>
-            <SelectTrigger
-              className="w-[260px]"
-              aria-label={t("tokenSelect")}
-              data-testid="mcp-token-select"
-            >
-              <SelectValue placeholder={t("tokenSelect")} />
-            </SelectTrigger>
+          <div className="flex items-center gap-2">
+            <Select value={selectedKeyId} onValueChange={setSelectedKeyId}>
+              <SelectTrigger
+                className="w-[260px]"
+                aria-label={t("tokenSelect")}
+                data-testid="mcp-token-select"
+              >
+                <SelectValue placeholder={t("tokenSelect")} />
+              </SelectTrigger>
             <SelectContent>
               {sessionKeys.map((sessionKey) => {
                 const meta = keys.find((key) => key.id === sessionKey.id);
@@ -319,7 +342,25 @@ export function McpIntegrationPanel({
                 </SelectItem>
               ))}
             </SelectContent>
-          </Select>
+            </Select>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={!selectedSessionKey}
+              onClick={async () => {
+                if (!selectedSessionKey) return;
+                try {
+                  await navigator.clipboard.writeText(selectedSessionKey.key);
+                  toast.success(t("copied"));
+                } catch {
+                  toast.error(tCommon("copyFailed"));
+                }
+              }}
+              data-testid="mcp-key-copy"
+            >
+              {t("copyKey")}
+            </Button>
+          </div>
         </div>
 
         <div

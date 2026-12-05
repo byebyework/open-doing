@@ -46,6 +46,20 @@ export interface GenerateTokenDialogProps {
 type Preset = "readonly" | "collab" | "custom";
 type ProjectScope = "all" | "selected";
 type ExpiryValue = "30" | "90" | "180" | "permanent";
+type FieldName = "team" | "scopes" | "projects";
+type FieldError = { field: FieldName; message: string };
+
+// WHY: 校验失败把焦点送到首个无效控件（模态内键盘/读屏用户的通行做法），
+// 而不是留在提交按钮上。
+function focusInvalidField(field: FieldName): void {
+  const id =
+    field === "team"
+      ? "generate-team"
+      : field === "scopes"
+        ? `generate-scope-${SCOPE_VALUES[0]}`
+        : "generate-project-scope-all";
+  document.getElementById(id)?.focus();
+}
 
 const PRESETS = [
   { value: "readonly", labelKey: "presetReadOnly" },
@@ -109,7 +123,7 @@ export function GenerateTokenDialog({
   const [selectedProjectIds, setSelectedProjectIds] = useState<string[]>([]);
   const [expiry, setExpiry] = useState<ExpiryValue>("90");
   const [pending, setPending] = useState(false);
-  const [fieldError, setFieldError] = useState<string | null>(null);
+  const [fieldError, setFieldError] = useState<FieldError | null>(null);
 
   // WHY: 每次打开重置草稿走渲染期同步而非 useEffect——仓库约定业务组件
   // 禁用 effect setState，组件常驻以保住退出保持期的状态。
@@ -142,11 +156,13 @@ export function GenerateTokenDialog({
   }
 
   // WHY: 事件处理器内拉取（仓库约定业务组件禁 useEffect）；切换团队先清空
-  // 旧项目与已选，避免上一团队的选项在新团队名下短暂可见。
+  // 旧项目、已选与项目范围——0 项目的新团队下 scope 若停在 "selected" 会让
+  // 单选组显示不出选中态。
   async function handleTeamChange(nextTeamId: string): Promise<void> {
     setTeamId(nextTeamId);
     setTeamProjects([]);
     setSelectedProjectIds([]);
+    setProjectScope("all");
     setFieldError(null);
     try {
       const result = await listTeamProjectOptionsAction(nextTeamId);
@@ -160,18 +176,25 @@ export function GenerateTokenDialog({
     }
   }
 
+  function clearFieldErrorOnEdit(field: FieldName): void {
+    setFieldError((prev) => (prev?.field === field ? null : prev));
+  }
+
   async function onSubmit(): Promise<void> {
     if (!open || pending) return;
     if (!teamId) {
-      setFieldError(t("teamRequired"));
+      setFieldError({ field: "team", message: t("teamRequired") });
+      focusInvalidField("team");
       return;
     }
     if (preset === "custom" && customScopes.length === 0) {
-      setFieldError(t("scopeRequired"));
+      setFieldError({ field: "scopes", message: t("scopeRequired") });
+      focusInvalidField("scopes");
       return;
     }
     if (projectScope === "selected" && selectedProjectIds.length === 0) {
-      setFieldError(t("projectRequired"));
+      setFieldError({ field: "projects", message: t("projectRequired") });
+      focusInvalidField("projects");
       return;
     }
 
@@ -187,9 +210,14 @@ export function GenerateTokenDialog({
           expiry === "permanent" ? null : (Number(expiry) as 30 | 90 | 180),
       });
       if (!result.ok) {
-        setFieldError(result.errors.form ?? t("createFailed"));
+        setFieldError({
+          field: "team",
+          message: result.errors.form ?? t("createFailed"),
+        });
+        focusInvalidField("team");
         return;
       }
+      toast.success(t("generated"));
       onGenerated({ id: result.data.id, key: result.data.key });
       router.refresh();
       onOpenChange(false);
@@ -234,6 +262,9 @@ export function GenerateTokenDialog({
             <SelectTrigger
               id="generate-team"
               className="w-full"
+              aria-describedby={
+                fieldError?.field === "team" ? "generate-error-team" : undefined
+              }
               data-testid="generate-team-select"
             >
               <SelectValue placeholder={t("teamPlaceholder")} />
@@ -246,13 +277,26 @@ export function GenerateTokenDialog({
               ))}
             </SelectContent>
           </Select>
+          {fieldError?.field === "team" ? (
+            <p
+              id="generate-error-team"
+              className="text-[12px] text-[var(--error)]"
+              role="alert"
+              data-testid="generate-error"
+            >
+              {fieldError.message}
+            </p>
+          ) : null}
         </div>
 
         <div className="flex flex-col gap-2">
           <Label id="generate-preset-label">{t("presetLabel")}</Label>
           <RadioGroup
             value={preset}
-            onValueChange={(value) => setPreset(value as Preset)}
+            onValueChange={(value) => {
+              setPreset(value as Preset);
+              clearFieldErrorOnEdit("scopes");
+            }}
             disabled={pending}
             aria-labelledby="generate-preset-label"
             className="flex flex-col gap-2"
@@ -276,6 +320,13 @@ export function GenerateTokenDialog({
 
           {preset === "custom" ? (
             <div
+              role="group"
+              aria-label={t("presetLabel")}
+              aria-describedby={
+                fieldError?.field === "scopes"
+                  ? "generate-error-scopes"
+                  : undefined
+              }
               className="flex flex-col gap-2 pl-6"
               data-testid="generate-custom-scopes"
             >
@@ -286,13 +337,14 @@ export function GenerateTokenDialog({
                       id={`generate-scope-${scope}`}
                       checked={customScopes.includes(scope)}
                       disabled={pending}
-                      onCheckedChange={(checked) =>
+                      onCheckedChange={(checked) => {
                         setCustomScopes((prev) =>
                           checked === true
                             ? [...prev, scope]
                             : prev.filter((item) => item !== scope),
-                        )
-                      }
+                        );
+                        clearFieldErrorOnEdit("scopes");
+                      }}
                       data-testid={`generate-scope-${scope}`}
                     />
                     <Label
@@ -309,6 +361,16 @@ export function GenerateTokenDialog({
                   ) : null}
                 </div>
               ))}
+              {fieldError?.field === "scopes" ? (
+                <p
+                  id="generate-error-scopes"
+                  className="text-[12px] text-[var(--error)]"
+                  role="alert"
+                  data-testid="generate-error"
+                >
+                  {fieldError.message}
+                </p>
+              ) : null}
             </div>
           ) : null}
         </div>
@@ -319,9 +381,17 @@ export function GenerateTokenDialog({
           </Label>
           <RadioGroup
             value={projectScope}
-            onValueChange={(value) => setProjectScope(value as ProjectScope)}
+            onValueChange={(value) => {
+              setProjectScope(value as ProjectScope);
+              clearFieldErrorOnEdit("projects");
+            }}
             disabled={pending}
             aria-labelledby="generate-project-scope-label"
+            aria-describedby={
+              fieldError?.field === "projects"
+                ? "generate-error-projects"
+                : undefined
+            }
             className="flex flex-col gap-2"
           >
             <div className="flex items-center gap-2">
@@ -365,13 +435,14 @@ export function GenerateTokenDialog({
                     id={`generate-project-${project.id}`}
                     checked={selectedProjectIds.includes(project.id)}
                     disabled={pending}
-                    onCheckedChange={(checked) =>
+                    onCheckedChange={(checked) => {
                       setSelectedProjectIds((prev) =>
                         checked === true
                           ? [...prev, project.id]
                           : prev.filter((id) => id !== project.id),
-                      )
-                    }
+                      );
+                      clearFieldErrorOnEdit("projects");
+                    }}
                     data-testid={`generate-project-${project.id}`}
                   />
                   <Label
@@ -383,6 +454,16 @@ export function GenerateTokenDialog({
                 </div>
               ))}
             </div>
+          ) : null}
+          {fieldError?.field === "projects" ? (
+            <p
+              id="generate-error-projects"
+              className="text-[12px] text-[var(--error)]"
+              role="alert"
+              data-testid="generate-error"
+            >
+              {fieldError.message}
+            </p>
           ) : null}
         </div>
 
@@ -409,16 +490,6 @@ export function GenerateTokenDialog({
             </SelectContent>
           </Select>
         </div>
-
-        {fieldError ? (
-          <p
-            className="text-[12px] text-[var(--error)]"
-            role="alert"
-            data-testid="generate-error"
-          >
-            {fieldError}
-          </p>
-        ) : null}
 
         <DialogFooter>
           <Button

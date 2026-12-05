@@ -1,4 +1,9 @@
-export type ClientTab = "workbuddy" | "cursor" | "claude-desktop" | "generic";
+export type ClientTab =
+  | "claude-code"
+  | "workbuddy"
+  | "cursor"
+  | "claude-desktop"
+  | "generic";
 
 function buildMcpServersJson(origin: string, key: string): string {
   return JSON.stringify(
@@ -25,11 +30,18 @@ function buildHealthCheckLine(origin: string): string {
   ].join("\n");
 }
 
+// WHY: Claude Code 的一次性接入走 CLI 而非手贴 JSON——恢复设置卡片时代
+// 的 `claude mcp add` 直达命令，主客户端零手工改写。
+function buildClaudeAddCommand(origin: string, key: string): string {
+  return `claude mcp add --transport http open-doing ${origin}/mcp --header "Authorization: Bearer ${key}"`;
+}
+
 export function buildClientConfig(
   tab: ClientTab,
   origin: string,
   key: string,
 ): string {
+  if (tab === "claude-code") return buildClaudeAddCommand(origin, key);
   const json = buildMcpServersJson(origin, key);
   if (tab !== "generic") return json;
   return `${json}\n\n${buildHealthCheckLine(origin)}`;
