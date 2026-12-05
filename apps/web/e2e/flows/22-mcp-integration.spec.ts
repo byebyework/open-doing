@@ -7,12 +7,12 @@ import { registerUser, uniqueLabel, uniqueUsername } from "../utils/flows";
  * 关键流 22：`/mcp-integration` 页的 token 生命周期。
  *
  * 覆盖（spec §9 e2e 行）：登录 → 团队空间 → 生成（任务协作 / 90 天默认）
- * → 列表出现团队/权限/状态徽章 → 吊销后行消失。
+ * → 列表出现团队/权限/状态徽章 → 删除后行消失。
  */
 test.describe.configure({ timeout: 120_000 });
 
 test.describe("flow 22: MCP 集成", () => {
-  test("团队空间生成 token、列表徽章、吊销", async ({ page }) => {
+  test("团队空间生成 token、列表徽章、删除", async ({ page }) => {
     const username = uniqueUsername("e2e_mcp22");
     const teamName = uniqueLabel("E2E mcp");
     const tokenName = uniqueLabel("E2E tok");
@@ -71,14 +71,14 @@ test.describe("flow 22: MCP 集成", () => {
     await expect(configBlock).toContainText("YOUR_TOKEN");
     await expect(configBlock).not.toContainText("od_");
 
-    // 吊销：ConfirmModal 二次确认后行从列表消失。
-    await row.getByRole("button", { name: "吊销", exact: true }).click();
+    // 删除：ConfirmModal 二次确认后行从列表消失。
+    await row.getByRole("button", { name: "删除", exact: true }).click();
     const confirmDialog = page.getByRole("dialog");
-    await expect(confirmDialog).toContainText("吊销 Token？");
-    await confirmDialog.getByRole("button", { name: "吊销", exact: true }).click();
+    await expect(confirmDialog).toContainText("删除 Token？");
+    await confirmDialog.getByRole("button", { name: "删除", exact: true }).click();
     await expect(confirmDialog).toBeHidden();
     await expect(page.getByText(tokenName)).toHaveCount(0);
-    // 占位模板与吊销无关、仍在。
+    // 占位模板与删除无关、仍在。
     await expect(configBlock).toContainText("YOUR_TOKEN");
   });
 });
