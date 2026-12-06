@@ -463,7 +463,7 @@ A second process exposing a Model Context Protocol endpoint so AI clients can re
 
 ### 12.1 Topology and endpoint
 
-- **Dev**: root `pnpm dev` runs web + mcp side by side via `concurrently -k` (either exit kills the other); mcp alone = `pnpm --filter @open-doing/mcp dev` (`tsx watch`, no build step). **Prod**: not yet in the Docker/compose configs — adding it (reverse-proxy path `your.app/mcp` vs subdomain) is a deployment decision; the endpoint path `/mcp` is Host-independent either way.
+- **Dev**: root `pnpm dev` runs web + mcp side by side via `concurrently -k` (either exit kills the other); mcp alone = `pnpm --filter @open-doing/mcp dev` (`tsx watch`, no build step). **Prod**: in the compose stack — the `mcp` service in `docker-compose.hk.yml` / `docker-compose.hk-pg.yml` (image `ghcr.io/...-mcp`, no host ports), exposed same-domain at `<origin>/mcp` via `location = /mcp` in `docker/nginx/hk.conf`; `MCP_PUBLIC_ORIGIN` stays unset so `/mcp-integration` configs render the request origin out of the box.
 - Plain `node:http` server (`apps/mcp/src/server.ts`), no Next runtime. `POST /mcp` is the only route: `GET`/`DELETE` → `405`, anything else → `404`.
 - **Stateless Streamable HTTP**: `sessionIdGenerator: undefined` — every POST re-handshakes (`initialize` included), no server-side session store, no server→client requests.
 - Per request: authenticate → load the key owner's `users.language` → construct an `McpServer` + register the 7 tools with a translator bound to that language → `StreamableHTTPServerTransport.handleRequest`. The two processes share one database through `@open-doing/core`; web writes are immediately visible to mcp (no cache layer).
@@ -505,14 +505,16 @@ Block B on the `/mcp-integration` page has a Claude Code tab emitting exactly th
 
 **Config origin in production.** The rendered origin is `MCP_PUBLIC_ORIGIN ?? (X-Forwarded-Proto / Host from the request)` — nothing is hardcoded, so going live is an env/proxy concern only:
 
-- **Same-domain path proxy (recommended):** leave `MCP_PUBLIC_ORIGIN` unset on the web process and have the reverse proxy route `/mcp` to the mcp process. Copied configs then read `https://<域名>/mcp` out of the box. When `apps/mcp` joins the compose stack, add to `docker/nginx/hk.conf` (longest-prefix wins over `location /`):
+- **Same-domain path proxy (recommended, this is what ships):** `MCP_PUBLIC_ORIGIN` stays unset on the web process and the reverse proxy routes `/mcp` to the mcp process. Copied configs then read `https://<域名>/mcp` out of the box. `docker/nginx/hk.conf` carries:
 
   ```nginx
-  location /mcp {
+  # WHY: 精确匹配而非前缀——`location /mcp` 会按最长前缀把 /mcp-integration
+  # （web 的 token 管理页面）劫持到 mcp 容器，而 mcp 只服务 pathname === "/mcp"。
+  location = /mcp {
       proxy_pass http://mcp:3001;   # compose service running apps/mcp
       proxy_http_version 1.1;
       proxy_set_header Host $host;
-      proxy_set_header X-Forwarded-Proto $scheme;
+      proxy_set_header X-Forwarded-Proto https;
       proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
       proxy_buffering off;          # Streamable HTTP 流式响应不能缓冲
   }

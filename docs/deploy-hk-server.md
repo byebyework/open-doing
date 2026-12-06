@@ -256,8 +256,9 @@ TZ=Asia/Shanghai
 # 1. 本机：Actions 页手动触发 build-push-ghcr（构建并 push latest + git sha）
 # 2. 服务器：
 cd /opt/open-doing
-docker compose -f docker-compose.hk.yml pull web
+docker compose -f docker-compose.hk.yml pull web mcp
 docker compose -f docker-compose.hk.yml up -d
+docker compose -f docker-compose.hk.yml ps   # 判定：web、nginx、mcp 均 running
 ```
 
 - `latest` 永远指向最近一次成功构建；git sha tag 用于回滚：把 `.env` 不用改（镜像名写死 latest），回滚时临时把 compose 里的 tag 换成上一个正常工作的 sha 再 `pull web && up -d`，修好后再换回。
