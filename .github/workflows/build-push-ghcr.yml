@@ -10,6 +10,7 @@ env:
   # github.repository = <owner>/<repo>，GHCR 要求全小写，本仓库天然满足
   WEB_IMAGE: ghcr.io/${{ github.repository }}
   NGINX_IMAGE: ghcr.io/${{ github.repository }}-nginx
+  MCP_IMAGE: ghcr.io/${{ github.repository }}-mcp
   NGINX_SRC: nginx:1.27-alpine
 
 jobs:
@@ -62,3 +63,28 @@ jobs:
           docker pull "$NGINX_SRC"
           docker tag "$NGINX_SRC" "${NGINX_IMAGE}:1.27-alpine"
           docker push "${NGINX_IMAGE}:1.27-alpine"
+
+  mcp:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.mcp
+          push: true
+          tags: |
+            ${{ env.MCP_IMAGE }}:latest
+            ${{ env.MCP_IMAGE }}:${{ github.sha }}
+          provenance: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
