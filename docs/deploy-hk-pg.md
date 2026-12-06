@@ -14,6 +14,7 @@
                             香港服务器
                               ├─ nginx 容器（TLS 终结 + 反代，443，CF Origin CA 证书）
                               ├─ web 容器（Next.js，127.0.0.1:3000，启动时自动迁移）
+                              ├─ mcp 容器（MCP Streamable-HTTP，仅内网，经 nginx /mcp 反代）
                               └─ postgres 容器（PostgreSQL 16，仅内网，持久卷 postgres_data）
 ```
 
@@ -31,7 +32,7 @@
 4. **服务器安装 Docker**（§2.1）。
 
 另：到仓库 **Actions → build-push-ghcr → Run workflow** 或直接 push 一次
-main，确认两个 job（`web`、`nginx`）都绿、Packages 里出现两个包。
+main，确认三个 job（`web`、`nginx`、`mcp`）都绿、Packages 里出现三个包。
 
 ## 2. 部署文件与 .env
 
@@ -130,12 +131,12 @@ select 'project_comments', count(*) from project_comments;"
 # 服务器上（镜像已在 push main 时由 Actions 构建好）
 cd /opt/open-doing
 docker compose -f docker-compose.hk-pg.yml pull
-docker compose -f docker-compose.hk-pg.yml up -d --force-recreate web
+docker compose -f docker-compose.hk-pg.yml up -d --force-recreate web mcp
 ```
 
 - 迁移仍由 web 启动时自动执行（幂等）；
 - 回滚：`docker compose … pull` 指定旧 tag（把 `.env` 外的 image 写法改为
-  `ghcr.io/byebyework/open-doing:<sha>`）后 `up -d --force-recreate web`。
+  `ghcr.io/byebyework/open-doing:<sha>`）后 `up -d --force-recreate web mcp`。
 
 ## 6. 备份与恢复
 

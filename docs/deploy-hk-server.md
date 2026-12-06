@@ -10,7 +10,8 @@
                                 ▼
                             香港服务器
                               ├─ nginx 容器（TLS 终结 + 反代，监听 443，CF Origin CA 证书）
-                              └─ web 容器（Next.js，只绑 127.0.0.1:3000）
+                              ├─ web 容器（Next.js，只绑 127.0.0.1:3000）
+                              └─ mcp 容器（MCP Streamable-HTTP，仅内网，经 nginx /mcp 反代）
                                    │ TLS（session pooler）
                                    ▼
                               Supabase（亚洲区）
@@ -56,7 +57,7 @@
 - `ghcr.io/byebyework/open-doing:{latest,<git-sha>}`
 - `ghcr.io/byebyework/open-doing-nginx:1.27-alpine`
 
-到仓库 **Actions → build-push-ghcr → Run workflow**（选 main 分支）触发。**判定**：Actions 两个 job（`web`、`nginx`）都绿，仓库 Packages 页出现两个包。
+到仓库 **Actions → build-push-ghcr → Run workflow**（选 main 分支）触发。**判定**：Actions 三个 job（`web`、`nginx`、`mcp`）都绿，仓库 Packages 页出现三个包。
 
 **GHCR 包可见性**：首次 push 后包是**私有的**。本方案保持私有（镜像含编译产物，不公开），服务器拉取用 PAT 登录，见 2.3。
 
@@ -83,7 +84,7 @@ GitHub → Settings → Developer settings → **Personal access tokens (classic
 - `ghcr.io/byebyework/open-doing:{latest,<git-sha>}`
 - `ghcr.io/byebyework/open-doing-nginx:1.27-alpine`
 
-到仓库 **Actions → build-push-ghcr → Run workflow**（选 main 分支）触发。**判定**：Actions 两个 job（`web`、`nginx`）都绿，仓库 Packages 页出现两个包。
+到仓库 **Actions → build-push-ghcr → Run workflow**（选 main 分支）触发。**判定**：Actions 三个 job（`web`、`nginx`、`mcp`）都绿，仓库 Packages 页出现三个包。
 
 **GHCR 包可见性**：首次 push 后包是**私有的**。本方案保持私有（镜像含编译产物，不公开），服务器拉取用 PAT 登录，见 2.3。
 
