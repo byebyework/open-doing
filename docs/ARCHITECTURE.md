@@ -501,7 +501,7 @@ Tools are thin: zod input schema → call `@open-doing/core` services (identical
 claude mcp add --transport http open-doing <origin>/mcp --header "Authorization: Bearer od_..."
 ```
 
-Block B on the `/mcp-integration` page has a Claude Code tab emitting exactly that one-liner plus mcpServers JSON tabs, built from the server-resolved origin (`MCP_PUBLIC_ORIGIN` ?? request host, so dev points at the mcp URL) with a `YOUR_TOKEN` placeholder — configs are stateless templates; the full key is revealed once in a one-time dialog after generation. In dev the mcp process listens on `http://localhost:3001`, so swap the port in the copied line; in production the intended shape is a reverse proxy routing `<origin>/mcp` to the mcp process (path vs subdomain is a deployment decision, §12.1).
+Block B on the `/mcp-integration` page has a Claude Code tab emitting exactly that one-liner plus mcpServers JSON tabs, built from the server-resolved origin (`MCP_PUBLIC_ORIGIN` ?? request host, so dev points at the mcp URL) with a `YOUR_TOKEN` placeholder — configs are stateless templates; the full key is revealed once in a one-time dialog after generation. In dev the mcp process listens on `http://localhost:3001`, so swap the port in the copied line; in production it ships as a reverse proxy routing `<origin>/mcp` to the mcp process (same-domain path, §12.1).
 
 **Config origin in production.** The rendered origin is `MCP_PUBLIC_ORIGIN ?? (X-Forwarded-Proto / Host from the request)` — nothing is hardcoded, so going live is an env/proxy concern only:
 
