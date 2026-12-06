@@ -1,6 +1,4 @@
 name: open-doing-hk
-# DEPRECATED: 数据库已改为 docker-compose.hk-pg.yml 内置 PostgreSQL（替代 Supabase）。
-# 本文件仅保留供回滚参考，新部署见 docs/deploy-hk-pg.md。
 
 # 香港服务器生产编排：标准 443（无备案约束），镜像来自 GHCR，数据库为 Supabase（session pooler），
 # 故不含 postgres 服务。与 docker-compose.prod.yml（本机 web+postgres 场景）互不影响。
@@ -28,6 +26,15 @@ services:
       # 443 是 https 默认端口，URL 不需要带端口号
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:?set BETTER_AUTH_URL in .env (https://<domain>)}
 
+  mcp:
+    image: ghcr.io/byebyework/open-doing-mcp:latest
+    restart: unless-stopped
+    # 不发布宿主端口：仅 compose 网络内 nginx 可达
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL in .env}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET in .env (openssl rand -base64 32)}
+      PORT: "3001"
+
   nginx:
     image: ghcr.io/byebyework/open-doing-nginx:1.27-alpine
     restart: unless-stopped
@@ -39,3 +46,4 @@ services:
       - ${CERT_DIR:?set CERT_DIR in .env (证书目录)}:/etc/nginx/certs:ro
     depends_on:
       - web
+      - mcp

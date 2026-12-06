@@ -51,6 +51,19 @@ services:
       postgres:
         condition: service_healthy
 
+  mcp:
+    image: ghcr.io/byebyework/open-doing-mcp:latest
+    restart: unless-stopped
+    # 不发布宿主端口：仅 compose 网络内 nginx 可达
+    environment:
+      # host=postgres（服务名）：容器间内网连接，密码与上面 POSTGRES_PASSWORD 同源
+      DATABASE_URL: postgres://open-doing:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/open_doing
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET in .env (openssl rand -base64 32)}
+      PORT: "3001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   nginx:
     image: ghcr.io/byebyework/open-doing-nginx:1.27-alpine
     restart: unless-stopped
@@ -62,6 +75,7 @@ services:
       - ${CERT_DIR:?set CERT_DIR in .env (Cloudflare Origin CA 证书目录)}:/etc/nginx/certs:ro
     depends_on:
       - web
+      - mcp
 
 volumes:
   postgres_data:
