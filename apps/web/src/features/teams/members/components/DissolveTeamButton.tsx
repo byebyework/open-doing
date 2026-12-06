@@ -9,7 +9,7 @@ import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/shadcn/alert";
 import { Button } from "@/components/ui/shadcn/button";
 import { Input } from "@/components/ui/shadcn/input";
-import { spaceDashboardHref } from "@/lib/routes";
+import { spaceDashboardHref } from "@open-doing/core/lib/routes";
 
 import { dissolveTeamAction } from "../actions";
 

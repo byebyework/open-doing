@@ -4,7 +4,7 @@ import { getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { requireUser } from "@/features/auth/session";
 import { TagsModuleView } from "@/features/tags/components/TagsModuleView";
-import { listTags } from "@/features/tags/service";
+import { listTags } from "@open-doing/core/features/tags/service";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("labels");

@@ -1,9 +1,9 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
-import type { DbClient } from "@/server/db/client";
-import { registrationCodes } from "@/server/db/schema";
-import { closeTestDb, setupTestDb } from "@/server/db/testing";
+import type { DbClient } from "@open-doing/core/server/db/client";
+import { registrationCodes } from "@open-doing/core/server/db/schema";
+import { closeTestDb, setupTestDb } from "@open-doing/core/server/db/testing";
 
 import {
   REGISTRATION_CODE_MAX_USES,

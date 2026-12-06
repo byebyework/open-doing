@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 
 import type { ActionResult } from "@/features/auth/actions";
 import { getCurrentUser } from "@/features/auth/session";
-import { TeamPermissionError } from "@/features/teams/permissions";
+import { TeamPermissionError } from "@open-doing/core/features/teams/permissions";
 
 import {
   JoinError,

@@ -4,7 +4,7 @@ import type { ActionResult } from "@/features/auth/actions";
 import { generateRegistrationCodes } from "@/features/auth/registration-codes";
 import { getCurrentUser } from "@/features/auth/session";
 import { standardFailuresForRequest } from "@/lib/action-failure";
-import { db } from "@/server/db/client";
+import { db } from "@open-doing/core/server/db/client";
 
 import { AdminError, setUserAdmin, setUserDisabled } from "./service";
 

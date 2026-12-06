@@ -6,7 +6,7 @@ import {
   getUnreadNotificationCount,
   listNotifications,
   type NotificationListItem,
-} from "@/features/notifications/queries";
+} from "@open-doing/core/features/notifications/queries";
 
 import { GET } from "./route";
 
@@ -15,8 +15,8 @@ vi.mock("@/features/auth/session", async (importOriginal) => {
   return { ...actual, getCurrentUser: vi.fn() };
 });
 
-vi.mock("@/features/notifications/queries", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/features/notifications/queries")>();
+vi.mock("@open-doing/core/features/notifications/queries", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@open-doing/core/features/notifications/queries")>();
   return { ...actual, getUnreadNotificationCount: vi.fn(), listNotifications: vi.fn() };
 });
 

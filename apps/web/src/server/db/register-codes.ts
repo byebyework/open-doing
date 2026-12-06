@@ -17,7 +17,7 @@ import {
   generateRegistrationCodes,
   listRegistrationCodes,
 } from "../../features/auth/registration-codes";
-import * as schema from "./schema";
+import * as schema from "@open-doing/core/server/db/schema";
 
 const USAGE = "Usage: pnpm register-codes <count 1-100> | pnpm register-codes --list";
 

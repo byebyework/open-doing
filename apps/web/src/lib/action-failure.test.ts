@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { TranslateFn } from "@/i18n/translate";
+import type { TranslateFn } from "@open-doing/core/i18n/translate";
 
 import { standardFailures } from "./action-failure";
 

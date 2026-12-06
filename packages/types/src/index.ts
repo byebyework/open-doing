@@ -248,9 +248,11 @@ export interface Task {
   milestoneId?: string;
   createdAt: string;
   updatedAt: string;
+  /** 状态翻 done 的事实完成时刻（spec §8 不变量）；未完成时为 null */
+  completedAt: string | null;
   /**
-   * 任务标签（可选扩展）：读路径按需组装（features/tags/service 的
-   * tagsByTaskId）；未组装或未打标时缺省。写路径走全量覆写的
+   * 任务标签（可选扩展）：读路径按需组装（@open-doing/core/features/tags
+   * service 的 tagsByTaskId）；未组装或未打标时缺省。写路径走全量覆写的
    * setTeamTaskTags / setPersonalTaskTags（仅标签变更不推进 updated_at）。
    */
   tags?: Tag[];
@@ -292,3 +294,4 @@ export * from "./progress";
 export * from "./project-health";
 export * from "./date";
 export * from "./tags";
+export * from "./task-detail";

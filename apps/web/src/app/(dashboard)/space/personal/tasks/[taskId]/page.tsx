@@ -3,13 +3,13 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 
 import { requireUser } from "@/features/auth/session";
-import { listTags } from "@/features/tags/service";
-import { personalProjectHref, spaceDashboardHref } from "@/lib/routes";
+import { listTags } from "@open-doing/core/features/tags/service";
+import { personalProjectHref, spaceDashboardHref } from "@open-doing/core/lib/routes";
 import { parseTaskOrigin, projectTasksBackHref, taskModuleBackHref } from "@/lib/task-origin";
-import { listPersonalProjects } from "@/features/personal/projects/service";
+import { listPersonalProjects } from "@open-doing/core/features/personal/projects/service";
 import { TaskDetailClient } from "@/features/personal/tasks/components/TaskDetailClient";
-import { listPersonalProjectMilestonesWithProgress } from "@/features/personal/projects/service";
-import { getPersonalTaskDetail } from "@/features/personal/tasks/service";
+import { listPersonalProjectMilestonesWithProgress } from "@open-doing/core/features/personal/projects/service";
+import { getPersonalTaskDetail } from "@open-doing/core/features/personal/tasks/service";
 
 interface PersonalTaskDetailPageProps {
   /** Next 16：动态路由参数为 Promise，必须 await。 */
@@ -37,6 +37,8 @@ export default async function PersonalTaskDetailPage({
 
   if (!task) notFound();
 
+  const projects = await listPersonalProjects(user.id);
+
   // 返回地址：任务模块来源回到任务列表同一页；否则回所属个人项目页，
   // 不属于项目时回到「我的任务」。
   let backHref = spaceDashboardHref("personal");
@@ -45,7 +47,6 @@ export default async function PersonalTaskDetailPage({
     backHref = taskModuleBackHref("personal", origin);
     backLabel = t("backToTasks");
   } else if (task.projectId) {
-    const projects = await listPersonalProjects(user.id);
     const project = projects.find((item) => item.id === task.projectId);
     if (project) {
       const base = personalProjectHref(project.slug);
@@ -73,6 +74,7 @@ export default async function PersonalTaskDetailPage({
     <TaskDetailClient
       task={{ ...task, creatorName: displayName(user) }}
       milestoneOptions={milestoneOptions}
+      projectOptions={projects.map(({ id, name, slug }) => ({ id, name, slug }))}
       backHref={backHref}
       backLabel={backLabel}
       currentUserId={user.id}

@@ -7,32 +7,32 @@ import { requireUser } from "@/features/auth/session";
 import {
   getPersonalProjectBySlug,
   listPersonalProjects,
-} from "@/features/personal/projects/service";
+} from "@open-doing/core/features/personal/projects/service";
 import { ProjectDetailLayout } from "@/features/projects/components/ProjectDetailLayout";
 import { ProjectDetailTabs } from "@/features/projects/components/ProjectDetailTabs";
 import { ProjectTimeline } from "@/features/projects/components/ProjectTimeline";
-import { listProjectTimeline } from "@/features/projects/activities";
-import { listProjectDependencies } from "@/features/projects/dependencies";
+import { listProjectTimeline } from "@open-doing/core/features/projects/activities";
+import { listProjectDependencies } from "@open-doing/core/features/projects/dependencies";
 import { ProjectMilestonesPanel } from "@/features/projects/components/ProjectMilestonesPanel";
 import { ProjectProgressPanel } from "@/features/projects/components/ProjectProgressPanel";
 import { ProjectOverviewPanel } from "@/features/projects/components/ProjectOverviewPanel";
 import { ProjectPropertiesPanel } from "@/features/projects/components/ProjectPropertiesPanel";
-import { listPersonalProjectMilestonesWithProgress } from "@/features/personal/projects/service";
-import { buildProjectProgressPercent } from "@/features/projects/service";
+import { listPersonalProjectMilestonesWithProgress } from "@open-doing/core/features/personal/projects/service";
+import { buildProjectProgressPercent } from "@open-doing/core/features/projects/service";
 import { PersonalProjectPageActions } from "@/features/personal/tasks/components/TaskRowActions";
 import { SpaceTaskTable } from "@/features/kanban/components/SpaceTaskTable";
 import {
   getOlderDonePersonalTasks,
   getPersonalSpaceBoard,
-} from "@/features/kanban/service";
+} from "@open-doing/core/features/kanban/service";
 import { sortTaskRows } from "@/features/kanban/sort-task-rows";
 import { ProjectTasksList } from "@/features/projects/components/ProjectTasksList";
-import { listTags } from "@/features/tags/service";
-import { listPersonalProjectTasks } from "@/features/personal/tasks/service";
+import { listTags } from "@open-doing/core/features/tags/service";
+import { listPersonalProjectTasks } from "@open-doing/core/features/personal/tasks/service";
 import { parseProjectTabFrom, parseProjectTaskFilters } from "@/lib/project-tab";
 import { parseTaskPage, parseTaskPageSize } from "@/lib/task-origin";
-import { personalTaskHref } from "@/lib/routes";
-import { todayInShanghai } from "@/lib/today";
+import { personalTaskHref } from "@open-doing/core/lib/routes";
+import { todayInShanghai } from "@open-doing/core/lib/today";
 
 interface PersonalProjectPageProps {
   /** Next 16：动态路由参数为 Promise，必须 await。 */

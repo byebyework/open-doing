@@ -1,6 +1,6 @@
-import type { TranslateFn } from "@/i18n/translate";
+import type { TranslateFn } from "@open-doing/core/i18n/translate";
 
-import type { NotificationListItem } from "../queries";
+import type { NotificationListItem } from "@open-doing/core/features/notifications/queries";
 
 /** 通知文案片段：`bold` 对应原型中的 `<b>` 语义。 */
 export interface NotificationBody {

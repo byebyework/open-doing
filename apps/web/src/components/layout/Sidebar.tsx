@@ -3,8 +3,8 @@ import type { ReactNode } from "react";
 
 import { BrandMark } from "@/components/ui/BrandMark";
 import { getCurrentUser } from "@/features/auth/session";
-import { listTeamsForUser } from "@/features/teams/service";
-import { spaceDashboardHref } from "@/lib/routes";
+import { listTeamsForUser } from "@open-doing/core/features/teams/service";
+import { spaceDashboardHref } from "@open-doing/core/lib/routes";
 
 import { SidebarShell } from "./SidebarShell";
 import { SpaceSwitcher } from "./SpaceSwitcher";

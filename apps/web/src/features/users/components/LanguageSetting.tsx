@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/shadcn/select";
 import { toast } from "sonner";
 
-import type { AppLocale } from "@/i18n/config";
+import type { AppLocale } from "@open-doing/core/i18n/config";
 
 import { updateLanguageAction } from "../actions";
 

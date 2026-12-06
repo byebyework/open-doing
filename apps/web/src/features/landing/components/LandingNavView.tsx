@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { BrandMark } from "@/components/ui/BrandMark";
 import { Button } from "@/components/ui/shadcn/button";
-import type { AppLocale } from "@/i18n/config";
+import type { AppLocale } from "@open-doing/core/i18n/config";
 
 import { LanguageSwitch } from "./LanguageSwitch";
 

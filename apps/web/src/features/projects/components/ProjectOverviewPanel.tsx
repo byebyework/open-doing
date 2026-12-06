@@ -40,8 +40,8 @@ import {
   updateTeamProjectMilestoneAction,
   updateTeamProjectAction,
 } from "../actions";
-import { PROJECT_NAME_MAX_LENGTH } from "../constants";
-import type { MilestoneProgress } from "../service";
+import { PROJECT_NAME_MAX_LENGTH } from "@open-doing/core/features/projects/constants";
+import type { MilestoneProgress } from "@open-doing/core/features/projects/service";
 
 import { MilestoneDatePopover } from "./MilestoneDatePopover";
 import { ProjectStatusPill } from "./ProjectStatusPill";

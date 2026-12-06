@@ -4,7 +4,7 @@ import { motion } from "motion/react";
 import { useTranslations } from "next-intl";
 import { useTransition } from "react";
 
-import type { AppLocale } from "@/i18n/config";
+import type { AppLocale } from "@open-doing/core/i18n/config";
 import { cn } from "@/lib/utils";
 
 import { setAnonymousLocaleAction } from "../actions";

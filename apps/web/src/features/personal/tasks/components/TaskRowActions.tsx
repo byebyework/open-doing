@@ -17,7 +17,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/shadcn/dropdown-menu";
 import type { ProjectFormProject } from "@/features/projects/components/ProjectForm";
-import { personalTaskHref } from "@/lib/routes";
+import { personalTaskHref } from "@open-doing/core/lib/routes";
 
 import {
   deletePersonalTaskAction,

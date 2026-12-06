@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CharCounter } from "@/components/ui/CharCounter";
-import { NAME_MAX_LENGTH } from "../constants";
+import { NAME_MAX_LENGTH } from "@open-doing/core/features/teams/constants";
 import { Loader2Icon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/shadcn/button";
 import { Input } from "@/components/ui/shadcn/input";
 import { Label } from "@/components/ui/shadcn/label";
 import { applyActionErrors } from "@/lib/action-form";
-import { teamSettingsHref } from "@/lib/routes";
+import { teamSettingsHref } from "@open-doing/core/lib/routes";
 
 import { createTeamAction } from "../actions";
 

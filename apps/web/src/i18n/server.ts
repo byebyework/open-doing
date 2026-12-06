@@ -3,15 +3,15 @@ import { cache } from "react";
 import { getRequestConfig } from "next-intl/server";
 
 import { getCurrentUser } from "@/features/auth/session";
-import { getUserLanguage } from "@/features/users/service";
+import { getUserLanguage } from "@open-doing/core/features/users/service";
 
 import {
   LOCALE_COOKIE,
   normalizeLocale,
   resolveRequestLocale,
   type AppLocale,
-} from "./config";
-import type { AppMessages } from "./translate";
+} from "@open-doing/core/i18n/config";
+import type { AppMessages } from "./messages";
 
 /**
  * 请求级 locale(每请求缓存):

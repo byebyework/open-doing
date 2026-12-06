@@ -15,12 +15,12 @@ import {
   HEALTH_LABEL_KEYS,
   resolveProjectHealthLevel,
 } from "@/features/dashboard/team-overview/constants";
-import { getTeamOverview } from "@/features/dashboard/team-overview/service";
+import { getTeamOverview } from "@open-doing/core/features/dashboard/team-overview/service";
 import { MilestoneList } from "@/features/dashboard/team-dashboard/components/MilestoneList";
-import { getMembership } from "@/features/teams/permissions";
-import { getTeamBySlug } from "@/features/teams/service";
-import { moduleHref, teamProjectHref } from "@/lib/routes";
-import { todayInShanghai } from "@/lib/today";
+import { getMembership } from "@open-doing/core/features/teams/permissions";
+import { getTeamBySlug } from "@open-doing/core/features/teams/service";
+import { moduleHref, teamProjectHref } from "@open-doing/core/lib/routes";
+import { todayInShanghai } from "@open-doing/core/lib/today";
 
 export async function generateMetadata(
   props: PageProps<"/space/[teamSlug]/dashboard">,

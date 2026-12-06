@@ -6,7 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { CARD_SHELL } from "@/components/ui/card";
 import { Button } from "@/components/ui/shadcn/button";
 import { cn } from "@/lib/utils";
-import { WEEKDAY_KEYS } from "@/lib/today";
+import { WEEKDAY_KEYS } from "@open-doing/core/lib/today";
 
 import type { MomentView } from "../service";
 

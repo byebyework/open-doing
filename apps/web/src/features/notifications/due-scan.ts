@@ -1,8 +1,8 @@
 import { addDays, isDueSoon, isOverdue } from "@open-doing/types";
 import { and, eq, inArray, isNotNull, lt, ne, or } from "drizzle-orm";
 
-import { db, type DbClient } from "@/server/db/client";
-import { notifications, projects, tasks, users } from "@/server/db/schema";
+import { db, type DbClient } from "@open-doing/core/server/db/client";
+import { notifications, projects, tasks, users } from "@open-doing/core/server/db/schema";
 
 /** 单次到期扫描的写入统计（按实际插入行数计，去重后的数量）。 */
 export interface DueScanResult {

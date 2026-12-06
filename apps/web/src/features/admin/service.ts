@@ -1,8 +1,8 @@
 import { asc, count, desc, eq, ilike, or, sql } from "drizzle-orm";
 
-import type { DomainErrorI18n } from "@/lib/domain-error";
-import { todayInShanghai } from "@/lib/today";
-import { db, type DbClient } from "@/server/db/client";
+import type { DomainErrorI18n } from "@open-doing/core/lib/domain-error";
+import { todayInShanghai } from "@open-doing/core/lib/today";
+import { db, type DbClient } from "@open-doing/core/server/db/client";
 import {
   projects,
   registrationCodes,
@@ -11,7 +11,7 @@ import {
   teamMemberships,
   teams,
   users,
-} from "@/server/db/schema";
+} from "@open-doing/core/server/db/schema";
 
 /** 管理概览：全量计数与注册码余量（均为实时查询，无缓存）。 */
 export interface AdminOverviewStats {
@@ -85,7 +85,7 @@ export interface AdminUserDetail {
 /**
  * 管理台领域错误。
  *
- * 与 `features/teams/service.ts` 的 TeamError 同构：`message` 是 zh 兜底，
+ * 与 `@open-doing/core/features/teams/service.ts` 的 TeamError 同构：`message` 是 zh 兜底，
  * 不直接展示；`i18n` 携带 admin 命名空间的 key（如 "selfOperation"），
  * Task 6 的 action 层按请求语言翻译并通过 `field ?? "form"` 回填表单。
  */

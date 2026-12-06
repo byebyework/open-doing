@@ -6,7 +6,7 @@ import { requireUser } from "@/features/auth/session";
 import { MomentsBoard } from "@/features/moments/components/MomentsBoard";
 import { NewMomentButton } from "@/features/moments/components/NewMomentButton";
 import { listMoments } from "@/features/moments/service";
-import { todayInShanghai } from "@/lib/today";
+import { todayInShanghai } from "@open-doing/core/lib/today";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("meta");

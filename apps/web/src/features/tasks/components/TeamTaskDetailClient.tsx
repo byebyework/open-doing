@@ -1,18 +1,19 @@
 "use client";
 
-import type { Tag } from "@open-doing/types";
+import type {
+  Tag,
+  TaskDetailModel,
+  TaskDetailPermissions,
+  TaskDetailViewActions,
+} from "@open-doing/types";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { TaskDetailView } from "@/components/ui/task-detail/TaskDetailView";
-import type {
-  TaskDetailModel,
-  TaskDetailPermissions,
-  TaskDetailViewActions,
-} from "@/components/ui/task-detail/types";
 import type { ActionResult } from "@/features/auth/actions";
 import { TaskTagsCell } from "@/features/tags/components/TaskTagsCell";
+import { teamTaskHref } from "@open-doing/core/lib/routes";
 
 import {
   addTeamCommentAction,
@@ -62,6 +63,10 @@ export interface TeamTaskDetailClientProps {
   tagPool?: Tag[];
   /** 项目里程碑选项（详情内联选择）。 */
   milestoneOptions?: { id: string; name: string }[];
+  /** 项目选择器选项（编辑弹窗；含 slug 供换项目导航）。 */
+  projectOptions: { id: string; name: string; slug: string }[];
+  /** 团队 slug（换项目后重建详情 URL 用）。 */
+  teamSlug: string;
 }
 
 /**
@@ -81,6 +86,8 @@ export function TeamTaskDetailClient({
   assigneeOptions,
   tagPool,
   milestoneOptions,
+  projectOptions,
+  teamSlug,
 }: TeamTaskDetailClientProps) {
   const router = useRouter();
   const tErrors = useTranslations("errors");
@@ -125,7 +132,24 @@ export function TeamTaskDetailClient({
       router.refresh();
     },
     updateTask: async (input) => {
-      await runAction(() => updateTeamTaskAction(task.id, { teamId, ...input }));
+      const { projectId, ...rest } = input;
+      await runAction(() =>
+        updateTeamTaskAction(task.id, {
+          teamId,
+          ...rest,
+          ...(typeof projectId === "string" ? { projectId } : {}),
+        }),
+      );
+      const target =
+        typeof projectId === "string" && projectId !== task.projectId
+          ? projectOptions.find((option) => option.id === projectId)
+          : undefined;
+      if (target) {
+        router.replace(
+          `${teamTaskHref(teamSlug, target.slug, task.id)}${window.location.search}`,
+        );
+        return;
+      }
       router.refresh();
     },
     deleteTask: async () => {
@@ -175,6 +199,7 @@ export function TeamTaskDetailClient({
       backLabel={backLabel}
       currentUserId={currentUserId}
       assigneeOptions={assigneeOptions}
+      projectOptions={projectOptions}
       onAssign={handleAssign}
       metaExtra={
         tagPool ? (

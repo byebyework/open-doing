@@ -11,7 +11,7 @@ import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-import { teamProjectHref } from "@/lib/routes";
+import { teamProjectHref } from "@open-doing/core/lib/routes";
 
 import { ProjectForm } from "./ProjectForm";
 

@@ -4,8 +4,8 @@ import { revalidatePath } from "next/cache";
 
 import type { ActionResult } from "@/features/auth/actions";
 import { getCurrentUser } from "@/features/auth/session";
-import { getMembership, TeamPermissionError } from "@/features/teams/permissions";
-import { getTeamBySlug } from "@/features/teams/service";
+import { getMembership, TeamPermissionError } from "@open-doing/core/features/teams/permissions";
+import { getTeamBySlug } from "@open-doing/core/features/teams/service";
 
 import {
   GovernanceError,

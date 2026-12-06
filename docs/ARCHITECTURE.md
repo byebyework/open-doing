@@ -6,26 +6,33 @@ This document describes the target architecture and how the system is built. Wha
 
 ## 1. Overview
 
-A monolithic web application (no microservices):
+A monolithic codebase (no microservices) running as two processes in development:
 
-- **Next.js (App Router, React, Turbopack)** hosts pages, Server Actions, and Route Handlers in one app.
-- **PostgreSQL 16** is the only persistent store; **Drizzle ORM** handles schema, migrations, and queries.
+- **Next.js (App Router, React, Turbopack)** hosts pages, Server Actions, and Route Handlers in the web app.
+- **`apps/mcp`** is a second, plain `node:http` process exposing the MCP endpoint `POST /mcp` (Streamable HTTP, stateless) for AI clients — API-key auth, 7 tools, no Next runtime (see §12).
+- **PostgreSQL 16** is the only persistent store; **Drizzle ORM** handles schema, migrations, and queries. Both processes share it through `@open-doing/core`.
 - **better-auth** owns authentication: username + email/password login, DB-backed sessions (`sessions` table), registration gated by registration codes consumed in better-auth hooks (see §6).
 - **Motion (`motion/react`)** is the single animation library for all UI motion — landing page effects and the vendored overlays' enter/exit (exit-hold bridge, see §4.1).
 - Scheduled scans (due-soon/overdue notifications) run through a protected Route Handler triggered by an external cron — no separate worker process.
 - No email sending, no third-party services; no external dependencies other than the database and cron.
 
 ```
-Browser
-  │  HTTP (RSC pages / Server Actions / Route Handlers)
-  ▼
-apps/web (Next.js)
-  ├── app/            Routing layer: pages, actions, api
-  ├── features/*/     Domain modules: business logic and data access
-  └── server/         Infrastructure: db, auth, session
-  │
-  ▼
-PostgreSQL 16 (Docker for local development)
+Browser ──HTTP (RSC / Actions / cron)──▶ apps/web (Next.js, :3000)
+                                           app/ routes · features/ Server Actions + components
+                                           server/db/ seed, register codes
+AI client ──HTTP POST /mcp + Bearer key──▶ apps/mcp (node:http, :3001)
+                                              server.ts auth + stateless handshake
+                                              tools.ts  7 tools (zod in, JSON out)
+              both import via @open-doing/core/* (apps → core only)
+                                   │
+                                   ▼
+                    packages/core (@open-doing/core)
+                      ├── src/server/db/  Drizzle schema, client, test harness
+                      ├── src/features/*/ Domain services (incl. features/mcp/api-keys.ts)
+                      └── drizzle/        migrations
+                                   │
+                                   ▼
+                    PostgreSQL 16 (Docker for local development)
 ```
 
 ## 2. Monorepo Layout
@@ -34,21 +41,35 @@ pnpm workspaces:
 
 ```
 apps/
-└── web/                 # @open-doing/web, the Next.js app
+├── web/                 # @open-doing/web, the Next.js app
+│   └── src/
+│       ├── app/         # routing (see §5)
+│       ├── features/    # domain modules: Server Actions + components (see §4)
+│       ├── components/  # ui/ shared components, layout/ frame layout
+│       ├── hooks/       # generic client hooks
+│       ├── lib/         # web-side pure utilities (task-origin, action-failure, …)
+│       └── server/db/   # seed.ts, register-codes.ts (schema/client live in core)
+└── mcp/                 # @open-doing/mcp, the MCP server process (see §12)
     └── src/
-        ├── app/         # routing (see §5)
-        ├── features/    # domain modules (see §4)
-        ├── components/  # ui/ shared components, layout/ frame layout
-        ├── hooks/       # generic client hooks
-        ├── lib/         # pure utility functions
-        └── server/      # db client, auth/session, cron entry points
+        ├── server.ts    # node:http dispatch, Bearer auth, stateless handshake
+        ├── tools.ts     # the 7 tool registrations (zod schemas, core calls)
+        ├── i18n.ts      # per-request translator from users.language
+        └── errors.ts    # DomainError → MCP isError result
 packages/
+├── core/                # @open-doing/core, the data layer
+│   ├── src/
+│   │   ├── server/db/   # Drizzle schema, client singleton, test harness
+│   │   ├── features/    # domain services (data access + business rules, see §4)
+│   │   ├── lib/         # shared pure modules (domain-error, today, task-fields, …)
+│   │   └── i18n/        # locale config + translator factory
+│   └── drizzle/         # migration files
 └── types/               # @open-doing/types, domain types and pure computation shared across the boundary
 ```
 
+- `@open-doing/core` owns the data layer: Drizzle schema/client/migrations and the domain services. `apps/web` and `apps/mcp` import it via `@open-doing/core/*` subpath exports; **the dependency direction is apps → core only — `packages/core` must never import from `apps/web` or `apps/mcp`**.
 - `@open-doing/types` holds only **serializable types and pure functions** (e.g. progress calculation); it must not depend on React, access the database, or do IO.
-- Database row types (Drizzle infer) stay inside the web package; when data crosses the boundary, map it to the domain models of `@open-doing/types` in the features layer.
-- The web package references internal packages via `workspace:*`; `transpilePackages` in `next.config.ts` already includes `@open-doing/types`.
+- Database row types (Drizzle infer) stay inside `packages/core`; when data crosses the boundary, map it to the domain models of `@open-doing/types` in the features layer.
+- The web package references internal packages via `workspace:*`; `transpilePackages` in `next.config.ts` already includes `@open-doing/types` and `@open-doing/core`.
 - If a UI component library or a standalone API client is extracted later, extend the same way as `packages/ui` / `packages/api-client`.
 
 ## 3. Technology Decisions
@@ -68,14 +89,15 @@ packages/
 | Auth | Username + email/password via **better-auth** (username + nextCookies plugins) | DB-backed sessions (`sessions` table, no hand-rolled JWT); `users` is better-auth's user model and credentials live in `accounts.password`; registration gated by registration codes consumed in database hooks; email required; signing key from `BETTER_AUTH_SECRET` |
 | Data mutations | Server Actions | Fits App Router forms / progressive enhancement |
 | Scheduled jobs | Protected Route Handler + cron | No worker process, simple deployment |
+| MCP transport | Streamable HTTP (stateless) on `node:http`, endpoint `/mcp`, API-key Bearer auth | Separate lightweight process (`apps/mcp`) shares `@open-doing/core`; stateless = no session store; see §12 |
 | Package management | pnpm workspaces | Decided |
 
 ## 4. Domain Modules
 
-Business code is organized by domain; each domain is self-contained with components / actions / data access:
+Business code is organized by domain, split by layer: **domain services (data access + business rules) live in `packages/core/src/features/`** (analysis, dashboard/team-overview, kanban, mcp, notifications, personal, projects, tags, tasks, teams, users), while **Server Actions and components live in `apps/web/src/features/`** — as do the services tied to web-only infrastructure (auth, admin, calendar, moments, dashboard my-tasks, team invites/joins/members). Each domain is self-contained:
 
 ```
-features/
+features/                       # domain directory, present in both packages as applicable
 ├── auth/       Register, login, logout, session
 ├── users/      User profile, lookup by UID (used for invites), reminder preferences and personal settings components
 ├── teams/      Teams, memberships, invites, roles and permission decisions
@@ -87,12 +109,13 @@ features/
 ├── personal/   Personal space: personal tasks (kanban/detail) and personal projects
 ├── dashboard/  Personal Dashboard (personal-dashboard / my-tasks) and team Dashboard (team-dashboard / team-overview)
 ├── landing/    Anonymous landing page at `/`: nav/hero/features/audiences/faq/cta/footer, anonymous locale action (cookie only)
+├── mcp/        API-key management for the MCP server: core service (packages/core/src/features/mcp/api-keys.ts) + /mcp-integration page Server Actions / McpIntegrationPanel (apps/web)
 └── notifications/ Notifications, read state, due-date scan
 ```
 
 - **actions/**: Server Actions only validate input, check permissions, call domain logic, and return `ActionResult` (success or a failure object with field errors).
 - **components/**: domain-specific components; reusable base components go in `components/ui`.
-- Data access functions and business rules (e.g. "a member cannot edit others' tasks") are centralized in each feature's server-side modules, never scattered in pages. Pages (RSC) fetch and assemble data; client components only handle interaction.
+- Data access functions and business rules (e.g. "a member cannot edit others' tasks") are centralized in each feature's `service.ts` — in `packages/core/src/features/` (imported as `@open-doing/core/features/<domain>/…`) or web-local where the service stayed — never scattered in pages. Pages (RSC) fetch and assemble data; client components only handle interaction.
 
 ### 4.1 UI Conventions (shadcn/ui + Tailwind 4)
 
@@ -117,6 +140,7 @@ app/
 │   └── register/page.tsx
 ├── (dashboard)/                     # logged-in layout: sidebar + top bar (with notification badge)
 │   ├── settings/page.tsx            # personal settings (system-level): profile, password, reminders, language, project ordering
+│   ├── mcp-integration/page.tsx     # /mcp-integration: MCP token list + generate dialog + client config + tools list (§12.2)
 │   ├── invites/page.tsx             # pending invites (accept/decline), not a space page
 │   ├── teams/
 │   │   ├── new/page.tsx             # create team, static page
@@ -148,8 +172,8 @@ app/
 
 - Both space types render the same domain pages; personal space has four modules (`dashboard` / `tasks` / `calendar` / `analysis`), team space has five (the same four plus `settings`, displayed as 团队管理). The pages share domain components, differentiated by `spaceType` / variant (see §5.2–§5.5).
 - The root `/` route (`app/page.tsx`) calls `getCurrentUser()`: logged-in users are redirected to `/space/personal/dashboard`; anonymous visitors get the landing page (`features/landing`), a client-motion showcase whose copy is fully localized. Anonymous locale preference lives in the `od_locale` cookie (`setAnonymousLocaleAction`, no DB access); logged-in language preference stays `users.language` via personal settings.
-- Personal settings are a **system-level page** at `/settings`, inside the `(dashboard)` group so it inherits AppShell and `requireUser()`: profile fields, change password, reminder toggles, language, project ordering. The former `/space/personal/settings` route was removed outright (404, no redirect).
-- `personal` is a reserved spaceRef: team slug generation treats `personal` as taken (`RESERVED_SPACE_SLUGS` in `lib/slug.ts`); a team named "Personal" falls back to `personal-2`, leaving personal-space routing unaffected.
+- Personal settings are a **system-level page** at `/settings`, inside the `(dashboard)` group so it inherits AppShell and `requireUser()`: profile fields, change password, reminder toggles, language, project ordering. MCP API keys are **not** on this page — they live on the separate `/mcp-integration` page (§12.2). The former `/space/personal/settings` route was removed outright (404, no redirect).
+- `personal` is a reserved spaceRef: team slug generation treats `personal` as taken (`RESERVED_SPACE_SLUGS` in `packages/core/src/lib/slug.ts`); a team named "Personal" falls back to `personal-2`, leaving personal-space routing unaffected.
 - Route parameters always use slugs (teams/projects); task details use opaque internal IDs.
 - Personal and team tasks reuse the same task detail component; differences are handled via `spaceType` and the permission context.
 - All `(dashboard)` routes perform login checks server-side (redirect to `/login`); insufficient permissions return a 403 page rather than merely hiding buttons.
@@ -171,7 +195,7 @@ app/
 ### 5.2 Navigation (AppShell / SpaceNav)
 
 - `AppShell` props: `{ nav, mobileNav, user, children }`.
-- `SpaceNav`, `SpaceNavData` (`getSpaceNavData()` fetches everything in one pass), `SpaceNavMenu` (personal space: Dashboard / Tasks / Calendar / Analysis, no settings entry; team space: the same four plus Settings, labeled 团队管理 (team management), route unchanged; the item arrays are hardcoded per space type and shared by the desktop sidebar and the mobile drawer; a separate account group holds the pending-invites entry), and `MobileNav` (hamburger button below 861px, `aria-label="打开导航"` + Radix Sheet drawer).
+- `SpaceNav`, `SpaceNavData` (`getSpaceNavData()` fetches everything in one pass), `SpaceNavMenu` (personal space: Dashboard / Tasks / Calendar / Analysis, no settings entry; team space: the same four plus Settings, labeled 团队管理 (team management), route unchanged; the item arrays are hardcoded per space type and shared by the desktop sidebar and the mobile drawer; a separate account group holds the pending-invites, MCP integration (`/mcp-integration`, all logged-in users), admin console (admins only), and about entries), and `MobileNav` (hamburger button below 861px, `aria-label="打开导航"` + Radix Sheet drawer).
 - The desktop sidebar and the mobile Drawer share the same navigation tree; `(dashboard)/layout.tsx` imports are adjusted accordingly.
 
 ### 5.3 Space-level Tasks (Kanban board / list views)
@@ -191,7 +215,7 @@ URL query contract (filter state lives in the URL; the RSC filters the three col
 | `assignee=unassigned` | Team only | Only unassigned tasks; can combine with `project` |
 | (none) | Both | All tasks |
 
-- Columns are fixed: `todo / in_progress / done`; the done column converges by default to the last 7 days (`updatedAt >= today-6`), with an in-place "show N older completed" toggle that is reversible. The expanded state is **not in the URL** (ephemeral view state); any action that triggers `router.refresh()` (drag, mobile status button) resets the expanded view back to 7 days.
+- Columns are fixed: `todo / in_progress / done`; the done column converges by default to the last 7 days (`completed_at >= today-6`), with an in-place "show N older completed" toggle that is reversible. The expanded state is **not in the URL** (ephemeral view state); any action that triggers `router.refresh()` (drag, mobile status button) resets the expanded view back to 7 days.
 - Dragging only changes status, never project ownership; permissions follow `canEditTask` (a team member cannot drag others'/unassigned cards); below 861px dragging is disabled in favor of in-card status buttons.
 - The expansion fetches via Server Action `getOlderDoneTasksAction` (`features/kanban/actions.ts`): the personal branch calls `requireUser()`, the team branch calls `getCurrentUser()` + membership check; filter params (`projectSlug` / `unassignedOnly`) are re-resolved to ids inside the action, invalid slugs ignored likewise.
 - The team tasks page header's "＋ New project" renders only for owner / admin, matching the gate on `/space/{teamSlug}/projects/new`.
@@ -229,7 +253,7 @@ One set of components for both spaces (`features/analysis/`; `SpaceAnalysis` dis
 | `/space/{teamSlug}/analysis` | Stat cards + throughput, member load distribution, project health, zombie tasks (`in_progress` and untouched for 14 days, max 10), non-members 404 |
 
 - `?range=7|30|90` determines the trend window; missing / invalid / array params **silently fall back to 30** (same lenient semantics as the calendar's `month`); 7/30 days bucket by day, 90 days by calendar week. Switching is written back to the URL by a client component and the RSC refetches; stat cards are a current snapshot and do not change with range.
-- On-time rate uses a fixed 30-day window (decoupled from the header range); completion day = `updated_at`, creation day = `created_at` (no historical snapshot table — trends cannot be rebuilt after a task is deleted, a known boundary); member load is a current snapshot with no historical lookback.
+- On-time rate uses a fixed 30-day window (decoupled from the header range); completion day = `completed_at` (real completion instant, Shanghai calendar day), creation day = `created_at` (no historical snapshot table — trends cannot be rebuilt after a task is deleted, a known boundary); member load is a current snapshot with no historical lookback.
 - The personal scope predicate is always "tasks assigned to me" (personal tasks + team tasks assigned to me), consistent with the Dashboard; the team view reuses `getTeamOverview` for load and health.
 
 ## 6. Data Model
@@ -250,6 +274,8 @@ users                         -- also better-auth's `user` model
   phone         nullable, globally unique
   due_soon_reminder_enabled / overdue_reminder_enabled
   language      zh | en
+  mcp_enabled   boolean, default true — account-level MCP kill switch (§12.2;
+                off makes every API key resolve to 403)
   created_at, updated_at
   -- no password column: password credentials live in accounts.password
 
@@ -267,6 +293,20 @@ verifications                 -- better-auth: one-time verification tokens
 
 registration_codes            -- closed-beta registration gate
   id, code (unique), max_uses, used_count, created_at
+
+api_keys                      -- MCP API keys (Bearer auth for apps/mcp, §12)
+  id            uuid primary key
+  user_id -> users.id (cascade delete: deleting the user deletes their keys)
+  team_id -> teams.id (NOT NULL, cascade delete: every key is bound to one team)
+  name          nullable label shown in the /mcp-integration token list
+  key_prefix    first 14 chars (od_ + 11 base64url) — display only, not secret
+  key_hash      HMAC-SHA256(raw key, BETTER_AUTH_SECRET) as hex; indexed, the
+                only form stored (plaintext exists once, in the generate response)
+  scopes        text[] default {read}: read | task_write | project_admin
+  project_ids   uuid[] nullable — per-key project whitelist (null = all of the
+                bound team); no per-element FK, stale ids act as not-found
+  expires_at    timestamptz nullable — null = never expires
+  created_at, last_used_at (nullable; refreshed at most once per 60s per key)
 
 teams
   id, name, slug (uniqueness strategy within team/global decided at implementation), owner_id -> users.id, created_at
@@ -319,7 +359,8 @@ tasks
   milestone_id   -> project_milestones.id, nullable (set null on milestone delete; cleared when
                     the task moves to a different project)
   created_by_id -> users.id
-  created_at, updated_at
+  created_at, completed_at (null unless done; status = 'done' ⟺ completed_at not null),
+  updated_at (content-edit semantics)
 
 subtasks
   id, task_id -> tasks.id (cascade delete), title, completed, created_at, completed_at
@@ -342,6 +383,7 @@ Key constraints and behavior:
 - `users.uid` and `users.username` each get a unique index; UIDs are randomly generated and non-enumerable. `users.email` is NOT NULL and globally unique (lowercased on write); `users.phone` is globally unique and nullable: an empty input is normalized to `NULL` (PostgreSQL unique indexes treat NULLs as distinct).
 - **Display name**: better-auth's `users.name` is the display name everywhere (assignee selectors, member lists, notification actor names, avatar initials); `username` remains the login identity. When the optional nickname is left blank at registration, the hook stores a generated `user_<5-hex>` (first 5 lowercase hex chars of `sha256(uid)`) in `name`. Users can change it in `/settings` and it takes effect everywhere; the domain layer still calls this field `nickname` and `displayName(user)` in `@open-doing/types` resolves `nickname`, falling back to `username`. Avatar background color hashes the user id, not the name, so it stays stable across renames.
 - Personal-space data: tasks with `space_type = 'personal'` (`project_id` may point to the owner's personal project or be null) and personal projects with `owner_id = self` are accessible only by the owner (see §7); personal-project tasks always have `assignee_id` = the owner.
+- **`completed_at` invariant**: `status = 'done' ⟺ completed_at IS NOT NULL`, maintained at every task status transition — entering `done` stamps `now()`, leaving `done` clears it, `done → done` re-assertion leaves the original instant untouched (keyed off the actual status change in `updateTeamTask` / `updatePersonalTask`, not the mere presence of `status` in the input). The migration backfilled existing done rows from `updated_at`; `pnpm db:seed` writes it for done seed tasks; create paths always insert `todo`. Consumers all read the real column: the kanban done window and done-card date (§5.3), analysis completion-day buckets / on-time rate / throughput (§5.5), dashboard `doneThisWeek`, and MCP's `get_progress_summary`. `updated_at` keeps **content-edit semantics** (tag-only updates do not advance it); the old "completion day = updated_at" proxy is fully retired.
 - **Cascade deletes**: deleting a project (team or personal) → its tasks/subtasks/comments and related notifications; dissolving a team → its projects, memberships, invites, notifications. Backed by database foreign keys `ON DELETE CASCADE`, with a second confirmation in the app layer.
 - Removing a member / leaving: only deletes `team_memberships`, **not tasks**; their `assignee_id` is nulled.
 - The partial unique index `WHERE status = 'pending'` prevents multiple pending invites for the same person (same pattern on `team_join_requests`); identifier columns (username, uid, slug, join_code, status, …) use PostgreSQL `text`, whose equality/uniqueness comparison is case-sensitive by default. `email` is case-insensitive in practice because the service lowercases it on write; `phone` is digits-only (enforced by `PHONE_PATTERN`), so case does not apply to it. This choice is documented in the comment on the `email` column in `schema.ts`.
@@ -350,9 +392,9 @@ Key constraints and behavior:
 
 The role matrix is in the design document (§5). Architectural enforcement principles:
 
-1. **Every Server Action performs its own authorization** and never trusts that a page merely hides the entry point. Centralized in `features/teams`:
-   - `getMembership(teamId, userId)` → role or null;
-   - `can(action, actor, resource)`-style decisions (e.g. `canEditTask`: the assignee themselves or team owner/admin).
+1. **Every Server Action performs its own authorization** and never trusts that a page merely hides the entry point. Centralized in `packages/core/src/features/teams` and `packages/core/src/features/tasks`:
+   - `getMembership(teamId, userId)` → role or null (in `packages/core/src/features/teams/permissions`);
+   - `can(action, actor, resource)`-style decisions (e.g. `canEditTask` in `packages/core/src/features/tasks/permissions`: the assignee themselves or team owner/admin).
 2. Data queries carry **visibility filters**: team tasks are visible only when "I am a member of that team"; personal-space data (personal tasks, personal projects) is visible only to the owner.
 3. Comment permission and task-content edit permission are separate: members may comment but cannot edit others' task content.
 4. Team management actions (create project, invite, remove member, delete project, dissolve, transfer) are re-validated for owner/admin in the service layer; personal-project create/edit/delete only checks `owner_id = current user`, fully independent of the team role system.
@@ -377,10 +419,10 @@ Pure computation lives in `@open-doing/types`; the server only fetches data:
 
 ## 10. Server Rendering and Data Fetching Conventions
 
-- Pages are RSC by default: fetch data on the server per session user, no public API.
-- Mutations go through Server Actions; Route Handlers are used only for cron (no public REST API).
+- Pages are RSC by default: fetch data on the server per session user; `apps/web` exposes no public API of its own.
+- Mutations go through Server Actions; Route Handlers are used only for cron (no public REST API in the web app). The only HTTP data surface outside the pages is the separate MCP endpoint in `apps/mcp` (§12), which is Bearer API-key authenticated and calls the same core services.
 - Client components are limited to: kanban drag-and-drop, form interactions, notification polling, view switching.
-- The database connection lives in `server/db.ts` as a singleton to avoid multiple connections from dev hot reload.
+- The database connection lives in `packages/core/src/server/db/client.ts` as a singleton to avoid multiple connections from dev hot reload.
 
 ### 10.1 Request-level locale resolution (i18n)
 
@@ -392,7 +434,7 @@ Per-request UI language resolves by the following priority (`getRequestLocale` i
 
 The resolution drives three switches in sync: next-intl message catalog (`getRequestConfig` dynamically imports by locale), the dayjs global locale (root Providers), and `<html lang>` (root layout, `LOCALE_HTML_LANG` maps zh→`zh-CN`, en→`en-US`). Missing any one of the three surfaces as a hydration error or mixed-language date components.
 
-Error translation inside Server Actions goes through `standardFailuresForRequest()` (which picks a translator by request locale), using `failures.custom("<domain ns>.<key>", params)` to translate domain errors onto `field ?? "form"`; `lib/domain-failure.ts` provides the pure-function variant `domainFailureWith` with an injectable translator for unit testing. Convention details (the cjk-guard / messages-parity enforcement tests, notification `<b>` template parsing) are in the "Internationalization" section of the repo-root `AGENTS.md`.
+Error translation inside Server Actions goes through `standardFailuresForRequest()` (which picks a translator by request locale), using `failures.custom("<domain ns>.<key>", params)` to translate domain errors onto `field ?? "form"`; `packages/core/src/lib/domain-failure.ts` provides the pure-function variant `domainFailureWith` with an injectable translator for unit testing. Convention details (the cjk-guard / messages-parity enforcement tests, notification `<b>` template parsing) are in the "Internationalization" section of the repo-root `AGENTS.md`.
 
 ## 11. Configuration and Environment
 
@@ -406,9 +448,82 @@ BETTER_AUTH_SECRET=...            # required in production; signs sessions
 CRON_SECRET=...
 ```
 
+The `apps/mcp` process fills `DATABASE_URL` and `BETTER_AUTH_SECRET` (the API-key HMAC key — must equal the web app's value) from `apps/web/.env.local` at startup unless the shell already exported them (bare `pnpm dev` needs no `source` step; `apps/mcp/src/env.ts`); `apps/mcp/.env.local` optionally overrides mcp-only values, notably `PORT` (default 3001 — `PORT` is never inherited from the web file because `next dev` reads it there). Shell exports win over both files; templates live in `apps/mcp/.env.example` and the repo-root `.env.example`.
+
 - `docker-compose.yml` at the repo root starts the local PostgreSQL 16 (host port 5433, overridable via `PG_PORT`).
-- Drizzle config and migration files live in the web package (`src/server/db/` + `drizzle/`), run via `pnpm --filter @open-doing/web db:generate / db:migrate`.
+- Drizzle config and migration files live in `packages/core` (`src/server/db/` + `drizzle/`), run via `pnpm db:generate / db:migrate` (root scripts delegate to `--filter @open-doing/core`).
 - **Production image**: the root `Dockerfile` builds the web app (multi-stage; pnpm workspace + Turbopack build, runtime stage without devDependencies). Its entrypoint (`docker/entrypoint.sh`) replays migrations via `apps/web/scripts/migrate.mjs` (runtime deps only, same journal as drizzle-kit, idempotent) before `next start`; set `SKIP_DB_MIGRATION=1` to migrate externally instead. A single-node deploy example lives in `docker-compose.prod.yml`.
 - **Full dev-DB reset after regenerating migrations**: run
   `DROP SCHEMA public CASCADE; DROP SCHEMA IF EXISTS drizzle CASCADE;` (re-create `public` if your client requires it) before `db:migrate`. Drizzle-kit records applied migrations in its own `drizzle` schema; dropping only `public` leaves the journal behind, so `db:migrate` thinks migrations are applied and silently skips table creation.
 - Playwright e2e injects `BETTER_AUTH_URL=http://localhost:3100` and a test-only `BETTER_AUTH_SECRET`; it never reads `.env.local`.
+
+## 12. MCP Server (`apps/mcp`)
+
+A second process exposing a Model Context Protocol endpoint so AI clients can read and update the user's projects/tasks through the same domain services (and therefore the same authorization) as the UI.
+
+### 12.1 Topology and endpoint
+
+- **Dev**: root `pnpm dev` runs web + mcp side by side via `concurrently -k` (either exit kills the other); mcp alone = `pnpm --filter @open-doing/mcp dev` (`tsx watch`, no build step). **Prod**: not yet in the Docker/compose configs — adding it (reverse-proxy path `your.app/mcp` vs subdomain) is a deployment decision; the endpoint path `/mcp` is Host-independent either way.
+- Plain `node:http` server (`apps/mcp/src/server.ts`), no Next runtime. `POST /mcp` is the only route: `GET`/`DELETE` → `405`, anything else → `404`.
+- **Stateless Streamable HTTP**: `sessionIdGenerator: undefined` — every POST re-handshakes (`initialize` included), no server-side session store, no server→client requests.
+- Per request: authenticate → load the key owner's `users.language` → construct an `McpServer` + register the 7 tools with a translator bound to that language → `StreamableHTTPServerTransport.handleRequest`. The two processes share one database through `@open-doing/core`; web writes are immediately visible to mcp (no cache layer).
+
+### 12.2 API-key authentication
+
+- **Key format**: `od_` + base64url(32 random bytes) (~46 chars, 256-bit entropy). The plaintext exists only in the `generateApiKeyAction` response; the `/mcp-integration` list shows `key_prefix` (`od_` + 11 chars, 14 total) plus the optional name.
+- **Storage**: `HMAC-SHA256(raw key, BETTER_AUTH_SECRET)` hex in `api_keys.key_hash` (indexed). High-entropy keys need no slow hash; reusing `BETTER_AUTH_SECRET` means no new secret — but it **must match between the web app and the mcp process**, or keys minted by web won't resolve.
+- **Resolve flow** (`resolveApiKey` in `packages/core/src/features/mcp/api-keys.ts`) returns three states: compute HMAC → lookup by `key_hash` → load user → reject `isDisabled` / expired key → `{ status: "ok", user, apiKey }` carrying the key's scope/team/project bounds; malformed / unknown / revoked / expired / disabled-account → `invalid`; `users.mcp_enabled = false` → `disabled`. The endpoint (`apps/mcp/src/server.ts`) maps `invalid` to **`401`** with `WWW-Authenticate: Bearer` and a byte-identical body (all five failure classes indistinguishable, no existence oracle) and `disabled` to a fixed **`403`** body (`Forbidden` — a policy rejection on a valid credential, deliberately distinguishable from credential failure). On success, `last_used_at` is refreshed fire-and-forget only when older than 60s (write-amplification guard).
+- **Revoke = hard `DELETE`** (owner-scoped; no tombstone — v1). Non-owner and missing id throw the same `DomainError`, so revocation also leaks nothing.
+- Key management UI: `/mcp-integration` page (`apps/web/src/features/mcp/`, `McpIntegrationPanel`) in three blocks — A: token list, revoke, and the `users.mcp_enabled` kill switch (page header); B: client setup config tabs; C: the 7-tool capability card grid (tool name + localized description, header count). Block C renders `MCP_TOOL_MANIFEST` (`apps/web/src/features/mcp/tools-manifest.ts`), derived from `TOOL_SCOPES` in `packages/core/src/features/mcp/tool-scope.ts` — the single source shared with the mcp guard; consistency tests on both sides pin the 7-name contract. The page is account-level and reads no space context: the Block A generate dialog collects name / an explicitly selected team (no ambient default; project options are fetched on demand via `listTeamProjectOptionsAction`, cleared on team switch) / scope preset (read-only, task collaboration, custom over `SCOPE_VALUES`) / project scope / expiry, and submits `generateApiKeyAction`, which revalidates every field server-side; on success the plaintext enters session-only memory and is revealed once in a one-time dialog; Block B emits only stateless `YOUR_TOKEN` templates. generate/revoke/toggle/list-project-options are ordinary Server Actions that authorize via `getCurrentUser()` and call the core service.
+
+### 12.3 The 7 tools → core service mapping
+
+Tools are thin: zod input schema → call `@open-doing/core` services (identical visibility/permission checks as the UI) → JSON-serialize the domain model. Tool errors are `DomainError`s translated through the key owner's `users.language` and returned as MCP `isError` results with a code; JSON-RPC-level errors are reserved for protocol violations.
+
+| Tool | Args | Core service functions |
+|---|---|---|
+| `list_my_projects` | — | `listTeamsForUser` → the key's bound team → `getTeamProjectListWithStats`, filtered by the key's `project_ids` whitelist (non-member → `[]`, same as an empty team) |
+| `get_project` | `project_id` | `resolveVisibleProject` → team context must equal the key's `team_id` → `getTeamProjectBySlug` + `getProjectProgress` + `listTeamProjectMembers` + `listMembers` (roles) |
+| `list_my_tasks` | `status?`, `overdue?`, `due_soon?`, `from?`, `to?`, `project_id?` | `listMyTasks` with `teamId` = bound team and `projectIds` = key whitelist (`from`/`to` filter `due_date`) |
+| `get_task` | `task_id` | `resolveVisibleTask` → bound-team context → `getTeamTaskDetail` |
+| `get_progress_summary` | `from`, `to` | `getWorkSummary` with `teamId` = bound team and `projectIds` = key whitelist (completed in range by real `completed_at`, overdue as of `to`, in-progress = current status, updated in range) |
+| `update_task` | `task_id` + `title?`/`description?`/`status?`/`due_date?` | `resolveVisibleTask` → bound-team context → `updateTeamTask` (permissions, `completed_at` invariant, notifications built in) |
+| `add_task_comment` | `task_id`, `content` | `resolveVisibleTask` → bound-team context → `addTeamComment` |
+
+- Every key is team-bound (§12.2), so the personal-space service branches are unreachable from MCP: resolvers return the space context on hit and `null` on miss, and the tools additionally require `kind === "team"` with `teamId` equal to the key's `team_id` — unknown, other-team, and personal ids all map to the same not-found error (no existence leak, matching `getTeamProjectBySlug`).
+- `update_task` writes through the same status-transition code as the UI, so `status='done' ⟺ completed_at` (§6) holds for agent edits too; tag-only semantics (`updated_at` = content edit) are unchanged.
+- **Guard layer** (`apps/mcp/src/guard.ts`): `requireScope` rejects the call before the handler runs when the key lacks `TOOL_SCOPES[tool]` (`packages/core/src/features/mcp/tool-scope.ts` — the single source, also consumed by the web tools manifest in §12.2); one keyed `errors.mcpScopeDenied` error never reveals which bit is missing. Data bounds are enforced beside it: every handler resolves against the key's bound team, and `assertProjectInScope` fails closed against the `project_ids` whitelist (null = all), coding out-of-whitelist ids identically to nonexistent ones (anti-oracle).
+- Tool descriptions are English (model-facing); user-facing error copy goes through the catalogs (zh/en parity enforced by the existing tests).
+
+### 12.4 Client connection
+
+```bash
+claude mcp add --transport http open-doing <origin>/mcp --header "Authorization: Bearer od_..."
+```
+
+Block B on the `/mcp-integration` page has a Claude Code tab emitting exactly that one-liner plus mcpServers JSON tabs, built from the server-resolved origin (`MCP_PUBLIC_ORIGIN` ?? request host, so dev points at the mcp URL) with a `YOUR_TOKEN` placeholder — configs are stateless templates; the full key is revealed once in a one-time dialog after generation. In dev the mcp process listens on `http://localhost:3001`, so swap the port in the copied line; in production the intended shape is a reverse proxy routing `<origin>/mcp` to the mcp process (path vs subdomain is a deployment decision, §12.1).
+
+**Config origin in production.** The rendered origin is `MCP_PUBLIC_ORIGIN ?? (X-Forwarded-Proto / Host from the request)` — nothing is hardcoded, so going live is an env/proxy concern only:
+
+- **Same-domain path proxy (recommended):** leave `MCP_PUBLIC_ORIGIN` unset on the web process and have the reverse proxy route `/mcp` to the mcp process. Copied configs then read `https://<域名>/mcp` out of the box. When `apps/mcp` joins the compose stack, add to `docker/nginx/hk.conf` (longest-prefix wins over `location /`):
+
+  ```nginx
+  location /mcp {
+      proxy_pass http://mcp:3001;   # compose service running apps/mcp
+      proxy_http_version 1.1;
+      proxy_set_header Host $host;
+      proxy_set_header X-Forwarded-Proto $scheme;
+      proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+      proxy_buffering off;          # Streamable HTTP 流式响应不能缓冲
+  }
+  ```
+
+- **Subdomain:** set `MCP_PUBLIC_ORIGIN=https://mcp.<域名>` on the web process and point that vhost at the mcp process.
+
+**Cutover checklist:**
+
+1. Never carry the dev value `MCP_PUBLIC_ORIGIN=http://localhost:3001` into production env — unset it for the path-proxy shape, or set it to the real origin for the subdomain shape.
+2. `X-Forwarded-Proto` must be injected by the proxy (the shipped `docker/nginx/hk.conf` already sends `https`), otherwise configs render `http://` and browsers block mixed content.
+3. `/mcp` requires `proxy_buffering off` (Streamable HTTP streams responses).
+4. `BETTER_AUTH_SECRET` must be identical on the web and mcp processes (it is the API-key HMAC key).
+5. Configs copied while on localhost keep the old origin inside the client — re-copy the template after cutover (the `YOUR_TOKEN` placeholder itself never changes).

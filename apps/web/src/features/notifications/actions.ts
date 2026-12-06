@@ -7,7 +7,7 @@ import {
   getUnreadNotificationCount,
   markAllNotificationsRead,
   markNotificationRead,
-} from "./queries";
+} from "@open-doing/core/features/notifications/queries";
 import { standardFailuresForRequest } from "@/lib/action-failure";
 
 /** 失败结果统一结构；未知错误只返回通用提示，避免泄露内部信息。 */

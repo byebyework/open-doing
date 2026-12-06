@@ -51,7 +51,7 @@ import {
   PROJECT_DESCRIPTION_MAX_LENGTH,
   PROJECT_NAME_MAX_LENGTH,
   PROJECT_SUMMARY_MAX_LENGTH,
-} from "../constants";
+} from "@open-doing/core/features/projects/constants";
 import { MilestoneDatePopover } from "./MilestoneDatePopover";
 import { ProjectMilestoneEditor, type MilestoneDraftInput } from "./ProjectMilestoneEditor";
 import { ProjectStatusPill } from "./ProjectStatusPill";

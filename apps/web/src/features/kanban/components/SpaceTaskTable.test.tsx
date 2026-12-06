@@ -7,7 +7,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Tag, TaskPriority, TaskStatus } from "@open-doing/types";
-import type { AppLocale } from "@/i18n/config";
+import type { AppLocale } from "@open-doing/core/i18n/config";
 import zh from "@/i18n/messages/zh.json";
 
 /**
@@ -53,7 +53,7 @@ vi.mock("@/features/tasks/actions", () => ({
   updateTeamTaskAction,
 }));
 
-import type { KanbanCardItem, TeamKanbanCardItem } from "../service";
+import type { KanbanCardItem, TeamKanbanCardItem } from "@open-doing/core/features/kanban/service";
 
 const { SpaceTaskTable } = await import("./SpaceTaskTable");
 const { TasksViewTabs } = await import("./TasksViewTabs");

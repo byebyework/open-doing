@@ -5,9 +5,9 @@ import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { requireUser } from "@/features/auth/session";
 import { TagsModuleView } from "@/features/tags/components/TagsModuleView";
-import { can, getMembership } from "@/features/teams/permissions";
-import { listTags } from "@/features/tags/service";
-import { getTeamBySlug } from "@/features/teams/service";
+import { can, getMembership } from "@open-doing/core/features/teams/permissions";
+import { listTags } from "@open-doing/core/features/tags/service";
+import { getTeamBySlug } from "@open-doing/core/features/teams/service";
 
 export async function generateMetadata(
   props: PageProps<"/space/[teamSlug]/tags">,

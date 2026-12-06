@@ -2,7 +2,12 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CharCounter } from "@/components/ui/CharCounter";
-import type { Subtask, TaskPriority, TaskStatus } from "@open-doing/types";
+import type {
+  Subtask,
+  TaskDetailModel,
+  TaskPriority,
+  TaskStatus,
+} from "@open-doing/types";
 import {
   getTaskProgress,
   isDueSoon,
@@ -52,13 +57,13 @@ import { SubtaskList } from "@/features/personal/tasks/components/SubtaskList";
 import {
   TASK_DESCRIPTION_MAX_LENGTH,
   TASK_TITLE_MAX_LENGTH,
-} from "@/lib/task-fields";
+} from "@open-doing/core/lib/task-fields";
 import { formatTaskDate } from "@/lib/date-display";
-import { spaceDashboardHref } from "@/lib/routes";
-import { todayInShanghai } from "@/lib/today";
+import { spaceDashboardHref } from "@open-doing/core/lib/routes";
+import { todayInShanghai } from "@open-doing/core/lib/today";
 
 import { assigneeCalloutKey, shouldShowAssigneeCallout } from "./callout";
-import type { TaskDetailModel, TaskDetailViewProps } from "./types";
+import type { TaskDetailViewProps } from "./types";
 
 /** 状态展示顺序（与项目页 / 看板一致）。 */
 const STATUS_ORDER: readonly TaskStatus[] = ["todo", "in_progress", "done"];
@@ -127,10 +132,14 @@ interface EditTaskModalProps {
   task: TaskDetailModel;
   onSave: TaskDetailViewProps["onAction"]["updateTask"];
   onCancel: () => void;
+  /** 项目选择器选项；缺省不渲染项目字段。 */
+  projectOptions?: { id: string; name: string; slug: string }[];
+  /** 团队态项目必选；个人态允许「不属于项目」空值。 */
+  space: "personal" | "team";
 }
 
 /**
- * 编辑任务弹窗：标题 / 描述 / 截止日期。
+ * 编辑任务弹窗。
  *
  * 提交失败时由 `onAction.updateTask`（client 包装件）统一提示错误，
  * 本组件保持弹窗打开，不吞掉失败状态。RHF 状态挂在常驻包装件上，
@@ -142,6 +151,8 @@ function EditTaskModal({
   task,
   onSave,
   onCancel,
+  projectOptions,
+  space,
 }: EditTaskModalProps) {
   const t = useTranslations("tasks");
   const tCommon = useTranslations("common");
@@ -162,6 +173,10 @@ function EditTaskModal({
       ),
     dueDate: z.string(),
     startDate: z.string(),
+    projectId:
+      space === "team"
+        ? z.string().min(1, t("projectRequired"))
+        : z.string(),
   });
   type EditTaskFormValues = z.infer<typeof schema>;
 
@@ -170,6 +185,7 @@ function EditTaskModal({
     control,
     handleSubmit,
     reset,
+    setValue,
     formState: { errors },
     watch,
   } = useForm<EditTaskFormValues>({
@@ -179,6 +195,7 @@ function EditTaskModal({
       description: task.description ?? "",
       dueDate: task.dueDate ?? "",
       startDate: task.startDate ?? "",
+      projectId: task.projectId ?? "",
     },
   });
 
@@ -191,9 +208,18 @@ function EditTaskModal({
         description: task.description ?? "",
         dueDate: task.dueDate ?? "",
         startDate: task.startDate ?? "",
+        projectId: task.projectId ?? "",
       });
     }
-  }, [open, reset, task.title, task.description, task.dueDate, task.startDate]);
+  }, [
+    open,
+    reset,
+    task.title,
+    task.description,
+    task.dueDate,
+    task.startDate,
+    task.projectId,
+  ]);
 
   const titleValue = watch("title");
   const descriptionValue = watch("description");
@@ -210,6 +236,9 @@ function EditTaskModal({
         description: values.description ?? "",
         dueDate: values.dueDate.trim() ? values.dueDate : null,
         startDate: values.startDate.trim() ? values.startDate : null,
+        ...(projectOptions
+          ? { projectId: values.projectId === "" ? null : values.projectId }
+          : {}),
       });
       onCancel();
     } catch {
@@ -247,6 +276,41 @@ function EditTaskModal({
               </p>
             ) : null}
           </div>
+
+          {projectOptions ? (
+            <div className="mb-4 flex flex-col gap-2">
+              <Label htmlFor="edit-task-project">{t("projectLabel")}</Label>
+              <Select
+                value={watch("projectId")}
+                onValueChange={(value) => setValue("projectId", value)}
+                disabled={submitting}
+              >
+                <SelectTrigger
+                  id="edit-task-project"
+                  className="h-9"
+                  aria-label={t("projectLabel")}
+                  data-testid="edit-task-project-select"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {space === "personal" ? (
+                    <SelectItem value="">{t("noProjectOption")}</SelectItem>
+                  ) : null}
+                  {projectOptions.map((option) => (
+                    <SelectItem key={option.id} value={option.id}>
+                      {option.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {errors.projectId ? (
+                <p className="text-[12.5px] text-[var(--error)]">
+                  {errors.projectId.message}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
 
           {/* 开始 / 截止同行排布（两列）。 */}
           <div className="mb-4 grid grid-cols-2 gap-4">
@@ -357,6 +421,7 @@ export function TaskDetailView({
   onAssign,
   metaExtra,
   milestoneOptions,
+  projectOptions,
 }: TaskDetailViewProps) {
   const router = useRouter();
   const t = useTranslations("tasks");
@@ -930,6 +995,8 @@ export function TaskDetailView({
         task={task}
         onSave={onAction.updateTask}
         onCancel={() => setEditOpen(false)}
+        projectOptions={projectOptions}
+        space={space}
       />
 
       <ConfirmModal

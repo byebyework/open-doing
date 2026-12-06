@@ -8,14 +8,14 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { requireUser } from "@/features/auth/session";
 import { NewPersonalProjectButton } from "@/features/personal/projects/components/NewPersonalProjectButton";
-import { getPersonalProjectListWithStats } from "@/features/personal/projects/service";
+import { getPersonalProjectListWithStats } from "@open-doing/core/features/personal/projects/service";
 import {
   ProjectListTable,
   type ProjectListRow,
 } from "@/features/projects/components/ProjectListTable";
-import { listTags, tagsByProjectId } from "@/features/tags/service";
-import { personalProjectHref } from "@/lib/routes";
-import { todayInShanghai } from "@/lib/today";
+import { listTags, tagsByProjectId } from "@open-doing/core/features/tags/service";
+import { personalProjectHref } from "@open-doing/core/lib/routes";
+import { todayInShanghai } from "@open-doing/core/lib/today";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("meta");

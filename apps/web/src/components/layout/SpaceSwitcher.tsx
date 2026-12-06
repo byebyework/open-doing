@@ -19,7 +19,7 @@ import {
   joinTeamHref,
   resolveAmbientSpaceRef,
   spaceDashboardHref,
-} from "@/lib/routes";
+} from "@open-doing/core/lib/routes";
 
 /** 切换器展示所需的最小团队数据（由 Sidebar 服务端取数后传入）。 */
 export interface SpaceSwitcherTeam {

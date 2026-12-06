@@ -9,7 +9,7 @@ import type { TaskStatus } from "@open-doing/types";
 import { CARD_SHELL } from "@/components/ui/card";
 import { HintBadge } from "@/components/ui/HintBadge";
 
-import type { KanbanStats } from "../service";
+import type { KanbanStats } from "@open-doing/core/features/kanban/service";
 
 /** 统计带入参（RSC 传入统计数与激活态，点击行为下沉到本客户端组件）。 */
 export interface KanbanStatStripProps {

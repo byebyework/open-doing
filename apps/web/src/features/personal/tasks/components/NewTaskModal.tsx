@@ -32,7 +32,7 @@ import { TaskTagPicker } from "@/features/tags/components/TaskTagPicker";
 import {
   TASK_DESCRIPTION_MAX_LENGTH,
   TASK_TITLE_MAX_LENGTH,
-} from "@/lib/task-fields";
+} from "@open-doing/core/lib/task-fields";
 
 /** 新建任务弹窗入参。 */
 export interface NewTaskModalProps {

@@ -1,9 +1,10 @@
-import type { AppLocale } from "@/i18n/config";
+import type { AppLocale } from "@open-doing/core/i18n/config";
+import type { AppMessages } from "@/i18n/messages";
 import zh from "@/i18n/messages/zh.json";
 import { getRequestLocale, loadMessages } from "@/i18n/server";
-import { createTranslator, type AppMessages, type TranslateFn } from "@/i18n/translate";
+import { createTranslator, type TranslateFn } from "@open-doing/core/i18n/translate";
 
-import type { ActionFailure } from "./domain-failure";
+import type { ActionFailure } from "@open-doing/core/lib/domain-failure";
 
 /**
  * 三个标准 action 失败(请先登录 / 无权限 / 操作失败)+ 自定义 key 的

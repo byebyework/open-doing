@@ -1,15 +1,15 @@
 "use client";
 
-import type { Tag } from "@open-doing/types";
+import type {
+  Tag,
+  TaskDetailModel,
+  TaskDetailViewActions,
+} from "@open-doing/types";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { TaskDetailView } from "@/components/ui/task-detail/TaskDetailView";
-import type {
-  TaskDetailModel,
-  TaskDetailViewActions,
-} from "@/components/ui/task-detail/types";
 import type { ActionResult } from "@/features/auth/actions";
 import { TaskTagsCell } from "@/features/tags/components/TaskTagsCell";
 
@@ -57,6 +57,8 @@ export interface TaskDetailClientProps {
   tagPool?: Tag[];
   /** 项目里程碑选项（详情内联选择）。 */
   milestoneOptions?: { id: string; name: string }[];
+  /** 项目选择器选项（编辑弹窗；含「不属于项目」空值语义）。 */
+  projectOptions: { id: string; name: string; slug: string }[];
 }
 
 /**
@@ -72,7 +74,9 @@ export function TaskDetailClient({
   backLabel,
   currentUserId,
   tagPool,
-    milestoneOptions,}: TaskDetailClientProps) {
+  milestoneOptions,
+  projectOptions,
+}: TaskDetailClientProps) {
   const router = useRouter();
   const tErrors = useTranslations("errors");
   const tCommon = useTranslations("common");
@@ -144,6 +148,7 @@ export function TaskDetailClient({
       task={task}
       space="personal"
       milestoneOptions={milestoneOptions}
+      projectOptions={projectOptions}
       permissions={{ canEdit: true, canDelete: true, canAssign: false }}
       onAction={onAction}
       backHref={backHref}

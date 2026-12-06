@@ -17,10 +17,10 @@ import { Checkbox } from "@/components/ui/shadcn/checkbox";
 import { Input } from "@/components/ui/shadcn/input";
 import { Label } from "@/components/ui/shadcn/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/shadcn/radio-group";
-import { spaceDashboardHref } from "@/lib/routes";
+import { spaceDashboardHref } from "@open-doing/core/lib/routes";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { applyActionErrors } from "@/lib/action-form";
-import { createTranslator, type TranslateFn } from "@/i18n/translate";
+import { createTranslator, type TranslateFn } from "@open-doing/core/i18n/translate";
 
 import { registerAction } from "../actions";
 import {

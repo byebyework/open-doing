@@ -92,7 +92,7 @@ cp .env.example apps/web/.env.local
 | 变量 | 用途 |
 |---|---|
 | `DATABASE_URL` | **应用运行时 + 迁移**使用的开发库连接串（默认 `open_doing`） |
-| `TEST_DATABASE_URL` | **仅测试**使用的独立测试库连接串（默认 `open_doing_test`）；由 `src/server/db/testing.ts` 重放迁移并清库，应用运行时永不使用 |
+| `TEST_DATABASE_URL` | **仅测试**使用的独立测试库连接串（默认 `open_doing_test`）；由 `packages/core/src/server/db/testing.ts` 重放迁移并清库，应用运行时永不使用 |
 | `BETTER_AUTH_SECRET` | better-auth 会话签名密钥；生产环境必须换成强随机值（如 `openssl rand -base64 32`） |
 | `BETTER_AUTH_URL` | 可选，显式指定应用基址（如 `http://localhost:3000`）；未设置时按请求推导 |
 | `CRON_SECRET` | cron 路由鉴权密钥；生产环境同样必须替换 |
@@ -110,7 +110,7 @@ set -a; source apps/web/.env.local; set +a
 pnpm db:migrate
 ```
 
-修改 `apps/web/src/server/db/schema.ts` 后，用 `pnpm db:generate` 生成新迁移，再执行 `pnpm db:migrate`。迁移可在空库上重放。
+修改 `packages/core/src/server/db/schema.ts` 后，用 `pnpm db:generate` 生成新迁移，再执行 `pnpm db:migrate`。迁移可在空库上重放。
 
 ### 5. 写入示例数据（可选）
 
@@ -155,7 +155,7 @@ pnpm dev
 docker build -t open-doing:latest .
 ```
 
-**数据库迁移在容器启动时自动执行**：entrypoint（`docker/entrypoint.sh`）在 `next start` 之前运行 `apps/web/scripts/migrate.mjs`（只依赖运行时依赖 `drizzle-orm` + `postgres`，重放 `apps/web/drizzle` 的 journal，与 drizzle-kit 迁移语义一致、幂等，可安全地随每次部署重复执行）。数据库暂时不可达时会自动重试（`MIGRATE_MAX_RETRIES`，默认 30 次 × 2s）；迁移 SQL 本身的错误会立即失败退出。
+**数据库迁移在容器启动时自动执行**：entrypoint（`docker/entrypoint.sh`）在 `next start` 之前运行 `apps/web/scripts/migrate.mjs`（只依赖运行时依赖 `drizzle-orm` + `postgres`，重放 `packages/core/drizzle` 的 journal，与 drizzle-kit 迁移语义一致、幂等，可安全地随每次部署重复执行）。数据库暂时不可达时会自动重试（`MIGRATE_MAX_RETRIES`，默认 30 次 × 2s）；迁移 SQL 本身的错误会立即失败退出。
 
 - 多副本 / 由外部工具（如 init container 或独立迁移 Job）统一迁移时，设 `SKIP_DB_MIGRATION=1` 跳过容器内迁移。
 - 运行时必须提供的环境变量：`DATABASE_URL`（生产库）、`BETTER_AUTH_SECRET`（生产必填）、`CRON_SECRET`；可选 `PORT`（默认 3000）、`BETTER_AUTH_URL`。
@@ -176,11 +176,11 @@ docker compose -f docker-compose.prod.yml up -d --wait
 以下命令均在仓库根目录执行：
 
 ```bash
-pnpm dev          # 启动 web 应用（等价于 pnpm --filter @open-doing/web dev）
+pnpm dev          # 双进程启动 web（:3000）与 MCP（:3001/mcp）；仅 web 用 pnpm --filter @open-doing/web dev
 pnpm build        # 构建 web 应用
 pnpm start        # 以生产构建启动
-pnpm db:generate  # 生成 Drizzle 迁移（转发到 apps/web）
-pnpm db:migrate   # 执行数据库迁移（转发到 apps/web）
+pnpm db:generate  # 生成 Drizzle 迁移（转发到 packages/core）
+pnpm db:migrate   # 执行数据库迁移（转发到 packages/core）
 pnpm db:seed      # 写入示例数据（转发到 apps/web）
 pnpm lint         # 对所有包执行 lint（目前为 apps/web）
 pnpm typecheck    # 对所有包执行类型检查
@@ -190,7 +190,7 @@ pnpm test         # 运行全部 Vitest 用例（= pnpm test:run）
 测试说明：
 
 - 运行测试前先加载环境变量（vitest 不读取 `apps/web/.env.local`，否则数据库用例会静默跳过）：`set -a; source apps/web/.env.local; set +a`（bash/zsh），再执行 `pnpm test`。
-- 数据库用例只读取 `TEST_DATABASE_URL`，会先重放 `apps/web/drizzle` 迁移并清空**测试库**，因此需要先 `docker compose up -d --wait`；未设置该变量时用例会跳过并打印提示。开发服务器始终连接 `DATABASE_URL`，运行测试不会清空开发数据。
+- 数据库用例只读取 `TEST_DATABASE_URL`，会先重放 `packages/core/drizzle` 迁移并清空**测试库**，因此需要先 `docker compose up -d --wait`；未设置该变量时用例会跳过并打印提示。开发服务器始终连接 `DATABASE_URL`，运行测试不会清空开发数据。
 - 多个测试文件共用同一个测试库，Vitest 配置为串行执行测试文件，避免互相清库。
 - 类型检查顺序：Next 16 的路由类型由构建生成。干净 checkout 上请按 **`pnpm build`（或 `pnpm --filter @open-doing/web exec next typegen`）→ `pnpm typecheck`** 的顺序执行（本地与 CI 同序）；已有 `.next` 构建产物时可直接 `pnpm typecheck`。
 
@@ -216,7 +216,7 @@ pnpm --filter @open-doing/web test:e2e -- flows/04-cron-reminder.spec.ts
 运行机制：
 
 - Playwright 在 **3100** 端口启动独立的 `next dev`（与宿主机 `pnpm dev` 的 3000 端口错开），并在 `webServer.env` 中显式注入 `DATABASE_URL=…/open_doing_e2e`、测试专用 `BETTER_AUTH_SECRET` / `BETTER_AUTH_URL=http://localhost:3100` / `CRON_SECRET`，因此**不需要** `apps/web/.env.local`。
-- 全局准备（`apps/web/e2e/global-setup.ts`）先断言库名必须是 `open_doing_e2e`，再重放 `apps/web/drizzle` 迁移并 TRUNCATE 全部业务表；测试因此可重复运行。
+- 全局准备（`apps/web/e2e/global-setup.ts`）先断言库名必须是 `open_doing_e2e`，再重放 `packages/core/drizzle` 迁移并 TRUNCATE 全部业务表；测试因此可重复运行。
 - `test:e2e` 由 `apps/web/scripts/e2e-with-db-guard.sh` 包裹：运行前后分别打印 `open_doing` 与 `open_doing_test` 的逐表行数，任一发生变化即判失败，证明 e2e 只写 `open_doing_e2e`。
 - 用例串行执行；每个用例通过注册页自建唯一账号。
 

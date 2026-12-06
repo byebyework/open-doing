@@ -5,7 +5,7 @@ import { getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { requireUser } from "@/features/auth/session";
 import { CreateTeamForm } from "@/features/teams/components/CreateTeamForm";
-import { joinTeamHref } from "@/lib/routes";
+import { joinTeamHref } from "@open-doing/core/lib/routes";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("meta");

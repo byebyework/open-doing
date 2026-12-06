@@ -1,4 +1,4 @@
-import { getMonthGrid } from "@/lib/today";
+import { getMonthGrid } from "@open-doing/core/lib/today";
 
 /**
  * 日历月网格的纯函数层（antd Calendar → react-day-picker 换装）。
@@ -6,7 +6,7 @@ import { getMonthGrid } from "@/lib/today";
  * 键一律是 `YYYY-MM-DD` 日历日字符串；`Date` 锚点用本地字段构造器
  * （`new Date(y, m, d)`）生成，**不使用 `new Date("YYYY-MM-DD")` 的 UTC
  * 解析**，格式化走本地 `getFullYear/getMonth/getDate`——因此「今天」
- * 高亮与落格映射不随运行时时区漂移（对照 `lib/today.ts` 的 UTC 口径）。
+ * 高亮与落格映射不随运行时时区漂移（对照 `@open-doing/core/lib/today` 的 UTC 口径）。
  */
 
 /** `YYYY-MM` → 本地月初锚点 `Date`（react-day-picker 的受控 `month`）。 */
@@ -26,7 +26,7 @@ export function dateKey(date: Date): string {
 
 /**
  * `YYYY-MM` → 固定 42 格（6 周）网格的日期键，周一起、
- * 首尾以相邻月份日期补齐（与 `lib/today.ts#getMonthGrid` 同口径）。
+ * 首尾以相邻月份日期补齐（与 `@open-doing/core/lib/today` 的 `getMonthGrid` 同口径）。
  */
 export function gridDateKeys(month: string): string[] {
   const { start } = getMonthGrid(month);
@@ -65,7 +65,7 @@ export function shiftMonth(month: string, delta: number): string {
   return `${nextYear}-${String(nextMonthIndex).padStart(2, "0")}`;
 }
 
-/** `YYYY-MM-DD` 加减天数（与 `lib/today` 同口径的 UTC 毫秒日历算术）。 */
+/** `YYYY-MM-DD` 加减天数（与 `@open-doing/core/lib/today` 同口径的 UTC 毫秒日历算术）。 */
 function addDaysKey(date: string, days: number): string {
   const [year, month, day] = date.split("-").map(Number);
   const shifted = new Date(

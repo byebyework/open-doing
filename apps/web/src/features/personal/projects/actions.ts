@@ -11,9 +11,9 @@ import type {
 
 import type { ActionResult } from "@/features/auth/actions";
 import { getCurrentUser, requireUser } from "@/features/auth/session";
-import { DomainError } from "@/lib/domain-error";
+import { DomainError } from "@open-doing/core/lib/domain-error";
 
-import type { ProjectMilestoneInput } from "@/features/projects/service";
+import type { ProjectMilestoneInput } from "@open-doing/core/features/projects/service";
 import {
   addPersonalProjectDependency,
   addPersonalProjectMilestone,
@@ -25,13 +25,13 @@ import {
   updatePersonalProject,
   updatePersonalProjectMilestone,
   updatePersonalProjectStatus,
-} from "./service";
+} from "@open-doing/core/features/personal/projects/service";
 import { standardFailuresForRequest } from "@/lib/action-failure";
 
 type Failure = Extract<ActionResult<never>, { ok: false }>;
 
-// WHY: 依赖校验由 features/projects/dependencies 抛出，文案键登记在 projects 命名空间；
-// 其余个人项目领域键在 personal 命名空间。
+// WHY: 依赖校验由 @open-doing/core/features/projects/dependencies 抛出，文案键登记在
+// projects 命名空间；其余个人项目领域键在 personal 命名空间。
 const crossDomainKeys = new Set(["dependencyTargetInvalid", "dependencySelf", "dependencyCycle"]);
 
 /**

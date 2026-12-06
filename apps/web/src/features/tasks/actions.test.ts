@@ -2,8 +2,8 @@ import type { Comment, Subtask, Task } from "@open-doing/types";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { getCurrentUser } from "@/features/auth/session";
-import { TeamPermissionError } from "@/features/teams/permissions";
-import { DomainError } from "@/lib/domain-error";
+import { TeamPermissionError } from "@open-doing/core/features/teams/permissions";
+import { DomainError } from "@open-doing/core/lib/domain-error";
 
 import {
   addTeamCommentAction,
@@ -16,7 +16,7 @@ import {
   toggleTeamSubtaskAction,
   updateTeamTaskAction,
 } from "./actions";
-import { TaskPermissionError } from "./permissions";
+import { TaskPermissionError } from "@open-doing/core/features/tasks/permissions";
 import {
   addTeamComment,
   addTeamSubtask,
@@ -27,7 +27,7 @@ import {
   setTeamTaskTags,
   toggleTeamSubtask,
   updateTeamTask,
-} from "./service";
+} from "@open-doing/core/features/tasks/service";
 
 /**
  * actions 层只负责 session -> actorId -> service 的衔接与错误映射；
@@ -38,8 +38,8 @@ vi.mock("@/features/auth/session", async (importOriginal) => {
   return { ...actual, getCurrentUser: vi.fn() };
 });
 
-vi.mock("./service", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("./service")>();
+vi.mock("@open-doing/core/features/tasks/service", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@open-doing/core/features/tasks/service")>();
   return {
     ...actual,
     createTeamTask: vi.fn(),
@@ -82,6 +82,7 @@ const fakeTask: Task = {
   dueDate: undefined,
   createdAt: "2026-10-23T00:00:00.000Z",
   updatedAt: "2026-10-23T00:00:00.000Z",
+  completedAt: null,
 };
 
 const fakeSubtask: Subtask = {
@@ -222,6 +223,38 @@ describe("团队任务 actions", () => {
       taskId: TASK_ID,
       actorId: MEMBER_ID,
     });
+  });
+
+  it("updateTeamTaskAction 透传 projectId", async () => {
+    mockGetCurrentUser.mockResolvedValue(sessionUser);
+    mockUpdate.mockResolvedValue(fakeTask);
+
+    const result = await updateTeamTaskAction(TASK_ID, {
+      teamId: TEAM_ID,
+      projectId: PROJECT_ID,
+    });
+
+    expect(result.ok).toBe(true);
+    expect(mockUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ projectId: PROJECT_ID }),
+    );
+  });
+
+  it("updateTeamTaskAction 把 projectNotFound 映射到 projectId 字段错误", async () => {
+    mockGetCurrentUser.mockResolvedValue(sessionUser);
+    mockUpdate.mockRejectedValue(
+      new DomainError("项目不存在或无权访问", "projectId", { key: "projectNotFound" }),
+    );
+
+    const result = await updateTeamTaskAction(TASK_ID, {
+      teamId: TEAM_ID,
+      projectId: PROJECT_ID,
+    });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.errors.projectId).toBeTruthy();
+    }
   });
 
   it("打标 action：标签领域错误映射到 tags 域文案（field 保留）", async () => {

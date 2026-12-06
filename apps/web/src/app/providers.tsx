@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 
 import { MotionConfig } from "motion/react";
 
-import type { AppLocale } from "@/i18n/config";
+import type { AppLocale } from "@open-doing/core/i18n/config";
 import { setDayjsLocale } from "@/lib/dayjs-locale";
 
 import { Toaster } from "@/components/ui/shadcn/sonner";

@@ -2,17 +2,17 @@
 
 import type { ActionResult } from "@/features/auth/actions";
 import { getCurrentUser, requireUser } from "@/features/auth/session";
-import { getPersonalProjectBySlug } from "@/features/personal/projects/service";
-import { listTeamProjects } from "@/features/projects/service";
-import { getMembership } from "@/features/teams/permissions";
-import { getTeamBySlug } from "@/features/teams/service";
-import { todayInShanghai } from "@/lib/today";
+import { getPersonalProjectBySlug } from "@open-doing/core/features/personal/projects/service";
+import { listTeamProjects } from "@open-doing/core/features/projects/service";
+import { getMembership } from "@open-doing/core/features/teams/permissions";
+import { getTeamBySlug } from "@open-doing/core/features/teams/service";
+import { todayInShanghai } from "@open-doing/core/lib/today";
 
 import {
   getOlderDonePersonalTasks,
   getOlderDoneTeamTasks,
   type KanbanCardItem,
-} from "./service";
+} from "@open-doing/core/features/kanban/service";
 import { standardFailuresForRequest } from "@/lib/action-failure";
 
 /** 展开取数入参；筛选字段均可选，未知 / 他人的 slug 忽略（回退全部）。 */
@@ -38,7 +38,7 @@ async function toFailure(error: unknown): Promise<Failure> {
 }
 
 /**
- * 看板「查看更早的已完成」展开取数：返回 7 天窗口外、按 updatedAt 降序的 done 卡。
+ * 看板「查看更早的已完成」展开取数：返回 7 天窗口外、按 completed_at 降序的 done 卡。
  *
  * - personal 分支走 `requireUser()`（未登录重定向到 /login，与受保护页面同语义）；
  * - team 分支走 `getCurrentUser()`，未登录 / 团队不存在 / 非成员一律返回

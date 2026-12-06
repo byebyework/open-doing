@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 
 import { getCurrentUser } from "@/features/auth/session";
 import { LandingPage } from "@/features/landing/components/LandingPage";
-import { spaceDashboardHref } from "@/lib/routes";
+import { spaceDashboardHref } from "@open-doing/core/lib/routes";
 
 /**
  * 根路由 `/`：已登录进入个人空间仪表盘，未登录展示落地页。

@@ -17,7 +17,7 @@ import {
   getProfile,
   getReminderPrefs,
   getUserLanguage,
-} from "@/features/users/service";
+} from "@open-doing/core/features/users/service";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("meta");
@@ -55,7 +55,8 @@ function SettingsCardHeader({
  * 文案与版式对照 `docs/prototypes/space-settings-personal.html`：个人资料
  * （昵称 / 性别 / 邮箱 / 电话）、账户安全（改密码）、任务提醒（临期 /
  * 逾期开关，作用于 due-scan）、项目排序（服务端按最近活动排序的静态
- * 说明）。交互下沉到 client 包装件。
+ * 说明）。MCP 密钥与熔断开关在 `/mcp-integration` 页面。交互下沉到
+ * client 包装件。
  */
 export default async function PersonalSettingsPage() {
   const user = await requireUser();

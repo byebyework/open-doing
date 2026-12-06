@@ -8,7 +8,7 @@ import {
   LOCALE_COOKIE,
   LOCALE_COOKIE_MAX_AGE,
   normalizeLocale,
-} from "@/i18n/config";
+} from "@open-doing/core/i18n/config";
 import { cookies } from "next/headers";
 
 import {
@@ -18,7 +18,7 @@ import {
   UserError,
   type ReminderPrefs,
   type UserProfile,
-} from "./service";
+} from "@open-doing/core/features/users/service";
 import { standardFailuresForRequest } from "@/lib/action-failure";
 
 /**

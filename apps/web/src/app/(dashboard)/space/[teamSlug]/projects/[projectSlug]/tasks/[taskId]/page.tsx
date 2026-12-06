@@ -3,19 +3,19 @@ import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 
 import { requireUser } from "@/features/auth/session";
-import { getTeamProjectBySlug } from "@/features/projects/service";
+import { getTeamProjectBySlug, listTeamProjects } from "@open-doing/core/features/projects/service";
 import { TeamTaskDetailClient } from "@/features/tasks/components/TeamTaskDetailClient";
-import { listProjectMilestonesWithProgress } from "@/features/projects/service";
+import { listProjectMilestonesWithProgress } from "@open-doing/core/features/projects/service";
 import {
   canAssignTask,
   canDeleteTask,
   canEditTask,
-} from "@/features/tasks/permissions";
-import { listTags } from "@/features/tags/service";
-import { getTeamTaskDetail } from "@/features/tasks/service";
-import { getMembership } from "@/features/teams/permissions";
-import { getTeamBySlug, listMembers } from "@/features/teams/service";
-import { teamProjectHref } from "@/lib/routes";
+} from "@open-doing/core/features/tasks/permissions";
+import { listTags } from "@open-doing/core/features/tags/service";
+import { getTeamTaskDetail } from "@open-doing/core/features/tasks/service";
+import { getMembership } from "@open-doing/core/features/teams/permissions";
+import { getTeamBySlug, listMembers } from "@open-doing/core/features/teams/service";
+import { teamProjectHref } from "@open-doing/core/lib/routes";
 import { parseTaskOrigin, projectTasksBackHref, taskModuleBackHref } from "@/lib/task-origin";
 
 interface TeamTaskDetailPageProps {
@@ -50,6 +50,8 @@ export default async function TeamTaskDetailPage({
 
   const membership = await getMembership(team.id, user.id);
   if (!membership) notFound();
+
+  const projects = await listTeamProjects(team.id);
 
   const project = await getTeamProjectBySlug(team.id, projectSlug);
   if (!project) notFound();
@@ -89,6 +91,8 @@ export default async function TeamTaskDetailPage({
       task={task}
       milestoneOptions={milestoneOptions}
       teamId={team.id}
+      teamSlug={team.slug}
+      projectOptions={projects.map(({ id, name, slug }) => ({ id, name, slug }))}
       backHref={
         origin.fromTasks
           ? taskModuleBackHref(team.slug, origin)

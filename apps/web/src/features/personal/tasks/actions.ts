@@ -10,7 +10,7 @@ import type {
 
 import type { ActionResult } from "@/features/auth/actions";
 import { requireUser } from "@/features/auth/session";
-import { DomainError } from "@/lib/domain-error";
+import { DomainError } from "@open-doing/core/lib/domain-error";
 
 import {
   addPersonalComment,
@@ -23,7 +23,7 @@ import {
   togglePersonalSubtask,
   updatePersonalTask,
   type PersonalTaskInput,
-} from "./service";
+} from "@open-doing/core/features/personal/tasks/service";
 import { standardFailuresForRequest } from "@/lib/action-failure";
 
 type Failure = Extract<ActionResult<never>, { ok: false }>;
@@ -86,9 +86,11 @@ export async function updatePersonalTaskAction(
     dueDate?: string | null;
     startDate?: string | null;
     status?: TaskStatus;
+    /** 所属项目（本人项目；`null` 挪出项目）。 */
+    projectId?: string | null;
     /** 所属里程碑（须属于所填项目）；`null` 清空。 */
     milestoneId?: string | null;
-    /** 标签全量覆写；仅标签变更不推进 updatedAt（完成日代理口径）。 */
+    /** 标签全量覆写；仅标签变更不推进 updatedAt（updatedAt = 内容编辑语义）。 */
     tagIds?: string[];
   },
 ): Promise<ActionResult<Task>> {

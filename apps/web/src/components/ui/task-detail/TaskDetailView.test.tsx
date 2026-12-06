@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import zh from "@/i18n/messages/zh.json";
 
-import type { TaskDetailModel, TaskDetailPermissions } from "./types";
+import type { TaskDetailModel, TaskDetailPermissions } from "@open-doing/types";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),

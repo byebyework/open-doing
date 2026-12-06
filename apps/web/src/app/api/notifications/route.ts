@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { getCurrentUser } from "@/features/auth/session";
-import { getUnreadNotificationCount, listNotifications } from "@/features/notifications/queries";
+import { getUnreadNotificationCount, listNotifications } from "@open-doing/core/features/notifications/queries";
 
 /** 轮询列表默认条数（与查询层一致）。 */
 const DEFAULT_LIMIT = 20;

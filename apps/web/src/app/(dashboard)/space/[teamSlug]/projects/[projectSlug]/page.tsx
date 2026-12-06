@@ -8,12 +8,12 @@ import { requireUser } from "@/features/auth/session";
 import {
   getTeamProjectBySlug,
   listTeamProjects,
-} from "@/features/projects/service";
+} from "@open-doing/core/features/projects/service";
 import { ProjectDetailLayout } from "@/features/projects/components/ProjectDetailLayout";
 import { ProjectDetailTabs } from "@/features/projects/components/ProjectDetailTabs";
 import { ProjectTimeline } from "@/features/projects/components/ProjectTimeline";
-import { listProjectTimeline } from "@/features/projects/activities";
-import { listProjectDependencies } from "@/features/projects/dependencies";
+import { listProjectTimeline } from "@open-doing/core/features/projects/activities";
+import { listProjectDependencies } from "@open-doing/core/features/projects/dependencies";
 import { ProjectMilestonesPanel } from "@/features/projects/components/ProjectMilestonesPanel";
 import { ProjectProgressPanel } from "@/features/projects/components/ProjectProgressPanel";
 import { ProjectOverviewPanel } from "@/features/projects/components/ProjectOverviewPanel";
@@ -22,23 +22,23 @@ import {
   buildProjectProgressPercent,
   listTeamProjectMembers,
   listProjectMilestonesWithProgress,
-} from "@/features/projects/service";
+} from "@open-doing/core/features/projects/service";
 import { TeamProjectHeader } from "@/features/tasks/components/TeamProjectHeader";
-import { listTags } from "@/features/tags/service";
-import { listTeamProjectTasks } from "@/features/tasks/service";
-import { can, getMembership } from "@/features/teams/permissions";
-import { getTeamBySlug, listMembers } from "@/features/teams/service";
+import { listTags } from "@open-doing/core/features/tags/service";
+import { listTeamProjectTasks } from "@open-doing/core/features/tasks/service";
+import { can, getMembership } from "@open-doing/core/features/teams/permissions";
+import { getTeamBySlug, listMembers } from "@open-doing/core/features/teams/service";
 import { SpaceTaskTable } from "@/features/kanban/components/SpaceTaskTable";
 import {
   getOlderDoneTeamTasks,
   getTeamSpaceBoard,
-} from "@/features/kanban/service";
+} from "@open-doing/core/features/kanban/service";
 import { sortTaskRows } from "@/features/kanban/sort-task-rows";
 import { ProjectTasksList } from "@/features/projects/components/ProjectTasksList";
 import { parseProjectTabFrom, parseProjectTaskFilters } from "@/lib/project-tab";
 import { parseTaskPage, parseTaskPageSize } from "@/lib/task-origin";
-import { teamTaskHref } from "@/lib/routes";
-import { todayInShanghai } from "@/lib/today";
+import { teamTaskHref } from "@open-doing/core/lib/routes";
+import { todayInShanghai } from "@open-doing/core/lib/today";
 
 interface TeamProjectPageProps {
   /** Next 16：动态路由参数为 Promise，必须 await。 */
