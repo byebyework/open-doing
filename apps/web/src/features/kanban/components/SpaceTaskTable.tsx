@@ -413,8 +413,9 @@ export function SpaceTaskTable({
                     done ? "opacity-[0.62]" : ""
                   }`}
                 >
-                  {/* 标题列限宽 + 单行省略：无空格长串不再撑出横向滚动 */}
-                  <td className="w-[40%] max-w-0 border-b border-[var(--border-default)] px-3 py-3 align-middle">
+                  {/* WHY: max-w-0 让无空格长串不撑宽表格；min-w 兜底——表溢出时
+                      max-w-0 会把标题列挤到只剩 padding，标题必须始终可读。 */}
+                  <td className="w-[40%] max-w-0 min-w-[240px] border-b border-[var(--border-default)] px-3 py-3 align-middle">
                     {detailHref(row.id) ? (
                       <Link
                         href={detailHref(row.id)!}
