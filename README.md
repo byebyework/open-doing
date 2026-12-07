@@ -1,29 +1,39 @@
+<img src="apps/web/public/logo.svg" width="72" alt="Open Doing logo">
+
 # Open Doing
 
-> Task & project management for individuals and teams.
+> Project & task progress management — for people, teams, and the AI tools they work with.
 
 English | [简体中文](README.zh-CN.md)
 
 ![license](https://img.shields.io/badge/license-MIT-blue) ![node](https://img.shields.io/badge/node-%E2%89%A520.11-brightgreen) ![pnpm](https://img.shields.io/badge/pnpm-10-orange) ![GHCR](https://img.shields.io/badge/GHCR-open--doing-lightgrey)
 
-Open Doing is a personal and team task management system built with Next.js and PostgreSQL. It solves three problems: personal tasks get messy, team progress goes out of sync, and managers can't see how work is going. The UI is fully localized (zh/en, switchable without a URL prefix).
+Open Doing is a project and task **progress management** system built with Next.js and PostgreSQL: projects roll up progress from their tasks, teams see who is carrying what, and managers see how work is going at a glance. An embedded **MCP server** lets AI tools (Claude, Cursor, and other MCP clients) read your projects and tasks, check progress summaries, and update tasks or leave comments — with the same permissions as the UI, scoped per API key. The interface is fully localized (English & 中文, switchable without a URL prefix).
 
-![Projects list](docs/readme/projects-list.png)
+![Projects list with rolled-up progress](docs/readme/projects-list.en.png)
 
-![Moments](docs/readme/preview-moments.png)
+![Moments countdown cards](docs/readme/moments.en.png)
 
 ## Features
 
+**Progress management at the core**
+
+- **Projects** — every project aggregates progress from its tasks (auto-rolled-up %), with statuses, overview / tasks / activity tabs, and inter-project dependencies (blocking / blocked-by, cycle-checked).
+- **Tasks** — kanban board and list view across projects, with milestones, subtasks, tags, priorities, progress bars, inline status switching, and client-side pagination.
 - **Dashboard** — personal "what to do today" (stats + due/overdue tasks); team project health, milestones, and member workload.
-- **Projects** — project list with statuses, detail pages with overview / tasks / activity tabs, and inter-project dependencies (blocking / blocked-by, cycle-checked).
-- **Tasks** — kanban board and list view across projects, with milestones, subtasks, tags, priorities, inline status switching, and client-side pagination.
+- **Analysis** — read-only insights: personal completion trends, backlog, on-time rate, due-date distribution; team throughput, workload, project health, zombie tasks; 7 / 30 / 90-day windows.
+
+**AI tools plug in via MCP**
+
+- **MCP server** — 7 tools for AI clients over Streamable HTTP (`POST /mcp`): list/get projects and tasks, progress summaries, update tasks, add comments. Auth is by API key, each key bound to one team with an optional project whitelist — AI access follows the same permission model as the UI.
+
+**The rest of the workspace**
+
 - **Calendar** — monthly view of task due dates (grid + this-week list + coming-soon), read-only.
 - **Moments** — personal activity feed.
-- **Analysis** — read-only insights: personal completion trends, backlog, on-time rate, due-date distribution; team throughput, workload, project health, zombie tasks; 7 / 30 / 90-day windows.
 - **Tags** — personal and team tag management with task filtering.
-- **Settings** — personal account security, task-reminder toggles, language (zh/en); team info, invitations, join codes, member management, danger zone.
-- **MCP server** — 7 tools for AI clients over Streamable HTTP (`POST /mcp`) with API-key auth, bound to a team and optional project whitelist.
-- **i18n** — zh/en message catalogs via next-intl; `users.language` for logged-in users, `od_locale` cookie for anonymous visitors.
+- **Settings** — personal account security, task-reminder toggles, language (en/中文); team info, invitations, join codes, member management, danger zone.
+- **i18n** — full en/中文 localization via next-intl; `users.language` for logged-in users, `od_locale` cookie for anonymous visitors.
 
 ## Tech stack
 
