@@ -1,29 +1,39 @@
+<img src="apps/web/public/logo.svg" width="72" alt="Open Doing logo">
+
 # Open Doing
 
-> 面向个人与团队的任务与项目管理系统。
+> 项目与任务进度管理——为人、为团队，也为他们使用的 AI 工具。
 
 [English](README.md) | 简体中文
 
 ![license](https://img.shields.io/badge/license-MIT-blue) ![node](https://img.shields.io/badge/node-%E2%89%A520.11-brightgreen) ![pnpm](https://img.shields.io/badge/pnpm-10-orange) ![GHCR](https://img.shields.io/badge/GHCR-open--doing-lightgrey)
 
-Open Doing 是基于 Next.js 与 PostgreSQL 的个人 + 团队任务管理系统，解决三个问题：个人任务理不清、团队进度不同步、上级看不到工作情况。界面完全中英双语（zh/en，无 URL 前缀即可切换）。
+Open Doing 是基于 Next.js 与 PostgreSQL 的项目与任务**进度管理**系统：项目进度由任务自动聚合，团队一眼看清谁在扛什么，上级一眼看清工作进展。内嵌 **MCP 服务**，让 AI 工具（Claude、Cursor 等 MCP 客户端）读取项目与任务、查询进度摘要、更新任务或添加评论——权限与界面完全一致，按 API Key 限定范围。界面完全中英双语（English & 中文，无 URL 前缀即可切换）。
 
-![项目列表](docs/readme/projects-list.png)
+![项目列表与进度聚合](docs/readme/projects-list.zh.png)
 
-![动态](docs/readme/preview-moments.png)
+![时刻倒计时卡片](docs/readme/moments.zh.png)
 
 ## 功能
 
+**进度管理是核心**
+
+- **项目** — 项目进度由任务自动聚合（百分比滚动计算），含状态、概览 / 任务 / 动态三个标签页与项目间依赖（阻塞 / 被阻塞，防环校验）。
+- **任务** — 跨项目看板与列表视图，含里程碑、子任务、标签、优先级、进度条、行内状态切换与客户端分页。
 - **Dashboard** — 个人看「今天该干嘛」（统计卡 + 今天/逾期任务）；团队看项目健康度、重要节点与成员负载。
-- **项目** — 项目列表与状态，详情页含概览 / 任务 / 动态三个标签页，支持项目间依赖（阻塞 / 被阻塞，防环校验）。
-- **任务** — 跨项目看板与列表视图，含里程碑、子任务、标签、优先级、行内状态切换与客户端分页。
+- **分析** — 只读分析：个人完成趋势、积压、按时率、截止分布；团队吞吐、成员负载、项目健康度、僵尸任务；支持近 7 / 30 / 90 天。
+
+**AI 工具通过 MCP 接入**
+
+- **MCP 服务** — 面向 AI 客户端的 7 个工具，Streamable HTTP（`POST /mcp`）：列出 / 读取项目与任务、进度摘要、更新任务、添加评论。API Key 鉴权，每个 Key 绑定一个团队并可限定项目白名单——AI 的访问权限与界面完全一致。
+
+**工作区其余部分**
+
 - **日历** — 按月查看任务截止日期（月网格 + 本周清单 + 即将到期），只读。
 - **动态** — 个人动态流。
-- **分析** — 只读分析：个人完成趋势、积压、按时率、截止分布；团队吞吐、成员负载、项目健康度、僵尸任务；支持近 7 / 30 / 90 天。
 - **标签** — 个人与团队标签管理及任务筛选。
-- **设置** — 个人账户安全、任务提醒开关、语言（zh/en）；团队信息、邀请、凭码、成员管理与危险操作。
-- **MCP 服务** — 面向 AI 客户端的 7 个工具，Streamable HTTP（`POST /mcp`），API Key 鉴权，绑定团队并可限定项目白名单。
-- **国际化** — next-intl 中英文消息目录；登录用户以 `users.language` 为准，匿名访客走 `od_locale` Cookie。
+- **设置** — 个人账户安全、任务提醒开关、语言（English / 中文）；团队信息、邀请、凭码、成员管理与危险操作。
+- **国际化** — 完整中英双语（next-intl）；登录用户以 `users.language` 为准，匿名访客走 `od_locale` Cookie。
 
 ## 技术栈
 
