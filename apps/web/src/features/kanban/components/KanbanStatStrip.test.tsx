@@ -113,7 +113,7 @@ describe("KanbanStatStrip（统计即筛选）", () => {
     expect(html).toContain("#a66b00");
   });
 
-  // —— view 贯通：统计条导航不得丢掉 TasksViewTabs 写入的 ?view=list ——
+  // —— view 贯通：统计条导航不得丢掉 TasksViewTabs 写入的 ?view=list / ?view=gantt ——
   // 仓库 vitest 默认 node 环境（无 @testing-library），交互用例沿用
   // LanguageSwitch.test.tsx 的 jsdom + act 最小探针：真实挂载、点原生按钮、
   // 读 router.push 收到的 URL。
@@ -169,6 +169,20 @@ describe("KanbanStatStrip（统计即筛选）", () => {
     expect(pushMock).toHaveBeenCalledTimes(1);
     expect(pushMock.mock.calls[0]?.[0]).toBe(
       "/space/personal/tasks?status=todo&view=list",
+    );
+  });
+
+  it("view=gantt 时点击 chip：push 的 URL 保留 view=gantt", async () => {
+    searchParamsMock.mockReturnValue(new URLSearchParams("view=gantt"));
+    renderStrip();
+
+    await act(async () => {
+      chipButton("status:todo").click();
+    });
+
+    expect(pushMock).toHaveBeenCalledTimes(1);
+    expect(pushMock.mock.calls[0]?.[0]).toBe(
+      "/space/personal/tasks?status=todo&view=gantt",
     );
   });
 

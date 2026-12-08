@@ -4,6 +4,7 @@ import { getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { requireUser } from "@/features/auth/session";
 import { KanbanStatStrip } from "@/features/kanban/components/KanbanStatStrip";
+import { SpaceGantt } from "@/features/kanban/components/SpaceGantt";
 import { SpaceKanban } from "@/features/kanban/components/SpaceKanban";
 import { PersonalKanbanNewTaskButton } from "@/features/kanban/components/PersonalKanbanNewTaskButton";
 import { SpaceTaskTable } from "@/features/kanban/components/SpaceTaskTable";
@@ -51,9 +52,14 @@ export default async function PersonalTasksPage(
   const requestedSlug = Array.isArray(projectParam)
     ? projectParam[0]
     : projectParam;
-  // 双视图：`?view=list` 即列表，无 view（含非法值）回归看板默认。
+  // 三视图：`?view=list` 即列表、`?view=gantt` 即甘特图，无 view（含非法值）回归看板默认。
   const requestedView = Array.isArray(viewParam) ? viewParam[0] : viewParam;
-  const initialView = requestedView === "list" ? "list" : "board";
+  const initialView =
+    requestedView === "gantt"
+      ? "gantt"
+      : requestedView === "list"
+        ? "list"
+        : "board";
   // 列表分页：详情页「← 返回任务」带回 `?page` / `?size`，非法值静默回默认。
   const initialPage = parseTaskPage(pageParam) ?? undefined;
   const initialPageSize = parseTaskPageSize(sizeParam) ?? undefined;
@@ -154,6 +160,15 @@ export default async function PersonalTasksPage(
               taskOrigin="tasks"
               initialPage={initialPage}
               initialPageSize={initialPageSize}
+            />
+          }
+          gantt={
+            <SpaceGantt
+              variant="personal"
+              rows={rows}
+              today={today}
+              taskHrefs={taskHrefs}
+              taskOrigin="tasks"
             />
           }
         />

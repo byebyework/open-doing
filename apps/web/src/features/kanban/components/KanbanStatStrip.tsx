@@ -58,8 +58,8 @@ export function KanbanStatStrip({
   preserveParams,
 }: KanbanStatStripProps) {
   const router = useRouter();
-  // 双视图（TasksViewTabs）切换是纯客户端 replaceState，RSC 的 props 感知不到；
-  // 统计导航必须读实时 URL，否则列表视图下点 chip 会把用户甩回看板。
+  // 三视图（TasksViewTabs）切换是纯客户端 replaceState，RSC 的 props 感知不到；
+  // 统计导航必须读实时 URL，否则列表 / 甘特视图下点 chip 会把用户甩回看板。
   const viewParam = useSearchParams().get("view");
   const t = useTranslations("kanban");
 
@@ -123,7 +123,7 @@ export function KanbanStatStrip({
     } else {
       params.set(chip.param, chip.paramValue);
     }
-    if (viewParam === "list") params.set("view", "list");
+    if (viewParam === "list" || viewParam === "gantt") params.set("view", viewParam);
 
     const query = params.toString();
     router.push(query ? `${basePath}?${query}` : basePath);

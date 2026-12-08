@@ -35,7 +35,7 @@ const FILTER_SELECTOR = {
 } as const;
 
 /**
- * 双视图壳探针：仓库 vitest 是 node 环境（无 @testing-library），交互
+ * 三视图壳探针：仓库 vitest 是 node 环境（无 @testing-library），交互
  * 组件测试沿用 LanguageSwitch.test.tsx 的 jsdom + React 官方 act 最小
  * 探针写法：真实挂载到 DOM、原生 click / KeyboardEvent、读 DOM 属性。
  *
@@ -47,11 +47,13 @@ const FILTER_SELECTOR = {
 const TAB_SELECTOR = {
   board: '[data-testid="tasks-view-tab-board"]',
   list: '[data-testid="tasks-view-tab-list"]',
+  gantt: '[data-testid="tasks-view-tab-gantt"]',
 } as const;
 
 const PANEL_SELECTOR = {
   board: '[data-testid="tasks-view-panel-board"]',
   list: '[data-testid="tasks-view-panel-list"]',
+  gantt: '[data-testid="tasks-view-panel-gantt"]',
 } as const;
 
 let container: HTMLDivElement;
@@ -88,6 +90,7 @@ function renderTabs(
           projects={projects}
           board={<div data-testid="slot-board">看板内容</div>}
           list={listSlot}
+          gantt={<div data-testid="slot-gantt">甘特内容</div>}
           tagOptions={tagOptions}
           milestoneOptions={milestoneOptions}
         />
@@ -238,7 +241,7 @@ function pressArrow(element: HTMLElement, key: "ArrowLeft" | "ArrowRight"): void
   });
 }
 
-describe("TasksViewTabs（看板 / 列表双视图壳）", () => {
+describe("TasksViewTabs（看板 / 列表 / 甘特图三视图壳）", () => {
   it("initialView=board：board 面板可见，list 面板 inert + aria-hidden", () => {
     renderTabs("board");
 
@@ -289,6 +292,110 @@ describe("TasksViewTabs（看板 / 列表双视图壳）", () => {
     click(tab("board"));
 
     expect(lastSyncedUrl()).toBe("http://localhost:3000/space/personal/tasks");
+  });
+
+  it("initialView=gantt：gantt 面板激活，board/list inert", () => {
+    renderTabs("gantt");
+
+    const gantt = panel("gantt");
+
+    expect(
+      container.querySelector('[data-testid="slot-gantt"]'),
+      "missing gantt slot",
+    ).not.toBeNull();
+    expect(gantt.hasAttribute("inert")).toBe(false);
+    expect(gantt.getAttribute("aria-hidden")).toBeNull();
+    expect(gantt.className).not.toContain("pointer-events-none");
+    expect(gantt.className).not.toContain("absolute");
+
+    expect(panel("board").hasAttribute("inert")).toBe(true);
+    expect(panel("board").getAttribute("aria-hidden")).toBe("true");
+    expect(panel("list").hasAttribute("inert")).toBe(true);
+    expect(panel("list").getAttribute("aria-hidden")).toBe("true");
+
+    expect(tab("gantt").getAttribute("aria-selected")).toBe("true");
+    expect(tab("gantt").getAttribute("tabindex")).toBe("0");
+    expect(tab("board").getAttribute("tabindex")).toBe("-1");
+    expect(tab("list").getAttribute("tabindex")).toBe("-1");
+  });
+
+  it("点击 gantt tab：URL 同步 ?view=gantt，gantt 面板可见、其余 inert", () => {
+    renderTabs("board");
+
+    click(tab("gantt"));
+
+    expect(panel("gantt").hasAttribute("inert")).toBe(false);
+    expect(panel("gantt").getAttribute("aria-hidden")).toBeNull();
+    expect(panel("board").hasAttribute("inert")).toBe(true);
+    expect(panel("list").hasAttribute("inert")).toBe(true);
+    expect(tab("gantt").getAttribute("aria-selected")).toBe("true");
+    expect(lastSyncedUrl()).toBe(
+      "http://localhost:3000/space/personal/tasks?view=gantt",
+    );
+  });
+
+  it("从 gantt 点看板：view 参数删除且 page/size 一并清掉", () => {
+    renderTabs("gantt");
+    window.history.replaceState(
+      null,
+      "",
+      "/space/personal/tasks?view=gantt&page=3&size=20",
+    );
+
+    click(tab("board"));
+
+    expect(lastSyncedUrl()).toBe("http://localhost:3000/space/personal/tasks");
+    expect(panel("board").hasAttribute("inert")).toBe(false);
+  });
+
+  it("方向键三 tab 游走：ArrowRight board→list→gantt（gantt 处不回绕），ArrowLeft 反向", () => {
+    renderTabs("board");
+
+    act(() => {
+      tab("board").focus();
+    });
+
+    pressArrow(tab("board"), "ArrowRight");
+    expect(document.activeElement).toBe(tab("list"));
+    expect(panel("list").hasAttribute("inert")).toBe(false);
+
+    pressArrow(tab("list"), "ArrowRight");
+    expect(document.activeElement).toBe(tab("gantt"));
+    expect(panel("gantt").hasAttribute("inert")).toBe(false);
+
+    pressArrow(tab("gantt"), "ArrowRight");
+    expect(document.activeElement).toBe(tab("gantt"));
+    expect(panel("gantt").hasAttribute("inert")).toBe(false);
+
+    pressArrow(tab("gantt"), "ArrowLeft");
+    expect(document.activeElement).toBe(tab("list"));
+    expect(panel("list").hasAttribute("inert")).toBe(false);
+
+    pressArrow(tab("list"), "ArrowLeft");
+    expect(document.activeElement).toBe(tab("board"));
+    expect(panel("board").hasAttribute("inert")).toBe(false);
+
+    pressArrow(tab("board"), "ArrowLeft");
+    expect(document.activeElement).toBe(tab("board"));
+    expect(panel("board").hasAttribute("inert")).toBe(false);
+  });
+
+  it("gantt 视图：有项目池时项目筛选渲染，TaskListFilters 不渲染", () => {
+    renderTabs("gantt", PROJECTS);
+
+    expect(
+      document.querySelector('[data-testid="task-filter-project"]'),
+      "missing project filter",
+    ).not.toBeNull();
+    expect(filterTrigger("status")).toBeNull();
+    expect(filterTrigger("priority")).toBeNull();
+    expect(filterTrigger("tag")).toBeNull();
+    expect(filterTrigger("milestone")).toBeNull();
+  });
+
+  it("tabGantt 标签在 zh / en 消息包中都存在", () => {
+    expect(zh.kanban.tabGantt).toBe("甘特图");
+    expect(en.kanban.tabGantt).toBe("Gantt");
   });
 
   it("tablist 语义 + roving tabindex + 方向键切换且焦点随迁", () => {
@@ -448,10 +555,10 @@ describe("TasksViewTabs（看板 / 列表双视图壳）", () => {
     expect(document.querySelector('[data-testid="task-filter-tag"]')).toBeNull();
   });
 
-  it("项目筛选两视图常驻：看板视图只有项目下拉，列表视图三者齐全", () => {
+  it("项目筛选三视图常驻：看板视图只有项目下拉，列表视图三者齐全", () => {
     renderTabs("board", PROJECTS);
 
-    // 看板视图：项目筛选保留（URL 驱动，服务端过滤两视图），本地状态 /
+    // 看板视图：项目筛选保留（URL 驱动，服务端过滤三视图），本地状态 /
     // 优先级筛选不出现。
     expect(
       document.querySelector('[data-testid="task-filter-project"]'),

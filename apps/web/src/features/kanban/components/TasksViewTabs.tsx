@@ -15,17 +15,19 @@ import { DEFAULT_LIST_FILTERS, type ListFilters } from "../sort-task-rows";
 import { TaskListFilters } from "./TaskListFilters";
 import { TaskProjectFilter } from "./TaskProjectFilter";
 
-/** 双视图标识：board=看板（SpaceKanban），list=列表（任务表格）。 */
-export type TasksView = "board" | "list";
+/** 三视图标识：board=看板（SpaceKanban），list=列表（任务表格），gantt=甘特图（SpaceGantt）。 */
+export type TasksView = "board" | "list" | "gantt";
 
 export interface TasksViewTabsProps {
   /** RSC 从 `?view=` 解析出的初始视图（board 时参数缺省）。 */
   initialView: TasksView;
-  /** 看板视图内容（RSC 传入；两面板常驻挂载，切走不卸载）。 */
+  /** 看板视图内容（RSC 传入；三面板常驻挂载，切走不卸载）。 */
   board: ReactNode;
   /** 列表视图内容（RSC 传入）。 */
   list: ReactNode;
-  /** 项目池（RSC 传入）；项目筛选两视图常驻，本地筛选组仅列表激活时渲染。 */
+  /** 甘特图视图内容（RSC 传入）。 */
+  gantt: ReactNode;
+  /** 项目池（RSC 传入）；项目筛选三视图常驻，本地筛选组仅列表激活时渲染。 */
   projects?: { id: string; name: string; slug: string }[];
   /** 项目进度（0~1，slug → 进度，团队空间）；透传 `TaskProjectFilter`。 */
   projectProgress?: Record<string, number>;
@@ -38,7 +40,7 @@ export interface TasksViewTabsProps {
 }
 
 /**
- * 激活指示胶囊的 layoutId：两枚 tab 共享，切换时胶囊从旧 tab 滑到新 tab
+ * 激活指示胶囊的 layoutId：三枚 tab 共享，切换时胶囊从旧 tab 滑到新 tab
  * （先例 LanguageSwitch；transform 类动画，MotionConfig reducedMotion
  * "user" 下自动失效为瞬时定位）。
  */
@@ -46,9 +48,9 @@ const ACTIVE_PILL_LAYOUT_ID = "tasks-view-active-pill";
 
 /**
  * 面板切行动效：active 归位淡入（OD_MS.overlayIn decelerate），inactive
- * 按方向 custom d 滑出淡出（OD_MS.popOut accelerate，d=+1 向左切列表 /
- * d=-1 向右切回看板）。两面板常驻，非激活面板再叠 inert + aria-hidden
- * 挡交互与读屏。
+ * 按方向 custom d 滑出淡出（OD_MS.popOut accelerate；d 取视图序
+ * （board→list→gantt）的位移符号，d=+1 向左推进 / d=-1 向右回退）。
+ * 三面板常驻，非激活面板再叠 inert + aria-hidden 挡交互与读屏。
  */
 const panelVariants: Variants = {
   active: {
@@ -69,19 +71,24 @@ const TAB_META: Record<
 > = {
   board: { testid: "tasks-view-tab-board", panelId: "tasks-view-panel-board" },
   list: { testid: "tasks-view-tab-list", panelId: "tasks-view-panel-list" },
+  gantt: { testid: "tasks-view-tab-gantt", panelId: "tasks-view-panel-gantt" },
 };
 
+/** 视图序：tab 渲染顺序、方向键游走与面板滑动方向共用同一数组。 */
+const VIEW_ORDER: TasksView[] = ["board", "list", "gantt"];
+
 /**
- * 任务页看板 / 列表双视图壳：分段控件 tablist（浅灰轨道 + 白色滑动指示
- * 胶囊，先例 LanguageSwitch）+ 常驻双面板。列表视图下 tab 行右侧挂本地
- * 筛选组（`TaskListFilters`，provider 包住两视图共享筛选 state）。切换纯客户端（URL replaceState
- * 记 `?view=list`，看板删参回归默认），不触发 RSC 重取；键盘遵循 tabs
- * 惯例——roving tabindex，方向键切换且焦点随迁。
+ * 任务页看板 / 列表 / 甘特图三视图壳：分段控件 tablist（浅灰轨道 + 白色滑动指示
+ * 胶囊，先例 LanguageSwitch）+ 常驻三面板。列表视图下 tab 行右侧挂本地
+ * 筛选组（`TaskListFilters`，provider 包住三视图共享筛选 state）。切换纯客户端（URL replaceState
+ * 记 `?view=list` / `?view=gantt`，看板删参回归默认），不触发 RSC 重取；键盘遵循 tabs
+ * 惯例——roving tabindex，方向键切换且焦点随迁（游走到边界不回绕）。
  */
 export function TasksViewTabs({
   initialView,
   board,
   list,
+  gantt,
   projects,
   projectProgress,
   allProjectsProgress,
@@ -90,12 +97,13 @@ export function TasksViewTabs({
 }: TasksViewTabsProps) {
   const t = useTranslations("kanban");
   const [view, setView] = useState<TasksView>(initialView);
-  const [dir, setDir] = useState(1); // +1 切向列表 / -1 切向看板
-  // 列表本地筛选 state 归容器所有：provider 包住两视图，切 tab 重置
+  const [dir, setDir] = useState(1); // 视图序位移符号：+1 向左推进 / -1 向右回退
+  // 列表本地筛选 state 归容器所有：provider 包住三视图，切 tab 重置
   // （刷新自然归零）——本地快筛，不跨视图保留。
   const [filters, setFilters] = useState<ListFilters>(DEFAULT_LIST_FILTERS);
   const boardTabRef = useRef<HTMLButtonElement>(null);
   const listTabRef = useRef<HTMLButtonElement>(null);
+  const ganttTabRef = useRef<HTMLButtonElement>(null);
 
   // WHY: 里程碑选项是项目级的，而筛选 state 跨 ?project= 切换不重置——
   // 选项集合变了、旧 id 失效时必须回 all，否则行被幽灵 id 滤空且下拉
@@ -119,38 +127,47 @@ export function TasksViewTabs({
 
   function switchTo(next: TasksView) {
     if (next === view) return;
-    setDir(next === "list" ? 1 : -1);
+    setDir(VIEW_ORDER.indexOf(next) > VIEW_ORDER.indexOf(view) ? 1 : -1);
     setView(next);
     if (next === "board") setFilters(DEFAULT_LIST_FILTERS);
-    // URL 同步：list 记 ?view=list，board 回归默认（删参）；分页参数只对列表
-    // 有意义，切回看板时一并清掉，避免 `?page=3` 这类残留参数。
+    // URL 同步：list 记 ?view=list、gantt 记 ?view=gantt，board 回归默认（删参）；
+    // 分页参数只对列表有意义，切到非列表视图时一并清掉，避免 `?page=3` 这类残留参数。
     const url = new URL(window.location.href);
-    if (next === "list") {
-      url.searchParams.set("view", "list");
-    } else {
+    if (next === "board") {
       url.searchParams.delete("view");
+    } else {
+      url.searchParams.set("view", next);
+    }
+    if (next !== "list") {
       url.searchParams.delete("page");
       url.searchParams.delete("size");
     }
     window.history.replaceState(null, "", url);
     // 焦点随迁（键盘方向键切换时落到新激活 tab；点击本就聚焦，等价幂等）。
-    (next === "board" ? boardTabRef : listTabRef).current?.focus();
+    tabRefs[next].current?.focus();
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key === "ArrowRight" && view === "board") switchTo("list");
-    else if (event.key === "ArrowLeft" && view === "list") switchTo("board");
+    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+    const index = VIEW_ORDER.indexOf(view);
+    const next =
+      event.key === "ArrowRight"
+        ? VIEW_ORDER[Math.min(index + 1, VIEW_ORDER.length - 1)]
+        : VIEW_ORDER[Math.max(index - 1, 0)];
+    switchTo(next);
   }
 
   const tabRefs: Record<TasksView, React.RefObject<HTMLButtonElement | null>> = {
     board: boardTabRef,
     list: listTabRef,
+    gantt: ganttTabRef,
   };
   const labels: Record<TasksView, string> = {
     board: t("tabBoard"),
     list: t("tabList"),
+    gantt: t("tabGantt"),
   };
-  const slots: Record<TasksView, ReactNode> = { board, list };
+  const slots: Record<TasksView, ReactNode> = { board, list, gantt };
 
   return (
     <ListFiltersProvider value={filtersContext}>
@@ -195,8 +212,8 @@ export function TasksViewTabs({
               );
             })}
           </div>
-          {/* 右侧筛选组：项目筛选（URL 驱动）两视图常驻；列表视图追加
-              状态 / 优先级本地筛选。无项目池且非列表视图时不渲染任何筛选。
+          {/* 右侧筛选组：项目筛选（URL 驱动）三视图常驻；列表视图追加
+              状态 / 优先级本地筛选。无项目池且非列表视图（含 gantt）时不渲染任何筛选。
               flex-wrap 让 375px 下筛选组折到 tab 行下方。 */}
           {projects?.length || view === "list" ? (
             <div className="ml-auto flex flex-wrap items-center gap-2">
@@ -211,12 +228,12 @@ export function TasksViewTabs({
             </div>
           ) : null}
         </div>
-        {/* 双面板常驻挂载：激活面板留在文档流，容器高度跟随激活视图；
+        {/* 三面板常驻挂载：激活面板留在文档流，容器高度跟随激活视图；
             非激活面板 absolute 脱离布局高度（避免长列表把默认看板视图撑出
             大片空白）。视觉显隐全靠 variants 的 opacity/x。
-            mt-5 让工具栏行与内容之间留出呼吸空隙（两视图共用）。 */}
+            mt-5 让工具栏行与内容之间留出呼吸空隙（三视图共用）。 */}
         <div className="relative mt-5">
-          {(["board", "list"] as TasksView[]).map((key) => {
+          {(Object.keys(TAB_META) as TasksView[]).map((key) => {
             const active = view === key;
             return (
               <motion.div
