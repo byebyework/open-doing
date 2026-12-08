@@ -439,7 +439,9 @@ test.describe("flow 6: 看板统计带", () => {
  * 4. 统计 chip 导航保留 view=list（view 贯通）；
  * 5. 窗口外已完成（updatedAt > 7 天）入列表、看板 done 列（未展开）不可见；
  * 6. 团队：member 会话可见「新建任务」并经弹窗创建成功出现在列表；
- * 7. 项目筛选 URL 驱动接管：两视图常驻、列表保留 view、看板随 ?project= 过滤。
+ * 7. 项目筛选 URL 驱动接管：两视图常驻、列表保留 view、看板随 ?project= 过滤；
+ * 8. 甘特图（plan Task 6）：tab 切换 / ?view=gantt 深链刷新 / 统计 chip 保参 /
+ * 档位切换 / 回看板清参。
  */
 test.describe("flow 6: 任务页双视图", () => {
   test("个人任务页：tab 切换、深链接刷新、统计保留 view、更早已完成入列表", async ({
@@ -523,6 +525,68 @@ test.describe("flow 6: 任务页双视图", () => {
     await expect(table.getByText(doneTask, { exact: true })).toBeVisible();
     await expect(page.getByTestId(TEST_IDS.kanban.spaceColumnDone).getByText(doneTask, { exact: true })).toHaveCount(0);
     await expect(table.getByText(todoTask, { exact: true })).toBeVisible();
+  });
+
+  test("个人任务页：甘特图 tab 切换、深链接、统计 chip 保参、档位切换", async ({
+    page,
+  }) => {
+    const username = uniqueUsername("e2e_kg");
+    const projectName = uniqueLabel("E2E kg project");
+    const taskTitle = uniqueLabel("E2E kg task");
+
+    await registerUser(page, username);
+    await createPersonalProject(page, projectName);
+    await openPersonalProject(page, projectName);
+    await createPersonalTask(page, { title: taskTitle });
+
+    // 1. 默认看板 → 切甘特 tab：?view=gantt 入 URL，甘特面板 + space-gantt 可见，
+    //    任务标题出现在甘特行内（三面板常驻，标题断言锚定甘特面板）。
+    await page.goto("/space/personal/tasks");
+    await expect(page).toHaveURL(/\/space\/personal\/tasks$/);
+    const ganttTab = page.getByTestId(TEST_IDS.kanban.viewTabGantt);
+    const ganttPanel = page.getByTestId(TEST_IDS.kanban.viewPanelGantt);
+    const gantt = page.getByTestId(TEST_IDS.kanban.ganttPanel);
+    await expect(
+      page.getByTestId(TEST_IDS.kanban.viewTabBoard),
+    ).toHaveAttribute("aria-selected", "true");
+    await ganttTab.click();
+    await expect(page).toHaveURL(/\/space\/personal\/tasks\?view=gantt$/);
+    await expect(ganttTab).toHaveAttribute("aria-selected", "true");
+    await expect(ganttPanel).toBeVisible();
+    await expect(gantt).toBeVisible();
+    await expect(gantt.getByText(taskTitle, { exact: true })).toBeVisible();
+
+    // 2. 深链接：直开 ?view=gantt，刷新后首屏仍是甘特。
+    await page.goto("/space/personal/tasks?view=gantt");
+    await expect(ganttTab).toHaveAttribute("aria-selected", "true");
+    await page.reload();
+    await expect(ganttTab).toHaveAttribute("aria-selected", "true");
+    await expect(gantt.getByText(taskTitle, { exact: true })).toBeVisible();
+
+    // 3. 统计 chip 导航保留 view：URL 同时含 status=todo 与 view=gantt。
+    await page.locator('[data-filter="status:todo"]').click();
+    await expect(page).toHaveURL(
+      /\/space\/personal\/tasks\?status=todo&view=gantt$/,
+    );
+    await expect(ganttTab).toHaveAttribute("aria-selected", "true");
+
+    // 4. 档位切换：默认 month 激活，点 year 后 aria-pressed 跟迁，URL 不动。
+    await expect(
+      page.getByTestId(TEST_IDS.kanban.ganttScale("month")),
+    ).toHaveAttribute("aria-pressed", "true");
+    const yearScale = page.getByTestId(TEST_IDS.kanban.ganttScale("year"));
+    await yearScale.click();
+    await expect(yearScale).toHaveAttribute("aria-pressed", "true");
+    await expect(page).toHaveURL(/view=gantt/);
+
+    // 5. 回看板：view/page 参数清空（status 保留），看板 tab 重新激活。
+    await page.getByTestId(TEST_IDS.kanban.viewTabBoard).click();
+    await expect(page).not.toHaveURL(/view=/);
+    await expect(page).not.toHaveURL(/page=/);
+    await expect(page).not.toHaveURL(/size=/);
+    await expect(
+      page.getByTestId(TEST_IDS.kanban.viewTabBoard),
+    ).toHaveAttribute("aria-selected", "true");
   });
 
   test("团队任务页：member 会话可见新建任务，经弹窗创建成功出现在列表", async ({
