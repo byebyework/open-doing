@@ -364,4 +364,89 @@ describe("SpaceGantt（甘特视图渲染 + 密度切换 + today 锚定）", () 
     expect(bare.tagName).toBe("DIV");
     expect(bare.querySelector("a")).toBeNull();
   });
+
+  function scrollContainer(): HTMLElement {
+    const scroll = document.querySelector<HTMLElement>(
+      '[data-testid="gantt-scroll"]',
+    );
+    if (!scroll) throw new Error("missing scroll container");
+    return scroll;
+  }
+
+  function pointer(type: string, clientX?: number): MouseEvent {
+    return new MouseEvent(type, { bubbles: true, clientX });
+  }
+
+  function dispatchClick(el: Element): boolean {
+    let notCanceled = true;
+    act(() => {
+      notCanceled = el.dispatchEvent(
+        new MouseEvent("click", { bubbles: true, cancelable: true }),
+      );
+    });
+    return notCanceled;
+  }
+
+  it("pan: pointerdown + pointermove beyond 5px changes scrollLeft", () => {
+    renderGantt();
+    const scroll = scrollContainer();
+    scroll.scrollLeft = 0;
+
+    act(() => {
+      scroll.dispatchEvent(pointer("pointerdown", 300));
+      scroll.dispatchEvent(pointer("pointermove", 260));
+    });
+
+    expect(scroll.scrollLeft).toBe(40);
+  });
+
+  it("pan: click after a drag is preventDefault'ed (dispatchEvent returns false)", () => {
+    renderGantt(FIXTURE_ROWS, {
+      taskHrefs: { bar: "/space/personal/tasks/bar" },
+    });
+    const scroll = scrollContainer();
+
+    act(() => {
+      scroll.dispatchEvent(pointer("pointerdown", 300));
+      scroll.dispatchEvent(pointer("pointermove", 260));
+      scroll.dispatchEvent(pointer("pointerup"));
+    });
+
+    expect(dispatchClick(rowByTitle("排期任务"))).toBe(false);
+  });
+
+  it("click without drag still navigates (dispatchEvent returns true)", () => {
+    renderGantt(FIXTURE_ROWS, {
+      taskHrefs: { bar: "/space/personal/tasks/bar" },
+    });
+    const scroll = scrollContainer();
+
+    act(() => {
+      scroll.dispatchEvent(pointer("pointerdown", 300));
+      scroll.dispatchEvent(pointer("pointerup"));
+    });
+
+    expect(dispatchClick(rowByTitle("排期任务"))).toBe(true);
+  });
+
+  it("pointerdown resets the drag flag: a stale drag from an aborted gesture does not eat the next click", () => {
+    renderGantt(FIXTURE_ROWS, {
+      taskHrefs: { bar: "/space/personal/tasks/bar" },
+    });
+    const scroll = scrollContainer();
+    scroll.scrollLeft = 0;
+
+    act(() => {
+      scroll.dispatchEvent(pointer("pointerdown", 300));
+      scroll.dispatchEvent(pointer("pointermove", 200));
+    });
+    expect(scroll.scrollLeft).toBe(100);
+
+    act(() => {
+      scroll.dispatchEvent(pointer("pointerdown", 300));
+      scroll.dispatchEvent(pointer("pointerup"));
+    });
+
+    expect(dispatchClick(rowByTitle("排期任务"))).toBe(true);
+  });
 });

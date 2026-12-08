@@ -5,7 +5,13 @@ import { isOverdue, type TaskStatus } from "@open-doing/types";
 import { motion } from "motion/react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
-import { useCallback, useState, type JSX, type ReactNode } from "react";
+import {
+  useCallback,
+  useRef,
+  useState,
+  type JSX,
+  type ReactNode,
+} from "react";
 
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PriorityChip } from "@/components/ui/PriorityChip";
@@ -117,6 +123,10 @@ export function SpaceGantt({
     },
     [range.start, dayWidth, today],
   );
+
+  const dragStartX = useRef<number | null>(null);
+  const startScrollLeft = useRef(0);
+  const draggingRef = useRef(false);
 
   if (rows.length === 0) {
     return (
@@ -336,7 +346,36 @@ export function SpaceGantt({
         key={scale}
         ref={anchorRef}
         data-testid="gantt-scroll"
-        className="overflow-x-auto"
+        className="overflow-x-auto cursor-grab active:cursor-grabbing"
+        onPointerDown={(e) => {
+          dragStartX.current = e.clientX;
+          startScrollLeft.current = e.currentTarget.scrollLeft;
+          draggingRef.current = false;
+        }}
+        onPointerMove={(e) => {
+          if (dragStartX.current == null) return;
+          const dx = e.clientX - dragStartX.current;
+          if (!draggingRef.current && Math.abs(dx) > 5) {
+            draggingRef.current = true;
+          }
+          if (draggingRef.current) {
+            e.currentTarget.scrollLeft = startScrollLeft.current - dx;
+            e.preventDefault();
+          }
+        }}
+        // WHY: click fires after pointerup, so the flag must survive until onClick consumes it.
+        onPointerUp={() => {
+          dragStartX.current = null;
+        }}
+        onPointerLeave={() => {
+          dragStartX.current = null;
+        }}
+        onClick={(e) => {
+          if (draggingRef.current) {
+            e.preventDefault();
+            draggingRef.current = false;
+          }
+        }}
       >
         <div style={{ width: contentWidth }}>
           <div className="flex border-b border-(--ink-900)/[0.06]">
