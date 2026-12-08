@@ -146,6 +146,7 @@ async function seedBoard(db: DbClient) {
         title: "逾期较早",
         status: "todo",
         dueDate: "2026-10-01",
+        startDate: "2026-09-20",
         assigneeId: member.id,
         createdById: member.id,
       },
@@ -235,6 +236,7 @@ async function seedBoard(db: DbClient) {
         projectId: study.id,
         title: "窗口上边界完成",
         status: "done",
+        startDate: "2026-09-01",
         assigneeId: member.id,
         createdById: member.id,
         updatedAt: OLDER_START,
@@ -416,6 +418,10 @@ describe.skipIf(!hasTestDatabase)("个人空间看板聚合", () => {
       status: "todo",
       completedAt: null,
     });
+    expect(todayCard).toMatchObject({ startDate: null }); // fixture row has no startDate
+    expect(board.todo.find((card) => card.title === "逾期较早")).toMatchObject({
+      startDate: "2026-09-20",
+    });
     // 跨项目聚合：另一个项目的卡片带各自项目名。
     expect(board.todo.find((card) => card.title === "未来到期")).toMatchObject({
       projectName: "生活琐事",
@@ -517,6 +523,8 @@ describe.skipIf(!hasTestDatabase)("个人空间看板聚合", () => {
     expect(older[0]!.completedAt).toBe(OLDER_START.toISOString());
     expect(older[0]!.projectName).toBe("学习成长");
     expect(older[0]!.status).toBe("done");
+    expect(older.every((r) => r.startDate !== undefined)).toBe(true);
+    expect(older[0]!.startDate).toBe("2026-09-01");
   });
 
   it("projectId 过滤：三列与 doneOlderCount / doneTotal 同步收窄到该项目", async () => {
@@ -663,6 +671,7 @@ async function seedTeamBoard(db: DbClient) {
         title: "逾期较早",
         status: "todo",
         dueDate: "2026-10-01",
+        startDate: "2026-09-20",
         assigneeId: alice.id,
         createdById: alice.id,
       },
@@ -893,6 +902,7 @@ describe.skipIf(!hasTestDatabase)("团队空间看板聚合", () => {
     expect(byTitle.get("逾期较早")).toMatchObject({
       assigneeId: alice.id,
       assigneeName: "nick-alice",
+      startDate: "2026-09-20",
     });
     expect(byTitle.get("逾期较晚")).toMatchObject({
       assigneeId: bob.id,

@@ -54,6 +54,7 @@ export interface KanbanCardItem {
   status: TaskStatus;
   priority: TaskPriority;
   dueDate: string | null;
+  startDate: string | null;
   projectId: string;
   projectName: string;
   /** 子任务总数（SQL 聚合，参照 my-tasks service 的派生表模式）。 */
@@ -103,6 +104,7 @@ interface KanbanCardRow {
   status: TaskStatus;
   priority: TaskPriority;
   dueDate: string | null;
+  startDate: string | null;
   projectId: string | null;
   projectName: string | null;
   subtaskTotal: number;
@@ -531,6 +533,7 @@ async function selectCards(
       status: tasks.status,
       priority: tasks.priority,
       dueDate: tasks.dueDate,
+      startDate: tasks.startDate,
       projectId: projects.id,
       projectName: projects.name,
       subtaskTotal: sql<number>`coalesce(${subtaskStats.subtaskTotal}, 0)::int`,
@@ -578,6 +581,7 @@ async function selectTeamCards(
       status: tasks.status,
       priority: tasks.priority,
       dueDate: tasks.dueDate,
+      startDate: tasks.startDate,
       projectId: projects.id,
       projectName: projects.name,
       subtaskTotal: sql<number>`coalesce(${subtaskStats.subtaskTotal}, 0)::int`,
@@ -610,6 +614,7 @@ function toCard(row: KanbanCardRow): KanbanCardItem {
     status: row.status,
     priority: row.priority,
     dueDate: row.dueDate ?? null,
+    startDate: row.startDate ?? null,
     projectId: row.projectId ?? "",
     projectName: row.projectName ?? "",
     subtaskTotal: row.subtaskTotal,

@@ -78,6 +78,7 @@ function personalRow(overrides: Partial<KanbanCardItem>): KanbanCardItem {
     status: "todo",
     priority: "medium",
     dueDate: null,
+    startDate: null,
     projectId: "proj-1",
     projectName: "官网改版",
     subtaskTotal: 0,
