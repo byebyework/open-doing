@@ -258,6 +258,48 @@ describe("SpaceGantt（甘特视图渲染 + 密度切换 + today 锚定）", () 
     expect(rowByTitle("已完成").textContent).not.toContain(zh.date.overdue);
   });
 
+  it("逾期 in_progress 的双日期 bar 条尾带 danger tail", () => {
+    renderGantt([
+      card({
+        id: "od-bar",
+        title: "逾期进行中",
+        status: "in_progress",
+        startDate: "2026-12-01",
+        dueDate: "2026-12-05",
+      }),
+    ]);
+
+    const bar = rowByTitle("逾期进行中").querySelector<HTMLElement>(
+      '[data-testid="gantt-bar"]',
+    );
+    expect(bar).not.toBeNull();
+    const tail = bar?.querySelector('[data-testid="gantt-bar-overdue-tail"]');
+    expect(tail).not.toBeNull();
+    expect(tail?.className).toContain("var(--status-overdue)");
+  });
+
+  it("同形 done bar（日期已过）不带 overdue tail", () => {
+    renderGantt([doneRow]);
+
+    const bar = rowByTitle("已完成").querySelector<HTMLElement>(
+      '[data-testid="gantt-bar"]',
+    );
+    expect(bar).not.toBeNull();
+    expect(
+      bar?.querySelector('[data-testid="gantt-bar-overdue-tail"]'),
+    ).toBeNull();
+  });
+
+  it("未逾期 bar 无 overdue tail", () => {
+    renderGantt([barRow]);
+
+    expect(
+      rowByTitle("排期任务").querySelector(
+        '[data-testid="gantt-bar-overdue-tail"]',
+      ),
+    ).toBeNull();
+  });
+
   it("bar 的 title 属性承载 dueDate（open bar 为 startDate）", () => {
     renderGantt();
 

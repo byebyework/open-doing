@@ -431,7 +431,7 @@ test.describe("flow 6: 看板统计带", () => {
 });
 
 /**
- * 任务页双视图（看板 / 列表，TasksViewTabs + SpaceTaskTable）。
+ * 任务页三视图（看板 / 列表 / 甘特图，TasksViewTabs + SpaceTaskTable + SpaceGantt）。
  *
  * 覆盖（对照实现计划的 Task 5）：
  * 1. 默认看板且 URL 无 view；2. tab 切列表 + ?view=list 入 URL + Tab 遍历
@@ -443,7 +443,7 @@ test.describe("flow 6: 看板统计带", () => {
  * 8. 甘特图（plan Task 6）：tab 切换 / ?view=gantt 深链刷新 / 统计 chip 保参 /
  * 档位切换 / 回看板清参。
  */
-test.describe("flow 6: 任务页双视图", () => {
+test.describe("flow 6: 任务页三视图", () => {
   test("个人任务页：tab 切换、深链接刷新、统计保留 view、更早已完成入列表", async ({
     page,
   }) => {

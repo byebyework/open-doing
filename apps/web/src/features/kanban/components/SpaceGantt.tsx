@@ -237,6 +237,8 @@ export function SpaceGantt({
       row.subtaskTotal > 0
         ? (row.subtaskDone / row.subtaskTotal) * 100
         : 0;
+    const overdue =
+      row.dueDate != null && isOverdue(row.dueDate, row.status, today);
     return (
       <div
         data-testid="gantt-bar"
@@ -255,6 +257,12 @@ export function SpaceGantt({
             data-testid="gantt-progress"
             className={cn("h-full rounded-full", FILL_BG[row.status])}
             style={{ width: `${fillWidth}%` }}
+          />
+        ) : null}
+        {overdue ? (
+          <div
+            data-testid="gantt-bar-overdue-tail"
+            className="absolute inset-y-0 right-0 w-2 rounded-r-full bg-[var(--status-overdue)]"
           />
         ) : null}
       </div>
@@ -369,6 +377,10 @@ export function SpaceGantt({
         }}
         onPointerLeave={() => {
           dragStartX.current = null;
+        }}
+        onPointerCancel={() => {
+          dragStartX.current = null;
+          draggingRef.current = false;
         }}
         onClickCapture={(e) => {
           if (draggingRef.current) {

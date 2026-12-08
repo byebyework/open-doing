@@ -32,7 +32,7 @@ export function SpaceKanbanFilterBar({
   unassignedOnly = false,
 }: SpaceKanbanFilterBarProps) {
   const router = useRouter();
-  // 双视图（TasksViewTabs）切换是纯客户端 replaceState，RSC 的 props 感知不到；
+  // 三视图（TasksViewTabs）切换是纯客户端 replaceState，RSC 的 props 感知不到；
   // pushFilter 复制实时 URL 参数（project/view/统计），只动自己的 assignee。
   const currentParams = useSearchParams();
   const t = useTranslations("kanban");
