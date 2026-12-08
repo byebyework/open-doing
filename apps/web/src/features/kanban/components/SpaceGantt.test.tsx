@@ -387,6 +387,16 @@ describe("SpaceGantt（甘特视图渲染 + 密度切换 + today 锚定）", () 
     return notCanceled;
   }
 
+  function captureDocumentClicks(): { seen: number; release: () => void } {
+    const counter = { seen: 0, release: () => {} };
+    const listener = () => {
+      counter.seen += 1;
+    };
+    document.addEventListener("click", listener);
+    counter.release = () => document.removeEventListener("click", listener);
+    return counter;
+  }
+
   it("pan: pointerdown + pointermove beyond 5px changes scrollLeft", () => {
     renderGantt();
     const scroll = scrollContainer();
@@ -412,7 +422,13 @@ describe("SpaceGantt（甘特视图渲染 + 密度切换 + today 锚定）", () 
       scroll.dispatchEvent(pointer("pointerup"));
     });
 
-    expect(dispatchClick(rowByTitle("排期任务"))).toBe(false);
+    const doc = captureDocumentClicks();
+    try {
+      expect(dispatchClick(rowByTitle("排期任务"))).toBe(false);
+      expect(doc.seen).toBe(0);
+    } finally {
+      doc.release();
+    }
   });
 
   it("click without drag still navigates (dispatchEvent returns true)", () => {
@@ -426,7 +442,13 @@ describe("SpaceGantt（甘特视图渲染 + 密度切换 + today 锚定）", () 
       scroll.dispatchEvent(pointer("pointerup"));
     });
 
-    expect(dispatchClick(rowByTitle("排期任务"))).toBe(true);
+    const doc = captureDocumentClicks();
+    try {
+      expect(dispatchClick(rowByTitle("排期任务"))).toBe(true);
+      expect(doc.seen).toBe(1);
+    } finally {
+      doc.release();
+    }
   });
 
   it("pointerdown resets the drag flag: a stale drag from an aborted gesture does not eat the next click", () => {

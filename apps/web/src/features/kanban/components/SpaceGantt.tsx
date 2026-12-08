@@ -363,16 +363,17 @@ export function SpaceGantt({
             e.preventDefault();
           }
         }}
-        // WHY: click fires after pointerup, so the flag must survive until onClick consumes it.
+        // WHY: click fires after pointerup, so the flag must survive until the capture-phase click handler consumes it.
         onPointerUp={() => {
           dragStartX.current = null;
         }}
         onPointerLeave={() => {
           dragStartX.current = null;
         }}
-        onClick={(e) => {
+        onClickCapture={(e) => {
           if (draggingRef.current) {
             e.preventDefault();
+            e.stopPropagation();
             draggingRef.current = false;
           }
         }}
