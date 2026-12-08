@@ -103,7 +103,7 @@ features/                       # domain directory, present in both packages as 
 ├── teams/      Teams, memberships, invites, roles and permission decisions
 ├── projects/   Project CRUD (project page header actions), inter-project dependencies (blockedBy/blocking)
 ├── tasks/      Tasks, subtasks, comments, kanban status transitions
-├── kanban/     Tasks module's board/list view implementation: cross-project aggregation, filters, done convergence
+├── kanban/     Tasks module's board/list/gantt view implementation: cross-project aggregation, filters, done convergence
 ├── calendar/   Space-level Calendar: month grid aggregated by due date, this-week / this-month due-soon lists
 ├── analysis/   Space-level Analysis: completion trends / throughput / member load / project health
 ├── personal/   Personal space: personal tasks (kanban/detail) and personal projects
@@ -148,7 +148,7 @@ app/
 │   └── space/
 │       ├── personal/
 │       │   ├── dashboard/page.tsx   # personal Dashboard: stat cards + "today" list (≤20)
-│       │   ├── tasks/page.tsx       # personal tasks module (Kanban board + list, ?view/?project): cross-project aggregation + filters
+│       │   ├── tasks/page.tsx       # personal tasks module (board / list / gantt views, ?view/?project): cross-project aggregation + filters
 │       │   ├── calendar/page.tsx    # personal Calendar: month view + this-week / this-month lists (?month)
 │       │   ├── analysis/page.tsx    # personal Analysis: trends / backlog / on-time rate / project comparison (?range)
 │       │   ├── projects/[projectSlug]/
@@ -156,7 +156,7 @@ app/
 │       │   └── tasks/[taskId]/page.tsx # personal task detail (incl. tasks in personal projects)
 │       ├── [teamSlug]/
 │       │   ├── dashboard/page.tsx   # team Dashboard: health + key milestones + member load
-│       │   ├── tasks/page.tsx       # team tasks module (Kanban board + list, ?view/?project/?assignee): cross-project aggregation + filters
+│       │   ├── tasks/page.tsx       # team tasks module (board / list / gantt views, ?view/?project/?assignee): cross-project aggregation + filters
 │       │   ├── calendar/page.tsx    # team Calendar: all team tasks (incl. unassigned) + ?month
 │       │   ├── analysis/page.tsx    # team Analysis: throughput / member load / health / zombie tasks (?range)
 │       │   ├── settings/page.tsx    # team management (团队管理): team info/rename, invites, join-by-code and request approval, members, danger zone
@@ -198,7 +198,7 @@ app/
 - `SpaceNav`, `SpaceNavData` (`getSpaceNavData()` fetches everything in one pass), `SpaceNavMenu` (personal space: Dashboard / Tasks / Calendar / Analysis, no settings entry; team space: the same four plus Settings, labeled 团队管理 (team management), route unchanged; the item arrays are hardcoded per space type and shared by the desktop sidebar and the mobile drawer; a separate account group holds the pending-invites, MCP integration (`/mcp-integration`, all logged-in users), admin console (admins only), and about entries), and `MobileNav` (hamburger button below 861px, `aria-label="打开导航"` + Radix Sheet drawer).
 - The desktop sidebar and the mobile Drawer share the same navigation tree; `(dashboard)/layout.tsx` imports are adjusted accordingly.
 
-### 5.3 Space-level Tasks (Kanban board / list views)
+### 5.3 Space-level Tasks (Kanban board / list / gantt views)
 
 One set of components for both spaces (`features/kanban/`, the tasks module's view implementation directory; `SpaceKanban` distinguishes personal/team via `variant`):
 
@@ -215,6 +215,7 @@ URL query contract (filter state lives in the URL; the RSC filters the three col
 | `assignee=unassigned` | Team only | Only unassigned tasks; can combine with `project` |
 | (none) | Both | All tasks |
 
+- `view=list|gantt` selects the table or the read-only Gantt (default = board); gantt keeps `startDate`/`dueDate` rendering, the four date states, and the week/month/quarter/year density switch in component state.
 - Columns are fixed: `todo / in_progress / done`; the done column converges by default to the last 7 days (`completed_at >= today-6`), with an in-place "show N older completed" toggle that is reversible. The expanded state is **not in the URL** (ephemeral view state); any action that triggers `router.refresh()` (drag, mobile status button) resets the expanded view back to 7 days.
 - Dragging only changes status, never project ownership; permissions follow `canEditTask` (a team member cannot drag others'/unassigned cards); below 861px dragging is disabled in favor of in-card status buttons.
 - The expansion fetches via Server Action `getOlderDoneTasksAction` (`features/kanban/actions.ts`): the personal branch calls `requireUser()`, the team branch calls `getCurrentUser()` + membership check; filter params (`projectSlug` / `unassignedOnly`) are re-resolved to ids inside the action, invalid slugs ignored likewise.
