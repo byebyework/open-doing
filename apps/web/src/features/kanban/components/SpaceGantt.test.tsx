@@ -1,0 +1,367 @@
+/**
+ * @vitest-environment jsdom
+ */
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { NextIntlClientProvider } from "next-intl";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { KanbanCardItem } from "@open-doing/core/features/kanban/service";
+import type { AppLocale } from "@open-doing/core/i18n/config";
+import zh from "@/i18n/messages/zh.json";
+
+import type { SpaceGanttProps } from "./SpaceGantt";
+
+vi.mock("next/link", () => ({
+  default: (props: {
+    href: string;
+    className?: string;
+    "data-testid"?: string;
+    children?: React.ReactNode;
+  }) => (
+    <a
+      href={props.href}
+      className={props.className}
+      data-testid={props["data-testid"]}
+    >
+      {props.children}
+    </a>
+  ),
+}));
+
+const { SpaceGantt } = await import("./SpaceGantt");
+const {
+  barGeometry,
+  computeGanttRange,
+  diffDays,
+  GANTT_DAY_WIDTH,
+} = await import("../gantt-layout");
+
+const TODAY = "2026-12-08";
+
+function card(overrides: Partial<KanbanCardItem>): KanbanCardItem {
+  return {
+    id: "row-1",
+    title: "任务",
+    status: "todo",
+    priority: "medium",
+    dueDate: null,
+    startDate: null,
+    projectId: "proj-1",
+    projectName: "官网改版",
+    subtaskTotal: 0,
+    subtaskDone: 0,
+    completedAt: null,
+    tags: [],
+    ...overrides,
+  };
+}
+
+const barRow = card({
+  id: "bar",
+  title: "排期任务",
+  status: "in_progress",
+  startDate: "2026-12-01",
+  dueDate: "2026-12-10",
+  priority: "high",
+  subtaskTotal: 2,
+  subtaskDone: 1,
+});
+const openRow = card({
+  id: "open",
+  title: "仅开始",
+  startDate: "2026-12-05",
+  dueDate: null,
+  priority: "low",
+});
+const dueRow = card({
+  id: "due",
+  title: "仅截止",
+  startDate: null,
+  dueDate: "2026-12-12",
+});
+const overdueRow = card({
+  id: "od",
+  title: "逾期未完成",
+  startDate: null,
+  dueDate: "2026-12-02",
+});
+const doneRow = card({
+  id: "done",
+  title: "已完成",
+  status: "done",
+  startDate: "2026-11-25",
+  dueDate: "2026-11-30",
+  subtaskTotal: 4,
+  subtaskDone: 4,
+});
+const unscheduledRow = card({ id: "none", title: "无日期" });
+
+const FIXTURE_ROWS = [barRow, openRow, dueRow, overdueRow, doneRow, unscheduledRow];
+
+describe("SpaceGantt（甘特视图渲染 + 密度切换 + today 锚定）", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+
+  beforeEach(() => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+
+  afterEach(() => {
+    act(() => {
+      root.unmount();
+    });
+    container.remove();
+    vi.clearAllMocks();
+  });
+
+  function renderGantt(
+    rows: KanbanCardItem[] = FIXTURE_ROWS,
+    extra: Partial<SpaceGanttProps> = {},
+  ): void {
+    act(() => {
+      root.render(
+        <NextIntlClientProvider locale={"zh" as AppLocale} messages={zh}>
+          <SpaceGantt
+            variant="personal"
+            rows={rows}
+            today={TODAY}
+            taskHrefs={{}}
+            {...extra}
+          />
+        </NextIntlClientProvider>,
+      );
+    });
+  }
+
+  function rowByTitle(title: string): HTMLElement {
+    const span = Array.from(
+      document.querySelectorAll(`span[title="${title}"]`),
+    )[0];
+    const row = span?.closest('[data-testid="gantt-row"]');
+    if (!row) throw new Error(`missing gantt row for ${title}`);
+    return row as HTMLElement;
+  }
+
+  function coarseLabels(): string[] {
+    return Array.from(
+      document.querySelectorAll('[data-testid="gantt-axis-coarse"] > div'),
+    ).map((band) => band.textContent ?? "");
+  }
+
+  function clickScale(scale: string): void {
+    const button = document.querySelector<HTMLButtonElement>(
+      `[data-testid="gantt-scale-${scale}"]`,
+    );
+    if (!button) throw new Error(`missing scale button ${scale}`);
+    act(() => {
+      button.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+  }
+
+  const range = () => computeGanttRange(FIXTURE_ROWS, TODAY);
+
+  it("bar 行左侧三列：项目 pill、标题、优先级 chip", () => {
+    renderGantt();
+
+    const left = rowByTitle("排期任务").children[0];
+    expect(left.children).toHaveLength(3);
+    expect(left.children[0].textContent).toBe("官网改版");
+    expect(left.children[1].textContent).toBe("排期任务");
+    expect(
+      left.querySelector('[data-testid="priority-chip"]'),
+    ).not.toBeNull();
+  });
+
+  it("geometry→DOM：默认月刻度下 bar 的 left/width 与 gantt-layout 一致", () => {
+    renderGantt();
+
+    const expected = barGeometry(
+      { startDate: "2026-12-01", dueDate: "2026-12-10" },
+      range(),
+      GANTT_DAY_WIDTH.month,
+    );
+    if (expected.kind !== "bar") throw new Error("expected bar geometry");
+    const bar = rowByTitle("排期任务").querySelector<HTMLElement>(
+      '[data-testid="gantt-bar"]',
+    );
+    expect(bar?.style.left).toBe(`${expected.left}px`);
+    expect(bar?.style.width).toBe(`${expected.width}px`);
+  });
+
+  it("进度填充 = subtaskDone/subtaskTotal；subtaskTotal 0 或 done 时无填充", () => {
+    renderGantt();
+
+    const fill = rowByTitle("排期任务").querySelector<HTMLElement>(
+      '[data-testid="gantt-progress"]',
+    );
+    expect(fill?.style.width).toBe("50%");
+    expect(
+      rowByTitle("仅开始").querySelector('[data-testid="gantt-progress"]'),
+    ).toBeNull();
+    expect(
+      rowByTitle("已完成").querySelector('[data-testid="gantt-progress"]'),
+    ).toBeNull();
+  });
+
+  it("四种日期形态：open bar 带 mask、due-only 渲染菱形点、双 null 落入未排期段", () => {
+    renderGantt();
+
+    const openBar = rowByTitle("仅开始").querySelector(
+      '[data-testid="gantt-bar"]',
+    );
+    expect(openBar?.className).toContain("mask-image");
+    expect(
+      rowByTitle("仅开始").querySelector('[data-testid="gantt-due-point"]'),
+    ).toBeNull();
+
+    const dueOnly = rowByTitle("仅截止");
+    expect(
+      dueOnly.querySelector('[data-testid="gantt-due-point"]'),
+    ).not.toBeNull();
+    expect(dueOnly.querySelector('[data-testid="gantt-bar"]')).toBeNull();
+
+    const separator = document.querySelector(
+      '[data-testid="gantt-unscheduled-separator"]',
+    );
+    expect(separator?.textContent).toContain(zh.kanban.ganttUnscheduled);
+    const rows = Array.from(document.querySelectorAll('[data-testid="gantt-row"]'));
+    expect(rows).toHaveLength(6);
+    const unscheduledIndex = rows.findIndex((row) =>
+      row.textContent?.includes("无日期"),
+    );
+    expect(unscheduledIndex).toBe(rows.length - 1);
+    expect(
+      separator!.compareDocumentPosition(rows[unscheduledIndex]) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      rows[unscheduledIndex].querySelector('[data-testid="gantt-bar"]'),
+    ).toBeNull();
+  });
+
+  it("逾期 due point 带 date.overdue 文案与逾期色；done 行 dim 且无逾期文案", () => {
+    renderGantt();
+
+    const overduePoint = rowByTitle("逾期未完成").querySelector(
+      '[data-testid="gantt-due-point"]',
+    );
+    expect(overduePoint?.className).toContain("var(--status-overdue)");
+    expect(rowByTitle("逾期未完成").textContent).toContain(zh.date.overdue);
+
+    const doneBar = rowByTitle("已完成").querySelector(
+      '[data-testid="gantt-bar"]',
+    );
+    expect(doneBar?.className).toContain("opacity-60");
+    expect(rowByTitle("已完成").textContent).not.toContain(zh.date.overdue);
+  });
+
+  it("bar 的 title 属性承载 dueDate（open bar 为 startDate）", () => {
+    renderGantt();
+
+    expect(
+      rowByTitle("排期任务")
+        .querySelector('[data-testid="gantt-bar"]')
+        ?.getAttribute("title"),
+    ).toBe("2026-12-10");
+    expect(
+      rowByTitle("仅开始")
+        .querySelector('[data-testid="gantt-bar"]')
+        ?.getAttribute("title"),
+    ).toBe("2026-12-05");
+    expect(
+      rowByTitle("仅截止")
+        .querySelector('[data-testid="gantt-due-point"]')
+        ?.getAttribute("title"),
+    ).toBe("2026-12-12");
+  });
+
+  it("默认月刻度；点「年」后 bar 宽度与轴标签随刻度变化", () => {
+    renderGantt();
+
+    const buttons = Array.from(
+      document.querySelectorAll('[data-testid^="gantt-scale-"]'),
+    );
+    expect(buttons.map((button) => button.getAttribute("data-testid"))).toEqual([
+      "gantt-scale-week",
+      "gantt-scale-month",
+      "gantt-scale-quarter",
+      "gantt-scale-year",
+    ]);
+    expect(
+      document
+        .querySelector('[data-testid="gantt-scale-month"]')
+        ?.getAttribute("aria-pressed"),
+    ).toBe("true");
+    expect(coarseLabels()).toEqual(["2026-11", "2026-12"]);
+
+    const monthBar = rowByTitle("排期任务").querySelector<HTMLElement>(
+      '[data-testid="gantt-bar"]',
+    );
+    const monthWidth = monthBar?.style.width;
+    expect(monthWidth).toBe("100px");
+
+    clickScale("year");
+
+    expect(
+      document
+        .querySelector('[data-testid="gantt-scale-month"]')
+        ?.getAttribute("aria-pressed"),
+    ).toBe("false");
+    expect(
+      document
+        .querySelector('[data-testid="gantt-scale-year"]')
+        ?.getAttribute("aria-pressed"),
+    ).toBe("true");
+    const expectedYear = barGeometry(
+      { startDate: "2026-12-01", dueDate: "2026-12-10" },
+      range(),
+      GANTT_DAY_WIDTH.year,
+    );
+    if (expectedYear.kind !== "bar") throw new Error("expected bar geometry");
+    const yearBar = rowByTitle("排期任务").querySelector<HTMLElement>(
+      '[data-testid="gantt-bar"]',
+    );
+    expect(yearBar?.style.width).toBe(`${expectedYear.width}px`);
+    expect(yearBar?.style.width).not.toBe(monthWidth);
+    expect(coarseLabels()).toEqual(["2026"]);
+  });
+
+  it("挂载后滚动容器 scrollLeft 定位到 today（jsdom clientWidth=0 → todayX + dayWidth/2）", () => {
+    renderGantt();
+
+    const scroll = document.querySelector<HTMLElement>(
+      '[data-testid="gantt-scroll"]',
+    );
+    if (!scroll) throw new Error("missing scroll container");
+    const todayX = diffDays(range().start, TODAY) * GANTT_DAY_WIDTH.month;
+    expect(scroll.scrollLeft).toBeGreaterThan(0);
+    expect(scroll.scrollLeft).toBe(todayX + GANTT_DAY_WIDTH.month / 2);
+  });
+
+  it("rows 为空 → EmptyState（kanban.listEmptyTitle）", () => {
+    renderGantt([]);
+
+    expect(document.querySelector('[data-testid="space-gantt"]')).not.toBeNull();
+    expect(document.querySelector('[data-testid="gantt-scroll"]')).toBeNull();
+    expect(document.body.textContent).toContain(zh.kanban.listEmptyTitle);
+    expect(document.body.textContent).toContain(zh.kanban.listEmptyDescription);
+  });
+
+  it("有 taskHrefs 的行渲染 <a> 且带 from=tasks；缺项的行无 anchor", () => {
+    renderGantt(FIXTURE_ROWS, {
+      taskOrigin: "tasks",
+      taskHrefs: { bar: "/space/personal/tasks/bar" },
+    });
+
+    const linked = rowByTitle("排期任务");
+    expect(linked.tagName).toBe("A");
+    expect(linked.getAttribute("href")).toContain("from=tasks");
+
+    const bare = rowByTitle("仅开始");
+    expect(bare.tagName).toBe("DIV");
+    expect(bare.querySelector("a")).toBeNull();
+  });
+});

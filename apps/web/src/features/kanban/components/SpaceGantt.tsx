@@ -1,0 +1,398 @@
+"use client";
+
+import type { KanbanCardItem, TeamKanbanCardItem } from "@open-doing/core/features/kanban/service";
+import { isOverdue, type TaskStatus } from "@open-doing/types";
+import { motion } from "motion/react";
+import { useTranslations } from "next-intl";
+import Link from "next/link";
+import { useCallback, useState, type JSX, type ReactNode } from "react";
+
+import { EmptyState } from "@/components/ui/EmptyState";
+import { PriorityChip } from "@/components/ui/PriorityChip";
+import { OD_EASE, OD_MS } from "@/components/ui/overlay-motion";
+import { appendTaskOrigin } from "@/lib/task-origin";
+import { cn } from "@/lib/utils";
+
+import {
+  axisBands,
+  barGeometry,
+  computeGanttRange,
+  diffDays,
+  GANTT_DAY_WIDTH,
+  layoutGanttRows,
+  type AxisBand,
+  type AxisUnit,
+  type GanttRange,
+  type GanttScale,
+} from "../gantt-layout";
+import { ProjectTag } from "./SpaceKanban";
+
+export interface SpaceGanttProps {
+  variant: "personal" | "team";
+  rows: KanbanCardItem[] | TeamKanbanCardItem[];
+  today: string;
+  taskHrefs: Record<string, string>;
+  taskOrigin?: "tasks" | "project";
+}
+
+const LEFT_WIDTH = 340;
+const AXIS_COARSE_HEIGHT = 28;
+const AXIS_FINE_HEIGHT = 24;
+const AXIS_HEADER_HEIGHT = AXIS_COARSE_HEIGHT + AXIS_FINE_HEIGHT;
+
+const SCALES: GanttScale[] = ["week", "month", "quarter", "year"];
+
+const SCALE_LABEL_KEYS: Record<
+  GanttScale,
+  "ganttScaleWeek" | "ganttScaleMonth" | "ganttScaleQuarter" | "ganttScaleYear"
+> = {
+  week: "ganttScaleWeek",
+  month: "ganttScaleMonth",
+  quarter: "ganttScaleQuarter",
+  year: "ganttScaleYear",
+};
+
+const SCALE_PILL_LAYOUT_ID = "gantt-scale-pill";
+
+const BAR_BG: Record<TaskStatus, string> = {
+  todo: "bg-[var(--status-todo-bg)]",
+  in_progress: "bg-[var(--status-progress-bg)]",
+  done: "bg-[var(--status-done-bg)]",
+};
+
+const FILL_BG: Record<TaskStatus, string> = {
+  todo: "bg-[var(--status-todo)]",
+  in_progress: "bg-[var(--status-progress)]",
+  done: "bg-[var(--status-done)]",
+};
+
+const OPEN_BAR_MASK =
+  "[mask-image:linear-gradient(to_right,black_calc(100%-16px),transparent)]";
+
+function isMonday(date: string): boolean {
+  const [year, month, day] = date.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day)).getUTCDay() === 1;
+}
+
+function coarseUnitFor(scale: GanttScale): AxisUnit {
+  if (scale === "quarter") return "quarter";
+  if (scale === "year") return "year";
+  return "month";
+}
+
+function bandBox(band: AxisBand, range: GanttRange, dayWidth: number) {
+  return {
+    left: diffDays(range.start, band.start) * dayWidth,
+    width: diffDays(band.start, band.end) * dayWidth,
+  };
+}
+
+export function SpaceGantt({
+  variant,
+  rows,
+  today,
+  taskHrefs,
+  taskOrigin,
+}: SpaceGanttProps): JSX.Element {
+  const t = useTranslations("kanban");
+  const tTasks = useTranslations("tasks");
+  const tDate = useTranslations("date");
+  const [scale, setScale] = useState<GanttScale>("month");
+
+  const range = computeGanttRange(rows, today);
+  const dayWidth = GANTT_DAY_WIDTH[scale];
+  const timelineWidth = (diffDays(range.start, range.end) + 1) * dayWidth;
+  const contentWidth = LEFT_WIDTH + timelineWidth;
+
+  const anchorRef = useCallback(
+    (el: HTMLDivElement | null) => {
+      if (el) {
+        el.scrollLeft = Math.max(
+          0,
+          diffDays(range.start, today) * dayWidth +
+            dayWidth / 2 -
+            el.clientWidth / 2,
+        );
+      }
+    },
+    [range.start, dayWidth, today],
+  );
+
+  if (rows.length === 0) {
+    return (
+      <div data-testid="space-gantt">
+        <EmptyState
+          title={t("listEmptyTitle")}
+          description={t("listEmptyDescription")}
+        />
+      </div>
+    );
+  }
+
+  const coarseBands = axisBands(range, coarseUnitFor(scale));
+  const fineBands = axisBands(range, scale === "week" || scale === "month" ? "day" : "month");
+
+  function renderCoarseAxis(): ReactNode {
+    return coarseBands.map((band) => {
+      const box = bandBox(band, range, dayWidth);
+      return (
+        <div
+          key={band.start}
+          className="absolute top-0 bottom-0 flex items-center overflow-hidden whitespace-nowrap border-l border-(--ink-900)/[0.08] px-1.5 text-[11px] font-medium text-[var(--ink-500)]"
+          style={{ left: box.left, width: box.width }}
+        >
+          {band.label}
+        </div>
+      );
+    });
+  }
+
+  function renderFineAxis(): ReactNode {
+    if (scale === "week" || scale === "month") {
+      return fineBands.map((band) => {
+        const day = Number(band.start.slice(8, 10));
+        if (scale === "month" && day !== 1 && (day - 1) % 7 !== 0) return null;
+        return (
+          <div
+            key={band.start}
+            className={cn(
+              "absolute top-0 bottom-0 flex items-center justify-center overflow-hidden text-[10px] text-[var(--ink-500)]",
+              isMonday(band.start) && "border-l border-(--ink-900)/[0.08]",
+            )}
+            style={{ left: diffDays(range.start, band.start) * dayWidth, width: dayWidth }}
+          >
+            {day}
+          </div>
+        );
+      });
+    }
+    return fineBands.map((band) => {
+      const box = bandBox(band, range, dayWidth);
+      return (
+        <div
+          key={band.start}
+          className="absolute top-0 bottom-0 flex items-center justify-center overflow-hidden border-l border-(--ink-900)/[0.08] text-[10px] text-[var(--ink-500)]"
+          style={{ left: box.left, width: box.width }}
+        >
+          {band.start.slice(5, 7)}
+        </div>
+      );
+    });
+  }
+
+  function resolveHref(row: KanbanCardItem): string | null {
+    const href = taskHrefs[row.id];
+    if (!href) return null;
+    if (!taskOrigin) return href;
+    return appendTaskOrigin(
+      href,
+      taskOrigin === "project" ? { fromProject: true } : {},
+    );
+  }
+
+  function renderGeometry(row: KanbanCardItem): ReactNode {
+    const geometry = barGeometry(row, range, dayWidth);
+    if (geometry.kind === "unscheduled") return null;
+    const title = row.dueDate ?? row.startDate ?? undefined;
+
+    if (geometry.kind === "duePoint") {
+      const overdue =
+        row.dueDate != null && isOverdue(row.dueDate, row.status, today);
+      return (
+        <>
+          <div
+            data-testid="gantt-due-point"
+            className={cn(
+              "absolute top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rotate-45",
+              overdue
+                ? "bg-[var(--status-overdue)]"
+                : "bg-[var(--ink-400)]",
+            )}
+            style={{ left: geometry.left }}
+            title={title}
+          />
+          {overdue ? (
+            <span
+              className="absolute top-1/2 -translate-y-1/2 whitespace-nowrap text-[12px] text-[var(--status-overdue)]"
+              style={{ left: geometry.left + 10 }}
+            >
+              {tDate("overdue")}
+            </span>
+          ) : null}
+        </>
+      );
+    }
+
+    const fillWidth =
+      row.subtaskTotal > 0
+        ? (row.subtaskDone / row.subtaskTotal) * 100
+        : 0;
+    return (
+      <div
+        data-testid="gantt-bar"
+        data-kind={geometry.kind}
+        className={cn(
+          "absolute top-1/2 h-2.5 -translate-y-1/2 rounded-full",
+          BAR_BG[row.status],
+          row.status === "done" && "opacity-60",
+          geometry.kind === "openBar" && OPEN_BAR_MASK,
+        )}
+        style={{ left: geometry.left, width: geometry.width }}
+        title={title}
+      >
+        {row.subtaskTotal > 0 && row.status !== "done" ? (
+          <div
+            data-testid="gantt-progress"
+            className={cn("h-full rounded-full", FILL_BG[row.status])}
+            style={{ width: `${fillWidth}%` }}
+          />
+        ) : null}
+      </div>
+    );
+  }
+
+  function renderRow(row: KanbanCardItem): ReactNode {
+    const inner = (
+      <>
+        <div className="sticky left-0 z-10 grid w-[340px] shrink-0 grid-cols-[140px_minmax(0,1fr)_72px] items-center gap-2 bg-[var(--surface-white)] px-3">
+          <ProjectTag variant={variant} projectName={row.projectName} />
+          <span
+            data-testid="gantt-title"
+            className="min-w-0 truncate text-[13px] text-[var(--ink-900)]"
+            title={row.title}
+          >
+            {row.title}
+          </span>
+          <PriorityChip priority={row.priority} />
+        </div>
+        <div className="relative shrink-0" style={{ width: timelineWidth }}>
+          {renderGeometry(row)}
+        </div>
+      </>
+    );
+    const href = resolveHref(row);
+    const className = "flex h-10 items-stretch";
+    return href ? (
+      <Link
+        key={row.id}
+        data-testid="gantt-row"
+        href={href}
+        className={className}
+      >
+        {inner}
+      </Link>
+    ) : (
+      <div key={row.id} data-testid="gantt-row" className={className}>
+        {inner}
+      </div>
+    );
+  }
+
+  const { scheduled, unscheduled } = layoutGanttRows(rows);
+
+  return (
+    <div data-testid="space-gantt">
+      <div className="mb-3 flex justify-end">
+        <div
+          role="group"
+          aria-label={t("tabGantt")}
+          className="inline-flex items-center gap-0.5 rounded-[var(--radius-pill)] bg-(--ink-900)/[0.04] p-[3px]"
+        >
+          {SCALES.map((key) => {
+            const active = scale === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={active}
+                data-testid={`gantt-scale-${key}`}
+                onClick={() => setScale(key)}
+                className={cn(
+                  "relative inline-flex h-7 cursor-pointer items-center justify-center rounded-[var(--radius-pill)] px-3 text-[13px] leading-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--primary)]",
+                  active
+                    ? "font-semibold text-primary"
+                    : "text-[var(--ink-500)] hover:text-[var(--ink-900)]",
+                )}
+              >
+                {active ? (
+                  <motion.span
+                    layoutId={SCALE_PILL_LAYOUT_ID}
+                    aria-hidden="true"
+                    className="absolute inset-0 rounded-[var(--radius-pill)] bg-(--surface-white) shadow-[var(--shadow-rest)]"
+                    transition={{
+                      duration: OD_MS.popIn / 1000,
+                      ease: OD_EASE.springIn,
+                    }}
+                  />
+                ) : null}
+                <span className="relative z-10">{t(SCALE_LABEL_KEYS[key])}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      {/* WHY: key={scale} remounts the scroller so the anchor ref re-runs at the new dayWidth. */}
+      <div
+        key={scale}
+        ref={anchorRef}
+        data-testid="gantt-scroll"
+        className="overflow-x-auto"
+      >
+        <div style={{ width: contentWidth }}>
+          <div className="flex border-b border-(--ink-900)/[0.06]">
+            <div
+              className="sticky left-0 z-10 grid w-[340px] shrink-0 grid-cols-[140px_minmax(0,1fr)_72px] items-center gap-2 bg-[var(--surface-white)] px-3 text-[12px] font-medium text-[var(--ink-500)]"
+              style={{ height: AXIS_HEADER_HEIGHT }}
+            >
+              <span>{tTasks("projectLabel")}</span>
+              <span className="min-w-0 truncate">{tTasks("colTask")}</span>
+              <span>{tTasks("priority")}</span>
+            </div>
+            <div className="shrink-0" style={{ width: timelineWidth }}>
+              <div
+                data-testid="gantt-axis-coarse"
+                className="relative"
+                style={{ height: AXIS_COARSE_HEIGHT }}
+              >
+                {renderCoarseAxis()}
+              </div>
+              <div
+                data-testid="gantt-axis-fine"
+                className="relative"
+                style={{ height: AXIS_FINE_HEIGHT }}
+              >
+                {renderFineAxis()}
+              </div>
+            </div>
+          </div>
+          <div className="relative" style={{ width: contentWidth }}>
+            {scheduled.map(renderRow)}
+            {unscheduled.length > 0 ? (
+              <div
+                data-testid="gantt-unscheduled-separator"
+                className="flex h-7 items-center border-y border-(--ink-900)/[0.06] bg-[var(--surface-cool)]"
+              >
+                <div className="sticky left-0 z-10 w-[340px] shrink-0 bg-[var(--surface-cool)] px-3 text-[12px] font-medium text-[var(--ink-500)]">
+                  {t("ganttUnscheduled")}
+                </div>
+                <div className="shrink-0" style={{ width: timelineWidth }} />
+              </div>
+            ) : null}
+            {unscheduled.map(renderRow)}
+            <div
+              data-testid="gantt-today-line"
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 w-px bg-[var(--status-overdue)]"
+              style={{
+                left:
+                  LEFT_WIDTH +
+                  diffDays(range.start, today) * dayWidth +
+                  dayWidth / 2,
+              }}
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
