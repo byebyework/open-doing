@@ -568,7 +568,7 @@ describe("SpaceGantt（甘特视图渲染 + 密度切换 + today 锚定）", () 
 
     const scroller = document.querySelector('[data-testid="gantt-scroll"]')!;
     const content = scroller.firstElementChild as HTMLElement;
-    expect(parseFloat(content.style.width)).toBeGreaterThanOrEqual(905);
+    expect(parseFloat(content.style.width)).toBeCloseTo(905, 1);
     expect(stats.observe).toBe(2);
     expect(stats.disconnect).toBe(1);
   });
