@@ -537,7 +537,10 @@ test.describe("flow 6: 任务页三视图", () => {
     await registerUser(page, username);
     await createPersonalProject(page, projectName);
     await openPersonalProject(page, projectName);
-    await createPersonalTask(page, { title: taskTitle });
+    // WHY: a far-future due date widens the gantt range so the week-scale
+    // timeline overflows the scroller — without overflow scrollLeft cannot
+    // change and the drag-pan assertion is vacuous.
+    await createPersonalTask(page, { title: taskTitle, dueDate: "2099-01-01" });
 
     // 1. 默认看板 → 切甘特 tab：?view=gantt 入 URL，甘特面板 + space-gantt 可见，
     //    任务标题出现在甘特行内（三面板常驻，标题断言锚定甘特面板）。
@@ -579,7 +582,20 @@ test.describe("flow 6: 任务页三视图", () => {
     await expect(yearScale).toHaveAttribute("aria-pressed", "true");
     await expect(page).toHaveURL(/view=gantt/);
 
-    // 5. 回看板：view/page 参数清空（status 保留），看板 tab 重新激活。
+    // 5. 周刻度下画布拖拽平移真实生效（行不可原生拖拽，dragstart 被抑制）。
+    await page.getByTestId(TEST_IDS.kanban.ganttScale("week")).click();
+    const scroller = page.getByTestId("gantt-scroll");
+    const before = await scroller.evaluate((el) => el.scrollLeft);
+    const box = (await scroller.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    for (let i = 1; i <= 8; i++) await page.mouse.move(box.x + box.width / 2 - i * 20, box.y + box.height / 2, { steps: 2 });
+    await page.mouse.up();
+    const after = await scroller.evaluate((el) => el.scrollLeft);
+    expect(after).not.toBe(before);           // real Chromium drag pans
+    expect(await page.locator('[data-testid="gantt-row"]').first().getAttribute("draggable")).toBe("false");
+
+    // 6. 回看板：view/page 参数清空（status 保留），看板 tab 重新激活。
     await page.getByTestId(TEST_IDS.kanban.viewTabBoard).click();
     await expect(page).not.toHaveURL(/view=/);
     await expect(page).not.toHaveURL(/page=/);

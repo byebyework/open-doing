@@ -296,11 +296,12 @@ export function SpaceGantt({
         data-testid="gantt-row"
         href={href}
         className={className}
+        draggable={false}
       >
         {inner}
       </Link>
     ) : (
-      <div key={row.id} data-testid="gantt-row" className={className}>
+      <div key={row.id} data-testid="gantt-row" className={className} draggable={false}>
         {inner}
       </div>
     );
@@ -359,7 +360,10 @@ export function SpaceGantt({
           dragStartX.current = e.clientX;
           startScrollLeft.current = e.currentTarget.scrollLeft;
           draggingRef.current = false;
+          // WHY: without capture, dragging past the scroller edge stops pointermove and the pan dies mid-gesture; jsdom lacks active pointers, hence the guard.
+          try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* jsdom / inactive pointer */ }
         }}
+        onDragStart={(e) => e.preventDefault()}
         onPointerMove={(e) => {
           if (dragStartX.current == null) return;
           const dx = e.clientX - dragStartX.current;

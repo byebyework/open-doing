@@ -493,6 +493,18 @@ describe("SpaceGantt（甘特视图渲染 + 密度切换 + today 锚定）", () 
     }
   });
 
+  it("rows are not natively draggable (browser link-drag must not cancel the pointer stream)", () => {
+    renderGantt();
+    const row = document.querySelector('[data-testid="gantt-row"]');
+    expect(row?.getAttribute("draggable")).toBe("false");
+  });
+  it("dragstart on the scroller is prevented", () => {
+    renderGantt();
+    const scroller = document.querySelector('[data-testid="gantt-scroll"]')!;
+    const evt = new MouseEvent("dragstart", { bubbles: true, cancelable: true });
+    expect(scroller.dispatchEvent(evt)).toBe(false); // prevented
+  });
+
   it("pointerdown resets the drag flag: a stale drag from an aborted gesture does not eat the next click", () => {
     renderGantt(FIXTURE_ROWS, {
       taskHrefs: { bar: "/space/personal/tasks/bar" },
