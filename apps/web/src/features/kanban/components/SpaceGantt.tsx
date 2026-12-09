@@ -42,6 +42,7 @@ export interface SpaceGanttProps {
 }
 
 const LEFT_WIDTH = 340;
+const MIN_BAND_LABEL_WIDTH = 64;
 const AXIS_COARSE_HEIGHT = 28;
 const AXIS_FINE_HEIGHT = 24;
 const AXIS_HEADER_HEIGHT = AXIS_COARSE_HEIGHT + AXIS_FINE_HEIGHT;
@@ -104,11 +105,18 @@ export function SpaceGantt({
   const tTasks = useTranslations("tasks");
   const tDate = useTranslations("date");
   const [scale, setScale] = useState<GanttScale>("month");
+  const [availWidth, setAvailWidth] = useState(0);
 
   const range = computeGanttRange(rows, today);
-  const dayWidth = GANTT_DAY_WIDTH[scale];
-  const timelineWidth = (diffDays(range.start, range.end) + 1) * dayWidth;
+  const totalDays = diffDays(range.start, range.end) + 1;
+  const dayWidth = Math.max(
+    GANTT_DAY_WIDTH[scale],
+    availWidth > 0 ? (availWidth - LEFT_WIDTH) / totalDays : 0,
+  );
+  const timelineWidth = totalDays * dayWidth;
   const contentWidth = LEFT_WIDTH + timelineWidth;
+
+  const roRef = useRef<ResizeObserver | null>(null);
 
   const anchorRef = useCallback(
     (el: HTMLDivElement | null) => {
@@ -119,6 +127,17 @@ export function SpaceGantt({
             dayWidth / 2 -
             el.clientWidth / 2,
         );
+        roRef.current?.disconnect();
+        if (typeof ResizeObserver !== "undefined") {
+          const ro = new ResizeObserver((entries) => {
+            setAvailWidth(entries[0].target.clientWidth);
+          });
+          ro.observe(el);
+          roRef.current = ro;
+        }
+      } else {
+        roRef.current?.disconnect();
+        roRef.current = null;
       }
     },
     [range.start, dayWidth, today],
@@ -151,7 +170,7 @@ export function SpaceGantt({
           className="absolute top-0 bottom-0 flex items-center overflow-hidden whitespace-nowrap border-l border-(--ink-900)/[0.08] px-1.5 text-[11px] font-medium text-[var(--ink-500)]"
           style={{ left: box.left, width: box.width }}
         >
-          {band.label}
+          {box.width < MIN_BAND_LABEL_WIDTH ? null : band.label}
         </div>
       );
     });

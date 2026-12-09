@@ -78,7 +78,7 @@ const dueRow = card({
   id: "due",
   title: "仅截止",
   startDate: null,
-  dueDate: "2026-12-12",
+  dueDate: "2026-12-17",
 });
 const overdueRow = card({
   id: "od",
@@ -90,7 +90,7 @@ const doneRow = card({
   id: "done",
   title: "已完成",
   status: "done",
-  startDate: "2026-11-25",
+  startDate: "2026-10-31",
   dueDate: "2026-11-30",
   subtaskTotal: 4,
   subtaskDone: 4,
@@ -114,6 +114,7 @@ describe("SpaceGantt（甘特视图渲染 + 密度切换 + today 锚定）", () 
       root.unmount();
     });
     container.remove();
+    vi.unstubAllGlobals();
     vi.clearAllMocks();
   });
 
@@ -146,9 +147,14 @@ describe("SpaceGantt（甘特视图渲染 + 密度切换 + today 锚定）", () 
   }
 
   function coarseLabels(): string[] {
+    // WHY: bands narrower than 64px intentionally drop their label in renderCoarseAxis; this helper asserts the visible ones.
     return Array.from(
-      document.querySelectorAll('[data-testid="gantt-axis-coarse"] > div'),
-    ).map((band) => band.textContent ?? "");
+      document.querySelectorAll<HTMLElement>(
+        '[data-testid="gantt-axis-coarse"] > div',
+      ),
+    )
+      .filter((band) => parseFloat(band.style.width) >= 64)
+      .map((band) => band.textContent ?? "");
   }
 
   function clickScale(scale: string): void {
@@ -317,7 +323,7 @@ describe("SpaceGantt（甘特视图渲染 + 密度切换 + today 锚定）", () 
       rowByTitle("仅截止")
         .querySelector('[data-testid="gantt-due-point"]')
         ?.getAttribute("title"),
-    ).toBe("2026-12-12");
+    ).toBe("2026-12-17");
   });
 
   it("默认月刻度；点「年」后 bar 宽度与轴标签随刻度变化", () => {
@@ -524,5 +530,54 @@ describe("SpaceGantt（甘特视图渲染 + 密度切换 + today 锚定）", () 
     });
 
     expect(dispatchClick(rowByTitle("排期任务"))).toBe(true);
+  });
+
+  function stubResizeObserver(width: number): {
+    observe: number;
+    disconnect: number;
+  } {
+    const stats = { observe: 0, disconnect: 0 };
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        private readonly callback: ResizeObserverCallback;
+        constructor(callback: ResizeObserverCallback) {
+          this.callback = callback;
+        }
+        observe(): void {
+          stats.observe += 1;
+          this.callback(
+            [
+              { target: { clientWidth: width } } as unknown as ResizeObserverEntry,
+            ],
+            this as unknown as ResizeObserver,
+          );
+        }
+        unobserve(): void {}
+        disconnect(): void {
+          stats.disconnect += 1;
+        }
+      },
+    );
+    return stats;
+  }
+
+  it("month scale stretches to fill the viewport when the range is narrow", () => {
+    const stats = stubResizeObserver(905);
+    renderGantt();
+
+    const scroller = document.querySelector('[data-testid="gantt-scroll"]')!;
+    const content = scroller.firstElementChild as HTMLElement;
+    expect(parseFloat(content.style.width)).toBeGreaterThanOrEqual(905);
+    expect(stats.observe).toBe(2);
+    expect(stats.disconnect).toBe(1);
+  });
+
+  it("narrows month-band labels that cannot fit (no clipped 2026- text)", () => {
+    renderGantt();
+
+    const coarse = document.querySelector('[data-testid="gantt-axis-coarse"]')!;
+    expect(coarse.textContent).not.toContain("2026-10");
+    expect(coarse.textContent).toContain("2026-11");
   });
 });
