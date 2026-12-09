@@ -264,6 +264,90 @@ describe("SpaceGantt（甘特视图渲染 + 密度切换 + today 锚定）", () 
     expect(rowByTitle("已完成").textContent).not.toContain(zh.date.overdue);
   });
 
+  it("due-point with subtasks renders a progress ring; none without; none when done", () => {
+    renderGantt([
+      card({
+        id: "ring",
+        title: "带子任务的截止",
+        startDate: null,
+        dueDate: "2026-12-17",
+        subtaskTotal: 5,
+        subtaskDone: 2,
+      }),
+      card({
+        id: "no-ring",
+        title: "无子任务的截止",
+        startDate: null,
+        dueDate: "2026-12-18",
+      }),
+      card({
+        id: "done-ring",
+        title: "已完成的截止",
+        status: "done",
+        startDate: null,
+        dueDate: "2026-12-19",
+        subtaskTotal: 5,
+        subtaskDone: 5,
+      }),
+    ]);
+
+    const ring = rowByTitle("带子任务的截止").querySelector(
+      '[data-testid="gantt-due-ring"]',
+    );
+    expect(ring).not.toBeNull();
+    expect(ring!.getAttribute("data-progress")).toBe("40");
+    expect(
+      rowByTitle("无子任务的截止").querySelector(
+        '[data-testid="gantt-due-ring"]',
+      ),
+    ).toBeNull();
+    expect(
+      rowByTitle("已完成的截止").querySelector('[data-testid="gantt-due-ring"]'),
+    ).toBeNull();
+  });
+
+  it("due-point center is a circle; overdue center carries status-overdue", () => {
+    renderGantt();
+
+    const point = rowByTitle("仅截止").querySelector(
+      '[data-testid="gantt-due-point"]',
+    )!;
+    expect(point.className).toContain("rounded-full");
+    expect(point.className).not.toContain("rotate-45");
+
+    const overduePoint = rowByTitle("逾期未完成").querySelector(
+      '[data-testid="gantt-due-point"]',
+    )!;
+    expect(overduePoint.className).toContain("var(--status-overdue)");
+  });
+
+  it("zebra: even rows carry surface-subtle, odd rows surface-white; sticky left cell inherits", () => {
+    renderGantt();
+
+    const rows = document.querySelectorAll('[data-testid="gantt-row"]');
+    expect(rows[0].className).toContain("var(--surface-white)");
+    expect(rows[1].className).toContain("var(--surface-subtle)");
+    const leftCell = rows[1].querySelector(".sticky");
+    expect(leftCell!.className).toContain("bg-inherit");
+  });
+
+  it("Monday grid lines + month-start lines render on row timeline cells; today line is primary-colored", () => {
+    renderGantt();
+
+    const cell = document.querySelector(
+      '[data-testid="gantt-row"] .relative',
+    )!;
+    expect((cell as HTMLElement).style.backgroundImage).toContain(
+      "linear-gradient",
+    );
+    expect(
+      cell.querySelector('[data-testid="gantt-month-line"]'),
+    ).not.toBeNull();
+    const line = document.querySelector('[data-testid="gantt-today-line"]')!;
+    expect(line.className).toContain("var(--primary)");
+    expect(line.className).not.toContain("var(--status-overdue)");
+  });
+
   it("逾期 in_progress 的双日期 bar 条尾带 danger tail", () => {
     renderGantt([
       card({

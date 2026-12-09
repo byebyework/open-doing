@@ -1,7 +1,7 @@
 "use client";
 
 import type { KanbanCardItem, TeamKanbanCardItem } from "@open-doing/core/features/kanban/service";
-import { isOverdue, type TaskStatus } from "@open-doing/types";
+import { addDays, isOverdue, type TaskStatus } from "@open-doing/types";
 import { motion } from "motion/react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
@@ -76,6 +76,9 @@ const FILL_BG: Record<TaskStatus, string> = {
 const OPEN_BAR_MASK =
   "[mask-image:linear-gradient(to_right,black_calc(100%-16px),transparent)]";
 
+const RING_RADIUS = 6.5;
+const RING_CIRC = 2 * Math.PI * RING_RADIUS;
+
 function isMonday(date: string): boolean {
   const [year, month, day] = date.split("-").map(Number);
   return new Date(Date.UTC(year, month - 1, day)).getUTCDay() === 1;
@@ -115,6 +118,13 @@ export function SpaceGantt({
   );
   const timelineWidth = totalDays * dayWidth;
   const contentWidth = LEFT_WIDTH + timelineWidth;
+
+  const weekTile = 7 * dayWidth;
+  let firstMonday = range.start;
+  while (!isMonday(firstMonday)) firstMonday = addDays(firstMonday, 1);
+  const gridOffsetPx =
+    ((diffDays(range.start, firstMonday) * dayWidth) % weekTile + weekTile) %
+    weekTile;
 
   const roRef = useRef<ResizeObserver | null>(null);
 
@@ -227,23 +237,59 @@ export function SpaceGantt({
     if (geometry.kind === "duePoint") {
       const overdue =
         row.dueDate != null && isOverdue(row.dueDate, row.status, today);
+      const hasRing = row.subtaskTotal > 0 && row.status !== "done";
+      const pct = hasRing
+        ? Math.round((row.subtaskDone / row.subtaskTotal) * 100)
+        : 0;
       return (
         <>
           <div
-            data-testid="gantt-due-point"
-            className={cn(
-              "absolute top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rotate-45",
-              overdue
-                ? "bg-[var(--status-overdue)]"
-                : "bg-[var(--ink-400)]",
-            )}
+            className="absolute top-1/2 flex size-4 -translate-x-1/2 -translate-y-1/2 items-center justify-center"
             style={{ left: geometry.left }}
-            title={title}
-          />
+          >
+            {hasRing ? (
+              <svg
+                data-testid="gantt-due-ring"
+                data-progress={pct}
+                viewBox="0 0 16 16"
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 -rotate-90"
+              >
+                <circle
+                  cx="8"
+                  cy="8"
+                  r={RING_RADIUS}
+                  fill="none"
+                  stroke="var(--border-default)"
+                  strokeWidth="2"
+                />
+                <circle
+                  cx="8"
+                  cy="8"
+                  r={RING_RADIUS}
+                  fill="none"
+                  stroke="var(--primary)"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeDasharray={`${(pct / 100) * RING_CIRC} ${RING_CIRC}`}
+                />
+              </svg>
+            ) : null}
+            <div
+              data-testid="gantt-due-point"
+              className={cn(
+                "size-2 rounded-full",
+                overdue
+                  ? "bg-[var(--status-overdue)]"
+                  : "bg-[var(--ink-400)]",
+              )}
+              title={title}
+            />
+          </div>
           {overdue ? (
             <span
               className="absolute top-1/2 -translate-y-1/2 whitespace-nowrap text-[12px] text-[var(--status-overdue)]"
-              style={{ left: geometry.left + 10 }}
+              style={{ left: geometry.left + 12 }}
             >
               {tDate("overdue")}
             </span>
@@ -288,10 +334,10 @@ export function SpaceGantt({
     );
   }
 
-  function renderRow(row: KanbanCardItem): ReactNode {
+  function renderRow(row: KanbanCardItem, striped: boolean): ReactNode {
     const inner = (
       <>
-        <div className="sticky left-0 z-10 grid w-[340px] shrink-0 grid-cols-[140px_minmax(0,1fr)_72px] items-center gap-2 bg-[var(--surface-white)] px-3">
+        <div className="sticky left-0 z-10 grid w-[340px] shrink-0 grid-cols-[140px_minmax(0,1fr)_72px] items-center gap-2 bg-inherit px-3">
           <ProjectTag variant={variant} projectName={row.projectName} />
           <span
             data-testid="gantt-title"
@@ -302,13 +348,32 @@ export function SpaceGantt({
           </span>
           <PriorityChip priority={row.priority} />
         </div>
-        <div className="relative shrink-0" style={{ width: timelineWidth }}>
+        <div
+          className="relative shrink-0"
+          style={{
+            width: timelineWidth,
+            backgroundImage:
+              "linear-gradient(to right, var(--border-default) 1px, transparent 1px)",
+            backgroundSize: `${weekTile}px 100%`,
+            backgroundPositionX: `${gridOffsetPx}px`,
+          }}
+        >
+          {coarseBands.slice(1).map((band) => (
+            <div
+              key={band.start}
+              data-testid="gantt-month-line"
+              className="absolute inset-y-0 w-px bg-[var(--ink-400)]"
+              style={{ left: bandBox(band, range, dayWidth).left }}
+            />
+          ))}
           {renderGeometry(row)}
         </div>
       </>
     );
     const href = resolveHref(row);
-    const className = "flex h-10 items-stretch";
+    const className = `flex h-10 items-stretch ${
+      striped ? "bg-[var(--surface-subtle)]" : "bg-[var(--surface-white)]"
+    }`;
     return href ? (
       <Link
         key={row.id}
@@ -441,7 +506,7 @@ export function SpaceGantt({
             </div>
           </div>
           <div className="relative" style={{ width: contentWidth }}>
-            {scheduled.map(renderRow)}
+            {scheduled.map((row, i) => renderRow(row, i % 2 === 1))}
             {unscheduled.length > 0 ? (
               <div
                 data-testid="gantt-unscheduled-separator"
@@ -453,11 +518,11 @@ export function SpaceGantt({
                 <div className="shrink-0" style={{ width: timelineWidth }} />
               </div>
             ) : null}
-            {unscheduled.map(renderRow)}
+            {unscheduled.map((row, i) => renderRow(row, i % 2 === 1))}
             <div
               data-testid="gantt-today-line"
               aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 w-px bg-[var(--status-overdue)]"
+              className="pointer-events-none absolute inset-y-0 w-px bg-[var(--primary)] opacity-50"
               style={{
                 left:
                   LEFT_WIDTH +
