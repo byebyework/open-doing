@@ -592,7 +592,8 @@ test.describe("flow 6: 任务页三视图", () => {
     for (let i = 1; i <= 8; i++) await page.mouse.move(box.x + box.width / 2 - i * 20, box.y + box.height / 2, { steps: 2 });
     await page.mouse.up();
     const after = await scroller.evaluate((el) => el.scrollLeft);
-    expect(after).not.toBe(before);           // real Chromium drag pans
+    // WHY: 左拖使 scrollLeft 增大；`not.toBe` 会被 15px 的垂死手势骗过，必须钉死幅度。
+    expect(after - before).toBeGreaterThanOrEqual(100);
     expect(await page.locator('[data-testid="gantt-row"]').first().getAttribute("draggable")).toBe("false");
 
     // 6. 回看板：view/page 参数清空（status 保留），看板 tab 重新激活。
@@ -603,6 +604,16 @@ test.describe("flow 6: 任务页三视图", () => {
     await expect(
       page.getByTestId(TEST_IDS.kanban.viewTabBoard),
     ).toHaveAttribute("aria-selected", "true");
+
+    // 7. 行点击导航。
+    // WHY: pointerdown 提前 setPointerCapture 会把兼容 mouseup/click 重定向到滚动容器，行 <a> 的 Next-Link onClick 永远不触发。
+    await page.goto("/space/personal/tasks?view=gantt");
+    const row = gantt.locator('[data-testid="gantt-row"]', { hasText: taskTitle });
+    await expect(row).toHaveCount(1);
+    const rowHref = await row.getAttribute("href");
+    expect(rowHref).toBeTruthy();
+    await row.getByTestId("gantt-title").click();
+    await expect(page).toHaveURL(rowHref!);
   });
 
   test("团队任务页：member 会话可见新建任务，经弹窗创建成功出现在列表", async ({

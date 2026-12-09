@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { KanbanCardItem } from "@open-doing/core/features/kanban/service";
 import type { AppLocale } from "@open-doing/core/i18n/config";
+import { addDays } from "@open-doing/types";
 import zh from "@/i18n/messages/zh.json";
 
 import type { SpaceGanttProps } from "./SpaceGantt";
@@ -380,6 +381,17 @@ describe("SpaceGantt（甘特视图渲染 + 密度切换 + today 锚定）", () 
     ).toBeNull();
   });
 
+  it("bar 带 ring-inset 细描边（--border-default），斑马纹行上 todo bar 不再隐形", () => {
+    renderGantt();
+
+    const bar = rowByTitle("排期任务").querySelector<HTMLElement>(
+      '[data-testid="gantt-bar"]',
+    );
+    expect(bar?.className).toContain("ring-1");
+    expect(bar?.className).toContain("ring-inset");
+    expect(bar?.className).toContain("ring-[var(--border-default)]");
+  });
+
   it("未逾期 bar 无 overdue tail", () => {
     renderGantt([barRow]);
 
@@ -529,6 +541,26 @@ describe("SpaceGantt（甘特视图渲染 + 密度切换 + today 锚定）", () 
     return counter;
   }
 
+  it("pointer capture engages only past the 5px drag threshold (pointerdown alone captures nothing)", () => {
+    renderGantt();
+    const scroll = scrollContainer();
+    const capture = vi.fn();
+    Object.defineProperty(scroll, "setPointerCapture", {
+      value: capture,
+      configurable: true,
+    });
+
+    act(() => {
+      scroll.dispatchEvent(pointer("pointerdown", 300));
+    });
+    expect(capture).not.toHaveBeenCalled();
+
+    act(() => {
+      scroll.dispatchEvent(pointer("pointermove", 290));
+    });
+    expect(capture).toHaveBeenCalledTimes(1);
+  });
+
   it("pan: pointerdown + pointermove beyond 5px changes scrollLeft", () => {
     renderGantt();
     const scroll = scrollContainer();
@@ -655,6 +687,45 @@ describe("SpaceGantt（甘特视图渲染 + 密度切换 + today 锚定）", () 
     expect(parseFloat(content.style.width)).toBeCloseTo(905, 1);
     expect(stats.observe).toBe(2);
     expect(stats.disconnect).toBe(1);
+  });
+
+  it("only month stretches: quarter keeps the fixed 3.5px dayWidth under the same RO width", () => {
+    stubResizeObserver(905);
+    renderGantt();
+
+    clickScale("quarter");
+
+    const scroller = document.querySelector('[data-testid="gantt-scroll"]')!;
+    const content = scroller.firstElementChild as HTMLElement;
+    const totalDays = diffDays(range().start, range().end) + 1;
+    // 340 mirrors SpaceGantt's LEFT_WIDTH (not exported).
+    expect(parseFloat(content.style.width)).toBeCloseTo(
+      340 + totalDays * GANTT_DAY_WIDTH.quarter,
+      1,
+    );
+    expect(parseFloat(content.style.width)).not.toBeCloseTo(905, 1);
+  });
+
+  it("month fine-axis sparse labels sit on the range's first Mondays (grid-aligned cadence)", () => {
+    renderGantt();
+
+    let firstMonday = range().start;
+    while (new Date(`${firstMonday}T00:00:00Z`).getUTCDay() !== 1) {
+      firstMonday = addDays(firstMonday, 1);
+    }
+
+    const labels = Array.from(
+      document.querySelectorAll<HTMLElement>(
+        '[data-testid="gantt-axis-fine"] > div',
+      ),
+    );
+    const expectedLeft =
+      diffDays(range().start, firstMonday) * GANTT_DAY_WIDTH.month;
+    const hit = labels.find(
+      (label) => parseFloat(label.style.left) === expectedLeft,
+    );
+    expect(hit).not.toBeUndefined();
+    expect(hit!.textContent).toBe(String(Number(firstMonday.slice(8, 10))));
   });
 
   it("narrows month-band labels that cannot fit (no clipped 2026- text)", () => {

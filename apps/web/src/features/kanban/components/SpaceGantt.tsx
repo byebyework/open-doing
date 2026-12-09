@@ -112,10 +112,13 @@ export function SpaceGantt({
 
   const range = computeGanttRange(rows, today);
   const totalDays = diffDays(range.start, range.end) + 1;
-  const dayWidth = Math.max(
-    GANTT_DAY_WIDTH[scale],
-    availWidth > 0 ? (availWidth - LEFT_WIDTH) / totalDays : 0,
-  );
+  const dayWidth =
+    scale === "month"
+      ? Math.max(
+          GANTT_DAY_WIDTH.month,
+          availWidth > 0 ? (availWidth - LEFT_WIDTH) / totalDays : 0,
+        )
+      : GANTT_DAY_WIDTH[scale];
   const timelineWidth = totalDays * dayWidth;
   const contentWidth = LEFT_WIDTH + timelineWidth;
 
@@ -125,6 +128,7 @@ export function SpaceGantt({
   const gridOffsetPx =
     ((diffDays(range.start, firstMonday) * dayWidth) % weekTile + weekTile) %
     weekTile;
+  const firstMondayOffset = diffDays(range.start, firstMonday);
 
   const roRef = useRef<ResizeObserver | null>(null);
 
@@ -190,14 +194,16 @@ export function SpaceGantt({
     if (scale === "week" || scale === "month") {
       return fineBands.map((band) => {
         const day = Number(band.start.slice(8, 10));
-        if (scale === "month" && day !== 1 && (day - 1) % 7 !== 0) return null;
+        // WHY: anchor sparse month labels to the same first-Monday cadence as the row grid lines, so a label never sits a day off its grid line.
+        if (
+          scale === "month" &&
+          (diffDays(range.start, band.start) - firstMondayOffset) % 7 !== 0
+        )
+          return null;
         return (
           <div
             key={band.start}
-            className={cn(
-              "absolute top-0 bottom-0 flex items-center justify-center overflow-hidden text-[10px] text-[var(--ink-500)]",
-              isMonday(band.start) && "border-l border-(--ink-900)/[0.08]",
-            )}
+            className="absolute top-0 bottom-0 flex items-center justify-center overflow-hidden text-[10px] text-[var(--ink-500)]"
             style={{ left: diffDays(range.start, band.start) * dayWidth, width: dayWidth }}
           >
             {day}
@@ -309,7 +315,7 @@ export function SpaceGantt({
         data-testid="gantt-bar"
         data-kind={geometry.kind}
         className={cn(
-          "absolute top-1/2 h-2.5 -translate-y-1/2 rounded-full",
+          "absolute top-1/2 h-2.5 -translate-y-1/2 rounded-full ring-1 ring-inset ring-[var(--border-default)]",
           BAR_BG[row.status],
           row.status === "done" && "opacity-60",
           geometry.kind === "openBar" && OPEN_BAR_MASK,
@@ -355,7 +361,7 @@ export function SpaceGantt({
             backgroundImage:
               "linear-gradient(to right, var(--border-default) 1px, transparent 1px)",
             backgroundSize: `${weekTile}px 100%`,
-            backgroundPositionX: `${gridOffsetPx}px`,
+            backgroundPosition: `${gridOffsetPx}px 0`,
           }}
         >
           {coarseBands.slice(1).map((band) => (
@@ -444,8 +450,6 @@ export function SpaceGantt({
           dragStartX.current = e.clientX;
           startScrollLeft.current = e.currentTarget.scrollLeft;
           draggingRef.current = false;
-          // WHY: without capture, dragging past the scroller edge stops pointermove and the pan dies mid-gesture; jsdom lacks active pointers, hence the guard.
-          try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* jsdom / inactive pointer */ }
         }}
         onDragStart={(e) => e.preventDefault()}
         onPointerMove={(e) => {
@@ -453,6 +457,8 @@ export function SpaceGantt({
           const dx = e.clientX - dragStartX.current;
           if (!draggingRef.current && Math.abs(dx) > 5) {
             draggingRef.current = true;
+            // WHY: capture starts only once panning begins — holding it from pointerdown would retarget the compatibility mouseup/click to the scroller and break row <a> navigation; without it, dragging past the scroller edge stops pointermove and the pan dies mid-gesture. jsdom lacks active pointers, hence the guard.
+            try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* jsdom / inactive pointer */ }
           }
           if (draggingRef.current) {
             e.currentTarget.scrollLeft = startScrollLeft.current - dx;
