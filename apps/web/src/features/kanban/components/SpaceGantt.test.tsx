@@ -11,6 +11,10 @@ import type { AppLocale } from "@open-doing/core/i18n/config";
 import { addDays } from "@open-doing/types";
 import zh from "@/i18n/messages/zh.json";
 
+import {
+  GanttControlsProvider,
+  type GanttControlsValue,
+} from "../gantt-controls-context";
 import type { SpaceGanttProps } from "./SpaceGantt";
 
 vi.mock("next/link", () => ({
@@ -100,7 +104,7 @@ const unscheduledRow = card({ id: "none", title: "无日期" });
 
 const FIXTURE_ROWS = [barRow, openRow, dueRow, overdueRow, doneRow, unscheduledRow];
 
-describe("SpaceGantt（甘特视图渲染 + 密度切换 + today 锚定）", () => {
+describe("SpaceGantt（甘特视图渲染 + today 锚定）", () => {
   let container: HTMLDivElement;
   let root: Root;
 
@@ -122,17 +126,27 @@ describe("SpaceGantt（甘特视图渲染 + 密度切换 + today 锚定）", () 
   function renderGantt(
     rows: KanbanCardItem[] = FIXTURE_ROWS,
     extra: Partial<SpaceGanttProps> = {},
+    controls?: GanttControlsValue,
   ): void {
+    const gantt = (
+      <SpaceGantt
+        variant="personal"
+        rows={rows}
+        today={TODAY}
+        taskHrefs={{}}
+        {...extra}
+      />
+    );
     act(() => {
       root.render(
         <NextIntlClientProvider locale={"zh" as AppLocale} messages={zh}>
-          <SpaceGantt
-            variant="personal"
-            rows={rows}
-            today={TODAY}
-            taskHrefs={{}}
-            {...extra}
-          />
+          {controls ? (
+            <GanttControlsProvider value={controls}>
+              {gantt}
+            </GanttControlsProvider>
+          ) : (
+            gantt
+          )}
         </NextIntlClientProvider>,
       );
     });
@@ -145,27 +159,6 @@ describe("SpaceGantt（甘特视图渲染 + 密度切换 + today 锚定）", () 
     const row = span?.closest('[data-testid="gantt-row"]');
     if (!row) throw new Error(`missing gantt row for ${title}`);
     return row as HTMLElement;
-  }
-
-  function coarseLabels(): string[] {
-    // WHY: bands narrower than 64px intentionally drop their label in renderCoarseAxis; this helper asserts the visible ones.
-    return Array.from(
-      document.querySelectorAll<HTMLElement>(
-        '[data-testid="gantt-axis-coarse"] > div',
-      ),
-    )
-      .filter((band) => parseFloat(band.style.width) >= 64)
-      .map((band) => band.textContent ?? "");
-  }
-
-  function clickScale(scale: string): void {
-    const button = document.querySelector<HTMLButtonElement>(
-      `[data-testid="gantt-scale-${scale}"]`,
-    );
-    if (!button) throw new Error(`missing scale button ${scale}`);
-    act(() => {
-      button.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    });
   }
 
   const range = () => computeGanttRange(FIXTURE_ROWS, TODAY);
@@ -422,57 +415,6 @@ describe("SpaceGantt（甘特视图渲染 + 密度切换 + today 锚定）", () 
     ).toBe("2026-12-17");
   });
 
-  it("默认月刻度；点「年」后 bar 宽度与轴标签随刻度变化", () => {
-    renderGantt();
-
-    const buttons = Array.from(
-      document.querySelectorAll('[data-testid^="gantt-scale-"]'),
-    );
-    expect(buttons.map((button) => button.getAttribute("data-testid"))).toEqual([
-      "gantt-scale-week",
-      "gantt-scale-month",
-      "gantt-scale-quarter",
-      "gantt-scale-year",
-    ]);
-    expect(
-      document
-        .querySelector('[data-testid="gantt-scale-month"]')
-        ?.getAttribute("aria-pressed"),
-    ).toBe("true");
-    expect(coarseLabels()).toEqual(["2026-11", "2026-12"]);
-
-    const monthBar = rowByTitle("排期任务").querySelector<HTMLElement>(
-      '[data-testid="gantt-bar"]',
-    );
-    const monthWidth = monthBar?.style.width;
-    expect(monthWidth).toBe("100px");
-
-    clickScale("year");
-
-    expect(
-      document
-        .querySelector('[data-testid="gantt-scale-month"]')
-        ?.getAttribute("aria-pressed"),
-    ).toBe("false");
-    expect(
-      document
-        .querySelector('[data-testid="gantt-scale-year"]')
-        ?.getAttribute("aria-pressed"),
-    ).toBe("true");
-    const expectedYear = barGeometry(
-      { startDate: "2026-12-01", dueDate: "2026-12-10" },
-      range(),
-      GANTT_DAY_WIDTH.year,
-    );
-    if (expectedYear.kind !== "bar") throw new Error("expected bar geometry");
-    const yearBar = rowByTitle("排期任务").querySelector<HTMLElement>(
-      '[data-testid="gantt-bar"]',
-    );
-    expect(yearBar?.style.width).toBe(`${expectedYear.width}px`);
-    expect(yearBar?.style.width).not.toBe(monthWidth);
-    expect(coarseLabels()).toEqual(["2026"]);
-  });
-
   it("挂载后滚动容器 scrollLeft 定位到 today（jsdom clientWidth=0 → todayX + dayWidth/2）", () => {
     renderGantt();
 
@@ -691,9 +633,13 @@ describe("SpaceGantt（甘特视图渲染 + 密度切换 + today 锚定）", () 
 
   it("only month stretches: quarter keeps the fixed 3.5px dayWidth under the same RO width", () => {
     stubResizeObserver(905);
-    renderGantt();
-
-    clickScale("quarter");
+    renderGantt(undefined, undefined, {
+      scale: "quarter",
+      setScale: () => {},
+      status: "all",
+      setStatus: () => {},
+      todayScrollRef: { current: null },
+    });
 
     const scroller = document.querySelector('[data-testid="gantt-scroll"]')!;
     const content = scroller.firstElementChild as HTMLElement;

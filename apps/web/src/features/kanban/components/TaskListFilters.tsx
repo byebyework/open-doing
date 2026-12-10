@@ -21,7 +21,7 @@ import { useListFilters } from "../list-filters-context";
  * 选项文案沿用既有的 kanban / tasks 命名空间键。
  */
 
-const STATUS_OPTIONS = [
+export const STATUS_OPTIONS = [
   { value: "todo", labelKey: "colTodo" },
   { value: "in_progress", labelKey: "colInProgress" },
   { value: "done", labelKey: "colDone" },

@@ -2,7 +2,6 @@
 
 import type { KanbanCardItem, TeamKanbanCardItem } from "@open-doing/core/features/kanban/service";
 import { addDays, isOverdue, type TaskStatus } from "@open-doing/types";
-import { motion } from "motion/react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import {
@@ -15,10 +14,10 @@ import {
 
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PriorityChip } from "@/components/ui/PriorityChip";
-import { OD_EASE, OD_MS } from "@/components/ui/overlay-motion";
 import { appendTaskOrigin } from "@/lib/task-origin";
 import { cn } from "@/lib/utils";
 
+import { useGanttControls } from "../gantt-controls-context";
 import {
   axisBands,
   barGeometry,
@@ -46,20 +45,6 @@ const MIN_BAND_LABEL_WIDTH = 64;
 const AXIS_COARSE_HEIGHT = 28;
 const AXIS_FINE_HEIGHT = 24;
 const AXIS_HEADER_HEIGHT = AXIS_COARSE_HEIGHT + AXIS_FINE_HEIGHT;
-
-const SCALES: GanttScale[] = ["week", "month", "quarter", "year"];
-
-const SCALE_LABEL_KEYS: Record<
-  GanttScale,
-  "ganttScaleWeek" | "ganttScaleMonth" | "ganttScaleQuarter" | "ganttScaleYear"
-> = {
-  week: "ganttScaleWeek",
-  month: "ganttScaleMonth",
-  quarter: "ganttScaleQuarter",
-  year: "ganttScaleYear",
-};
-
-const SCALE_PILL_LAYOUT_ID = "gantt-scale-pill";
 
 const BAR_BG: Record<TaskStatus, string> = {
   todo: "bg-[var(--status-todo-bg)]",
@@ -107,7 +92,7 @@ export function SpaceGantt({
   const t = useTranslations("kanban");
   const tTasks = useTranslations("tasks");
   const tDate = useTranslations("date");
-  const [scale, setScale] = useState<GanttScale>("month");
+  const { scale } = useGanttControls();
   const [availWidth, setAvailWidth] = useState(0);
 
   const range = computeGanttRange(rows, today);
@@ -402,45 +387,6 @@ export function SpaceGantt({
 
   return (
     <div data-testid="space-gantt">
-      <div className="mb-3 flex justify-end">
-        <div
-          role="group"
-          aria-label={t("tabGantt")}
-          className="inline-flex items-center gap-0.5 rounded-[var(--radius-pill)] bg-(--ink-900)/[0.04] p-[3px]"
-        >
-          {SCALES.map((key) => {
-            const active = scale === key;
-            return (
-              <button
-                key={key}
-                type="button"
-                aria-pressed={active}
-                data-testid={`gantt-scale-${key}`}
-                onClick={() => setScale(key)}
-                className={cn(
-                  "relative inline-flex h-7 cursor-pointer items-center justify-center rounded-[var(--radius-pill)] px-3 text-[13px] leading-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--primary)]",
-                  active
-                    ? "font-semibold text-primary"
-                    : "text-[var(--ink-500)] hover:text-[var(--ink-900)]",
-                )}
-              >
-                {active ? (
-                  <motion.span
-                    layoutId={SCALE_PILL_LAYOUT_ID}
-                    aria-hidden="true"
-                    className="absolute inset-0 rounded-[var(--radius-pill)] bg-(--surface-white) shadow-[var(--shadow-rest)]"
-                    transition={{
-                      duration: OD_MS.popIn / 1000,
-                      ease: OD_EASE.springIn,
-                    }}
-                  />
-                ) : null}
-                <span className="relative z-10">{t(SCALE_LABEL_KEYS[key])}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
       {/* WHY: key={scale} remounts the scroller so the anchor ref re-runs at the new dayWidth. */}
       <div
         key={scale}

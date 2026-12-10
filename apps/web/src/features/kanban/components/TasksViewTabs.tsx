@@ -1,18 +1,38 @@
 "use client";
 
+import { CheckIcon, ChevronDownIcon, TargetIcon } from "lucide-react";
 import { motion, type Variants } from "motion/react";
 import { useTranslations } from "next-intl";
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import { OD_EASE, OD_MS } from "@/components/ui/overlay-motion";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/shadcn/dropdown-menu";
 import { cn } from "@/lib/utils";
 
+import {
+  GANTT_SCALE_PILL_LAYOUT_ID,
+  GanttControlsProvider,
+  useGanttControls,
+  type GanttControlsValue,
+  type GanttStatusFilter,
+} from "../gantt-controls-context";
+import type { GanttScale } from "../gantt-layout";
 import {
   ListFiltersProvider,
   type ListFiltersContextValue,
 } from "../list-filters-context";
 import { DEFAULT_LIST_FILTERS, type ListFilters } from "../sort-task-rows";
-import { TaskListFilters } from "./TaskListFilters";
+import { STATUS_KEYS } from "./SpaceKanban";
+import {
+  STATUS_OPTIONS,
+  TaskListFilters,
+  filterTriggerClass,
+} from "./TaskListFilters";
 import { TaskProjectFilter } from "./TaskProjectFilter";
 
 /** 三视图标识：board=看板（SpaceKanban），list=列表（任务表格），gantt=甘特图（SpaceGantt）。 */
@@ -77,6 +97,122 @@ const TAB_META: Record<
 /** 视图序：tab 渲染顺序、方向键游走与面板滑动方向共用同一数组。 */
 const VIEW_ORDER: TasksView[] = ["board", "list", "gantt"];
 
+const SCALES: GanttScale[] = ["week", "month", "quarter", "year"];
+
+const SCALE_LABEL_KEYS: Record<
+  GanttScale,
+  "ganttScaleWeek" | "ganttScaleMonth" | "ganttScaleQuarter" | "ganttScaleYear"
+> = {
+  week: "ganttScaleWeek",
+  month: "ganttScaleMonth",
+  quarter: "ganttScaleQuarter",
+  year: "ganttScaleYear",
+};
+
+/**
+ * 甘特视图的 tab 行控件组（状态 → 今天 → 刻度）：state 归 TasksViewTabs
+ * 所有，经 GanttControlsContext 下发给 SpaceGantt 消费。
+ */
+function GanttTabToolbar() {
+  const t = useTranslations("kanban");
+  const tDate = useTranslations("date");
+  const { scale, setScale, status, setStatus, todayScrollRef } =
+    useGanttControls();
+  const statusLabel =
+    status === "all" ? t("filterAll") : t(STATUS_KEYS[status]);
+
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            data-testid="gantt-status-filter"
+            className={filterTriggerClass(status !== "all")}
+          >
+            <span className="text-[var(--ink-400)]">
+              {t("filterStatusLabel")}
+            </span>
+            <span className="font-medium">{statusLabel}</span>
+            <ChevronDownIcon aria-hidden className="size-3.5 opacity-60" />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-[132px]">
+          <DropdownMenuItem
+            data-testid="gantt-status-option-all"
+            onSelect={() => setStatus("all")}
+          >
+            <span className="flex-1">{t("filterAll")}</span>
+            {status === "all" ? (
+              <CheckIcon aria-hidden className="size-3.5" />
+            ) : null}
+          </DropdownMenuItem>
+          {STATUS_OPTIONS.map((option) => (
+            <DropdownMenuItem
+              key={option.value}
+              data-testid={`gantt-status-option-${option.value}`}
+              onSelect={() => setStatus(option.value)}
+            >
+              <span className="flex-1">{t(option.labelKey)}</span>
+              {status === option.value ? (
+                <CheckIcon aria-hidden className="size-3.5" />
+              ) : null}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+
+      <button
+        type="button"
+        data-testid="gantt-today-button"
+        onClick={() => todayScrollRef.current?.()}
+        className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-[var(--radius-pill)] border border-[var(--primary)] bg-(--surface-white) px-2.5 text-[12.5px] leading-none text-primary transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--primary)]"
+      >
+        <TargetIcon aria-hidden className="size-3.5" />
+        {tDate("today")}
+      </button>
+
+      <div
+        role="group"
+        aria-label={t("tabGantt")}
+        className="inline-flex items-center gap-0.5 rounded-[var(--radius-pill)] bg-(--ink-900)/[0.04] p-[3px]"
+      >
+        {SCALES.map((key) => {
+          const active = scale === key;
+          return (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={active}
+              data-testid={`gantt-scale-${key}`}
+              onClick={() => setScale(key)}
+              className={cn(
+                "relative inline-flex h-7 cursor-pointer items-center justify-center rounded-[var(--radius-pill)] px-3 text-[13px] leading-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--primary)]",
+                active
+                  ? "font-semibold text-primary"
+                  : "text-[var(--ink-500)] hover:text-[var(--ink-900)]",
+              )}
+            >
+              {active ? (
+                <motion.span
+                  layoutId={GANTT_SCALE_PILL_LAYOUT_ID}
+                  aria-hidden="true"
+                  className="absolute inset-0 rounded-[var(--radius-pill)] bg-(--surface-white) shadow-[var(--shadow-rest)]"
+                  transition={{
+                    duration: OD_MS.popIn / 1000,
+                    ease: OD_EASE.springIn,
+                  }}
+                />
+              ) : null}
+              <span className="relative z-10">{t(SCALE_LABEL_KEYS[key])}</span>
+            </button>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
 /**
  * 任务页看板 / 列表 / 甘特图三视图壳：分段控件 tablist（浅灰轨道 + 白色滑动指示
  * 胶囊，先例 LanguageSwitch）+ 常驻三面板。列表视图下 tab 行右侧挂本地
@@ -101,6 +237,9 @@ export function TasksViewTabs({
   // 列表本地筛选 state 归容器所有：provider 包住三视图，切 tab 重置
   // （刷新自然归零）——本地快筛，不跨视图保留。
   const [filters, setFilters] = useState<ListFilters>(DEFAULT_LIST_FILTERS);
+  const [ganttScale, setGanttScale] = useState<GanttScale>("month");
+  const [ganttStatus, setGanttStatus] = useState<GanttStatusFilter>("all");
+  const todayScrollRef = useRef<(() => void) | null>(null);
   const boardTabRef = useRef<HTMLButtonElement>(null);
   const listTabRef = useRef<HTMLButtonElement>(null);
   const ganttTabRef = useRef<HTMLButtonElement>(null);
@@ -123,6 +262,14 @@ export function TasksViewTabs({
     },
     tagOptions: tagOptions ?? [],
     milestoneOptions: milestoneOptions ?? [],
+  };
+
+  const ganttControls: GanttControlsValue = {
+    scale: ganttScale,
+    setScale: setGanttScale,
+    status: ganttStatus,
+    setStatus: setGanttStatus,
+    todayScrollRef,
   };
 
   function switchTo(next: TasksView) {
@@ -171,97 +318,101 @@ export function TasksViewTabs({
 
   return (
     <ListFiltersProvider value={filtersContext}>
-      <div>
-        <div className="flex flex-wrap items-center gap-2">
-          <div
-            role="tablist"
-            onKeyDown={handleKeyDown}
-            className="inline-flex items-center gap-0.5 rounded-[var(--radius-pill)] bg-(--ink-900)/[0.04] p-[3px]"
-          >
+      <GanttControlsProvider value={ganttControls}>
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <div
+              role="tablist"
+              onKeyDown={handleKeyDown}
+              className="inline-flex items-center gap-0.5 rounded-[var(--radius-pill)] bg-(--ink-900)/[0.04] p-[3px]"
+            >
+              {(Object.keys(TAB_META) as TasksView[]).map((key) => {
+                const active = view === key;
+                return (
+                  <button
+                    key={key}
+                    ref={tabRefs[key]}
+                    type="button"
+                    role="tab"
+                    id={TAB_META[key].testid}
+                    aria-selected={active}
+                    aria-controls={TAB_META[key].panelId}
+                    tabIndex={active ? 0 : -1}
+                    data-testid={TAB_META[key].testid}
+                    onClick={() => switchTo(key)}
+                    className={cn(
+                      "relative inline-flex h-7 cursor-pointer items-center justify-center rounded-[var(--radius-pill)] px-3 text-[13px] leading-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--primary)]",
+                      active
+                        ? "font-semibold text-primary"
+                        : "text-[var(--ink-500)] hover:text-[var(--ink-900)]",
+                    )}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId={ACTIVE_PILL_LAYOUT_ID}
+                        aria-hidden="true"
+                        className="absolute inset-0 rounded-[var(--radius-pill)] bg-(--surface-white) shadow-[var(--shadow-rest)]"
+                        transition={{ duration: OD_MS.popIn / 1000, ease: OD_EASE.springIn }}
+                      />
+                    )}
+                    <span className="relative z-10">{labels[key]}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {/* 右侧筛选组：项目筛选（URL 驱动）三视图常驻；列表视图追加
+                状态 / 优先级本地筛选，甘特视图追加状态 / 今天 / 刻度控件。
+                无项目池且视图为看板时整组不渲染。
+                flex-wrap 让 375px 下筛选组折到 tab 行下方。 */}
+            {projects?.length || view === "list" || view === "gantt" ? (
+              <div className="ml-auto flex flex-wrap items-center gap-2">
+                {view === "gantt" ? <GanttTabToolbar /> : null}
+                {view === "list" ? <TaskListFilters /> : null}
+                {projects?.length ? (
+                  <TaskProjectFilter
+                    projects={projects}
+                    projectProgress={projectProgress}
+                    allProjectsProgress={allProjectsProgress}
+                  />
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+          {/* 三面板常驻挂载：激活面板留在文档流，容器高度跟随激活视图；
+              非激活面板 absolute 脱离布局高度（避免长列表把默认看板视图撑出
+              大片空白）。视觉显隐全靠 variants 的 opacity/x。
+              mt-5 让工具栏行与内容之间留出呼吸空隙（三视图共用）。 */}
+          <div className="relative mt-5">
             {(Object.keys(TAB_META) as TasksView[]).map((key) => {
               const active = view === key;
               return (
-                <button
+                <motion.div
                   key={key}
-                  ref={tabRefs[key]}
-                  type="button"
-                  role="tab"
-                  id={TAB_META[key].testid}
-                  aria-selected={active}
-                  aria-controls={TAB_META[key].panelId}
-                  tabIndex={active ? 0 : -1}
-                  data-testid={TAB_META[key].testid}
-                  onClick={() => switchTo(key)}
+                  custom={dir}
+                  initial={false}
+                  animate={active ? "active" : "inactive"}
+                  variants={panelVariants}
+                  role="tabpanel"
+                  id={TAB_META[key].panelId}
+                  aria-labelledby={TAB_META[key].testid}
+                  aria-hidden={active ? undefined : true}
+                  inert={!active}
+                  data-testid={TAB_META[key].panelId}
                   className={cn(
-                    "relative inline-flex h-7 cursor-pointer items-center justify-center rounded-[var(--radius-pill)] px-3 text-[13px] leading-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--primary)]",
-                    active
-                      ? "font-semibold text-primary"
-                      : "text-[var(--ink-500)] hover:text-[var(--ink-900)]",
+                    // 非激活面板 absolute 贴顶、不贡献容器高度；激活面板保持
+                    // 流式（block）撑起容器高度。min-w-0 保留：列表内 920px
+                    // 表格需由内层 overflow-x-auto 滚动，不得撑出页面宽度。
+                    "min-w-0",
+                    !active && "pointer-events-none absolute inset-x-0 top-0",
                   )}
                 >
-                  {active && (
-                    <motion.span
-                      layoutId={ACTIVE_PILL_LAYOUT_ID}
-                      aria-hidden="true"
-                      className="absolute inset-0 rounded-[var(--radius-pill)] bg-(--surface-white) shadow-[var(--shadow-rest)]"
-                      transition={{ duration: OD_MS.popIn / 1000, ease: OD_EASE.springIn }}
-                    />
-                  )}
-                  <span className="relative z-10">{labels[key]}</span>
-                </button>
+                  {slots[key]}
+                </motion.div>
               );
             })}
           </div>
-          {/* 右侧筛选组：项目筛选（URL 驱动）三视图常驻；列表视图追加
-              状态 / 优先级本地筛选。无项目池且非列表视图（含 gantt）时不渲染任何筛选。
-              flex-wrap 让 375px 下筛选组折到 tab 行下方。 */}
-          {projects?.length || view === "list" ? (
-            <div className="ml-auto flex flex-wrap items-center gap-2">
-              {view === "list" ? <TaskListFilters /> : null}
-              {projects?.length ? (
-                <TaskProjectFilter
-                  projects={projects}
-                  projectProgress={projectProgress}
-                  allProjectsProgress={allProjectsProgress}
-                />
-              ) : null}
-            </div>
-          ) : null}
         </div>
-        {/* 三面板常驻挂载：激活面板留在文档流，容器高度跟随激活视图；
-            非激活面板 absolute 脱离布局高度（避免长列表把默认看板视图撑出
-            大片空白）。视觉显隐全靠 variants 的 opacity/x。
-            mt-5 让工具栏行与内容之间留出呼吸空隙（三视图共用）。 */}
-        <div className="relative mt-5">
-          {(Object.keys(TAB_META) as TasksView[]).map((key) => {
-            const active = view === key;
-            return (
-              <motion.div
-                key={key}
-                custom={dir}
-                initial={false}
-                animate={active ? "active" : "inactive"}
-                variants={panelVariants}
-                role="tabpanel"
-                id={TAB_META[key].panelId}
-                aria-labelledby={TAB_META[key].testid}
-                aria-hidden={active ? undefined : true}
-                inert={!active}
-                data-testid={TAB_META[key].panelId}
-                className={cn(
-                  // 非激活面板 absolute 贴顶、不贡献容器高度；激活面板保持
-                  // 流式（block）撑起容器高度。min-w-0 保留：列表内 920px
-                  // 表格需由内层 overflow-x-auto 滚动，不得撑出页面宽度。
-                  "min-w-0",
-                  !active && "pointer-events-none absolute inset-x-0 top-0",
-                )}
-              >
-                {slots[key]}
-              </motion.div>
-            );
-          })}
-        </div>
-      </div>
+      </GanttControlsProvider>
     </ListFiltersProvider>
   );
 }
