@@ -152,6 +152,19 @@ describe("SpaceGantt（甘特视图渲染 + today 锚定）", () => {
     });
   }
 
+  function controls(
+    overrides: Partial<GanttControlsValue> = {},
+  ): GanttControlsValue {
+    return {
+      scale: "month",
+      setScale: () => {},
+      status: "all",
+      setStatus: () => {},
+      todayScrollRef: { current: null },
+      ...overrides,
+    };
+  }
+
   function rowByTitle(title: string): HTMLElement {
     const span = Array.from(
       document.querySelectorAll(`span[title="${title}"]`),
@@ -680,5 +693,37 @@ describe("SpaceGantt（甘特视图渲染 + today 锚定）", () => {
     const coarse = document.querySelector('[data-testid="gantt-axis-coarse"]')!;
     expect(coarse.textContent).not.toContain("2026-10");
     expect(coarse.textContent).toContain("2026-11");
+  });
+
+  it("status filter narrows rows: provider status=done renders only done rows", () => {
+    renderGantt(undefined, undefined, controls({ status: "done" }));
+
+    const titles = Array.from(
+      document.querySelectorAll('[data-testid="gantt-title"]'),
+    ).map((el) => el.textContent);
+    expect(titles).toEqual(["已完成"]);
+    expect(document.body.textContent).not.toContain("排期任务");
+  });
+
+  it("status filter to empty set renders EmptyState (kanban.listEmptyTitle)", () => {
+    renderGantt([barRow], undefined, controls({ status: "done" }));
+
+    expect(document.querySelector('[data-testid="space-gantt"]')).not.toBeNull();
+    expect(document.querySelector('[data-testid="gantt-scroll"]')).toBeNull();
+    expect(document.body.textContent).toContain(zh.kanban.listEmptyTitle);
+    expect(document.body.textContent).toContain(zh.kanban.listEmptyDescription);
+  });
+
+  it("anchorRef registers todayScrollRef: invoking the registered fn sets scrollLeft to today-center", () => {
+    const todayScrollRef: { current: (() => void) | null } = { current: null };
+    renderGantt(undefined, undefined, controls({ todayScrollRef }));
+
+    expect(typeof todayScrollRef.current).toBe("function");
+    const scroll = scrollContainer();
+    scroll.scrollLeft = 0;
+    todayScrollRef.current!();
+
+    const todayX = diffDays(range().start, TODAY) * GANTT_DAY_WIDTH.month;
+    expect(scroll.scrollLeft).toBe(todayX + GANTT_DAY_WIDTH.month / 2);
   });
 });

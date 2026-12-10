@@ -92,10 +92,12 @@ export function SpaceGantt({
   const t = useTranslations("kanban");
   const tTasks = useTranslations("tasks");
   const tDate = useTranslations("date");
-  const { scale } = useGanttControls();
+  const { scale, status, todayScrollRef } = useGanttControls();
   const [availWidth, setAvailWidth] = useState(0);
 
-  const range = computeGanttRange(rows, today);
+  const visibleRows =
+    status === "all" ? rows : rows.filter((r) => r.status === status);
+  const range = computeGanttRange(visibleRows, today);
   const totalDays = diffDays(range.start, range.end) + 1;
   const dayWidth =
     scale === "month"
@@ -126,6 +128,15 @@ export function SpaceGantt({
             dayWidth / 2 -
             el.clientWidth / 2,
         );
+        // WHY: the today button renders in the toolbar outside this component, so it drives the scroll through this registration rather than a direct ref.
+        todayScrollRef.current = () => {
+          el.scrollLeft = Math.max(
+            0,
+            diffDays(range.start, today) * dayWidth +
+              dayWidth / 2 -
+              el.clientWidth / 2,
+          );
+        };
         roRef.current?.disconnect();
         if (typeof ResizeObserver !== "undefined") {
           const ro = new ResizeObserver((entries) => {
@@ -135,18 +146,19 @@ export function SpaceGantt({
           roRef.current = ro;
         }
       } else {
+        todayScrollRef.current = null;
         roRef.current?.disconnect();
         roRef.current = null;
       }
     },
-    [range.start, dayWidth, today],
+    [range.start, dayWidth, today, todayScrollRef],
   );
 
   const dragStartX = useRef<number | null>(null);
   const startScrollLeft = useRef(0);
   const draggingRef = useRef(false);
 
-  if (rows.length === 0) {
+  if (visibleRows.length === 0) {
     return (
       <div data-testid="space-gantt">
         <EmptyState
@@ -382,7 +394,7 @@ export function SpaceGantt({
     );
   }
 
-  const { groups, unscheduled } = layoutGanttRows(rows);
+  const { groups, unscheduled } = layoutGanttRows(visibleRows);
   const scheduled = groups.flatMap((g) => g.rows);
 
   return (
