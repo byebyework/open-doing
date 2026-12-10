@@ -93,6 +93,7 @@ function bandBox(band: AxisBand, range: GanttRange, dayWidth: number) {
 }
 
 export function SpaceGantt({
+  variant,
   rows,
   today,
   taskHrefs,
@@ -169,9 +170,32 @@ export function SpaceGantt({
   const startScrollLeft = useRef(0);
   const draggingRef = useRef(false);
 
+  // WHY: the legend is panel chrome promised by the reference (permanent row at the panel top), so it must survive a filter that empties the rows.
+  function renderLegend(): ReactNode {
+    return (
+      <div data-testid="gantt-legend" className="mt-3 flex items-center justify-between">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          {LEGEND_ITEMS.map(([key, dotClass]) => (
+            <span
+              key={key}
+              className="flex items-center gap-1.5 text-[12px] text-[var(--ink-500)]"
+            >
+              <span aria-hidden className={cn("size-2 shrink-0 rounded-full", dotClass)} />
+              {t(key)}
+            </span>
+          ))}
+        </div>
+        <span className="hidden text-[12px] text-[var(--ink-500)] md:block">
+          {t("ganttHoverHint")}
+        </span>
+      </div>
+    );
+  }
+
   if (visibleRows.length === 0) {
     return (
       <div data-testid="space-gantt">
+        {renderLegend()}
         <EmptyState
           title={t("listEmptyTitle")}
           description={t("listEmptyDescription")}
@@ -336,6 +360,8 @@ export function SpaceGantt({
     const isDone = row.status === "done";
     const percent = isDone ? 100 : Math.round(fillWidth);
     const overdue = overdueDays != null;
+    // WHY: white percent text is only legible while the fill still covers the label (left-3 + ~28px); below that it would sit white-on-pastel, so small fills use ink like the 0% case.
+    const labelOnFill = isDone || (fillWidth / 100) * geometry.width >= 40;
     return (
       <>
         <div
@@ -365,7 +391,7 @@ export function SpaceGantt({
               data-testid="gantt-bar-percent"
               className={cn(
                 "absolute left-3 top-1/2 -translate-y-1/2 text-[12px] font-semibold",
-                percent > 0
+                percent > 0 && labelOnFill
                   ? "text-[var(--surface-white)]"
                   : "text-[var(--ink-900)]",
               )}
@@ -503,7 +529,11 @@ export function SpaceGantt({
               collapsed && "-rotate-90",
             )}
           />
-          <span className="min-w-0 truncate">{group.projectName}</span>
+          <span className="min-w-0 truncate">
+            {variant === "team"
+              ? group.projectName
+              : group.projectName || t("personalFallback")}
+          </span>
           <span className="text-[var(--ink-400)]">({group.rows.length})</span>
         </span>
         <span className="shrink-0" style={{ width: timelineWidth }} />
@@ -515,25 +545,7 @@ export function SpaceGantt({
 
   return (
     <div data-testid="space-gantt">
-      <div
-        data-testid="gantt-legend"
-        className="mt-3 flex items-center justify-between"
-      >
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          {LEGEND_ITEMS.map(([key, dotClass]) => (
-            <span
-              key={key}
-              className="flex items-center gap-1.5 text-[12px] text-[var(--ink-500)]"
-            >
-              <span aria-hidden className={cn("size-2 shrink-0 rounded-full", dotClass)} />
-              {t(key)}
-            </span>
-          ))}
-        </div>
-        <span className="hidden text-[12px] text-[var(--ink-500)] md:block">
-          {t("ganttHoverHint")}
-        </span>
-      </div>
+      {renderLegend()}
       {/* WHY: key={scale} remounts the scroller so the anchor ref re-runs at the new dayWidth. */}
       <div
         key={scale}
