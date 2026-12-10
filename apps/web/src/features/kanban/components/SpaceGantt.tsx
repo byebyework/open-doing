@@ -64,6 +64,13 @@ const FILL_BG: Record<TaskStatus, string> = {
 const OPEN_BAR_MASK =
   "[mask-image:linear-gradient(to_right,black_calc(100%-16px),transparent)]";
 
+const LEGEND_ITEMS = [
+  ["ganttLegendProgress", "bg-[var(--status-progress)]"],
+  ["ganttLegendDone", "bg-[var(--status-done)]"],
+  ["ganttLegendTodo", "bg-[var(--status-todo)]"],
+  ["ganttLegendOverdue", "bg-[var(--status-overdue)]"],
+] as const;
+
 const RING_RADIUS = 6.5;
 const RING_CIRC = 2 * Math.PI * RING_RADIUS;
 
@@ -93,7 +100,6 @@ export function SpaceGantt({
 }: SpaceGanttProps): JSX.Element {
   const t = useTranslations("kanban");
   const tTasks = useTranslations("tasks");
-  const tDate = useTranslations("date");
   const { scale, status, todayScrollRef } = useGanttControls();
   const [availWidth, setAvailWidth] = useState(0);
   const [collapsedGroupIds, setCollapsedGroupIds] = useState<Set<string>>(
@@ -237,14 +243,30 @@ export function SpaceGantt({
     );
   }
 
+  function scheduleTitle(row: KanbanCardItem): string | undefined {
+    const segments: string[] = [];
+    if (row.startDate) segments.push(`${t("ganttTipStart")}: ${row.startDate}`);
+    if (row.dueDate) segments.push(`${t("ganttTipDue")}: ${row.dueDate}`);
+    if (row.subtaskTotal > 0)
+      segments.push(
+        `${t("ganttTipSubtasks")}: ${row.subtaskDone}/${row.subtaskTotal}`,
+      );
+    return segments.length > 0 ? segments.join(" · ") : undefined;
+  }
+
+  function overdueDaysOf(row: KanbanCardItem): number | null {
+    return row.dueDate != null && isOverdue(row.dueDate, row.status, today)
+      ? diffDays(row.dueDate, today)
+      : null;
+  }
+
   function renderGeometry(row: KanbanCardItem): ReactNode {
     const geometry = barGeometry(row, range, dayWidth);
     if (geometry.kind === "unscheduled") return null;
-    const title = row.dueDate ?? row.startDate ?? undefined;
+    const title = scheduleTitle(row);
+    const overdueDays = overdueDaysOf(row);
 
     if (geometry.kind === "duePoint") {
-      const overdue =
-        row.dueDate != null && isOverdue(row.dueDate, row.status, today);
       const hasRing = row.subtaskTotal > 0 && row.status !== "done";
       const pct = hasRing
         ? Math.round((row.subtaskDone / row.subtaskTotal) * 100)
@@ -286,20 +308,21 @@ export function SpaceGantt({
             <div
               data-testid="gantt-due-point"
               className={cn(
-                "size-2 rounded-full",
-                overdue
+                "size-2.5 rotate-45",
+                overdueDays != null
                   ? "bg-[var(--status-overdue)]"
                   : "bg-[var(--ink-400)]",
               )}
               title={title}
             />
           </div>
-          {overdue ? (
+          {overdueDays != null ? (
             <span
+              data-testid="gantt-overdue-days"
               className="absolute top-1/2 -translate-y-1/2 whitespace-nowrap text-[12px] text-[var(--status-overdue)]"
               style={{ left: geometry.left + 12 }}
             >
-              {tDate("overdue")}
+              {t("ganttOverdueDays", { days: overdueDays })}
             </span>
           ) : null}
         </>
@@ -310,35 +333,57 @@ export function SpaceGantt({
       row.subtaskTotal > 0
         ? (row.subtaskDone / row.subtaskTotal) * 100
         : 0;
-    const overdue =
-      row.dueDate != null && isOverdue(row.dueDate, row.status, today);
+    const isDone = row.status === "done";
+    const percent = isDone ? 100 : Math.round(fillWidth);
+    const overdue = overdueDays != null;
     return (
-      <div
-        data-testid="gantt-bar"
-        data-kind={geometry.kind}
-        className={cn(
-          "absolute top-1/2 h-2.5 -translate-y-1/2 rounded-full ring-1 ring-inset ring-[var(--border-default)]",
-          BAR_BG[row.status],
-          row.status === "done" && "opacity-60",
-          geometry.kind === "openBar" && OPEN_BAR_MASK,
-        )}
-        style={{ left: geometry.left, width: geometry.width }}
-        title={title}
-      >
-        {row.subtaskTotal > 0 && row.status !== "done" ? (
-          <div
-            data-testid="gantt-progress"
-            className={cn("h-full rounded-full", FILL_BG[row.status])}
-            style={{ width: `${fillWidth}%` }}
-          />
-        ) : null}
+      <>
+        <div
+          data-testid="gantt-bar"
+          data-kind={geometry.kind}
+          className={cn(
+            "absolute top-1/2 h-7 -translate-y-1/2 rounded-full",
+            isDone
+              ? "bg-[var(--status-done)]"
+              : overdue
+                ? "bg-[var(--status-overdue-bg)] border border-[var(--status-overdue)]"
+                : BAR_BG[row.status],
+            geometry.kind === "openBar" && OPEN_BAR_MASK,
+          )}
+          style={{ left: geometry.left, width: geometry.width }}
+          title={title}
+        >
+          {row.subtaskTotal > 0 && !isDone ? (
+            <div
+              data-testid="gantt-progress"
+              className={cn("h-full rounded-full", FILL_BG[row.status])}
+              style={{ width: `${fillWidth}%` }}
+            />
+          ) : null}
+          {row.subtaskTotal > 0 ? (
+            <span
+              data-testid="gantt-bar-percent"
+              className={cn(
+                "absolute left-3 top-1/2 -translate-y-1/2 text-[12px] font-semibold",
+                percent > 0
+                  ? "text-[var(--surface-white)]"
+                  : "text-[var(--ink-900)]",
+              )}
+            >
+              {percent}%
+            </span>
+          ) : null}
+        </div>
         {overdue ? (
-          <div
-            data-testid="gantt-bar-overdue-tail"
-            className="absolute inset-y-0 right-0 w-2 rounded-r-full bg-[var(--status-overdue)]"
-          />
+          <span
+            data-testid="gantt-overdue-days"
+            className="absolute top-1/2 -translate-y-1/2 whitespace-nowrap text-[12px] text-[var(--status-overdue)]"
+            style={{ left: geometry.left + geometry.width + 8 }}
+          >
+            {t("ganttOverdueDays", { days: overdueDays })}
+          </span>
         ) : null}
-      </div>
+      </>
     );
   }
 
@@ -470,6 +515,25 @@ export function SpaceGantt({
 
   return (
     <div data-testid="space-gantt">
+      <div
+        data-testid="gantt-legend"
+        className="mt-3 flex items-center justify-between"
+      >
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          {LEGEND_ITEMS.map(([key, dotClass]) => (
+            <span
+              key={key}
+              className="flex items-center gap-1.5 text-[12px] text-[var(--ink-500)]"
+            >
+              <span aria-hidden className={cn("size-2 shrink-0 rounded-full", dotClass)} />
+              {t(key)}
+            </span>
+          ))}
+        </div>
+        <span className="hidden text-[12px] text-[var(--ink-500)] md:block">
+          {t("ganttHoverHint")}
+        </span>
+      </div>
       {/* WHY: key={scale} remounts the scroller so the anchor ref re-runs at the new dayWidth. */}
       <div
         key={scale}

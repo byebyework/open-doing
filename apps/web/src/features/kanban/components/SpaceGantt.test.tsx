@@ -186,6 +186,28 @@ describe("SpaceGantt（甘特视图渲染 + today 锚定）", () => {
     expect(header.textContent).toContain(zh.tasks.colProgress);
   });
 
+  it("legend renders four items with labels + hint text", () => {
+    renderGantt();
+
+    const legend = document.querySelector<HTMLElement>(
+      '[data-testid="gantt-legend"]',
+    )!;
+    expect(legend).not.toBeNull();
+    expect(legend.className).toContain("mt-3");
+    expect(legend.textContent).toContain(zh.kanban.ganttLegendProgress);
+    expect(legend.textContent).toContain(zh.kanban.ganttLegendDone);
+    expect(legend.textContent).toContain(zh.kanban.ganttLegendTodo);
+    expect(legend.textContent).toContain(zh.kanban.ganttLegendOverdue);
+    expect(legend.textContent).toContain(zh.kanban.ganttHoverHint);
+    const dots = Array.from(legend.querySelectorAll("span > span"));
+    expect(dots.map((dot) => dot.className)).toEqual([
+      expect.stringContaining("var(--status-progress)"),
+      expect.stringContaining("var(--status-done)"),
+      expect.stringContaining("var(--status-todo)"),
+      expect.stringContaining("var(--status-overdue)"),
+    ]);
+  });
+
   it("row shows status dot + status pill + progress percent; no ProjectTag/PriorityChip", () => {
     renderGantt([
       card({
@@ -303,6 +325,62 @@ describe("SpaceGantt（甘特视图渲染 + today 锚定）", () => {
     ).toBeNull();
   });
 
+  it("bar is tall (h-7) with in-bar percent: 40% white text; 0% dark; done shows 100%", () => {
+    renderGantt([
+      card({
+        id: "p40",
+        title: "四成进度",
+        status: "in_progress",
+        startDate: "2026-12-01",
+        dueDate: "2026-12-10",
+        subtaskTotal: 5,
+        subtaskDone: 2,
+      }),
+      card({
+        id: "p0",
+        title: "零进度子任务",
+        status: "in_progress",
+        startDate: "2026-12-02",
+        dueDate: "2026-12-11",
+        subtaskTotal: 3,
+        subtaskDone: 0,
+      }),
+      doneRow,
+    ]);
+
+    const bar40 = rowByTitle("四成进度").querySelector<HTMLElement>(
+      '[data-testid="gantt-bar"]',
+    )!;
+    expect(bar40.className).toContain("h-7");
+    const pct40 = bar40.querySelector<HTMLElement>(
+      '[data-testid="gantt-bar-percent"]',
+    )!;
+    expect(pct40.textContent).toBe("40%");
+    expect(pct40.className).toContain("var(--surface-white)");
+
+    const bar0 = rowByTitle("零进度子任务").querySelector<HTMLElement>(
+      '[data-testid="gantt-bar"]',
+    )!;
+    const pct0 = bar0.querySelector<HTMLElement>(
+      '[data-testid="gantt-bar-percent"]',
+    )!;
+    expect(pct0.textContent).toBe("0%");
+    expect(pct0.className).toContain("var(--ink-900)");
+
+    const doneBar = rowByTitle("已完成").querySelector<HTMLElement>(
+      '[data-testid="gantt-bar"]',
+    )!;
+    expect(doneBar.className).toContain("h-7");
+    const pctDone = doneBar.querySelector<HTMLElement>(
+      '[data-testid="gantt-bar-percent"]',
+    )!;
+    expect(pctDone.textContent).toBe("100%");
+    expect(pctDone.className).toContain("var(--surface-white)");
+    expect(
+      doneBar.querySelector('[data-testid="gantt-progress"]'),
+    ).toBeNull();
+  });
+
   it("四种日期形态：open bar 带 mask、due-only 渲染菱形点、双 null 落入未排期段", () => {
     renderGantt();
 
@@ -339,19 +417,28 @@ describe("SpaceGantt（甘特视图渲染 + today 锚定）", () => {
     ).toBeNull();
   });
 
-  it("逾期 due point 带 date.overdue 文案与逾期色；done 行 dim 且无逾期文案", () => {
+  it("逾期 due point 带 ganttOverdueDays 天数标签与逾期色；done 行实心绿且无逾期标签", () => {
     renderGantt();
 
     const overduePoint = rowByTitle("逾期未完成").querySelector(
       '[data-testid="gantt-due-point"]',
     );
     expect(overduePoint?.className).toContain("var(--status-overdue)");
-    expect(rowByTitle("逾期未完成").textContent).toContain(zh.date.overdue);
+    const daysLabel = rowByTitle("逾期未完成").querySelector(
+      '[data-testid="gantt-overdue-days"]',
+    );
+    // due 2026-12-02, today 2026-12-08 → 6
+    expect(daysLabel?.textContent).toBe(
+      zh.kanban.ganttOverdueDays.replace("{days}", "6"),
+    );
 
     const doneBar = rowByTitle("已完成").querySelector(
       '[data-testid="gantt-bar"]',
     );
-    expect(doneBar?.className).toContain("opacity-60");
+    expect(doneBar?.className).toContain("bg-[var(--status-done)]");
+    expect(
+      rowByTitle("已完成").querySelector('[data-testid="gantt-overdue-days"]'),
+    ).toBeNull();
     expect(rowByTitle("已完成").textContent).not.toContain(zh.date.overdue);
   });
 
@@ -397,19 +484,57 @@ describe("SpaceGantt（甘特视图渲染 + today 锚定）", () => {
     ).toBeNull();
   });
 
-  it("due-point center is a circle; overdue center carries status-overdue", () => {
-    renderGantt();
+  it("due-point: diamond (rotate-45), overdue shows days label, done shows none", () => {
+    renderGantt([
+      card({
+        id: "dp",
+        title: "正常截止",
+        startDate: null,
+        dueDate: "2026-12-17",
+      }),
+      card({
+        id: "dp-od",
+        title: "逾期截止",
+        startDate: null,
+        dueDate: "2026-12-05",
+      }),
+      card({
+        id: "dp-done",
+        title: "完成截止",
+        status: "done",
+        startDate: null,
+        dueDate: "2026-11-30",
+        subtaskTotal: 2,
+        subtaskDone: 2,
+      }),
+    ]);
 
-    const point = rowByTitle("仅截止").querySelector(
-      '[data-testid="gantt-due-point"]',
-    )!;
-    expect(point.className).toContain("rounded-full");
-    expect(point.className).not.toContain("rotate-45");
+    for (const title of ["正常截止", "逾期截止", "完成截止"]) {
+      const point = rowByTitle(title).querySelector(
+        '[data-testid="gantt-due-point"]',
+      )!;
+      expect(point.className).toContain("rotate-45");
+      expect(point.className).toContain("size-2.5");
+      expect(point.className).not.toContain("rounded-full");
+    }
 
-    const overduePoint = rowByTitle("逾期未完成").querySelector(
+    const overduePoint = rowByTitle("逾期截止").querySelector(
       '[data-testid="gantt-due-point"]',
     )!;
     expect(overduePoint.className).toContain("var(--status-overdue)");
+    // due 2026-12-05, today 2026-12-08 → 3
+    expect(
+      rowByTitle("逾期截止").querySelector(
+        '[data-testid="gantt-overdue-days"]',
+      )?.textContent,
+    ).toBe(zh.kanban.ganttOverdueDays.replace("{days}", "3"));
+
+    expect(
+      rowByTitle("正常截止").querySelector('[data-testid="gantt-overdue-days"]'),
+    ).toBeNull();
+    expect(
+      rowByTitle("完成截止").querySelector('[data-testid="gantt-overdue-days"]'),
+    ).toBeNull();
   });
 
   it("rows are white with hairline separators; sticky left cell inherits bg", () => {
@@ -443,7 +568,7 @@ describe("SpaceGantt（甘特视图渲染 + today 锚定）", () => {
     expect(line.className).not.toContain("var(--status-overdue)");
   });
 
-  it("逾期 in_progress 的双日期 bar 条尾带 danger tail", () => {
+  it("overdue bar: overdue-bg track + overdue border + gantt-overdue-days label with correct day count", () => {
     renderGantt([
       card({
         id: "od-bar",
@@ -454,66 +579,69 @@ describe("SpaceGantt（甘特视图渲染 + today 锚定）", () => {
       }),
     ]);
 
-    const bar = rowByTitle("逾期进行中").querySelector<HTMLElement>(
-      '[data-testid="gantt-bar"]',
-    );
+    const row = rowByTitle("逾期进行中");
+    const bar = row.querySelector<HTMLElement>('[data-testid="gantt-bar"]')!;
     expect(bar).not.toBeNull();
-    const tail = bar?.querySelector('[data-testid="gantt-bar-overdue-tail"]');
-    expect(tail).not.toBeNull();
-    expect(tail?.className).toContain("var(--status-overdue)");
+    expect(bar.className).toContain("var(--status-overdue-bg)");
+    expect(bar.className).toContain("border-[var(--status-overdue)]");
+    expect(
+      bar.querySelector('[data-testid="gantt-bar-overdue-tail"]'),
+    ).toBeNull();
+    // due 2026-12-05, today 2026-12-08 → 3
+    expect(
+      row.querySelector('[data-testid="gantt-overdue-days"]')?.textContent,
+    ).toBe(zh.kanban.ganttOverdueDays.replace("{days}", "3"));
   });
 
-  it("同形 done bar（日期已过）不带 overdue tail", () => {
+  it("done bar renders solid --status-done with no overdue border or days label", () => {
     renderGantt([doneRow]);
 
-    const bar = rowByTitle("已完成").querySelector<HTMLElement>(
-      '[data-testid="gantt-bar"]',
-    );
+    const row = rowByTitle("已完成");
+    const bar = row.querySelector<HTMLElement>('[data-testid="gantt-bar"]')!;
     expect(bar).not.toBeNull();
+    expect(bar.className).toContain("bg-[var(--status-done)]");
+    expect(bar.className).not.toContain("var(--status-overdue)");
+    expect(bar.className).not.toContain("border");
     expect(
-      bar?.querySelector('[data-testid="gantt-bar-overdue-tail"]'),
+      row.querySelector('[data-testid="gantt-overdue-days"]'),
+    ).toBeNull();
+    expect(
+      bar.querySelector('[data-testid="gantt-bar-overdue-tail"]'),
     ).toBeNull();
   });
 
-  it("bar 带 ring-inset 细描边（--border-default），todo bar 不再隐形", () => {
-    renderGantt();
-
-    const bar = rowByTitle("排期任务").querySelector<HTMLElement>(
-      '[data-testid="gantt-bar"]',
-    );
-    expect(bar?.className).toContain("ring-1");
-    expect(bar?.className).toContain("ring-inset");
-    expect(bar?.className).toContain("ring-[var(--border-default)]");
-  });
-
-  it("未逾期 bar 无 overdue tail", () => {
+  it("non-overdue bar has no days label and no ring/border", () => {
     renderGantt([barRow]);
 
-    expect(
-      rowByTitle("排期任务").querySelector(
-        '[data-testid="gantt-bar-overdue-tail"]',
-      ),
-    ).toBeNull();
+    const row = rowByTitle("排期任务");
+    const bar = row.querySelector<HTMLElement>('[data-testid="gantt-bar"]')!;
+    expect(bar).not.toBeNull();
+    expect(bar.className).not.toContain("ring-");
+    expect(bar.className).not.toContain("border");
+    expect(bar.className).not.toContain("var(--status-overdue)");
+    expect(row.querySelector('[data-testid="gantt-overdue-days"]')).toBeNull();
   });
 
-  it("bar 的 title 属性承载 dueDate（open bar 为 startDate）", () => {
+  it("bar title attr joins segments: 开始 … · 截止 … · 子任务 …", () => {
     renderGantt();
 
     expect(
       rowByTitle("排期任务")
         .querySelector('[data-testid="gantt-bar"]')
         ?.getAttribute("title"),
-    ).toBe("2026-12-10");
+    ).toBe(
+      `${zh.kanban.ganttTipStart}: 2026-12-01 · ${zh.kanban.ganttTipDue}: 2026-12-10 · ${zh.kanban.ganttTipSubtasks}: 1/2`,
+    );
     expect(
       rowByTitle("仅开始")
         .querySelector('[data-testid="gantt-bar"]')
         ?.getAttribute("title"),
-    ).toBe("2026-12-05");
+    ).toBe(`${zh.kanban.ganttTipStart}: 2026-12-05`);
     expect(
       rowByTitle("仅截止")
         .querySelector('[data-testid="gantt-due-point"]')
         ?.getAttribute("title"),
-    ).toBe("2026-12-17");
+    ).toBe(`${zh.kanban.ganttTipDue}: 2026-12-17`);
   });
 
   it("挂载后滚动容器 scrollLeft 定位到 today（jsdom clientWidth=0 → todayX + dayWidth/2）", () => {
