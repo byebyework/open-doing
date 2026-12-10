@@ -2,9 +2,11 @@
 
 import type { KanbanCardItem, TeamKanbanCardItem } from "@open-doing/core/features/kanban/service";
 import { addDays, isOverdue, type TaskStatus } from "@open-doing/types";
+import { ChevronDownIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import {
+  Fragment,
   useCallback,
   useRef,
   useState,
@@ -13,7 +15,6 @@ import {
 } from "react";
 
 import { EmptyState } from "@/components/ui/EmptyState";
-import { PriorityChip } from "@/components/ui/PriorityChip";
 import { appendTaskOrigin } from "@/lib/task-origin";
 import { cn } from "@/lib/utils";
 
@@ -28,9 +29,11 @@ import {
   type AxisBand,
   type AxisUnit,
   type GanttRange,
+  type GanttRowGroup,
   type GanttScale,
 } from "../gantt-layout";
-import { ProjectTag } from "./SpaceKanban";
+import { STATUS_KEYS } from "./SpaceKanban";
+import { STATUS_TONE } from "./SpaceTaskTable";
 
 export interface SpaceGanttProps {
   variant: "personal" | "team";
@@ -83,7 +86,6 @@ function bandBox(band: AxisBand, range: GanttRange, dayWidth: number) {
 }
 
 export function SpaceGantt({
-  variant,
   rows,
   today,
   taskHrefs,
@@ -94,6 +96,9 @@ export function SpaceGantt({
   const tDate = useTranslations("date");
   const { scale, status, todayScrollRef } = useGanttControls();
   const [availWidth, setAvailWidth] = useState(0);
+  const [collapsedGroupIds, setCollapsedGroupIds] = useState<Set<string>>(
+    () => new Set(),
+  );
 
   const visibleRows =
     status === "all" ? rows : rows.filter((r) => r.status === status);
@@ -337,19 +342,49 @@ export function SpaceGantt({
     );
   }
 
-  function renderRow(row: KanbanCardItem, striped: boolean): ReactNode {
+  function renderRow(row: KanbanCardItem): ReactNode {
+    const overdue = row.dueDate != null && isOverdue(row.dueDate, row.status, today);
+    const progressPercent =
+      row.subtaskTotal > 0
+        ? Math.round((row.subtaskDone / row.subtaskTotal) * 100)
+        : 0;
     const inner = (
       <>
-        <div className="sticky left-0 z-10 grid w-[340px] shrink-0 grid-cols-[140px_minmax(0,1fr)_72px] items-center gap-2 bg-inherit px-3">
-          <ProjectTag variant={variant} projectName={row.projectName} />
+        <div className="sticky left-0 z-10 grid w-[340px] shrink-0 grid-cols-[minmax(0,1fr)_96px_64px] items-center gap-2 bg-inherit px-3">
+          <div className="flex min-w-0 items-center gap-2">
+            <span
+              data-testid="gantt-status-dot"
+              aria-hidden
+              className={cn(
+                "size-2 shrink-0 rounded-full",
+                overdue
+                  ? "bg-[var(--status-overdue)]"
+                  : "bg-[var(--ink-400)]",
+              )}
+            />
+            <span
+              data-testid="gantt-title"
+              className="min-w-0 truncate text-[13px] text-[var(--ink-900)]"
+              title={row.title}
+            >
+              {row.title}
+            </span>
+          </div>
           <span
-            data-testid="gantt-title"
-            className="min-w-0 truncate text-[13px] text-[var(--ink-900)]"
-            title={row.title}
+            data-testid="gantt-status-pill"
+            className={cn(
+              "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[12px] font-semibold leading-none",
+              STATUS_TONE[row.status],
+            )}
           >
-            {row.title}
+            {t(STATUS_KEYS[row.status])}
           </span>
-          <PriorityChip priority={row.priority} />
+          <span
+            data-testid="gantt-progress-percent"
+            className="text-right text-[12px] text-[var(--ink-500)]"
+          >
+            {progressPercent}%
+          </span>
         </div>
         <div
           className="relative shrink-0"
@@ -374,9 +409,8 @@ export function SpaceGantt({
       </>
     );
     const href = resolveHref(row);
-    const className = `flex h-10 items-stretch ${
-      striped ? "bg-[var(--surface-subtle)]" : "bg-[var(--surface-white)]"
-    }`;
+    const className =
+      "flex h-10 items-stretch border-b border-(--ink-900)/[0.06] bg-[var(--surface-white)]";
     return href ? (
       <Link
         key={row.id}
@@ -394,8 +428,45 @@ export function SpaceGantt({
     );
   }
 
+  function toggleGroup(projectId: string): void {
+    setCollapsedGroupIds((current) => {
+      const next = new Set(current);
+      if (next.has(projectId)) next.delete(projectId);
+      else next.add(projectId);
+      return next;
+    });
+  }
+
+  function renderGroupHeader(
+    group: GanttRowGroup<KanbanCardItem>,
+  ): ReactNode {
+    const collapsed = collapsedGroupIds.has(group.projectId);
+    return (
+      <button
+        key={group.projectId}
+        type="button"
+        data-testid="gantt-group-header"
+        aria-expanded={!collapsed}
+        onClick={() => toggleGroup(group.projectId)}
+        className="flex h-8 items-stretch border-b border-(--ink-900)/[0.06] bg-[var(--surface-subtle)] text-left"
+      >
+        <span className="sticky left-0 z-10 flex w-[340px] shrink-0 items-center gap-1.5 bg-[var(--surface-subtle)] px-3 text-[12px] font-medium text-[var(--ink-900)]">
+          <ChevronDownIcon
+            aria-hidden
+            className={cn(
+              "size-3.5 shrink-0 transition-transform",
+              collapsed && "-rotate-90",
+            )}
+          />
+          <span className="min-w-0 truncate">{group.projectName}</span>
+          <span className="text-[var(--ink-400)]">({group.rows.length})</span>
+        </span>
+        <span className="shrink-0" style={{ width: timelineWidth }} />
+      </button>
+    );
+  }
+
   const { groups, unscheduled } = layoutGanttRows(visibleRows);
-  const scheduled = groups.flatMap((g) => g.rows);
 
   return (
     <div data-testid="space-gantt">
@@ -446,12 +517,13 @@ export function SpaceGantt({
         <div style={{ width: contentWidth }}>
           <div className="flex border-b border-(--ink-900)/[0.06]">
             <div
-              className="sticky left-0 z-10 grid w-[340px] shrink-0 grid-cols-[140px_minmax(0,1fr)_72px] items-center gap-2 bg-[var(--surface-white)] px-3 text-[12px] font-medium text-[var(--ink-500)]"
+              data-testid="gantt-left-header"
+              className="sticky left-0 z-10 grid w-[340px] shrink-0 grid-cols-[minmax(0,1fr)_96px_64px] items-center gap-2 bg-[var(--surface-white)] px-3 text-[12px] font-medium text-[var(--ink-500)]"
               style={{ height: AXIS_HEADER_HEIGHT }}
             >
-              <span>{tTasks("projectLabel")}</span>
               <span className="min-w-0 truncate">{tTasks("colTask")}</span>
-              <span>{tTasks("priority")}</span>
+              <span>{tTasks("statusLabel")}</span>
+              <span className="text-right">{tTasks("colProgress")}</span>
             </div>
             <div className="shrink-0" style={{ width: timelineWidth }}>
               <div
@@ -471,19 +543,26 @@ export function SpaceGantt({
             </div>
           </div>
           <div className="relative" style={{ width: contentWidth }}>
-            {scheduled.map((row, i) => renderRow(row, i % 2 === 1))}
+            {groups.map((group) => (
+              <Fragment key={group.projectId}>
+                {renderGroupHeader(group)}
+                {collapsedGroupIds.has(group.projectId)
+                  ? null
+                  : group.rows.map((row) => renderRow(row))}
+              </Fragment>
+            ))}
             {unscheduled.length > 0 ? (
               <div
                 data-testid="gantt-unscheduled-separator"
-                className="flex h-7 items-center border-y border-(--ink-900)/[0.06] bg-[var(--surface-cool)]"
+                className="flex h-8 items-center border-b border-(--ink-900)/[0.06] bg-[var(--surface-subtle)]"
               >
-                <div className="sticky left-0 z-10 w-[340px] shrink-0 bg-[var(--surface-cool)] px-3 text-[12px] font-medium text-[var(--ink-500)]">
+                <div className="sticky left-0 z-10 w-[340px] shrink-0 bg-[var(--surface-subtle)] px-3 text-[12px] font-medium text-[var(--ink-500)]">
                   {t("ganttUnscheduled")}
                 </div>
                 <div className="shrink-0" style={{ width: timelineWidth }} />
               </div>
             ) : null}
-            {unscheduled.map((row, i) => renderRow(row, i % 2 === 1))}
+            {unscheduled.map((row) => renderRow(row))}
             <div
               data-testid="gantt-today-line"
               aria-hidden="true"

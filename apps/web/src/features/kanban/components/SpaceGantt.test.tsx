@@ -176,16 +176,100 @@ describe("SpaceGantt（甘特视图渲染 + today 锚定）", () => {
 
   const range = () => computeGanttRange(FIXTURE_ROWS, TODAY);
 
-  it("bar 行左侧三列：项目 pill、标题、优先级 chip", () => {
+  it("header renders colTask / statusLabel / colProgress labels (existing keys)", () => {
     renderGantt();
 
-    const left = rowByTitle("排期任务").children[0];
+    const header = document.querySelector('[data-testid="gantt-left-header"]')!;
+    expect(header).not.toBeNull();
+    expect(header.textContent).toContain(zh.tasks.colTask);
+    expect(header.textContent).toContain(zh.tasks.statusLabel);
+    expect(header.textContent).toContain(zh.tasks.colProgress);
+  });
+
+  it("row shows status dot + status pill + progress percent; no ProjectTag/PriorityChip", () => {
+    renderGantt([
+      card({
+        id: "pct",
+        title: "两成进度",
+        startDate: "2026-12-01",
+        dueDate: "2026-12-10",
+        subtaskTotal: 5,
+        subtaskDone: 2,
+      }),
+      card({
+        id: "zero",
+        title: "零进度",
+        startDate: "2026-12-03",
+        dueDate: "2026-12-12",
+      }),
+    ]);
+
+    const left = rowByTitle("两成进度").children[0];
     expect(left.children).toHaveLength(3);
-    expect(left.children[0].textContent).toBe("官网改版");
-    expect(left.children[1].textContent).toBe("排期任务");
     expect(
-      left.querySelector('[data-testid="priority-chip"]'),
+      left.querySelector('[data-testid="gantt-status-dot"]'),
     ).not.toBeNull();
+    const pill = left.querySelector('[data-testid="gantt-status-pill"]');
+    expect(pill?.tagName).toBe("SPAN");
+    expect(pill?.textContent).toBe(zh.kanban.colTodo);
+    expect(
+      left.querySelector('[data-testid="gantt-progress-percent"]')?.textContent,
+    ).toBe("40%");
+    expect(
+      rowByTitle("零进度").querySelector('[data-testid="gantt-progress-percent"]')
+        ?.textContent,
+    ).toBe("0%");
+    const gantt = document.querySelector('[data-testid="space-gantt"]')!;
+    expect(gantt.querySelector('[data-testid="priority-chip"]')).toBeNull();
+    // WHY: ProjectTag renders no testid, so its removal is asserted indirectly —
+    // the title segment must hold only dot + task title, never the project pill text.
+    expect(left.children[0].textContent).toContain("两成进度");
+    expect(left.children[0].textContent).not.toContain("官网改版");
+  });
+
+  it("group headers render with name + count; click collapses member rows", () => {
+    renderGantt();
+
+    const header = document.querySelector<HTMLElement>(
+      '[data-testid="gantt-group-header"]',
+    )!;
+    expect(header).not.toBeNull();
+    expect(header.getAttribute("aria-expanded")).toBe("true");
+    expect(header.textContent).toContain("官网改版");
+    expect(header.textContent).toContain("(5)");
+    expect(document.querySelectorAll('[data-testid="gantt-row"]')).toHaveLength(
+      6,
+    );
+
+    act(() => {
+      header.click();
+    });
+
+    const after = document.querySelector<HTMLElement>(
+      '[data-testid="gantt-group-header"]',
+    )!;
+    expect(after.getAttribute("aria-expanded")).toBe("false");
+    expect(after.textContent).toContain("官网改版");
+    expect(after.textContent).toContain("(5)");
+    const titles = Array.from(
+      document.querySelectorAll('[data-testid="gantt-title"]'),
+    ).map((el) => el.textContent);
+    expect(titles).toEqual(["无日期"]);
+  });
+
+  it("overdue row dot is status-overdue, others ink-400", () => {
+    renderGantt();
+
+    const overdueDot = rowByTitle("逾期未完成").querySelector(
+      '[data-testid="gantt-status-dot"]',
+    )!;
+    expect(overdueDot.className).toContain("var(--status-overdue)");
+
+    const dot = rowByTitle("排期任务").querySelector(
+      '[data-testid="gantt-status-dot"]',
+    )!;
+    expect(dot.className).toContain("var(--ink-400)");
+    expect(dot.className).not.toContain("var(--status-overdue)");
   });
 
   it("geometry→DOM：默认月刻度下 bar 的 left/width 与 gantt-layout 一致", () => {
@@ -328,13 +412,17 @@ describe("SpaceGantt（甘特视图渲染 + today 锚定）", () => {
     expect(overduePoint.className).toContain("var(--status-overdue)");
   });
 
-  it("zebra: even rows carry surface-subtle, odd rows surface-white; sticky left cell inherits", () => {
+  it("rows are white with hairline separators; sticky left cell inherits bg", () => {
     renderGantt();
 
     const rows = document.querySelectorAll('[data-testid="gantt-row"]');
-    expect(rows[0].className).toContain("var(--surface-white)");
-    expect(rows[1].className).toContain("var(--surface-subtle)");
-    const leftCell = rows[1].querySelector(".sticky");
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) {
+      expect(row.className).toContain("var(--surface-white)");
+      expect(row.className).toContain("border-b");
+      expect(row.className).not.toContain("var(--surface-subtle)");
+    }
+    const leftCell = rows[0].querySelector(".sticky");
     expect(leftCell!.className).toContain("bg-inherit");
   });
 
@@ -387,7 +475,7 @@ describe("SpaceGantt（甘特视图渲染 + today 锚定）", () => {
     ).toBeNull();
   });
 
-  it("bar 带 ring-inset 细描边（--border-default），斑马纹行上 todo bar 不再隐形", () => {
+  it("bar 带 ring-inset 细描边（--border-default），todo bar 不再隐形", () => {
     renderGantt();
 
     const bar = rowByTitle("排期任务").querySelector<HTMLElement>(
