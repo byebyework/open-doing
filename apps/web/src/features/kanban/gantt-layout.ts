@@ -135,12 +135,18 @@ function axisBandLabel(start: string, unit: AxisUnit): string | null {
   }
 }
 
+export interface GanttRowGroup<T> {
+  projectId: string;
+  projectName: string;
+  rows: T[];
+}
+
 export function layoutGanttRows<T extends {
   startDate?: string | null;
   dueDate: string | null;
   projectId: string;
   projectName: string;
-}>(rows: readonly T[]): { scheduled: T[]; unscheduled: T[] } {
+}>(rows: readonly T[]): { groups: GanttRowGroup<T>[]; unscheduled: T[] } {
   const unscheduled: T[] = [];
   const groups = new Map<
     string,
@@ -166,17 +172,19 @@ export function layoutGanttRows<T extends {
     }
   }
 
-  const orderedGroups = [...groups.values()].sort((a, b) => {
-    if (a.min !== b.min) return a.min < b.min ? -1 : 1;
-    if (a.name !== b.name) return a.name < b.name ? -1 : 1;
-    return 0;
-  });
+  const orderedGroups = [...groups.entries()]
+    .sort(([, a], [, b]) => {
+      if (a.min !== b.min) return a.min < b.min ? -1 : 1;
+      if (a.name !== b.name) return a.name < b.name ? -1 : 1;
+      return 0;
+    })
+    .map(([projectId, group]) => ({
+      projectId,
+      projectName: group.name,
+      rows: group.entries
+        .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
+        .map((entry) => entry.row),
+    }));
 
-  const scheduled = orderedGroups.flatMap((group) =>
-    group.entries
-      .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
-      .map((entry) => entry.row),
-  );
-
-  return { scheduled, unscheduled };
+  return { groups: orderedGroups, unscheduled };
 }

@@ -397,7 +397,8 @@ export function SpaceGantt({
     );
   }
 
-  const { scheduled, unscheduled } = layoutGanttRows(rows);
+  const { groups, unscheduled } = layoutGanttRows(rows);
+  const scheduled = groups.flatMap((g) => g.rows);
 
   return (
     <div data-testid="space-gantt">

@@ -48,16 +48,32 @@ describe("gantt-layout", () => {
     expect(axisBands({ start: "2026-10-01", end: "2026-12-31" }, "quarter")[0].label).toBe("2026-Q4");
     expect(axisBands({ start: "2026-12-01", end: "2027-01-31" }, "year").map((b) => b.label)).toEqual(["2026", "2027"]);
   });
+  const layoutRows = [
+    { id: "a1", projectId: "p2", projectName: "B组", startDate: "2026-12-05", dueDate: "2026-12-06" },
+    { id: "a2", projectId: "p1", projectName: "A组", startDate: null, dueDate: "2026-12-20" },
+    { id: "a3", projectId: "p1", projectName: "A组", startDate: "2026-12-01", dueDate: "2026-12-02" },
+    { id: "a4", projectId: "p1", projectName: "A组", startDate: null, dueDate: null },
+    { id: "a5", projectId: "p2", projectName: "B组", startDate: "2026-11-01", dueDate: "2026-11-02" },
+  ];
+
   it("layout: groups by project (earliest first), sorts within group by start??due, unscheduled last", () => {
-    const rows = [
-      { id: "a1", projectId: "p2", projectName: "B组", startDate: "2026-12-05", dueDate: "2026-12-06" },
-      { id: "a2", projectId: "p1", projectName: "A组", startDate: null, dueDate: "2026-12-20" },
-      { id: "a3", projectId: "p1", projectName: "A组", startDate: "2026-12-01", dueDate: "2026-12-02" },
-      { id: "a4", projectId: "p1", projectName: "A组", startDate: null, dueDate: null },
-      { id: "a5", projectId: "p2", projectName: "B组", startDate: "2026-11-01", dueDate: "2026-11-02" },
-    ];
-    const { scheduled, unscheduled } = layoutGanttRows(rows);
-    expect(scheduled.map((r) => r.id)).toEqual(["a5", "a1", "a3", "a2"]); // B组最早(11-01)先；组内日期升序
+    const { groups, unscheduled } = layoutGanttRows(layoutRows);
+    expect(groups.map((g) => [g.projectId, g.rows.map((r) => r.id)])).toEqual([
+      ["p2", ["a5", "a1"]], // B组 earliest 11-01 first; within-group date order
+      ["p1", ["a3", "a2"]],
+    ]);
+    expect(groups.map((g) => g.projectName)).toEqual(["B组", "A组"]);
+    expect(unscheduled.map((r) => r.id)).toEqual(["a4"]);
+  });
+
+  it("groups carry contiguous rows: flatMap(groups.rows) equals the old scheduled order", () => {
+    const { groups, unscheduled } = layoutGanttRows(layoutRows);
+    expect(groups.flatMap((g) => g.rows).map((r) => r.id)).toEqual([
+      "a5",
+      "a1",
+      "a3",
+      "a2",
+    ]);
     expect(unscheduled.map((r) => r.id)).toEqual(["a4"]);
   });
 });
