@@ -278,6 +278,16 @@ export function SpaceGantt({
     return segments.length > 0 ? segments.join(" · ") : undefined;
   }
 
+  // WHY: the progress column and the in-bar percent must read the same number
+  // for the same row (a done row without subtasks is 100% in both, never a 0
+  // cell next to a full 100% bar).
+  function progressPercentOf(row: KanbanCardItem): number {
+    if (row.status === "done") return 100;
+    return row.subtaskTotal > 0
+      ? Math.round((row.subtaskDone / row.subtaskTotal) * 100)
+      : 0;
+  }
+
   function overdueDaysOf(row: KanbanCardItem): number | null {
     return row.dueDate != null && isOverdue(row.dueDate, row.status, today)
       ? diffDays(row.dueDate, today)
@@ -358,7 +368,7 @@ export function SpaceGantt({
         ? (row.subtaskDone / row.subtaskTotal) * 100
         : 0;
     const isDone = row.status === "done";
-    const percent = isDone ? 100 : Math.round(fillWidth);
+    const percent = progressPercentOf(row);
     const overdue = overdueDays != null;
     // WHY: white percent text is only legible while the fill still covers the label (left-3 + ~28px); below that it would sit white-on-pastel, so small fills use ink like the 0% case.
     const labelOnFill = isDone || (fillWidth / 100) * geometry.width >= 40;
@@ -415,10 +425,7 @@ export function SpaceGantt({
 
   function renderRow(row: KanbanCardItem): ReactNode {
     const overdue = row.dueDate != null && isOverdue(row.dueDate, row.status, today);
-    const progressPercent =
-      row.subtaskTotal > 0
-        ? Math.round((row.subtaskDone / row.subtaskTotal) * 100)
-        : 0;
+    const progressPercent = progressPercentOf(row);
     const inner = (
       <>
         <div className="sticky left-0 z-10 grid w-[340px] shrink-0 grid-cols-[minmax(0,1fr)_96px_64px] items-center gap-2 bg-inherit px-3">

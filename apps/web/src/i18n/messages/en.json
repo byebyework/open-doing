@@ -1054,7 +1054,7 @@
     "ganttLegendTodo": "To do",
     "ganttLegendOverdue": "Overdue warning",
     "ganttHoverHint": "Hover a bar to see schedule and subtask progress",
-    "ganttOverdueDays": "{days} days overdue",
+    "ganttOverdueDays": "⚠ {days} days overdue",
     "ganttTipStart": "Start",
     "ganttTipDue": "Due",
     "ganttTipSubtasks": "Subtasks",

@@ -110,10 +110,12 @@ const SCALE_LABEL_KEYS: Record<
 };
 
 /**
- * 甘特视图的 tab 行控件组（状态 → 今天 → 刻度）：state 归 TasksViewTabs
- * 所有，经 GanttControlsContext 下发给 SpaceGantt 消费。
+ * 甘特视图的 tab 行控件组（状态 → 项目 → 今天 → 刻度，对齐参考稿）：state
+ * 归 TasksViewTabs 所有，经 GanttControlsContext 下发给 SpaceGantt 消费。
+ * 项目筛选由调用方经 `projectFilter` 插入状态与今天之间——同一节点只在此
+ * 或看板/列表分支渲染一次，不重复挂载。
  */
-function GanttTabToolbar() {
+function GanttTabToolbar({ projectFilter }: { projectFilter?: ReactNode }) {
   const t = useTranslations("kanban");
   const tDate = useTranslations("date");
   const { scale, setScale, status, setStatus, todayScrollRef } =
@@ -161,6 +163,8 @@ function GanttTabToolbar() {
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
+
+      {projectFilter}
 
       <button
         type="button"
@@ -361,20 +365,36 @@ export function TasksViewTabs({
               })}
             </div>
             {/* 右侧筛选组：项目筛选（URL 驱动）三视图常驻；列表视图追加
-                状态 / 优先级本地筛选，甘特视图追加状态 / 今天 / 刻度控件。
-                无项目池且视图为看板时整组不渲染。
+                状态 / 优先级本地筛选，甘特视图追加状态 / 今天 / 刻度控件
+                （项目筛选插在状态与今天之间）。每个视图恰好渲染一个
+                项目筛选节点；无项目池且视图为看板时整组不渲染。
                 flex-wrap 让 375px 下筛选组折到 tab 行下方。 */}
             {projects?.length || view === "list" || view === "gantt" ? (
               <div className="ml-auto flex flex-wrap items-center gap-2">
-                {view === "gantt" ? <GanttTabToolbar /> : null}
-                {view === "list" ? <TaskListFilters /> : null}
-                {projects?.length ? (
-                  <TaskProjectFilter
-                    projects={projects}
-                    projectProgress={projectProgress}
-                    allProjectsProgress={allProjectsProgress}
+                {view === "gantt" ? (
+                  <GanttTabToolbar
+                    projectFilter={
+                      projects?.length ? (
+                        <TaskProjectFilter
+                          projects={projects}
+                          projectProgress={projectProgress}
+                          allProjectsProgress={allProjectsProgress}
+                        />
+                      ) : null
+                    }
                   />
-                ) : null}
+                ) : (
+                  <>
+                    {view === "list" ? <TaskListFilters /> : null}
+                    {projects?.length ? (
+                      <TaskProjectFilter
+                        projects={projects}
+                        projectProgress={projectProgress}
+                        allProjectsProgress={allProjectsProgress}
+                      />
+                    ) : null}
+                  </>
+                )}
               </div>
             ) : null}
           </div>

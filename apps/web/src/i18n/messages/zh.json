@@ -1054,7 +1054,7 @@
     "ganttLegendTodo": "待办",
     "ganttLegendOverdue": "已逾期警示",
     "ganttHoverHint": "悬停任务条可查看详细排期与子任务进度",
-    "ganttOverdueDays": "已逾期 {days} 天",
+    "ganttOverdueDays": "⚠ 已逾期 {days} 天",
     "ganttTipStart": "开始",
     "ganttTipDue": "截止",
     "ganttTipSubtasks": "子任务",

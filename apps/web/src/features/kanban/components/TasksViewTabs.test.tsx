@@ -825,17 +825,21 @@ describe("TasksViewTabs（看板 / 列表 / 甘特图三视图壳）", () => {
       '[data-testid="task-filter-project"]',
     );
     expect(projectFilter, "missing project filter").not.toBeNull();
-    // 顺序：状态 → 今天 → 刻度 → 项目筛选。
+    // 甘特分支只插入一次，通用分支不再渲染 → 恰好一个项目筛选触发器。
     expect(
-      status!.compareDocumentPosition(today!) &
+      document.querySelectorAll('[data-testid="task-filter-project"]'),
+    ).toHaveLength(1);
+    // 顺序（参考稿 §1）：状态 → 项目 → 今天 → 刻度。
+    expect(
+      status!.compareDocumentPosition(projectFilter!) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).not.toBe(0);
+    expect(
+      projectFilter!.compareDocumentPosition(today!) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).not.toBe(0);
     expect(
       today!.compareDocumentPosition(ganttScaleButton("week")) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).not.toBe(0);
-    expect(
-      ganttScaleButton("week").compareDocumentPosition(projectFilter!) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).not.toBe(0);
   });

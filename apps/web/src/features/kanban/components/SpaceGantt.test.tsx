@@ -325,6 +325,38 @@ describe("SpaceGantt（甘特视图渲染 + today 锚定）", () => {
     ).toBeNull();
   });
 
+  it("进度列：done 行即使无子任务也读 100%（与进度条口径一致）", () => {
+    renderGantt([
+      card({
+        id: "done-bare",
+        title: "完成无子任务",
+        status: "done",
+        startDate: "2026-12-01",
+        dueDate: "2026-12-05",
+      }),
+      card({
+        id: "done-partial",
+        title: "完成未满子任务",
+        status: "done",
+        startDate: "2026-12-01",
+        dueDate: "2026-12-05",
+        subtaskTotal: 4,
+        subtaskDone: 2,
+      }),
+    ]);
+
+    expect(
+      rowByTitle("完成无子任务").querySelector(
+        '[data-testid="gantt-progress-percent"]',
+      )?.textContent,
+    ).toBe("100%");
+    expect(
+      rowByTitle("完成未满子任务").querySelector(
+        '[data-testid="gantt-progress-percent"]',
+      )?.textContent,
+    ).toBe("100%");
+  });
+
   it("bar is tall (h-7) with in-bar percent: 40% white text; 0% dark; done shows 100%", () => {
     renderGantt([
       card({
@@ -427,10 +459,8 @@ describe("SpaceGantt（甘特视图渲染 + today 锚定）", () => {
     const daysLabel = rowByTitle("逾期未完成").querySelector(
       '[data-testid="gantt-overdue-days"]',
     );
-    // due 2026-12-02, today 2026-12-08 → 6
-    expect(daysLabel?.textContent).toBe(
-      zh.kanban.ganttOverdueDays.replace("{days}", "6"),
-    );
+    // due 2026-12-02, today 2026-12-08 → 6（⚠ 为 spec §4 钉住的前缀符号）
+    expect(daysLabel?.textContent).toBe("⚠ 已逾期 6 天");
 
     const doneBar = rowByTitle("已完成").querySelector(
       '[data-testid="gantt-bar"]',
@@ -527,7 +557,7 @@ describe("SpaceGantt（甘特视图渲染 + today 锚定）", () => {
       rowByTitle("逾期截止").querySelector(
         '[data-testid="gantt-overdue-days"]',
       )?.textContent,
-    ).toBe(zh.kanban.ganttOverdueDays.replace("{days}", "3"));
+    ).toBe("⚠ 已逾期 3 天");
 
     expect(
       rowByTitle("正常截止").querySelector('[data-testid="gantt-overdue-days"]'),
@@ -590,7 +620,7 @@ describe("SpaceGantt（甘特视图渲染 + today 锚定）", () => {
     // due 2026-12-05, today 2026-12-08 → 3
     expect(
       row.querySelector('[data-testid="gantt-overdue-days"]')?.textContent,
-    ).toBe(zh.kanban.ganttOverdueDays.replace("{days}", "3"));
+    ).toBe("⚠ 已逾期 3 天");
   });
 
   it("done bar renders solid --status-done with no overdue border or days label", () => {
