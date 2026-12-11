@@ -891,6 +891,27 @@ describe("SpaceGantt（甘特视图渲染 + today 锚定）", () => {
     expect(stats.disconnect).toBe(1);
   });
 
+  it("grab cursor only when the timeline overflows the viewport (honest affordance)", () => {
+    // month at RO 905 fills exactly → zero scroll range → no grab promise.
+    stubResizeObserver(905);
+    renderGantt();
+    const scroller = document.querySelector('[data-testid="gantt-scroll"]')!;
+    expect(scroller.className).not.toContain("cursor-grab");
+  });
+
+  it("week keeps the grab cursor (base dayWidth overflows the same viewport)", () => {
+    stubResizeObserver(905);
+    renderGantt(undefined, undefined, {
+      scale: "week",
+      setScale: () => {},
+      status: "all",
+      setStatus: () => {},
+      todayScrollRef: { current: null },
+    });
+    const scroller = document.querySelector('[data-testid="gantt-scroll"]')!;
+    expect(scroller.className).toContain("cursor-grab");
+  });
+
   // WHY: 每档都必须撑满或溢出视口（content ≥ availWidth）——固定日宽在短日期
   // 范围下会让时间轴缩成窄带、右侧留白（季度档实测 508 < 1145 视口）。
   it.each<GanttScale>(["week", "month", "quarter", "year"])(

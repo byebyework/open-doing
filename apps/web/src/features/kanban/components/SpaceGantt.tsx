@@ -120,6 +120,9 @@ export function SpaceGantt({
   );
   const timelineWidth = totalDays * dayWidth;
   const contentWidth = LEFT_WIDTH + timelineWidth;
+  // WHY: grab 光标只在真有横向余量时出现——精确撑满时 scrollLeft 被钳在 0，
+  // 承诺拖动却不响应是假 affordance；未测量（availWidth=0）时乐观给 grab。
+  const hasHorizontalOverflow = availWidth === 0 || contentWidth > availWidth;
 
   const weekTile = 7 * dayWidth;
   let firstMonday = range.start;
@@ -558,7 +561,10 @@ export function SpaceGantt({
         key={scale}
         ref={anchorRef}
         data-testid="gantt-scroll"
-        className="overflow-x-auto cursor-grab active:cursor-grabbing"
+        className={cn(
+          "overflow-x-auto",
+          hasHorizontalOverflow && "cursor-grab active:cursor-grabbing",
+        )}
         onPointerDown={(e) => {
           dragStartX.current = e.clientX;
           startScrollLeft.current = e.currentTarget.scrollLeft;
