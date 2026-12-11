@@ -669,26 +669,29 @@ describe("SpaceGantt（甘特视图渲染 + today 锚定）", () => {
     expect(row.querySelector('[data-testid="gantt-overdue-days"]')).toBeNull();
   });
 
-  it("bar title attr joins segments: 开始 … · 截止 … · 子任务 …", () => {
+  it("bars and due points drop native title (tooltip owns schedule details)", () => {
     renderGantt();
 
     expect(
       rowByTitle("排期任务")
         .querySelector('[data-testid="gantt-bar"]')
         ?.getAttribute("title"),
-    ).toBe(
-      `${zh.kanban.ganttTipStart}: 2026-12-01 · ${zh.kanban.ganttTipDue}: 2026-12-10 · ${zh.kanban.ganttTipSubtasks}: 1/2`,
-    );
+    ).toBeNull();
     expect(
       rowByTitle("仅开始")
         .querySelector('[data-testid="gantt-bar"]')
         ?.getAttribute("title"),
-    ).toBe(`${zh.kanban.ganttTipStart}: 2026-12-05`);
+    ).toBeNull();
     expect(
       rowByTitle("仅截止")
         .querySelector('[data-testid="gantt-due-point"]')
         ?.getAttribute("title"),
-    ).toBe(`${zh.kanban.ganttTipDue}: 2026-12-17`);
+    ).toBeNull();
+    expect(
+      rowByTitle("排期任务")
+        .querySelector('[data-testid="gantt-title"]')
+        ?.getAttribute("title"),
+    ).toBe("排期任务");
   });
 
   it("挂载后滚动容器 scrollLeft 定位到 today（jsdom clientWidth=0 → todayX + dayWidth/2）", () => {

@@ -15,6 +15,12 @@ import {
 } from "react";
 
 import { EmptyState } from "@/components/ui/EmptyState";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/shadcn/tooltip";
 import { appendTaskOrigin } from "@/lib/task-origin";
 import { cn } from "@/lib/utils";
 
@@ -281,7 +287,7 @@ export function SpaceGantt({
     );
   }
 
-  function scheduleTitle(row: KanbanCardItem): string | undefined {
+  function scheduleTitle(row: KanbanCardItem): string[] {
     const segments: string[] = [];
     if (row.startDate) segments.push(`${t("ganttTipStart")}: ${row.startDate}`);
     if (row.dueDate) segments.push(`${t("ganttTipDue")}: ${row.dueDate}`);
@@ -289,7 +295,21 @@ export function SpaceGantt({
       segments.push(
         `${t("ganttTipSubtasks")}: ${row.subtaskDone}/${row.subtaskTotal}`,
       );
-    return segments.length > 0 ? segments.join(" · ") : undefined;
+    return segments;
+  }
+
+  function scheduleTooltip(segments: string[], node: ReactNode): ReactNode {
+    if (segments.length === 0) return node;
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>{node}</TooltipTrigger>
+        <TooltipContent>
+          {segments.map((segment) => (
+            <div key={segment}>{segment}</div>
+          ))}
+        </TooltipContent>
+      </Tooltip>
+    );
   }
 
   // WHY: the progress column and the in-bar percent must read the same number
@@ -311,7 +331,7 @@ export function SpaceGantt({
   function renderGeometry(row: KanbanCardItem): ReactNode {
     const geometry = barGeometry(row, range, dayWidth);
     if (geometry.kind === "unscheduled") return null;
-    const title = scheduleTitle(row);
+    const segments = scheduleTitle(row);
     const overdueDays = overdueDaysOf(row);
 
     if (geometry.kind === "duePoint") {
@@ -321,49 +341,51 @@ export function SpaceGantt({
         : 0;
       return (
         <>
-          <div
-            className="absolute top-1/2 flex size-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center"
-            style={{ left: geometry.left }}
-          >
-            {hasRing ? (
-              <svg
-                data-testid="gantt-due-ring"
-                data-progress={pct}
-                viewBox="0 0 20 20"
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 -rotate-90"
-              >
-                <circle
-                  cx="10"
-                  cy="10"
-                  r={RING_RADIUS}
-                  fill="none"
-                  stroke="var(--ink-400)"
-                  strokeWidth="2.5"
-                />
-                <circle
-                  cx="10"
-                  cy="10"
-                  r={RING_RADIUS}
-                  fill="none"
-                  stroke="var(--primary)"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                  strokeDasharray={`${(pct / 100) * RING_CIRC} ${RING_CIRC}`}
-                />
-              </svg>
-            ) : null}
+          {scheduleTooltip(
+            segments,
             <div
-              data-testid="gantt-due-point"
-              className={cn(
-                "size-2.5 rotate-45",
-                overdueDays != null
-                  ? "bg-[var(--status-overdue)]"
-                  : "bg-[var(--ink-400)]",
-              )}
-              title={title}
-            />
-          </div>
+              className="absolute top-1/2 flex size-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center"
+              style={{ left: geometry.left }}
+            >
+              {hasRing ? (
+                <svg
+                  data-testid="gantt-due-ring"
+                  data-progress={pct}
+                  viewBox="0 0 20 20"
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 -rotate-90"
+                >
+                  <circle
+                    cx="10"
+                    cy="10"
+                    r={RING_RADIUS}
+                    fill="none"
+                    stroke="var(--ink-400)"
+                    strokeWidth="2.5"
+                  />
+                  <circle
+                    cx="10"
+                    cy="10"
+                    r={RING_RADIUS}
+                    fill="none"
+                    stroke="var(--primary)"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    strokeDasharray={`${(pct / 100) * RING_CIRC} ${RING_CIRC}`}
+                  />
+                </svg>
+              ) : null}
+              <div
+                data-testid="gantt-due-point"
+                className={cn(
+                  "size-2.5 rotate-45",
+                  overdueDays != null
+                    ? "bg-[var(--status-overdue)]"
+                    : "bg-[var(--ink-400)]",
+                )}
+              />
+            </div>,
+          )}
           {overdueDays != null ? (
             <span
               data-testid="gantt-overdue-days"
@@ -392,46 +414,48 @@ export function SpaceGantt({
     const labelOnFill = isDone || (fillWidth / 100) * geometry.width >= 40;
     return (
       <>
-        <div
-          data-testid="gantt-bar"
-          data-kind={geometry.kind}
-          className={cn(
-            "absolute top-1/2 h-7 -translate-y-1/2 rounded-full",
-            isDone
-              ? "bg-[var(--status-done)]"
-              : overdue
-                ? "bg-[var(--status-overdue-bg)] border border-[var(--status-overdue)]"
-                : BAR_BG[row.status],
-            geometry.kind === "openBar" &&
-              !overdue &&
-              !isDone &&
-              "border border-[var(--ink-400)]",
-            geometry.kind === "openBar" && OPEN_BAR_MASK,
-          )}
-          style={{ left: geometry.left, width: geometry.width }}
-          title={title}
-        >
-          {row.subtaskTotal > 0 && !isDone ? (
-            <div
-              data-testid="gantt-progress"
-              className={cn("h-full rounded-full", FILL_BG[row.status])}
-              style={{ width: `${fillWidth}%` }}
-            />
-          ) : null}
-          {row.subtaskTotal > 0 ? (
-            <span
-              data-testid="gantt-bar-percent"
-              className={cn(
-                "absolute left-3 top-1/2 -translate-y-1/2 text-[12px] font-semibold",
-                percent > 0 && labelOnFill && !isDone
-                  ? "text-[var(--surface-white)]"
-                  : "text-[var(--ink-900)]",
-              )}
-            >
-              {percent}%
-            </span>
-          ) : null}
-        </div>
+        {scheduleTooltip(
+          segments,
+          <div
+            data-testid="gantt-bar"
+            data-kind={geometry.kind}
+            className={cn(
+              "absolute top-1/2 h-7 -translate-y-1/2 rounded-full",
+              isDone
+                ? "bg-[var(--status-done)]"
+                : overdue
+                  ? "bg-[var(--status-overdue-bg)] border border-[var(--status-overdue)]"
+                  : BAR_BG[row.status],
+              geometry.kind === "openBar" &&
+                !overdue &&
+                !isDone &&
+                "border border-[var(--ink-400)]",
+              geometry.kind === "openBar" && OPEN_BAR_MASK,
+            )}
+            style={{ left: geometry.left, width: geometry.width }}
+          >
+            {row.subtaskTotal > 0 && !isDone ? (
+              <div
+                data-testid="gantt-progress"
+                className={cn("h-full rounded-full", FILL_BG[row.status])}
+                style={{ width: `${fillWidth}%` }}
+              />
+            ) : null}
+            {row.subtaskTotal > 0 ? (
+              <span
+                data-testid="gantt-bar-percent"
+                className={cn(
+                  "absolute left-3 top-1/2 -translate-y-1/2 text-[12px] font-semibold",
+                  percent > 0 && labelOnFill && !isDone
+                    ? "text-[var(--surface-white)]"
+                    : "text-[var(--ink-900)]",
+                )}
+              >
+                {percent}%
+              </span>
+            ) : null}
+          </div>,
+        )}
         {overdue ? (
           <span
             data-testid="gantt-overdue-days"
@@ -586,9 +610,10 @@ export function SpaceGantt({
   const { groups, unscheduled } = layoutGanttRows(visibleRows);
 
   return (
-    <div data-testid="space-gantt">
-      {renderLegend()}
-      {/* WHY: key={scale} remounts the scroller so the anchor ref re-runs at the new dayWidth. */}
+    <TooltipProvider delayDuration={400}>
+      <div data-testid="space-gantt">
+        {renderLegend()}
+        {/* WHY: key={scale} remounts the scroller so the anchor ref re-runs at the new dayWidth. */}
       <div
         key={scale}
         ref={anchorRef}
@@ -713,5 +738,6 @@ export function SpaceGantt({
         </div>
       </div>
     </div>
+    </TooltipProvider>
   );
 }
