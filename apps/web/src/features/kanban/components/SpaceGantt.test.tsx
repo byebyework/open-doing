@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { KanbanCardItem } from "@open-doing/core/features/kanban/service";
 import type { AppLocale } from "@open-doing/core/i18n/config";
+import type { GanttScale } from "../gantt-layout";
 import { addDays } from "@open-doing/types";
 import zh from "@/i18n/messages/zh.json";
 
@@ -890,26 +891,25 @@ describe("SpaceGantt（甘特视图渲染 + today 锚定）", () => {
     expect(stats.disconnect).toBe(1);
   });
 
-  it("only month stretches: quarter keeps the fixed 3.5px dayWidth under the same RO width", () => {
-    stubResizeObserver(905);
-    renderGantt(undefined, undefined, {
-      scale: "quarter",
-      setScale: () => {},
-      status: "all",
-      setStatus: () => {},
-      todayScrollRef: { current: null },
-    });
+  // WHY: 每档都必须撑满或溢出视口（content ≥ availWidth）——固定日宽在短日期
+  // 范围下会让时间轴缩成窄带、右侧留白（季度档实测 508 < 1145 视口）。
+  it.each<GanttScale>(["week", "month", "quarter", "year"])(
+    "scale %s fills or overflows the viewport (content ≥ availWidth)",
+    (scale) => {
+      stubResizeObserver(905);
+      renderGantt(undefined, undefined, {
+        scale,
+        setScale: () => {},
+        status: "all",
+        setStatus: () => {},
+        todayScrollRef: { current: null },
+      });
 
-    const scroller = document.querySelector('[data-testid="gantt-scroll"]')!;
-    const content = scroller.firstElementChild as HTMLElement;
-    const totalDays = diffDays(range().start, range().end) + 1;
-    // 340 mirrors SpaceGantt's LEFT_WIDTH (not exported).
-    expect(parseFloat(content.style.width)).toBeCloseTo(
-      340 + totalDays * GANTT_DAY_WIDTH.quarter,
-      1,
-    );
-    expect(parseFloat(content.style.width)).not.toBeCloseTo(905, 1);
-  });
+      const scroller = document.querySelector('[data-testid="gantt-scroll"]')!;
+      const content = scroller.firstElementChild as HTMLElement;
+      expect(parseFloat(content.style.width)).toBeGreaterThanOrEqual(905 - 0.5);
+    },
+  );
 
   it("month fine-axis sparse labels sit on the range's first Mondays (grid-aligned cadence)", () => {
     renderGantt();

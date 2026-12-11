@@ -111,13 +111,13 @@ export function SpaceGantt({
     status === "all" ? rows : rows.filter((r) => r.status === status);
   const range = computeGanttRange(visibleRows, today);
   const totalDays = diffDays(range.start, range.end) + 1;
-  const dayWidth =
-    scale === "month"
-      ? Math.max(
-          GANTT_DAY_WIDTH.month,
-          availWidth > 0 ? (availWidth - LEFT_WIDTH) / totalDays : 0,
-        )
-      : GANTT_DAY_WIDTH[scale];
+  // WHY: 每档统一取 max(档位基数, 撑满所需)——content 恒 ≥ 视口，短日期范围下
+  // 固定日宽会把时间轴缩成窄带、右侧留白（季度档实测 508 < 1145）；档位基数
+  // 仍是密度下限（长范围压缩到基数后溢出滚动）。
+  const dayWidth = Math.max(
+    GANTT_DAY_WIDTH[scale],
+    availWidth > 0 ? (availWidth - LEFT_WIDTH) / totalDays : 0,
+  );
   const timelineWidth = totalDays * dayWidth;
   const contentWidth = LEFT_WIDTH + timelineWidth;
 
