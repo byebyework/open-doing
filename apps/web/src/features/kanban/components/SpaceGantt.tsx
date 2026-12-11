@@ -44,6 +44,7 @@ export interface SpaceGanttProps {
 }
 
 const LEFT_WIDTH = 340;
+const TIMELINE_SLACK = 64;
 const MIN_BAND_LABEL_WIDTH = 64;
 const AXIS_COARSE_HEIGHT = 28;
 const AXIS_FINE_HEIGHT = 24;
@@ -118,11 +119,13 @@ export function SpaceGantt({
     GANTT_DAY_WIDTH[scale],
     availWidth > 0 ? (availWidth - LEFT_WIDTH) / totalDays : 0,
   );
-  const timelineWidth = totalDays * dayWidth;
+  // WHY: 撑满之外恒留 64px 保底余量——任何档位都有可拖空间，grab 承诺永不落空；
+  // 溢出时基数已超余量，取 max 不改变周档等大基数行为。
+  const timelineWidth = Math.max(
+    totalDays * dayWidth,
+    availWidth > 0 ? availWidth - LEFT_WIDTH + TIMELINE_SLACK : 0,
+  );
   const contentWidth = LEFT_WIDTH + timelineWidth;
-  // WHY: grab 光标只在真有横向余量时出现——精确撑满时 scrollLeft 被钳在 0，
-  // 承诺拖动却不响应是假 affordance；未测量（availWidth=0）时乐观给 grab。
-  const hasHorizontalOverflow = availWidth === 0 || contentWidth > availWidth;
 
   const weekTile = 7 * dayWidth;
   let firstMonday = range.start;
@@ -561,10 +564,7 @@ export function SpaceGantt({
         key={scale}
         ref={anchorRef}
         data-testid="gantt-scroll"
-        className={cn(
-          "overflow-x-auto",
-          hasHorizontalOverflow && "cursor-grab active:cursor-grabbing",
-        )}
+        className="overflow-x-auto cursor-grab active:cursor-grabbing"
         onPointerDown={(e) => {
           dragStartX.current = e.clientX;
           startScrollLeft.current = e.currentTarget.scrollLeft;

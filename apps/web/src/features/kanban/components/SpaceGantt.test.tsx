@@ -886,17 +886,17 @@ describe("SpaceGantt（甘特视图渲染 + today 锚定）", () => {
 
     const scroller = document.querySelector('[data-testid="gantt-scroll"]')!;
     const content = scroller.firstElementChild as HTMLElement;
-    expect(parseFloat(content.style.width)).toBeCloseTo(905, 1);
+    // 64 mirrors SpaceGantt's TIMELINE_SLACK (not exported): exact fill + slack.
+    expect(parseFloat(content.style.width)).toBeCloseTo(905 + 64, 1);
     expect(stats.observe).toBe(2);
     expect(stats.disconnect).toBe(1);
   });
 
-  it("grab cursor only when the timeline overflows the viewport (honest affordance)", () => {
-    // month at RO 905 fills exactly → zero scroll range → no grab promise.
+  it("grab cursor is always present: slack guarantees drag room on every scale", () => {
     stubResizeObserver(905);
     renderGantt();
     const scroller = document.querySelector('[data-testid="gantt-scroll"]')!;
-    expect(scroller.className).not.toContain("cursor-grab");
+    expect(scroller.className).toContain("cursor-grab");
   });
 
   it("week keeps the grab cursor (base dayWidth overflows the same viewport)", () => {
@@ -928,7 +928,8 @@ describe("SpaceGantt（甘特视图渲染 + today 锚定）", () => {
 
       const scroller = document.querySelector('[data-testid="gantt-scroll"]')!;
       const content = scroller.firstElementChild as HTMLElement;
-      expect(parseFloat(content.style.width)).toBeGreaterThanOrEqual(905 - 0.5);
+      // 64 mirrors SpaceGantt's TIMELINE_SLACK: every scale keeps drag room.
+      expect(parseFloat(content.style.width)).toBeGreaterThanOrEqual(905 + 64 - 0.5);
     },
   );
 
