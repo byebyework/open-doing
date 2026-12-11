@@ -89,7 +89,7 @@ export interface SpaceTaskTableProps {
 export const STATUS_TONE: Record<TaskStatus, string> = {
   todo: "bg-[var(--status-todo-bg)] text-[var(--status-todo)]",
   in_progress: "bg-[var(--status-progress-bg)] text-[var(--status-progress)]",
-  done: "bg-[var(--status-done-bg)] text-[var(--status-done)]",
+  done: "bg-[var(--status-done-bg)] text-[var(--success-600)]",
 };
 
 /**

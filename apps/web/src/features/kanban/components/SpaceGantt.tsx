@@ -2,7 +2,7 @@
 
 import type { KanbanCardItem, TeamKanbanCardItem } from "@open-doing/core/features/kanban/service";
 import { addDays, isOverdue, type TaskStatus } from "@open-doing/types";
-import { ChevronDownIcon } from "lucide-react";
+import { ChevronDownIcon, TriangleAlertIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import {
@@ -44,6 +44,7 @@ export interface SpaceGanttProps {
 }
 
 const LEFT_WIDTH = 340;
+const LEFT_GRID_COLS = "grid-cols-[minmax(0,1fr)_88px_56px]";
 const TIMELINE_SLACK = 64;
 const MIN_BAND_LABEL_WIDTH = 64;
 const AXIS_COARSE_HEIGHT = 28;
@@ -62,6 +63,12 @@ const FILL_BG: Record<TaskStatus, string> = {
   done: "bg-[var(--status-done)]",
 };
 
+const STATUS_DOT: Record<TaskStatus, string> = {
+  todo: "bg-[var(--status-todo)]",
+  in_progress: "bg-[var(--status-progress)]",
+  done: "bg-[var(--status-done)]",
+};
+
 const OPEN_BAR_MASK =
   "[mask-image:linear-gradient(to_right,black_calc(100%-16px),transparent)]";
 
@@ -72,7 +79,7 @@ const LEGEND_ITEMS = [
   ["ganttLegendOverdue", "bg-[var(--status-overdue)]"],
 ] as const;
 
-const RING_RADIUS = 6.5;
+const RING_RADIUS = 8;
 const RING_CIRC = 2 * Math.PI * RING_RADIUS;
 
 function isMonday(date: string): boolean {
@@ -102,6 +109,7 @@ export function SpaceGantt({
 }: SpaceGanttProps): JSX.Element {
   const t = useTranslations("kanban");
   const tTasks = useTranslations("tasks");
+  const tDate = useTranslations("date");
   const { scale, status, todayScrollRef } = useGanttControls();
   const [availWidth, setAvailWidth] = useState(0);
   const [collapsedGroupIds, setCollapsedGroupIds] = useState<Set<string>>(
@@ -314,32 +322,32 @@ export function SpaceGantt({
       return (
         <>
           <div
-            className="absolute top-1/2 flex size-4 -translate-x-1/2 -translate-y-1/2 items-center justify-center"
+            className="absolute top-1/2 flex size-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center"
             style={{ left: geometry.left }}
           >
             {hasRing ? (
               <svg
                 data-testid="gantt-due-ring"
                 data-progress={pct}
-                viewBox="0 0 16 16"
+                viewBox="0 0 20 20"
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-0 -rotate-90"
               >
                 <circle
-                  cx="8"
-                  cy="8"
+                  cx="10"
+                  cy="10"
                   r={RING_RADIUS}
                   fill="none"
-                  stroke="var(--border-default)"
-                  strokeWidth="2"
+                  stroke="var(--ink-400)"
+                  strokeWidth="2.5"
                 />
                 <circle
-                  cx="8"
-                  cy="8"
+                  cx="10"
+                  cy="10"
                   r={RING_RADIUS}
                   fill="none"
                   stroke="var(--primary)"
-                  strokeWidth="2"
+                  strokeWidth="2.5"
                   strokeLinecap="round"
                   strokeDasharray={`${(pct / 100) * RING_CIRC} ${RING_CIRC}`}
                 />
@@ -359,9 +367,13 @@ export function SpaceGantt({
           {overdueDays != null ? (
             <span
               data-testid="gantt-overdue-days"
-              className="absolute top-1/2 -translate-y-1/2 whitespace-nowrap text-[12px] text-[var(--status-overdue)]"
+              className="absolute top-1/2 flex -translate-y-1/2 items-center gap-1 whitespace-nowrap text-[12px] text-[var(--error-600)]"
               style={{ left: geometry.left + 12 }}
             >
+              <TriangleAlertIcon
+                aria-hidden
+                className="size-3.5 shrink-0 text-[var(--status-overdue)]"
+              />
               {t("ganttOverdueDays", { days: overdueDays })}
             </span>
           ) : null}
@@ -376,7 +388,7 @@ export function SpaceGantt({
     const isDone = row.status === "done";
     const percent = progressPercentOf(row);
     const overdue = overdueDays != null;
-    // WHY: white percent text is only legible while the fill still covers the label (left-3 + ~28px); below that it would sit white-on-pastel, so small fills use ink like the 0% case.
+    // WHY: white percent text is only legible while the fill still covers the label (left-3 + ~28px); below that it would sit white-on-pastel, so small fills use ink like the 0% case. done 行恒 ink——白字压 #00b894 仅 2.54:1。
     const labelOnFill = isDone || (fillWidth / 100) * geometry.width >= 40;
     return (
       <>
@@ -390,6 +402,10 @@ export function SpaceGantt({
               : overdue
                 ? "bg-[var(--status-overdue-bg)] border border-[var(--status-overdue)]"
                 : BAR_BG[row.status],
+            geometry.kind === "openBar" &&
+              !overdue &&
+              !isDone &&
+              "border border-[var(--ink-400)]",
             geometry.kind === "openBar" && OPEN_BAR_MASK,
           )}
           style={{ left: geometry.left, width: geometry.width }}
@@ -407,7 +423,7 @@ export function SpaceGantt({
               data-testid="gantt-bar-percent"
               className={cn(
                 "absolute left-3 top-1/2 -translate-y-1/2 text-[12px] font-semibold",
-                percent > 0 && labelOnFill
+                percent > 0 && labelOnFill && !isDone
                   ? "text-[var(--surface-white)]"
                   : "text-[var(--ink-900)]",
               )}
@@ -419,9 +435,13 @@ export function SpaceGantt({
         {overdue ? (
           <span
             data-testid="gantt-overdue-days"
-            className="absolute top-1/2 -translate-y-1/2 whitespace-nowrap text-[12px] text-[var(--status-overdue)]"
+            className="absolute top-1/2 flex -translate-y-1/2 items-center gap-1 whitespace-nowrap text-[12px] text-[var(--error-600)]"
             style={{ left: geometry.left + geometry.width + 8 }}
           >
+            <TriangleAlertIcon
+              aria-hidden
+              className="size-3.5 shrink-0 text-[var(--status-overdue)]"
+            />
             {t("ganttOverdueDays", { days: overdueDays })}
           </span>
         ) : null}
@@ -434,7 +454,13 @@ export function SpaceGantt({
     const progressPercent = progressPercentOf(row);
     const inner = (
       <>
-        <div className="sticky left-0 z-10 grid w-[340px] shrink-0 grid-cols-[minmax(0,1fr)_96px_64px] items-center gap-2 bg-inherit px-3">
+        <div
+          className={cn(
+            "sticky left-0 z-10 grid shrink-0 items-center gap-1.5 bg-inherit px-3",
+            LEFT_GRID_COLS,
+          )}
+          style={{ width: LEFT_WIDTH }}
+        >
           <div className="flex min-w-0 items-center gap-2">
             <span
               data-testid="gantt-status-dot"
@@ -443,7 +469,7 @@ export function SpaceGantt({
                 "size-2 shrink-0 rounded-full",
                 overdue
                   ? "bg-[var(--status-overdue)]"
-                  : "bg-[var(--ink-400)]",
+                  : STATUS_DOT[row.status],
               )}
             />
             <span
@@ -534,7 +560,10 @@ export function SpaceGantt({
         onClick={() => toggleGroup(group.projectId)}
         className="flex h-8 items-stretch border-b border-(--ink-900)/[0.06] bg-[var(--surface-subtle)] text-left"
       >
-        <span className="sticky left-0 z-10 flex w-[340px] shrink-0 items-center gap-1.5 bg-[var(--surface-subtle)] px-3 text-[12px] font-medium text-[var(--ink-900)]">
+        <span
+          className="sticky left-0 z-10 flex shrink-0 items-center gap-1.5 bg-[var(--surface-subtle)] px-3 text-[12px] font-medium text-[var(--ink-900)]"
+          style={{ width: LEFT_WIDTH }}
+        >
           <ChevronDownIcon
             aria-hidden
             className={cn(
@@ -547,7 +576,7 @@ export function SpaceGantt({
               ? group.projectName
               : group.projectName || t("personalFallback")}
           </span>
-          <span className="text-[var(--ink-400)]">({group.rows.length})</span>
+          <span className="text-[var(--ink-500)]">({group.rows.length})</span>
         </span>
         <span className="shrink-0" style={{ width: timelineWidth }} />
       </button>
@@ -607,8 +636,11 @@ export function SpaceGantt({
           <div className="flex border-b border-(--ink-900)/[0.06]">
             <div
               data-testid="gantt-left-header"
-              className="sticky left-0 z-10 grid w-[340px] shrink-0 grid-cols-[minmax(0,1fr)_96px_64px] items-center gap-2 bg-[var(--surface-white)] px-3 text-[12px] font-medium text-[var(--ink-500)]"
-              style={{ height: AXIS_HEADER_HEIGHT }}
+              className={cn(
+                "sticky left-0 z-10 grid shrink-0 items-center gap-1.5 bg-[var(--surface-white)] px-3 text-[12px] font-medium text-[var(--ink-500)]",
+                LEFT_GRID_COLS,
+              )}
+              style={{ width: LEFT_WIDTH, height: AXIS_HEADER_HEIGHT }}
             >
               <span className="min-w-0 truncate">{tTasks("colTask")}</span>
               <span>{tTasks("statusLabel")}</span>
@@ -628,6 +660,17 @@ export function SpaceGantt({
                 style={{ height: AXIS_FINE_HEIGHT }}
               >
                 {renderFineAxis()}
+                <div
+                  data-testid="gantt-today-marker"
+                  aria-hidden="true"
+                  className="absolute top-0 bottom-0 flex -translate-x-1/2 items-center whitespace-nowrap rounded-full bg-[var(--surface-white)] px-1 text-[10px] font-medium text-[var(--primary)]"
+                  style={{
+                    left:
+                      diffDays(range.start, today) * dayWidth + dayWidth / 2,
+                  }}
+                >
+                  {tDate("today")}
+                </div>
               </div>
             </div>
           </div>
@@ -645,7 +688,10 @@ export function SpaceGantt({
                 data-testid="gantt-unscheduled-separator"
                 className="flex h-8 items-center border-b border-(--ink-900)/[0.06] bg-[var(--surface-subtle)]"
               >
-                <div className="sticky left-0 z-10 w-[340px] shrink-0 bg-[var(--surface-subtle)] px-3 text-[12px] font-medium text-[var(--ink-500)]">
+                <div
+                  className="sticky left-0 z-10 shrink-0 bg-[var(--surface-subtle)] px-3 text-[12px] font-medium text-[var(--ink-500)]"
+                  style={{ width: LEFT_WIDTH }}
+                >
                   {t("ganttUnscheduled")}
                 </div>
                 <div className="shrink-0" style={{ width: timelineWidth }} />

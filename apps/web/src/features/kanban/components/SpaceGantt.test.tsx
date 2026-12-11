@@ -280,7 +280,7 @@ describe("SpaceGantt（甘特视图渲染 + today 锚定）", () => {
     expect(titles).toEqual(["无日期"]);
   });
 
-  it("overdue row dot is status-overdue, others ink-400", () => {
+  it("overdue row dot is status-overdue; others use status colors", () => {
     renderGantt();
 
     const overdueDot = rowByTitle("逾期未完成").querySelector(
@@ -288,11 +288,21 @@ describe("SpaceGantt（甘特视图渲染 + today 锚定）", () => {
     )!;
     expect(overdueDot.className).toContain("var(--status-overdue)");
 
-    const dot = rowByTitle("排期任务").querySelector(
+    const inProgressDot = rowByTitle("排期任务").querySelector(
       '[data-testid="gantt-status-dot"]',
     )!;
-    expect(dot.className).toContain("var(--ink-400)");
-    expect(dot.className).not.toContain("var(--status-overdue)");
+    expect(inProgressDot.className).toContain("var(--status-progress)");
+    expect(inProgressDot.className).not.toContain("var(--status-overdue)");
+
+    const doneDot = rowByTitle("已完成").querySelector(
+      '[data-testid="gantt-status-dot"]',
+    )!;
+    expect(doneDot.className).toContain("var(--status-done)");
+
+    const todoDot = rowByTitle("无日期").querySelector(
+      '[data-testid="gantt-status-dot"]',
+    )!;
+    expect(todoDot.className).toContain("var(--status-todo)");
   });
 
   it("geometry→DOM：默认月刻度下 bar 的 left/width 与 gantt-layout 一致", () => {
@@ -408,7 +418,7 @@ describe("SpaceGantt（甘特视图渲染 + today 锚定）", () => {
       '[data-testid="gantt-bar-percent"]',
     )!;
     expect(pctDone.textContent).toBe("100%");
-    expect(pctDone.className).toContain("var(--surface-white)");
+    expect(pctDone.className).toContain("var(--ink-900)");
     expect(
       doneBar.querySelector('[data-testid="gantt-progress"]'),
     ).toBeNull();
@@ -421,6 +431,7 @@ describe("SpaceGantt（甘特视图渲染 + today 锚定）", () => {
       '[data-testid="gantt-bar"]',
     );
     expect(openBar?.className).toContain("mask-image");
+    expect(openBar?.className).toContain("border-[var(--ink-400)]");
     expect(
       rowByTitle("仅开始").querySelector('[data-testid="gantt-due-point"]'),
     ).toBeNull();
@@ -460,8 +471,9 @@ describe("SpaceGantt（甘特视图渲染 + today 锚定）", () => {
     const daysLabel = rowByTitle("逾期未完成").querySelector(
       '[data-testid="gantt-overdue-days"]',
     );
-    // due 2026-12-02, today 2026-12-08 → 6（⚠ 为 spec §4 钉住的前缀符号）
-    expect(daysLabel?.textContent).toBe("⚠ 已逾期 6 天");
+    // WHY: ⚠ 字形被 TriangleAlertIcon 替换（spec 12-10 §4 字面偏离：跨平台 emoji 渲染风险 + 文字/图标对比度分色）。
+    expect(daysLabel?.textContent).toBe("已逾期 6 天");
+    expect(daysLabel?.querySelector("svg")).not.toBeNull();
 
     const doneBar = rowByTitle("已完成").querySelector(
       '[data-testid="gantt-bar"]',
@@ -558,7 +570,7 @@ describe("SpaceGantt（甘特视图渲染 + today 锚定）", () => {
       rowByTitle("逾期截止").querySelector(
         '[data-testid="gantt-overdue-days"]',
       )?.textContent,
-    ).toBe("⚠ 已逾期 3 天");
+    ).toBe("已逾期 3 天");
 
     expect(
       rowByTitle("正常截止").querySelector('[data-testid="gantt-overdue-days"]'),
@@ -597,6 +609,10 @@ describe("SpaceGantt（甘特视图渲染 + today 锚定）", () => {
     const line = document.querySelector('[data-testid="gantt-today-line"]')!;
     expect(line.className).toContain("var(--primary)");
     expect(line.className).not.toContain("var(--status-overdue)");
+
+    const marker = document.querySelector('[data-testid="gantt-today-marker"]')!;
+    expect(marker.textContent).toBe(zh.date.today);
+    expect(marker.className).toContain("var(--primary)");
   });
 
   it("overdue bar: overdue-bg track + overdue border + gantt-overdue-days label with correct day count", () => {
@@ -621,7 +637,7 @@ describe("SpaceGantt（甘特视图渲染 + today 锚定）", () => {
     // due 2026-12-05, today 2026-12-08 → 3
     expect(
       row.querySelector('[data-testid="gantt-overdue-days"]')?.textContent,
-    ).toBe("⚠ 已逾期 3 天");
+    ).toBe("已逾期 3 天");
   });
 
   it("done bar renders solid --status-done with no overdue border or days label", () => {

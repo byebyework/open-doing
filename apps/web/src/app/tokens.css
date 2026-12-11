@@ -39,10 +39,12 @@
 
   /* 语义色 */
   --success-500: #00b894;
+  --success-600: #00785c;
   --success-bg: rgba(0, 184, 148, 0.1);
   --warning-500: #ffb020;
   --warning-bg: rgba(255, 176, 32, 0.12);
   --error-500: #ff5757;
+  --error-600: #d32f2f;
   --error-bg: rgba(255, 87, 87, 0.1);
   --info-500: #0d99ff;
   --info-bg: rgba(13, 153, 255, 0.1);
