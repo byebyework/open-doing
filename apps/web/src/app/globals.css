@@ -11,7 +11,7 @@
 /*
  * shadcn 桥接(2026-11-02 迁移):把官方组件的颜色类名(bg-primary、
  * border-border 等)映射到 tokens.css 的语义槽位。变量定义与取值 1:1 来自
- * docs/prototypes/assets/design-tokens.css;这些颜色槽位名(bg-primary 等)
+ * docs/archive/prototypes/assets/design-tokens.css;这些颜色槽位名(bg-primary 等)
  * 存量页面未使用,对既有页面零影响。
  *
  * 刻意不映射 radius 槽位:rounded-sm/md/lg/xl 是 Tailwind 默认类名,存量页面
@@ -49,7 +49,7 @@
   box-sizing: border-box;
 }
 
-/* 全局基础样式：取值自设计令牌（docs/prototypes/assets/design-tokens.css） */
+/* 全局基础样式：取值自设计令牌（docs/archive/prototypes/assets/design-tokens.css） */
 body {
   margin: 0;
   background: var(--surface-subtle);

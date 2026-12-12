@@ -43,7 +43,7 @@ function Footnote({ children }: { children: React.ReactNode }) {
  *
  * 数据全部现查：版本来自 package.json，构建元数据来自镜像构建时注入的
  * GIT_COMMIT_SHA / BUILD_TIME（dev 缺失显示「未知（开发模式）」），运行
- * 时长为当前进程 uptime。样式对齐 docs/prototypes/about.html：
+ * 时长为当前进程 uptime。样式对齐 docs/archive/prototypes/about.html：
  * 双卡等高（items-stretch + flex 列 + 脚注沉底），基线 `.card + .card`
  * 的纵向 margin 在 grid 里归零（gap-4 已承担间距）。
  */

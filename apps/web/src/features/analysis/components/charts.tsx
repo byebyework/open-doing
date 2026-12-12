@@ -2,7 +2,7 @@
  * 分析页的非趋势类自绘图表（服务端可渲染，无 "use client"、不依赖图表库）。
  *
  * `HBarList`（横向条列表）与 `WeekMiniBars`（6 根迷你柱）逐项对照
- * `docs/prototypes/space-analysis-{personal,team}.html` 的 `.hbar-*` /
+ * `docs/archive/prototypes/space-analysis-{personal,team}.html` 的 `.hbar-*` /
  * `.week-bars` 区块；hover 说明走原生 `title`，不产生客户端 JS。
  * 趋势柱状图已迁移为 recharts 版客户端组件，见 `./trend-chart`。
  */

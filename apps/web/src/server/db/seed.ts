@@ -1,5 +1,5 @@
 /**
- * 开发库示例数据（对照 docs/prototypes 静态原型）。
+ * 开发库示例数据（对照 docs/archive/prototypes 静态原型）。
  *
  * 幂等策略：**守卫式跳过**。
  * - 写入前先检查种子用户「林夏」/ UID `doing_x7k2m9` 是否已存在；
@@ -57,7 +57,7 @@ interface SeedUser {
   role: "owner" | "admin" | "member";
 }
 
-/** 5 位成员，UID 与角色对照 docs/prototypes/team-settings.html。 */
+/** 5 位成员，UID 与角色对照 docs/archive/prototypes/team-settings.html。 */
 const SEED_USERS: readonly SeedUser[] = [
   { username: "林夏", uid: "doing_x7k2m9", email: "linxia@example.com", role: "admin" },
   { username: "周牧", uid: "doing_8f3qk2", email: "zhoumu@example.com", role: "owner" },
@@ -146,7 +146,7 @@ interface SeedTask {
 }
 
 /**
- * 全部任务对照 docs/prototypes 的 project-list / project-board / my-tasks /
+ * 全部任务对照 docs/archive/prototypes 的 project-list / project-board / my-tasks /
  * personal-project / task-detail / team-overview 提取。
  *
  * 「Q4 活动预热推文排期」为补充数据：原型没有基准日当天到期的任务，

@@ -1,6 +1,8 @@
 /*
- * 复制自 docs/prototypes/assets/design-tokens.css，变量名与取值须与之保持同步；
- * 原型文件为视觉基准，本文件仅供运行时解析 var()。
+ * 唯一视觉基准（2026-12-12 设计系统统一，原型基准就此退役）。
+ * 规格说明书：docs/design-system.md —— 档位表 / 组件规则 / 新增 token 的流程。
+ * 新增 token 一律进本文件的 :root，组件只允许引用 var()，裸色值由
+ * apps/web/src/design/color-guard.test.ts 拦截。
  */
 
 :root {
@@ -202,7 +204,7 @@
   --progress-radius: var(--radius-pill);
 
   /* ------------------------------------------------------------------------
-     2026-11-02 shadcn 迁移同步块:与 docs/prototypes/assets/design-tokens.css
+     2026-11-02 shadcn 迁移同步块:与 docs/archive/prototypes/assets/design-tokens.css
      保持 1:1(变量名与取值);原型文件为视觉基准。语义槽位供 shadcn 组件经
      globals.css 的 @theme 桥接消费。
      ------------------------------------------------------------------------ */
@@ -273,7 +275,7 @@
   --status-due-soon: var(--warning-500);
   --status-due-soon-bg: var(--warning-bg);
 
-  /* 时刻域扩展（语义色文字档，与 docs/prototypes/moments.html 的 token 块 1:1 同步） */
+  /* 时刻域扩展（语义色文字档，与 docs/archive/prototypes/moments.html 的 token 块 1:1 同步） */
   --moment-up-color: var(--success-500);
   --moment-down-color: #a66b00;
   --moment-periodic-color: var(--purple-600);

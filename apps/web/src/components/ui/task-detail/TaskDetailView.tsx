@@ -402,7 +402,7 @@ function EditTaskModal({
 /**
  * 任务详情共享件（P-4 创建，J-5 原样复用）。
  *
- * 两栏布局对照 `docs/prototypes/task-detail.html`；个人态文案适配：
+ * 两栏布局对照 `docs/archive/prototypes/task-detail.html`；个人态文案适配：
  * - 隐藏团队语境的 info callout 与「全员可评论」后缀；
  * - 个人态责任人只展示本人，不提供选择器；团队态在可改派时渲染选择器
  *   （J-5 加法扩展，见 `assigneeOptions` / `onAssign`）；

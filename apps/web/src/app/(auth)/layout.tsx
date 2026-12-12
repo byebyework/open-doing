@@ -9,7 +9,7 @@ import { spaceDashboardHref } from "@open-doing/core/lib/routes";
 /**
  * 认证路由布局：左侧品牌渐变侧板 + 右侧居中表单区。
  *
- * 对照 docs/prototypes/login.html：桌面端双栏，≤860px 隐藏侧板，
+ * 对照 docs/archive/prototypes/login.html：桌面端双栏，≤860px 隐藏侧板，
  * 登录/注册页面（F-6）作为 children 渲染在右侧。
  * 已登录用户访问 /login、/register 时统一跳到个人空间首页。
  */

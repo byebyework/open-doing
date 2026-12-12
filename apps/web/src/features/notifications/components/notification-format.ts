@@ -58,7 +58,7 @@ function withActor(actorName: string | null, rest: string): NotificationBody {
  * 通知列表项 → 富文本片段（纯函数，无 IO，可直接在客户端组件中调用）。
  *
  * 文案取自 `notifications` 命名空间（`t` 由调用方按当前语言构造）：
- * - 有触发者的类型加粗触发者（与原型 `docs/prototypes/my-tasks.html` 的
+ * - 有触发者的类型加粗触发者（与原型 `docs/archive/prototypes/my-tasks.html` 的
  *   `notif-pop` 一致）；
  * - `task_due_soon` / `task_overdue` 为无主体陈述句，前者不区分今天/明天
  *   （通知读模型没有截止日期字段），后者通过句中 `<b>` 标记只加粗「已逾期」。

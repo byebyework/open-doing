@@ -1,0 +1,115 @@
+# Open Doing Design System
+
+The single visual authority for this repo. `apps/web/src/app/tokens.css` holds every
+value; this document explains when to use which tier and which component owns which
+decision. Enforced by the color guard test (`apps/web/src/design/color-guard.test.ts`).
+
+The HTML prototypes under `docs/archive/prototypes/` were the pre-2026-12-12 baseline.
+They are retired: local-only history (not git-tracked), reference only, never the
+source of truth. Copy authority is the zh/en message catalogs
+(`apps/web/src/i18n/messages/`) and the live UI.
+
+## Token layers
+
+`tokens.css` is organized in three layers — only the semantic layer is consumed by
+components:
+
+1. **Primitive** — raw values (`--purple-600`, `--ink-700`, `--space-4`, `--text-h1`,
+   `--radius-12`, `--shadow-rest`, `--duration-quick`). Never referenced directly from
+   components, with one exception: the shadcn-migration numeric radius aliases
+   (`--radius-4/6/8/12/16`) which vendored components and panels use as arbitrary values.
+2. **Semantic** — meaning-named slots (`--color-text`, `--status-overdue`,
+   `--priority-medium`, `--warning-600`, `--border-subtle`, `--surface-glass`, …).
+   Components reference **only** these via `var(--…)`; Tailwind palette classes are
+   banned.
+3. **Component** — per-component contracts (`--card-padding`, `--input-height`,
+   `--content-max-width*`, `--tag-*`). Consumed by the shared composites listed below.
+
+Adding a value: put it in `tokens.css` `:root`, reference it via `var()`. The color
+guard fails on any bare hex/rgba literal in `apps/web/src` outside the whitelist
+(current survivors: `BrandMark.tsx` logo internals, vendored recharts defaults in
+`shadcn/chart.tsx`, decorative micro-shadows in `TagFormDialog.tsx`, one derived-color
+assertion in `trend-chart.test.tsx`), and on any `var()` reference that is not defined
+in `tokens.css`/`globals.css` (exemptions: `--radix-*`, `--tw-*`, `--spacing`,
+fallback-bearing refs, chart-config-generated `--color-<key>` inside chart files).
+
+## Font scale
+
+Nine tiers, snapped sitewide (2026-12-12). Components write sizes as arbitrary values
+(`text-[30px]`); Tailwind's built-in `text-sm` (14px) / `text-base` (16px) coincide
+with tiers and are legal.
+
+| tier | px | use |
+|---|---|---|
+| hero | 40 | landing hero, not-found 404 glyph |
+| h1 | 30 | page-level H1 via `PageHeader`, stat numbers |
+| h2 | 22 | section headings on dashboards, auth H1 (named exception) |
+| h3 | 16 | block headings (settings/MCP/legal sections), dialog titles |
+| lg | 15 | emphasized body text |
+| base | 14 | body text, button labels |
+| sm | 13 | secondary body, meta text, table cells |
+| caption | 12 | badges, helper rows |
+| tag | 11 | pills, chips, dense micro-labels (calendar cells, gantt) |
+
+Named exceptions (inline H1 allowed, documented): auth login/register at h2 (22px,
+centered card layout), landing hero at hero. `text-[0px]` in `SpaceNavMenu` is a
+collapsed-badge layout hack, not typography.
+
+## Spacing
+
+4px grid: `--space-1..8` = 4/8/12/16/24/32/48/64. Card padding default is **p-4**
+(`--card-padding`); `p-5` and `px-4 py-3` are legal named variants where density
+calls for it — do not mass-convert either direction. Page vertical rhythm uses
+`py-8` / `min-[861px]:py-10` as established by the dashboard pages.
+
+## Radius scale
+
+`--radius-xs 4 / sm 6 / btn 8 / card 12 / panel 16 / pill 9999` (plus numeric aliases
+`--radius-4/6/8/12/16`). Tailwind's `rounded-md/lg/xl/2xl` (6/8/12/16) coincide with
+the scale and are legal aliases. Buttons and tags are pill
+(`--radius-pill`); cards are 12px via `CARD_SHELL`.
+
+## Color slots (semantic index)
+
+- Text: `--color-text`, `--color-text-secondary/muted/faint` (ink ramp)
+- Surfaces: `--color-surface`, `--surface-subtle/inset/cool`, `--surface-glass` (topbar blur)
+- Borders: `--border-default`, `--border-subtle` (row dividers), `--border-strong`
+- Status: `--status-todo/progress/done/overdue/due-soon` (+ `-bg`), `--warning-600/700`
+  (due-soon text tiers), `--error-*`, `--success-*`, `--info-500/600`
+- Priority: `--priority-medium`, `--priority-low` (high reuses `--status-overdue`)
+- Accents (avatars/category dots): `--accent-coral/tangerine/mint/sky/lavender` with
+  `-bg` tints and `-text` dark-text tiers (`--accent-lavender-text`,
+  `--accent-mint-text`, `--accent-tangerine-text`)
+- Calendar: `--calendar-event-blue/pink` (assignee palette pairs with the accent tokens)
+- Brand: `--color-primary` (+ `-hover`, `-bg`), `--brand-gradient` (the only CTA
+  gradient source), `--purple-900` (auth brand surface), `--purple-55`/`--cyan-35`
+  (auth glow stops), `--overlay-bg` (dialog scrim)
+- Moments: `--moment-up/down/periodic-color`
+
+## Component rules
+
+**Button** — every clickable button goes through `Button` (client) or
+`buttonVariants()` (importable from `shadcn/button-variants.ts`, no `"use client"`,
+for RSC `<Link className={…}>`). All shapes are pill; the `gradient` variant is the
+only hand-scrollable CTA gradient — never hand-write `bg-gradient-to-r` or inline
+brand-gradient styles. Decorative (non-clickable) gradient surfaces may use
+`var(--brand-gradient)` directly.
+
+**PageHeader** — the only page-level H1 on dashboard/space/admin pages (30px H1 +
+13px subtitle + right-aligned actions). Pages whose header embeds non-text content
+(avatar rows, inline-edit titles, detail grids) keep a custom layout but must copy
+PageHeader's exact title classes, with a `// WHY:` comment pointing at PageHeader.
+
+**CARD_SHELL** (`components/ui/card.ts`) — the single card shell (12px radius +
+`--border-default` + white + `--shadow-rest`). Padding stays caller-supplied (p-4
+default per spacing rules). Never re-inline the shell class string.
+
+**PageContainer** (`components/ui/PageContainer.tsx`) — page max-width + centering:
+`default` 1320 / `admin` 1080 / `medium` 820 / `form` 680 / `narrow` 600, values in
+`--content-max-width*`. Every dashboard page's outer container uses it; landing keeps
+its own 1120px width (out of scope, not a token tier).
+
+**Color guard** — `pnpm vitest run apps/web/src/design/color-guard.test.ts`. To add a
+whitelisted literal, extend `WHITELIST` with a `why`; to retire one, delete the entry.
+Adding a third-party runtime-injected variable namespace → extend the exemptions in
+the var-existence test with a justification.
