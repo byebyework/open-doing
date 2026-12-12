@@ -472,7 +472,7 @@ describe("SpaceGantt（甘特视图渲染 + today 锚定）", () => {
       '[data-testid="gantt-overdue-days"]',
     );
     // WHY: ⚠ 字形被 TriangleAlertIcon 替换（spec 12-10 §4 字面偏离：跨平台 emoji 渲染风险 + 文字/图标对比度分色）。
-    expect(daysLabel?.textContent).toBe("已逾期 6 天");
+    expect(daysLabel?.textContent).toBe("逾期 6 天");
     expect(daysLabel?.querySelector("svg")).not.toBeNull();
 
     const doneBar = rowByTitle("已完成").querySelector(
@@ -570,7 +570,7 @@ describe("SpaceGantt（甘特视图渲染 + today 锚定）", () => {
       rowByTitle("逾期截止").querySelector(
         '[data-testid="gantt-overdue-days"]',
       )?.textContent,
-    ).toBe("已逾期 3 天");
+    ).toBe("逾期 3 天");
 
     expect(
       rowByTitle("正常截止").querySelector('[data-testid="gantt-overdue-days"]'),
@@ -637,7 +637,7 @@ describe("SpaceGantt（甘特视图渲染 + today 锚定）", () => {
     // due 2026-12-05, today 2026-12-08 → 3
     expect(
       row.querySelector('[data-testid="gantt-overdue-days"]')?.textContent,
-    ).toBe("已逾期 3 天");
+    ).toBe("逾期 3 天");
   });
 
   it("done bar renders solid --status-done with no overdue border or days label", () => {

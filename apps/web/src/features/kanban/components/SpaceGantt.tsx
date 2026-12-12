@@ -607,7 +607,7 @@ export function SpaceGantt({
     );
   }
 
-  const { groups, unscheduled } = layoutGanttRows(visibleRows);
+  const { groups, unscheduled } = layoutGanttRows(visibleRows, today);
 
   return (
     <TooltipProvider delayDuration={400}>
