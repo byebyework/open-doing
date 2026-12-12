@@ -20,8 +20,8 @@ export const HEALTH_COLOR_RULES = {
     background: "var(--status-due-soon-bg)",
   },
   normal: {
-    color: "#00b894",
-    background: "rgba(0, 184, 148, 0.1)",
+    color: "var(--success-500)",
+    background: "var(--success-bg)",
   },
 } as const;
 

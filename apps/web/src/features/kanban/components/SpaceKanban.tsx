@@ -171,7 +171,7 @@ export function ProjectTag({
       style={
         isTeam
           ? { background: "var(--accent-lavender-bg)", color: "#6d4fd4" }
-          : { background: "rgba(72,201,151,0.12)", color: "#1f9d78" }
+          : { background: "var(--accent-mint-bg)", color: "#1f9d78" }
       }
     >
       {label}
@@ -340,7 +340,7 @@ function SpaceKanbanCard({
 
   const done = card.status === "done";
   const titleClassName = `block truncate text-[13.5px] font-semibold leading-[1.35] ${
-    done ? "text-[#3c4043]" : "text-[var(--ink-900)]"
+    done ? "text-[var(--ink-700)]" : "text-[var(--ink-900)]"
   }`;
 
   return (
@@ -413,7 +413,7 @@ function SpaceKanbanCard({
                 <span className="truncate">{card.assigneeName}</span>
               </span>
             ) : (
-              <span className="inline-flex flex-none items-center rounded-full bg-[#e8eaed] px-2 text-[11.5px] font-medium leading-5 text-[var(--ink-500)]">
+              <span className="inline-flex flex-none items-center rounded-full bg-[var(--surface-inset)] px-2 text-[11.5px] font-medium leading-5 text-[var(--ink-500)]">
                 {tTasks("unassigned")}
               </span>
             )
@@ -485,14 +485,14 @@ function SpaceKanbanColumn({
       className={`min-w-0 rounded-2xl p-3 transition-colors ${
         isOver
           ? "bg-[var(--surface-cool)] outline outline-2 outline-dashed outline-offset-[-4px] outline-[var(--purple-600)]"
-          : "bg-[#f4f5f7]"
+          : "bg-[var(--surface-subtle)]"
       }`}
     >
       <header className="flex items-center gap-2 px-2 pb-3 pt-1">
         <span className="text-[13.5px] font-bold text-[var(--ink-900)]">
           {t(STATUS_KEYS[status])}
         </span>
-        <span className="rounded-full bg-[#e8eaed] px-2 py-0.5 text-[11px] font-bold text-[var(--ink-500)]">
+        <span className="rounded-full bg-[var(--surface-inset)] px-2 py-0.5 text-[11px] font-bold text-[var(--ink-500)]">
           {count}
         </span>
         {overdueCount > 0 ? (

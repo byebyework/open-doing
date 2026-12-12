@@ -132,7 +132,7 @@ export function CommentBox({
                   ) : null}
                 </div>
 
-                <p className="mt-1 whitespace-pre-wrap break-words text-[13.5px] leading-relaxed text-[#3c4043]">
+                <p className="mt-1 whitespace-pre-wrap break-words text-[13.5px] leading-relaxed text-[var(--ink-700)]">
                   {comment.content}
                 </p>
               </div>

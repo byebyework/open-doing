@@ -645,7 +645,7 @@ export function TaskDetailView({
           </div>
 
           {task.description?.trim() ? (
-            <p className="mt-4 whitespace-pre-wrap break-words text-[14px] leading-[1.65] text-[#3c4043]">
+            <p className="mt-4 whitespace-pre-wrap break-words text-[14px] leading-[1.65] text-[var(--ink-700)]">
               {task.description}
             </p>
           ) : (

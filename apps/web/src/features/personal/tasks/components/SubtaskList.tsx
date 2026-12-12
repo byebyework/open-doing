@@ -91,7 +91,7 @@ export function SubtaskList({
           {subtasks.map((subtask) => (
             <div
               key={subtask.id}
-              className="group flex min-h-9 items-center gap-2.5 rounded-lg px-1 hover:bg-[#f7f8fa]"
+              className="group flex min-h-9 items-center gap-2.5 rounded-lg px-1 hover:bg-[var(--surface-subtle)]"
             >
               <Checkbox
                 checked={subtask.completed}

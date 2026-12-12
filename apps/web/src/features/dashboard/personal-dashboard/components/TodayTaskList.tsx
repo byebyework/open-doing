@@ -62,8 +62,8 @@ function SourceTag({ task }: { task: MyTaskListItem }) {
       className="inline-flex max-w-[240px] items-center truncate rounded-full px-2 py-0.5 text-[11.5px] font-medium"
       style={
         isTeam
-          ? { background: "rgba(155,135,245,0.14)", color: "#6d4fd4" }
-          : { background: "rgba(72,201,151,0.12)", color: "#48c997" }
+          ? { background: "var(--accent-lavender-bg)", color: "#6d4fd4" }
+          : { background: "var(--accent-mint-bg)", color: "var(--accent-mint)" }
       }
     >
       {label}

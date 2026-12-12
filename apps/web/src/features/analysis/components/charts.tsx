@@ -62,7 +62,7 @@ export function HBarList({ rows }: { rows: HBarRow[] }) {
                   <span
                     className="ml-1.5 inline-flex items-center rounded-full px-2.5 py-0.5 align-middle text-[12px] font-medium"
                     style={{
-                      background: "rgba(155, 135, 245, 0.14)",
+                      background: "var(--accent-lavender-bg)",
                       color: "#6d4fd4",
                     }}
                   >
@@ -85,7 +85,7 @@ export function HBarList({ rows }: { rows: HBarRow[] }) {
                 />
               ) : null}
               <b
-                className="flex-none text-[12.5px] font-semibold text-[#3c4043]"
+                className="flex-none text-[12.5px] font-semibold text-[var(--ink-700)]"
                 style={{ fontVariantNumeric: "tabular-nums" }}
               >
                 {row.count}

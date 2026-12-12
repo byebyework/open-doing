@@ -41,9 +41,6 @@ const WHITELIST: { file: RegExp; value: RegExp; why: string }[] = [
   { file: /BrandMark\.tsx$/, value: /./, why: "SVG logo 内部色值" },
   { file: /shadcn\/chart\.tsx$/, value: /#(ccc|fff)/, why: "vendored recharts 默认配置" },
   { file: /trend-chart\.test\.tsx$/, value: /#0e9ba3/, why: "断言图表派生色，非生产字面量" },
-  // Task 2 移除：等值替换的既有 token 色
-  { file: /./, value: /#(f4f5f7|e8eaed|3c4043|00b894|7d2ae8|9b87f5|48c997|3ea6ff|ff9633|ff7059|c7cdd3|00c4cc|f7f8fa)/, why: "Task 2 迁移" },
-  { file: /./, value: /rgba\((72, ?201, ?151, ?0\.12|155, ?135, ?245, ?0\.14|0, ?184, ?148, ?0\.1)\)/, why: "Task 2 迁移" },
   // Task 3 移除：新语义档色
   { file: /./, value: /#(a66b00|8a5b00|8a5800|b35400|6d4fd4|1f9d78|eceef0|0b6fb8|f0a01e|c3c8cf|1b0a3a)/, why: "Task 3 迁移" },
   { file: /./, value: /rgba\((14, ?19, ?24, ?0\.45|255, ?255, ?255, ?0\.85|15, ?23, ?42, ?0\.08)\)/, why: "Task 3 迁移（overlay 遮罩 / Topbar 玻璃底 / 卡片 hover 阴影）" },

@@ -86,12 +86,12 @@ const CELL_HEIGHT = 138;
 
 /** 负责人头像定色盘（含原型示例色：林紫 / 何蓝 / 苏粉）。 */
 const ASSIGNEE_COLORS = [
-  "#7d2ae8",
+  "var(--purple-600)",
   "#0088ff",
   "#e91e63",
-  "#00b894",
-  "#ff9633",
-  "#9b87f5",
+  "var(--success-500)",
+  "var(--accent-tangerine)",
+  "var(--accent-lavender)",
 ] as const;
 
 /** 到期紧迫度：决定 chip 色条 / 底色 / meta 配色。 */

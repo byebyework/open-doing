@@ -41,7 +41,7 @@ const KIND_META = {
   upcoming: {
     icon: "📅",
     color: "var(--ink-500)",
-    background: "#e8eaed",
+    background: "var(--surface-inset)",
   },
 } as const;
 
@@ -136,7 +136,7 @@ export function MilestoneCarousel({
                   >
                     <Link
                       href={task.href}
-                      className="flex min-w-0 items-start gap-2.5 rounded-md py-[11px] hover:bg-[#f4f5f7]"
+                      className="flex min-w-0 items-start gap-2.5 rounded-md py-[11px] hover:bg-[var(--surface-subtle)]"
                     >
                       <span
                         aria-hidden="true"

@@ -185,7 +185,7 @@ export function TagsModuleView({ space, initialTags, canManage }: TagsModuleView
               </tr>
             ) : (
               visibleTags.map((tag) => (
-                <tr key={tag.id} className="transition-colors hover:bg-[#f4f5f7]" data-testid="tags-module-row">
+                <tr key={tag.id} className="transition-colors hover:bg-[var(--surface-subtle)]" data-testid="tags-module-row">
                   <td className="border-b border-[var(--border-default)] px-4 py-3">
                     <TagPill name={tag.name} color={tag.color} />
                   </td>

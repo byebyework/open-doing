@@ -44,7 +44,7 @@ const SERIES_FILL: Record<TrendSeries["tone"], string> = {
 };
 
 /** 峰值 / 末桶标数的字色（既有非令牌字面值，按原型沿用）。 */
-const LABEL_COLOR = "#3c4043";
+const LABEL_COLOR = "var(--ink-700)";
 
 /** 固定绘图区高度（px）。 */
 const PLOT_HEIGHT = 260;
@@ -225,7 +225,7 @@ export function TrendChart({
           ticks={xTicks}
           tickFormatter={formatTick}
           tickLine={false}
-          axisLine={{ stroke: "#c7cdd3" }}
+          axisLine={{ stroke: "var(--border-strong)" }}
           tick={{
             fontSize: 11,
             fill: "var(--ink-500)",

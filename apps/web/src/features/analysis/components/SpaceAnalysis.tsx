@@ -229,7 +229,7 @@ async function PersonalBody({
           label={t("statDoneThisMonth")}
           value={stats.doneThisMonth}
           hint={t("sinceDate", { date: monthStart })}
-          color="#00b894"
+          color="var(--success-500)"
         />
         <StatCard
           label={t("statOverdueNow")}
@@ -478,7 +478,7 @@ async function TeamBody({
           hint={tDashboard("statDoneThisWeekHint", {
             date: weekStart,
           })}
-          color="#00b894"
+          color="var(--success-500)"
         />
       </div>
 
@@ -619,7 +619,7 @@ async function TeamBody({
 
                     <div
                       className="mt-2.5 h-1.5 overflow-hidden rounded-full"
-                      style={{ background: "#e8eaed" }}
+                      style={{ background: "var(--surface-inset)" }}
                     >
                       <span
                         className="block h-full rounded-full"

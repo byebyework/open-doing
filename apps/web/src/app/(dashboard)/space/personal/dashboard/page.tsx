@@ -130,7 +130,7 @@ export default async function PersonalDashboardPage() {
           label={t("statDoneThisWeek")}
           value={stats.doneThisWeek}
           hint={t("statDoneThisWeekHint", { date: weekStart.slice(5) })}
-          color="#00b894"
+          color="var(--success-500)"
         />
       </div>
 

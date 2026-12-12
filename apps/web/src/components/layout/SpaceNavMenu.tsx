@@ -25,7 +25,7 @@ const NAV_ITEM_BASE =
 
 /** 未选中态：次要文字色，hover 用浅灰表面。 */
 const NAV_ITEM_IDLE =
-  "text-[#3c4043] hover:bg-[#f4f5f7] hover:text-[var(--ink-900)]";
+  "text-[var(--ink-700)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-900)]";
 
 /** 当前路由态：品牌紫文字 + 8% 紫底（原型 `.nav-item.active`）。 */
 const NAV_ITEM_ACTIVE =

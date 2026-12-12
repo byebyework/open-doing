@@ -97,7 +97,7 @@ export function MemberLoadList({ members, today }: MemberLoadListProps) {
               aria-expanded={expanded}
               aria-controls={panelId}
               onClick={() => setExpandedUserId(expanded ? null : member.userId)}
-              className="flex w-full min-w-0 items-center gap-3 py-3 text-left hover:bg-[#f4f5f7]"
+              className="flex w-full min-w-0 items-center gap-3 py-3 text-left hover:bg-[var(--surface-subtle)]"
             >
               <UserAvatar userId={member.userId} name={displayName(member)} />
               <div className="min-w-0 flex-1">
@@ -136,7 +136,7 @@ export function MemberLoadList({ members, today }: MemberLoadListProps) {
             {expanded ? (
               <div
                 id={panelId}
-                className="mb-3 min-w-0 rounded-lg bg-[#f4f5f7] px-3 py-2"
+                className="mb-3 min-w-0 rounded-lg bg-[var(--surface-subtle)] px-3 py-2"
               >
                 {groups.length === 0 ? (
                   <p className="py-1 text-[12.5px] text-[var(--ink-400)]">

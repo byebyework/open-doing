@@ -126,7 +126,7 @@ export default async function TeamDashboardPage(
                   <li key={project.projectId} className="min-w-0">
                     <Link
                       href={teamProjectHref(team.slug, project.projectSlug)}
-                      className="-m-1 block min-w-0 rounded-lg p-1 hover:bg-[#f4f5f7]"
+                      className="-m-1 block min-w-0 rounded-lg p-1 hover:bg-[var(--surface-subtle)]"
                     >
                       <div className="flex min-w-0 items-center gap-2">
                         <div className="min-w-0 flex-1">

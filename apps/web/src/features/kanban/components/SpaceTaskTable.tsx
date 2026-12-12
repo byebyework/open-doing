@@ -409,7 +409,7 @@ export function SpaceTaskTable({
               return (
                 <tr
                   key={row.id}
-                  className={`transition-colors hover:bg-[#f4f5f7] ${
+                  className={`transition-colors hover:bg-[var(--surface-subtle)] ${
                     done ? "opacity-[0.62]" : ""
                   }`}
                 >

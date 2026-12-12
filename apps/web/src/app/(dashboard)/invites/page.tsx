@@ -89,7 +89,7 @@ export default async function InvitesPage() {
           title={t("emptyTitle")}
           description={t("emptyDesc")}
           action={
-            <Link href={joinTeamHref()} className="bg-gradient-to-r from-[#7d2ae8] to-[#00c4cc] font-semibold text-white no-underline shadow-[var(--shadow-btn)] transition-shadow hover:shadow-[var(--shadow-btn-hover)] rounded-[var(--radius)] inline-flex items-center justify-center gap-2 px-4 h-9 text-[14px]">
+            <Link href={joinTeamHref()} className="bg-gradient-to-r from-[var(--purple-600)] to-[var(--cyan-500)] font-semibold text-white no-underline shadow-[var(--shadow-btn)] transition-shadow hover:shadow-[var(--shadow-btn-hover)] rounded-[var(--radius)] inline-flex items-center justify-center gap-2 px-4 h-9 text-[14px]">
               {t("joinPageTitle")}
             </Link>
           }

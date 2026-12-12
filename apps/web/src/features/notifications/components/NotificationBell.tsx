@@ -346,7 +346,7 @@ export function NotificationBell() {
               ? t("ariaLabelUnread", { count: unreadCount })
               : t("ariaLabel")
           }
-          className="relative grid size-9 place-items-center rounded-full text-[var(--ink-500)] transition-colors outline-none hover:bg-[#f4f5f7] focus-visible:ring-[3px] focus-visible:ring-ring/40"
+          className="relative grid size-9 place-items-center rounded-full text-[var(--ink-500)] transition-colors outline-none hover:bg-[var(--surface-subtle)] focus-visible:ring-[3px] focus-visible:ring-ring/40"
         >
           <BellIcon />
           {unreadCount > 0 ? (

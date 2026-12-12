@@ -38,7 +38,7 @@ export function AnalysisRangeSelector({
       role="group"
       aria-label={t("rangeGroupAria")}
       className="inline-flex items-center gap-[2px] rounded-lg p-[3px]"
-      style={{ background: "#e8eaed" }}
+      style={{ background: "var(--surface-inset)" }}
     >
       {rangeOptions.map((option) => {
         const active = option.value === range;
