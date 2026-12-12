@@ -1,3 +1,4 @@
+import { PageContainer } from "@/components/ui/PageContainer";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
@@ -19,7 +20,7 @@ export default async function CreateTeamPage() {
   const t = await getTranslations("teams");
 
   return (
-    <div className="mx-auto w-full max-w-[520px] py-10">
+    <PageContainer width="xs" className="py-10">
       <PageHeader
         className="mb-8"
         titleTestId="create-team-heading"
@@ -35,6 +36,6 @@ export default async function CreateTeamPage() {
           {t("joinByCode")}
         </Link>
       </p>
-    </div>
+    </PageContainer>
   );
 }

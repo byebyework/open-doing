@@ -105,9 +105,9 @@ PageHeader's exact title classes, with a `// WHY:` comment pointing at PageHeade
 default per spacing rules). Never re-inline the shell class string.
 
 **PageContainer** (`components/ui/PageContainer.tsx`) — page max-width + centering:
-`default` 1320 / `admin` 1080 / `medium` 820 / `form` 680 / `narrow` 600, values in
-`--content-max-width*`. Every dashboard page's outer container uses it; landing keeps
-its own 1120px width (out of scope, not a token tier).
+`default` 1320 / `admin` 1080 / `medium` 820 / `form` 680 / `narrow` 600 / `xs` 520,
+values in `--content-max-width*`. Every dashboard page's outer container uses it;
+landing keeps its own 1120px width (out of scope, not a token tier).
 
 **Color guard** — `pnpm vitest run apps/web/src/design/color-guard.test.ts`. To add a
 whitelisted literal, extend `WHITELIST` with a `why`; to retire one, delete the entry.

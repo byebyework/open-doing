@@ -115,7 +115,7 @@ export default async function InvitesPage() {
                   key={invite.id}
                   className={`flex items-center gap-3 ${CARD_SHELL} p-4`}
                 >
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-[rgba(125,42,232,0.12)] text-[14px] font-bold text-[var(--purple-600)]">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-[var(--purple-14)] text-[14px] font-bold text-[var(--purple-600)]">
                     {team.name.slice(0, 1)}
                   </span>
                   <div className="min-w-0 flex-1">
@@ -169,7 +169,7 @@ export default async function InvitesPage() {
                   key={request.id}
                   className={`flex items-center gap-3 ${CARD_SHELL} p-4`}
                 >
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-[rgba(125,42,232,0.12)] text-[14px] font-bold text-[var(--purple-600)]">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-[var(--purple-14)] text-[14px] font-bold text-[var(--purple-600)]">
                     {team.name.slice(0, 1)}
                   </span>
                   <div className="min-w-0 flex-1">

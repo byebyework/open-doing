@@ -29,17 +29,13 @@ const files = [...walk(SRC)].filter(
 const testFiles = [...walk(SRC)].filter((f) => /\.test\.(ts|tsx)$/.test(f) && !f.includes("color-guard.test.ts"));
 
 /** var() 白名单：已知的失效/特殊引用，随修复任务删除。 */
-const VAR_WHITELIST: { file: RegExp; name: RegExp; why: string }[] = [
-  { file: /invites\/page\.tsx$/, name: /^--radius$/, why: "已知失效引用（tokens.css 刻意未定义 --radius），Task 5 改用 buttonVariants 修复" },
-];
+const VAR_WHITELIST: { file: RegExp; name: RegExp; why: string }[] = [];
 
 /** 白名单：迁移期间的存量字面量；每条迁移任务完成后删除对应条目。 */
 const WHITELIST: { file: RegExp; value: RegExp; why: string }[] = [
   { file: /BrandMark\.tsx$/, value: /./, why: "SVG logo 内部色值" },
   { file: /shadcn\/chart\.tsx$/, value: /#(ccc|fff)/, why: "vendored recharts 默认配置" },
   { file: /trend-chart\.test\.tsx$/, value: /#0e9ba3/, why: "断言图表派生色，非生产字面量" },
-  // Task 5 移除：invites 图标底并入 --purple-14
-  { file: /invites\/page\.tsx$/, value: /rgba\(125, ?42, ?232, ?0\.12\)/, why: "Task 5 迁移（并入 --purple-14）" },
   // 永久白名单：装饰性微阴影
   { file: /TagFormDialog\.tsx$/, value: /rgba\(0, ?0, ?0, ?0\.(08|25)\)/, why: "色点内描边/对勾投影等装饰性微阴影，无语义色档" },
 ];
@@ -88,6 +84,18 @@ describe("color guard", () => {
           `${file}: 裸色值 ${hit} 不在白名单`,
         ).toBe(true);
       }
+    }
+  });
+
+  it("keeps whitelist entries alive (no stale self-description)", () => {
+    const sources = [...files, ...testFiles].map((f) => readFileSync(f, "utf8"));
+    for (const w of WHITELIST) {
+      const alive = sources.some((src) => [...src.matchAll(/#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)/g)].some((m) => w.value.test(m[0])));
+      expect(alive, `白名单条目已无匹配（死条目，须删除或改写 why）：${w.why}`).toBe(true);
+    }
+    for (const w of VAR_WHITELIST) {
+      const alive = sources.some((src) => [...src.matchAll(new RegExp(`var\\((${w.name.source.replace(/^\\^|\\$$/g, "")})(,[^)]*)?\\)`, ""))].some(() => true));
+      expect(alive, `var() 白名单条目已无匹配（死条目，须删除）：${w.why}`).toBe(true);
     }
   });
 });

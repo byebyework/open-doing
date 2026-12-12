@@ -23,6 +23,9 @@ describe("PageContainer", () => {
     expect(renderToString(<PageContainer width="narrow">x</PageContainer>)).toContain(
       "max-w-[var(--content-max-width-narrow)]",
     );
+    expect(renderToString(<PageContainer width="xs">x</PageContainer>)).toContain(
+      "max-w-[var(--content-max-width-xs)]",
+    );
   });
 
   it("keeps caller classes", () => {

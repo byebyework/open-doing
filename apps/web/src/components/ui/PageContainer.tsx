@@ -15,6 +15,7 @@ const WIDTH_CLASS = {
   medium: "max-w-[var(--content-max-width-medium)]",
   form: "max-w-[var(--content-max-width-form)]",
   narrow: "max-w-[var(--content-max-width-narrow)]",
+  xs: "max-w-[var(--content-max-width-xs)]",
 } as const;
 
 function PageContainer({

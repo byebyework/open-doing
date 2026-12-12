@@ -1,3 +1,4 @@
+import { PageContainer } from "@/components/ui/PageContainer";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 
@@ -62,7 +63,7 @@ export default async function AboutPage() {
           : t("uptimeMoments");
 
   return (
-    <div className="mx-auto w-full max-w-[var(--content-max-width)]">
+    <PageContainer>
       <PageHeader title={t("title")} subtitle={t("subtitle")} />
 
       <div className="grid grid-cols-1 items-stretch gap-4 min-[1101px]:grid-cols-2">
@@ -125,6 +126,6 @@ export default async function AboutPage() {
           <Footnote>{t("uptimeFootnote")}</Footnote>
         </section>
       </div>
-    </div>
+    </PageContainer>
   );
 }

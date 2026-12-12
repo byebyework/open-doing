@@ -306,6 +306,7 @@
   --content-max-width-medium: 820px;
   --content-max-width-form: 680px;
   --content-max-width-narrow: 600px;
+  --content-max-width-xs: 520px;
 }
 
 /* 可选：暗色主题预留入口（v1 只做亮色）
