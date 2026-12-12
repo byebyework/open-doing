@@ -272,7 +272,7 @@ function EditTaskModal({
             />
                           <CharCounter value={titleValue} max={TASK_TITLE_MAX_LENGTH} />
 {errors.title ? (
-              <p id="edit-task-title-error" className="text-[12.5px] text-[var(--error)]">
+              <p id="edit-task-title-error" className="text-[13px] text-[var(--error)]">
                 {errors.title.message}
               </p>
             ) : null}
@@ -306,7 +306,7 @@ function EditTaskModal({
                 </SelectContent>
               </Select>
               {errors.projectId ? (
-                <p className="text-[12.5px] text-[var(--error)]">
+                <p className="text-[13px] text-[var(--error)]">
                   {errors.projectId.message}
                 </p>
               ) : null}
@@ -331,7 +331,7 @@ function EditTaskModal({
                 )}
               />
               {errors.startDate ? (
-                <p className="text-[12.5px] text-[var(--error)]">
+                <p className="text-[13px] text-[var(--error)]">
                   {errors.startDate.message}
                 </p>
               ) : null}
@@ -353,7 +353,7 @@ function EditTaskModal({
                 )}
               />
               {errors.dueDate ? (
-                <p className="text-[12.5px] text-[var(--error)]">
+                <p className="text-[13px] text-[var(--error)]">
                   {errors.dueDate.message}
                 </p>
               ) : null}
@@ -377,7 +377,7 @@ function EditTaskModal({
 {errors.description ? (
               <p
                 id="edit-task-description-error"
-                className="text-[12.5px] text-[var(--error)]"
+                className="text-[13px] text-[var(--error)]"
               >
                 {errors.description.message}
               </p>

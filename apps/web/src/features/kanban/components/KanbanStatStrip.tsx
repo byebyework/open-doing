@@ -161,11 +161,11 @@ export function KanbanStatStrip({
                   : ""
               }`}
             >
-              <div className="text-[12.5px] font-medium text-[var(--ink-500)]">
+              <div className="text-[13px] font-medium text-[var(--ink-500)]">
                 {chip.label}
               </div>
               <div
-                className={`my-1.5 text-[26px] font-extrabold leading-[1.1] tracking-[-0.02em] ${
+                className={`my-1.5 text-[30px] font-extrabold leading-[1.1] tracking-[-0.02em] ${
                   chip.valueClass ?? "text-[var(--ink-900)]"
                 }`}
               >

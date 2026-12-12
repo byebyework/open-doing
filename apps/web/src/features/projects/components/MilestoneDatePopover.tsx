@@ -58,7 +58,7 @@ export function MilestoneDatePopover({
           data-testid={testid}
           disabled={disabled}
           aria-label={t("milestoneDueDateLabel")}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2 py-1 text-[12.5px] tabular-nums text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] disabled:opacity-50"
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2 py-1 text-[13px] tabular-nums text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] disabled:opacity-50"
         >
           <CalendarPlusIcon
             className={`size-3.5 ${value ? "text-[var(--color-primary)]" : ""}`}

@@ -146,7 +146,7 @@ export function MilestoneCarousel({
                         {meta.icon}
                       </span>
                       <div className="min-w-0 flex-1">
-                        <div className="truncate text-[13.5px] font-semibold leading-[1.35] text-[var(--ink-900)]">
+                        <div className="truncate text-[13px] font-semibold leading-[1.35] text-[var(--ink-900)]">
                           {task.title}
                         </div>
                         <div className="mt-[3px] flex min-w-0 flex-wrap items-center gap-x-1 text-[12px] text-[var(--ink-500)]">

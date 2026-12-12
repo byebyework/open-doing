@@ -15,7 +15,7 @@ const BRAND_LINK =
 
 /** 导航项基础样式（与 client 导航保持一致）。 */
 const NAV_ITEM =
-  "flex items-center gap-[10px] rounded-[var(--radius-8)] px-3 py-2 text-[13.5px] font-medium no-underline text-[var(--ink-700)] transition-colors hover:bg-[var(--muted)] hover:text-[var(--ink-900)]";
+  "flex items-center gap-[10px] rounded-[var(--radius-8)] px-3 py-2 text-[13px] font-medium no-underline text-[var(--ink-700)] transition-colors hover:bg-[var(--muted)] hover:text-[var(--ink-900)]";
 
 /**
  * 管理控制台独立侧栏（RSC，纯导航）。

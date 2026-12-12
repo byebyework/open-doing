@@ -53,7 +53,7 @@ export function PriorityChip({ priority }: PriorityChipProps) {
     <span
       data-testid="priority-chip"
       data-priority={priority}
-      className={`inline-flex items-center gap-1.5 whitespace-nowrap text-[12.5px] font-medium ${style.className}`}
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap text-[13px] font-medium ${style.className}`}
     >
       <i aria-hidden className={`inline-block size-[7px] rounded-full ${style.dotClassName}`} />
       {t(style.labelKey)}

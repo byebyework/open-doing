@@ -108,7 +108,7 @@ export function InviteMemberForm({ teamId }: { teamId: string }) {
             />
           </div>
           {errors.uid ? (
-            <p id="invite-uid-error" className="text-[12.5px] text-[var(--error)]">
+            <p id="invite-uid-error" className="text-[13px] text-[var(--error)]">
               {errors.uid.message}
             </p>
           ) : (

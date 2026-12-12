@@ -131,7 +131,7 @@ export default async function TeamDashboardPage(
                     >
                       <div className="flex min-w-0 items-center gap-2">
                         <div className="min-w-0 flex-1">
-                          <div className="truncate text-[13.5px] font-semibold text-[var(--ink-900)]">
+                          <div className="truncate text-[13px] font-semibold text-[var(--ink-900)]">
                             {project.projectName}
                           </div>
                           <div className="mt-0.5 text-[12px] text-[var(--ink-400)]">
@@ -139,7 +139,7 @@ export default async function TeamDashboardPage(
                           </div>
                         </div>
                         <span
-                          className="shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[11.5px] font-medium"
+                          className="shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium"
                           style={{
                             color: rule.color,
                             background: rule.background,
@@ -148,7 +148,7 @@ export default async function TeamDashboardPage(
                           {t(HEALTH_LABEL_KEYS[level])}
                         </span>
                         <span
-                          className="w-10 shrink-0 text-right text-[12.5px] font-semibold"
+                          className="w-10 shrink-0 text-right text-[13px] font-semibold"
                           style={{ color: rule.color }}
                         >
                           {percent}%

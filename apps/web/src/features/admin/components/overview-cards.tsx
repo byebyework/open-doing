@@ -140,7 +140,7 @@ function SumRow({ label, value, color }: { label: string; value: number; color?:
     <div className="flex items-baseline gap-3 border-t border-[var(--border-default)] py-3 first:border-t-0">
       <span className="flex-1 text-[13px] text-[var(--muted-foreground)]">{label}</span>
       <span
-        className="text-[20px] font-extrabold tracking-[-0.02em] [font-variant-numeric:tabular-nums]"
+        className="text-[22px] font-extrabold tracking-[-0.02em] [font-variant-numeric:tabular-nums]"
         style={color ? { color } : undefined}
       >
         {value}

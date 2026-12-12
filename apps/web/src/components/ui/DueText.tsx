@@ -27,7 +27,7 @@ export function DueText({ dueDate, status, today }: DueTextProps) {
   if (isOverdue(dueDate, status, today)) {
     return (
       <span
-        className="inline-flex items-center whitespace-nowrap text-[12.5px] font-semibold text-[var(--status-overdue)]"
+        className="inline-flex items-center whitespace-nowrap text-[13px] font-semibold text-[var(--status-overdue)]"
         title={dueDate}
       >
         {t("overdueWithDate", { date: formatTaskDate(dueDate) })}
@@ -38,7 +38,7 @@ export function DueText({ dueDate, status, today }: DueTextProps) {
   if (isDueSoon(dueDate, status, today)) {
     return (
       <span
-        className="inline-flex items-center whitespace-nowrap text-[12.5px] font-semibold text-[var(--warning-600)]"
+        className="inline-flex items-center whitespace-nowrap text-[13px] font-semibold text-[var(--warning-600)]"
         title={dueDate}
       >
         {formatTaskDate(dueDate)}
@@ -48,7 +48,7 @@ export function DueText({ dueDate, status, today }: DueTextProps) {
 
   return (
     <span
-      className="inline-flex items-center whitespace-nowrap text-[12.5px] text-[var(--ink-500)]"
+      className="inline-flex items-center whitespace-nowrap text-[13px] text-[var(--ink-500)]"
       title={dueDate}
     >
       {formatTaskDate(dueDate)}

@@ -271,11 +271,11 @@ describe("ProjectTimeline", () => {
 
     // H1 字号收敛：pill meta 档 12px，回复正文与根评论同档 13.5px。
     expect(toggle!.className).toContain("text-[12px]");
-    expect(toggle!.className).not.toContain("text-[12.5px]");
+    expect(toggle!.className).not.toContain("text-[13px]");
     const replyParagraph = Array.from(
       container.querySelectorAll("ul p"),
     ).find((p) => p.textContent?.includes("已有的回复"));
-    expect(replyParagraph?.className).toContain("text-[13.5px]");
+    expect(replyParagraph?.className).toContain("text-[13px]");
 
     // 再点收起：退出驻留（AnimatePresence exit），动画结束后才卸载。
     await act(async () => {

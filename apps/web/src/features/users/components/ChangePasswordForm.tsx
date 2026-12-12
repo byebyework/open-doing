@@ -116,7 +116,7 @@ export function ChangePasswordForm() {
             {...register("oldPassword")}
           />
           {errors.oldPassword ? (
-            <p id="settings-old-password-error" className="text-[12.5px] text-[var(--error)]">
+            <p id="settings-old-password-error" className="text-[13px] text-[var(--error)]">
               {errors.oldPassword.message}
             </p>
           ) : null}
@@ -138,7 +138,7 @@ export function ChangePasswordForm() {
             {...register("newPassword")}
           />
           {errors.newPassword ? (
-            <p id="settings-new-password-error" className="text-[12.5px] text-[var(--error)]">
+            <p id="settings-new-password-error" className="text-[13px] text-[var(--error)]">
               {errors.newPassword.message}
             </p>
           ) : null}
@@ -164,7 +164,7 @@ export function ChangePasswordForm() {
             {...register("confirmPassword")}
           />
           {errors.confirmPassword ? (
-            <p id="settings-confirm-password-error" className="text-[12.5px] text-[var(--error)]">
+            <p id="settings-confirm-password-error" className="text-[13px] text-[var(--error)]">
               {errors.confirmPassword.message}
             </p>
           ) : null}

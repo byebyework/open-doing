@@ -48,7 +48,7 @@ export function HBarList({ rows }: { rows: HBarRow[] }) {
           >
             {row.sub !== undefined ? (
               <div className="w-24 flex-none leading-[1.3]">
-                <div className="truncate text-[13.5px] font-semibold text-[var(--ink-900)]">
+                <div className="truncate text-[13px] font-semibold text-[var(--ink-900)]">
                   {row.name}
                 </div>
                 <div className="truncate text-[12px] text-[var(--ink-500)]">
@@ -56,7 +56,7 @@ export function HBarList({ rows }: { rows: HBarRow[] }) {
                 </div>
               </div>
             ) : (
-              <div className="w-[170px] flex-none truncate whitespace-nowrap text-[13.5px] font-semibold text-[var(--ink-900)]">
+              <div className="w-[170px] flex-none truncate whitespace-nowrap text-[13px] font-semibold text-[var(--ink-900)]">
                 {row.name}
                 {row.tag ? (
                   <span
@@ -85,7 +85,7 @@ export function HBarList({ rows }: { rows: HBarRow[] }) {
                 />
               ) : null}
               <b
-                className="flex-none text-[12.5px] font-semibold text-[var(--ink-700)]"
+                className="flex-none text-[13px] font-semibold text-[var(--ink-700)]"
                 style={{ fontVariantNumeric: "tabular-nums" }}
               >
                 {row.count}

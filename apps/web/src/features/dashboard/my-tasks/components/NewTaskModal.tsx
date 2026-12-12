@@ -280,7 +280,7 @@ export function NewTaskModal({
             />
                         <CharCounter value={titleValue} max={TASK_TITLE_MAX_LENGTH} />
 {errors.title ? (
-              <p id="dashboard-task-title-error" className="text-[12.5px] text-[var(--error)]">
+              <p id="dashboard-task-title-error" className="text-[13px] text-[var(--error)]">
                 {errors.title.message}
               </p>
             ) : null}
@@ -347,7 +347,7 @@ export function NewTaskModal({
                 )}
               />
               {errors.startDate ? (
-                <p className="text-[12.5px] text-[var(--error)]">
+                <p className="text-[13px] text-[var(--error)]">
                   {errors.startDate.message}
                 </p>
               ) : null}
@@ -369,7 +369,7 @@ export function NewTaskModal({
                 )}
               />
               {errors.dueDate ? (
-                <p className="text-[12.5px] text-[var(--error)]">
+                <p className="text-[13px] text-[var(--error)]">
                   {errors.dueDate.message}
                 </p>
               ) : null}
@@ -395,7 +395,7 @@ export function NewTaskModal({
 {errors.description ? (
               <p
                 id="dashboard-task-description-error"
-                className="text-[12.5px] text-[var(--error)]"
+                className="text-[13px] text-[var(--error)]"
               >
                 {errors.description.message}
               </p>

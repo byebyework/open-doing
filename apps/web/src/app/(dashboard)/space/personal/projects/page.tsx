@@ -78,7 +78,7 @@ export default async function PersonalProjectsPage() {
         title={
           <>
             {t("listTitle")}{" "}
-            <span className="inline-flex items-center rounded-full bg-[var(--color-primary-bg)] px-2.5 py-0.5 align-middle text-[12.5px] font-medium text-[var(--color-primary)]">
+            <span className="inline-flex items-center rounded-full bg-[var(--color-primary-bg)] px-2.5 py-0.5 align-middle text-[13px] font-medium text-[var(--color-primary)]">
               {t("headerBadge", {
                 count: rows.length,
                 percent: Math.round(

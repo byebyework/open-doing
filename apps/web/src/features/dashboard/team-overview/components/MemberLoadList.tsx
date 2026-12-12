@@ -101,7 +101,7 @@ export function MemberLoadList({ members, today }: MemberLoadListProps) {
             >
               <UserAvatar userId={member.userId} name={displayName(member)} />
               <div className="min-w-0 flex-1">
-                <div className="truncate text-[13.5px] font-medium text-[var(--ink-900)]">
+                <div className="truncate text-[13px] font-medium text-[var(--ink-900)]">
                   {displayName(member)}
                 </div>
                 {/* 成员卡片展示邮箱（规格 §1）；未填写时不占行高。 */}
@@ -139,7 +139,7 @@ export function MemberLoadList({ members, today }: MemberLoadListProps) {
                 className="mb-3 min-w-0 rounded-lg bg-[var(--surface-subtle)] px-3 py-2"
               >
                 {groups.length === 0 ? (
-                  <p className="py-1 text-[12.5px] text-[var(--ink-400)]">
+                  <p className="py-1 text-[13px] text-[var(--ink-400)]">
                     {t("memberNoTasks")}
                   </p>
                 ) : (

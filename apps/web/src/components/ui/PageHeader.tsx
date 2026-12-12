@@ -36,7 +36,7 @@ function PageHeader({
           {title}
         </h1>
         {subtitle ? (
-          <p className="mt-1.5 text-[13.5px] text-[var(--muted-foreground)]">
+          <p className="mt-1.5 text-[13px] text-[var(--muted-foreground)]">
             {subtitle}
           </p>
         ) : null}

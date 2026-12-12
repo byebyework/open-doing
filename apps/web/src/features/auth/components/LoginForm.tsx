@@ -112,7 +112,7 @@ export function LoginForm() {
             {...register("username")}
           />
           {errors.username ? (
-            <p id="login-username-error" className="text-[12.5px] text-[var(--error)]">
+            <p id="login-username-error" className="text-[13px] text-[var(--error)]">
               {errors.username.message}
             </p>
           ) : null}
@@ -133,7 +133,7 @@ export function LoginForm() {
             {...register("password")}
           />
           {errors.password ? (
-            <p id="login-password-error" className="text-[12.5px] text-[var(--error)]">
+            <p id="login-password-error" className="text-[13px] text-[var(--error)]">
               {errors.password.message}
             </p>
           ) : null}

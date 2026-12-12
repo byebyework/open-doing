@@ -36,7 +36,7 @@ export function EmptyState({ title, description, action }: EmptyStateProps) {
       </span>
       <div className="text-[15px] font-semibold text-[var(--ink-900)]">{title}</div>
       {description ? (
-        <p className="mt-1.5 max-w-[320px] text-[13.5px] text-[var(--ink-500)]">
+        <p className="mt-1.5 max-w-[320px] text-[13px] text-[var(--ink-500)]">
           {description}
         </p>
       ) : null}

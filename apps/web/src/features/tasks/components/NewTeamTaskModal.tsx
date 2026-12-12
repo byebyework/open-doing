@@ -259,7 +259,7 @@ export function NewTeamTaskModal({
             {...register("title")}
           />
           {errors.title ? (
-            <p id="team-task-title-error" className="mb-2 text-[12.5px] text-[var(--error)]">
+            <p id="team-task-title-error" className="mb-2 text-[13px] text-[var(--error)]">
               {errors.title.message}
             </p>
           ) : null}
@@ -454,13 +454,13 @@ export function NewTeamTaskModal({
           </div>
 
           {errors.projectId ? (
-            <p className="text-[12.5px] text-[var(--error)]">{errors.projectId.message}</p>
+            <p className="text-[13px] text-[var(--error)]">{errors.projectId.message}</p>
           ) : null}
           {errors.startDate ? (
-            <p className="text-[12.5px] text-[var(--error)]">{errors.startDate.message}</p>
+            <p className="text-[13px] text-[var(--error)]">{errors.startDate.message}</p>
           ) : null}
           {errors.dueDate ? (
-            <p className="text-[12.5px] text-[var(--error)]">{errors.dueDate.message}</p>
+            <p className="text-[13px] text-[var(--error)]">{errors.dueDate.message}</p>
           ) : null}
 
           <div className="my-3 border-t border-[var(--border)]" />
@@ -483,7 +483,7 @@ export function NewTeamTaskModal({
           {errors.description ? (
             <p
               id="team-task-description-error"
-              className="text-[12.5px] text-[var(--error)]"
+              className="text-[13px] text-[var(--error)]"
             >
               {errors.description.message}
             </p>

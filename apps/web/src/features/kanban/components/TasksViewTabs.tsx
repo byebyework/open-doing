@@ -170,7 +170,7 @@ function GanttTabToolbar({ projectFilter }: { projectFilter?: ReactNode }) {
         type="button"
         data-testid="gantt-today-button"
         onClick={() => todayScrollRef.current?.()}
-        className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-[var(--radius-pill)] border border-[var(--primary)] bg-(--surface-white) px-2.5 text-[12.5px] leading-none text-primary transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--primary)]"
+        className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-[var(--radius-pill)] border border-[var(--primary)] bg-(--surface-white) px-2.5 text-[13px] leading-none text-primary transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--primary)]"
       >
         <TargetIcon aria-hidden className="size-3.5" />
         {tDate("today")}

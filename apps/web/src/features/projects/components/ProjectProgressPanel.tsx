@@ -33,7 +33,7 @@ export function ProjectProgressPanel({ percent }: ProjectProgressPanelProps) {
           className={`size-3.5 text-[var(--color-text-muted)] transition-transform duration-150 ${collapsed ? "" : "rotate-90"}`}
           aria-hidden="true"
         />
-        <span className="ml-auto tabular-nums text-[12.5px] text-[var(--color-text-muted)]">
+        <span className="ml-auto tabular-nums text-[13px] text-[var(--color-text-muted)]">
           {percent}%
         </span>
       </button>

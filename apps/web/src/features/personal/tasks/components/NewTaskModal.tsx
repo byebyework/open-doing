@@ -243,7 +243,7 @@ export function NewTaskModal({
             {...register("title")}
           />
           {errors.title ? (
-            <p id="personal-task-title-error" className="mb-2 text-[12.5px] text-[var(--error)]">
+            <p id="personal-task-title-error" className="mb-2 text-[13px] text-[var(--error)]">
               {errors.title.message}
             </p>
           ) : null}
@@ -420,10 +420,10 @@ export function NewTaskModal({
           </div>
 
           {errors.startDate ? (
-            <p className="text-[12.5px] text-[var(--error)]">{errors.startDate.message}</p>
+            <p className="text-[13px] text-[var(--error)]">{errors.startDate.message}</p>
           ) : null}
           {errors.dueDate ? (
-            <p className="text-[12.5px] text-[var(--error)]">{errors.dueDate.message}</p>
+            <p className="text-[13px] text-[var(--error)]">{errors.dueDate.message}</p>
           ) : null}
 
           <div className="my-3 border-t border-[var(--border)]" />
@@ -446,7 +446,7 @@ export function NewTaskModal({
           {errors.description ? (
             <p
               id="personal-task-description-error"
-              className="text-[12.5px] text-[var(--error)]"
+              className="text-[13px] text-[var(--error)]"
             >
               {errors.description.message}
             </p>

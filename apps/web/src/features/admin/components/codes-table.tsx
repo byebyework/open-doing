@@ -53,7 +53,7 @@ export function CodesTable({ codes }: { codes: AdminCodeRow[] }) {
 
   return (
     <section className={`mt-6 min-w-0 overflow-x-auto ${CARD_SHELL} px-4 py-4 min-[861px]:px-5`}>
-      <table className="w-full min-w-[720px] border-collapse text-left text-[13.5px]">
+      <table className="w-full min-w-[720px] border-collapse text-left text-[13px]">
         <thead>
           <tr>
             <th className={TH_CLASS}>{t("colCode")}</th>
@@ -133,7 +133,7 @@ export function CodesTable({ codes }: { codes: AdminCodeRow[] }) {
                   <td colSpan={5} className="bg-[var(--muted)] px-3 pb-3 pt-0">
                     <div className="flex flex-col rounded-[var(--radius-8)] border border-[var(--border-default)] bg-white px-3 py-2">
                       {code.usedBy.length === 0 ? (
-                        <p className="px-1 py-3 text-[12.5px] text-[var(--ink-400)]">
+                        <p className="px-1 py-3 text-[13px] text-[var(--ink-400)]">
                           {t("usedByUnknown")}
                         </p>
                       ) : (
@@ -151,7 +151,7 @@ export function CodesTable({ codes }: { codes: AdminCodeRow[] }) {
                             >
                               <UserAvatar userId={user.id} name={name} size={24} />
                               <span className="flex min-w-0 items-center gap-2">
-                                <span className="truncate text-[13.5px] font-semibold text-[var(--ink-900)]">
+                                <span className="truncate text-[13px] font-semibold text-[var(--ink-900)]">
                                   {name}
                                 </span>
                                 <span className="truncate font-mono text-[11px] text-[var(--ink-400)]">

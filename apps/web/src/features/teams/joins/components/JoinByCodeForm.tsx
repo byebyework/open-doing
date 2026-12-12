@@ -101,7 +101,7 @@ export function JoinByCodeForm() {
             {...register("code")}
           />
           {errors.code ? (
-            <p id="join-code-error" className="text-[12.5px] text-[var(--error)]">
+            <p id="join-code-error" className="text-[13px] text-[var(--error)]">
               {errors.code.message}
             </p>
           ) : (

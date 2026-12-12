@@ -46,7 +46,7 @@ function UserCell({
       <UserAvatar userId={user.id} name={name} size={30} />
       <span className="flex min-w-0 items-center gap-1.5">
         <span
-          className={`truncate text-[13.5px] font-semibold ${
+          className={`truncate text-[13px] font-semibold ${
             muted
               ? "text-[var(--text-faint)]"
               : "text-[var(--ink-900)] group-hover:text-[var(--purple-600)]"
@@ -75,7 +75,7 @@ export async function UsersTable({ users }: { users: AdminUserSummary[] }) {
 
   return (
     <section className={`min-w-0 overflow-x-auto ${CARD_SHELL} px-4 py-4 min-[861px]:px-5`}>
-      <table className="w-full min-w-[720px] border-collapse text-left text-[13.5px]">
+      <table className="w-full min-w-[720px] border-collapse text-left text-[13px]">
         <thead>
           <tr>
             <th className={TH_CLASS}>{t("colUser")}</th>

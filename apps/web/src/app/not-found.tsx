@@ -17,7 +17,7 @@ export default function NotFound() {
     <div className="grid min-h-screen place-items-center bg-[var(--surface-subtle)] p-6">
       <div className="flex max-w-sm flex-col items-center gap-3 text-center">
         <p
-          className="bg-[image:var(--brand-gradient)] bg-clip-text text-[56px] font-extrabold leading-none tracking-[-0.02em] text-transparent"
+          className="bg-[image:var(--brand-gradient)] bg-clip-text text-[40px] font-extrabold leading-none tracking-[-0.02em] text-transparent"
           aria-hidden="true"
         >
           404

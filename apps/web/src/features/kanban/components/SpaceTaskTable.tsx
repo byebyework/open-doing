@@ -379,7 +379,7 @@ export function SpaceTaskTable({
       <div className="overflow-x-auto">
         <table
           data-testid="space-task-table"
-          className="w-full min-w-[920px] border-collapse text-left text-[13.5px]"
+          className="w-full min-w-[920px] border-collapse text-left text-[13px]"
         >
           <thead>
             <tr>
@@ -450,7 +450,7 @@ export function SpaceTaskTable({
                         {row.milestoneName}
                       </span>
                     ) : (
-                      <span className="text-[12.5px] text-[var(--ink-400)]">—</span>
+                      <span className="text-[13px] text-[var(--ink-400)]">—</span>
                     )}
                   </td>
 
@@ -458,7 +458,7 @@ export function SpaceTaskTable({
                     {(row.tags ?? []).length > 0 ? (
                       <TaskTags tags={row.tags ?? []} />
                     ) : (
-                      <span className="text-[12.5px] text-[var(--ink-400)]">—</span>
+                      <span className="text-[13px] text-[var(--ink-400)]">—</span>
                     )}
                   </td>
 
@@ -490,7 +490,7 @@ export function SpaceTaskTable({
                           {row.assigneeName}
                         </span>
                       ) : (
-                        <span className="text-[12.5px] text-[var(--ink-400)]">
+                        <span className="text-[13px] text-[var(--ink-400)]">
                           {t("unassigned")}
                         </span>
                       )}
@@ -499,7 +499,7 @@ export function SpaceTaskTable({
 
                   <td className="whitespace-nowrap border-b border-[var(--border-default)] px-3 py-3 align-middle">
                     {done ? (
-                      <span className="text-[12.5px] text-[var(--ink-400)]">—</span>
+                      <span className="text-[13px] text-[var(--ink-400)]">—</span>
                     ) : row.subtaskTotal > 0 ? (
                       <div>
                         <div className="mb-1 w-[110px]">
@@ -534,7 +534,7 @@ export function SpaceTaskTable({
 
       {/* 客户端分页：条数超过最小页容量才出现（每页条数 / 页码 / 上下一页）。 */}
       {showPagination ? (
-        <div className="mt-3 flex items-center justify-end gap-3 text-[12.5px] text-[var(--color-text-muted)]">
+        <div className="mt-3 flex items-center justify-end gap-3 text-[13px] text-[var(--color-text-muted)]">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button

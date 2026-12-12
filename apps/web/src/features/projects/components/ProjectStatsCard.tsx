@@ -110,7 +110,7 @@ export function ProjectStatsCard({
         </p>
       ) : null}
       {description ? (
-        <p className="mb-3.5 line-clamp-2 min-h-[34px] text-[12.5px] leading-5 text-[var(--muted-foreground)]">
+        <p className="mb-3.5 line-clamp-2 min-h-[34px] text-[13px] leading-5 text-[var(--muted-foreground)]">
           {description}
         </p>
       ) : null}

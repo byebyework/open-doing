@@ -263,7 +263,7 @@ export function RegisterForm() {
           />
                       <CharCounter value={usernameValue} max={USERNAME_MAX_LENGTH} />
 {errors.username ? (
-            <p id="register-username-error" className="text-[12.5px] text-[var(--error)]">
+            <p id="register-username-error" className="text-[13px] text-[var(--error)]">
               {errors.username.message}
             </p>
           ) : (
@@ -291,7 +291,7 @@ export function RegisterForm() {
             {...register("password")}
           />
           {errors.password ? (
-            <p id="register-password-error" className="text-[12.5px] text-[var(--error)]">
+            <p id="register-password-error" className="text-[13px] text-[var(--error)]">
               {errors.password.message}
             </p>
           ) : null}
@@ -319,7 +319,7 @@ export function RegisterForm() {
           {errors.confirmPassword ? (
             <p
               id="register-confirm-password-error"
-              className="text-[12.5px] text-[var(--error)]"
+              className="text-[13px] text-[var(--error)]"
             >
               {errors.confirmPassword.message}
             </p>
@@ -342,7 +342,7 @@ export function RegisterForm() {
           />
                       <CharCounter value={nicknameValue ?? ""} max={NICKNAME_MAX_LENGTH} />
 {errors.nickname ? (
-            <p id="register-nickname-error" className="text-[12.5px] text-[var(--error)]">
+            <p id="register-nickname-error" className="text-[13px] text-[var(--error)]">
               {errors.nickname.message}
             </p>
           ) : null}
@@ -386,7 +386,7 @@ export function RegisterForm() {
             )}
           />
           {errors.gender ? (
-            <p id="register-gender-error" className="text-[12.5px] text-[var(--error)]">
+            <p id="register-gender-error" className="text-[13px] text-[var(--error)]">
               {errors.gender.message}
             </p>
           ) : null}
@@ -411,7 +411,7 @@ export function RegisterForm() {
             {...register("email")}
           />
           {errors.email ? (
-            <p id="register-email-error" className="text-[12.5px] text-[var(--error)]">
+            <p id="register-email-error" className="text-[13px] text-[var(--error)]">
               {errors.email.message}
             </p>
           ) : null}
@@ -433,7 +433,7 @@ export function RegisterForm() {
             {...register("phone")}
           />
           {errors.phone ? (
-            <p id="register-phone-error" className="text-[12.5px] text-[var(--error)]">
+            <p id="register-phone-error" className="text-[13px] text-[var(--error)]">
               {errors.phone.message}
             </p>
           ) : null}
@@ -461,7 +461,7 @@ export function RegisterForm() {
             {...register("registrationCode")}
           />
           {errors.registrationCode ? (
-            <p id="register-registration-code-error" className="text-[12.5px] text-[var(--error)]">
+            <p id="register-registration-code-error" className="text-[13px] text-[var(--error)]">
               {errors.registrationCode.message}
             </p>
           ) : null}
@@ -502,7 +502,7 @@ export function RegisterForm() {
           <p
             id="register-agree-tos-error"
             data-testid="auth-agree-tos-error"
-            className="mb-4 text-[12.5px] text-[var(--error)]"
+            className="mb-4 text-[13px] text-[var(--error)]"
           >
             {errors.agreeTos.message}
           </p>

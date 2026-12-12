@@ -295,7 +295,7 @@ describe("ProjectPropertiesPanel 成员行", () => {
     const rowEl = pill.closest(".justify-between")!;
     const label = rowEl.querySelector(":scope > span")!;
     expect(label.className).toContain("text-[12px]");
-    expect(label.className).not.toContain("text-[12.5px]");
+    expect(label.className).not.toContain("text-[13px]");
   });
 });
 

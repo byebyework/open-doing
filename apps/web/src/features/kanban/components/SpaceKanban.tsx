@@ -190,24 +190,24 @@ export function DueLabel({ card, today }: { card: BoardCard; today: string }) {
   if (card.status === "done") {
     return card.completedAt ? (
       <span
-        className="whitespace-nowrap text-[12.5px] text-[var(--ink-400)]"
+        className="whitespace-nowrap text-[13px] text-[var(--ink-400)]"
         title={card.completedAt}
       >
         {t("completedOn", { date: completedCalendarDate(card.completedAt) })}
       </span>
     ) : (
-      <span className="text-[12.5px] text-[var(--ink-400)]">—</span>
+      <span className="text-[13px] text-[var(--ink-400)]">—</span>
     );
   }
 
   if (!card.dueDate) {
-    return <span className="text-[12.5px] text-[var(--ink-400)]">—</span>;
+    return <span className="text-[13px] text-[var(--ink-400)]">—</span>;
   }
 
   if (card.dueDate < today) {
     return (
       <span
-        className="whitespace-nowrap text-[12.5px] font-semibold text-[var(--status-overdue)]"
+        className="whitespace-nowrap text-[13px] font-semibold text-[var(--status-overdue)]"
         title={card.dueDate}
       >
         {t("overdueShort", {
@@ -221,7 +221,7 @@ export function DueLabel({ card, today }: { card: BoardCard; today: string }) {
   if (card.dueDate === today || daysBetween(today, card.dueDate) === 1) {
     return (
       <span
-        className="whitespace-nowrap text-[12.5px] font-semibold text-[var(--warning-600)]"
+        className="whitespace-nowrap text-[13px] font-semibold text-[var(--warning-600)]"
         title={card.dueDate}
       >
         {formatTaskDate(card.dueDate)}
@@ -231,7 +231,7 @@ export function DueLabel({ card, today }: { card: BoardCard; today: string }) {
 
   return (
     <span
-      className="whitespace-nowrap text-[12.5px] text-[var(--ink-500)]"
+      className="whitespace-nowrap text-[13px] text-[var(--ink-500)]"
       title={card.dueDate}
     >
       {formatTaskDate(card.dueDate)}
@@ -339,7 +339,7 @@ function SpaceKanbanCard({
     useDraggable({ id: card.id, disabled: !draggable });
 
   const done = card.status === "done";
-  const titleClassName = `block truncate text-[13.5px] font-semibold leading-[1.35] ${
+  const titleClassName = `block truncate text-[13px] font-semibold leading-[1.35] ${
     done ? "text-[var(--ink-700)]" : "text-[var(--ink-900)]"
   }`;
 
@@ -368,7 +368,7 @@ function SpaceKanbanCard({
           <ProjectTag variant={variant} projectName={card.projectName} />
           <span className="flex-1" />
           {card.subtaskTotal > 0 ? (
-            <span className="text-[11.5px] tabular-nums text-[var(--ink-400)]">
+            <span className="text-[11px] tabular-nums text-[var(--ink-400)]">
               {t("subtasksCount", {
                 done: card.subtaskDone,
                 total: card.subtaskTotal,
@@ -403,7 +403,7 @@ function SpaceKanbanCard({
           <PriorityDot priority={card.priority} />
           {variant === "team" ? (
             card.assigneeName ? (
-              <span className="flex min-w-0 items-center gap-1.5 text-[12.5px] text-[var(--ink-500)]">
+              <span className="flex min-w-0 items-center gap-1.5 text-[13px] text-[var(--ink-500)]">
                 {/* Avatar color is keyed by user id; "" is a deterministic sentinel never seeded from the name. */}
                 <UserAvatar
                   userId={card.assigneeId ?? ""}
@@ -413,7 +413,7 @@ function SpaceKanbanCard({
                 <span className="truncate">{card.assigneeName}</span>
               </span>
             ) : (
-              <span className="inline-flex flex-none items-center rounded-full bg-[var(--surface-inset)] px-2 text-[11.5px] font-medium leading-5 text-[var(--ink-500)]">
+              <span className="inline-flex flex-none items-center rounded-full bg-[var(--surface-inset)] px-2 text-[11px] font-medium leading-5 text-[var(--ink-500)]">
                 {tTasks("unassigned")}
               </span>
             )
@@ -489,7 +489,7 @@ function SpaceKanbanColumn({
       }`}
     >
       <header className="flex items-center gap-2 px-2 pb-3 pt-1">
-        <span className="text-[13.5px] font-bold text-[var(--ink-900)]">
+        <span className="text-[13px] font-bold text-[var(--ink-900)]">
           {t(STATUS_KEYS[status])}
         </span>
         <span className="rounded-full bg-[var(--surface-inset)] px-2 py-0.5 text-[11px] font-bold text-[var(--ink-500)]">
@@ -515,7 +515,7 @@ function SpaceKanbanColumn({
           </span>
         ) : null}
         {status === "todo" ? (
-          <span className="ml-auto text-[11.5px] text-[var(--ink-400)]">
+          <span className="ml-auto text-[11px] text-[var(--ink-400)]">
             {t("sortedByDueDate")}
           </span>
         ) : null}
@@ -523,7 +523,7 @@ function SpaceKanbanColumn({
 
       <div className="flex flex-col gap-2">
         {cards.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-[var(--border-default)] px-3 py-4 text-center text-[12.5px] text-[var(--ink-400)]">
+          <p className="rounded-lg border border-dashed border-[var(--border-default)] px-3 py-4 text-center text-[13px] text-[var(--ink-400)]">
             {t("emptyColumn")}
           </p>
         ) : (

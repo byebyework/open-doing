@@ -112,7 +112,7 @@ export function TagsModuleView({ space, initialTags, canManage }: TagsModuleView
                 aria-selected={tab === key}
                 onClick={() => setTab(key)}
                 data-testid={`tags-tab-${key}`}
-                className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13.5px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--color-focus-ring)] ${
+                className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--color-focus-ring)] ${
                   tab === key
                     ? "bg-[var(--purple-08)] text-[var(--purple-600)]"
                     : "text-[var(--muted-foreground)] hover:bg-[var(--purple-08)]"
@@ -156,7 +156,7 @@ export function TagsModuleView({ space, initialTags, canManage }: TagsModuleView
 
       {/* 表格 */}
       <div className="mt-4 overflow-hidden rounded-xl border border-[var(--border-default)] bg-white shadow-[var(--shadow-rest)]">
-        <table className="w-full border-collapse text-left text-[13.5px]">
+        <table className="w-full border-collapse text-left text-[13px]">
           <thead>
             <tr>
               {[

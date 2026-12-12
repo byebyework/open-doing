@@ -543,7 +543,7 @@ export function ProjectOverviewPanel({
               onChange={(event) => setDraft(event.target.value)}
               disabled={saving}
               data-testid="project-description-edit"
-              className="h-full w-full resize-none border-none bg-transparent px-0 py-0 text-[13.5px] md:text-[13.5px] leading-relaxed text-[var(--color-text-secondary)] shadow-none focus-visible:ring-0"
+              className="h-full w-full resize-none border-none bg-transparent px-0 py-0 text-[13px] md:text-[13px] leading-relaxed text-[var(--color-text-secondary)] shadow-none focus-visible:ring-0"
             />
             {/* 按钮浮在区域右下角内部：编辑态与展示态总高一致，下方内容零推挤 */}
             <div className="absolute bottom-1 right-0 flex gap-2">
@@ -573,7 +573,7 @@ export function ProjectOverviewPanel({
             type="button"
             data-testid="project-description-display"
             onClick={() => startEdit("description", project.description ?? "")}
-            className={`flex min-h-[18rem] items-start text-left text-[13.5px] leading-relaxed text-[var(--color-text-secondary)] ${canManage ? "cursor-pointer hover:text-[var(--color-text)]" : "cursor-default"}`}
+            className={`flex min-h-[18rem] items-start text-left text-[13px] leading-relaxed text-[var(--color-text-secondary)] ${canManage ? "cursor-pointer hover:text-[var(--color-text)]" : "cursor-default"}`}
           >
             <span className="whitespace-pre-wrap">{project.description || t("descriptionHint")}</span>
           </button>
@@ -651,7 +651,7 @@ export function ProjectOverviewPanel({
                   >
                     {item.milestone.dueDate ?? t("notSet")}
                   </MilestoneDatePopover>
-                  <span className="tabular-nums text-[12.5px] text-[var(--color-text-muted)]">
+                  <span className="tabular-nums text-[13px] text-[var(--color-text-muted)]">
                     {t("milestoneProgressMeta", { count: item.taskCount, percent: item.percent })}
                   </span>
                 </span>
@@ -726,7 +726,7 @@ export function ProjectOverviewPanel({
                     router.refresh();
                   }}
                   disabled={!canManage || saving}
-                  className="mt-1 ml-6 resize-none rounded-[var(--radius-8)] border-none bg-transparent px-2 py-1 text-[12.5px] leading-relaxed text-[var(--color-text-secondary)] shadow-none focus-visible:ring-0 hover:bg-[var(--color-surface-hover)] dark:bg-transparent"
+                  className="mt-1 ml-6 resize-none rounded-[var(--radius-8)] border-none bg-transparent px-2 py-1 text-[13px] leading-relaxed text-[var(--color-text-secondary)] shadow-none focus-visible:ring-0 hover:bg-[var(--color-surface-hover)] dark:bg-transparent"
                   />
                   </motion.div>
                 ) : null}

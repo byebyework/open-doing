@@ -36,7 +36,7 @@ export function UidCopyField({ uid }: { uid: string }) {
       <span className="flex min-w-0 items-center gap-1">
         <span
           data-testid="settings-uid-value"
-          className="min-w-0 truncate font-mono text-[12.5px] text-[var(--ink-500)]"
+          className="min-w-0 truncate font-mono text-[13px] text-[var(--ink-500)]"
         >
           {uid}
         </span>

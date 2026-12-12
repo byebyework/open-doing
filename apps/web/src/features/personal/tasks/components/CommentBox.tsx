@@ -107,7 +107,7 @@ export function CommentBox({
 
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                  <span className="text-[13.5px] font-semibold text-[var(--ink-900)]">
+                  <span className="text-[13px] font-semibold text-[var(--ink-900)]">
                     {comment.authorName}
                   </span>
                   <span className="text-[12px] text-[var(--ink-400)]">
@@ -132,7 +132,7 @@ export function CommentBox({
                   ) : null}
                 </div>
 
-                <p className="mt-1 whitespace-pre-wrap break-words text-[13.5px] leading-relaxed text-[var(--ink-700)]">
+                <p className="mt-1 whitespace-pre-wrap break-words text-[13px] leading-relaxed text-[var(--ink-700)]">
                   {comment.content}
                 </p>
               </div>

@@ -427,7 +427,7 @@ export function ProjectForm({
         <div
           role="alert"
           data-testid={`${testIdPrefix}-form-error`}
-          className="mb-3 rounded-[var(--radius-8)] border border-[var(--error)] bg-[var(--error-bg)] px-3 py-2 text-[12.5px] text-[var(--error)]"
+          className="mb-3 rounded-[var(--radius-8)] border border-[var(--error)] bg-[var(--error-bg)] px-3 py-2 text-[13px] text-[var(--error)]"
         >
           {formError}
         </div>
@@ -447,7 +447,7 @@ export function ProjectForm({
         {...register("name")}
       />
       {errors.name ? (
-        <p id={`${testIdPrefix}-name-error`} className="mb-2 text-[12.5px] text-[var(--error)]">
+        <p id={`${testIdPrefix}-name-error`} className="mb-2 text-[13px] text-[var(--error)]">
           {errors.name.message}
         </p>
       ) : null}
@@ -464,7 +464,7 @@ export function ProjectForm({
         {...register("summary")}
       />
       {errors.summary ? (
-        <p className="mb-2 text-[12.5px] text-[var(--error)]">{errors.summary.message}</p>
+        <p className="mb-2 text-[13px] text-[var(--error)]">{errors.summary.message}</p>
       ) : null}
 
       {/* 属性行 pill：状态 / [负责人 / 成员（团队）] / 起止 / 优先级 / 标签 / 依赖。 */}
@@ -671,7 +671,7 @@ export function ProjectForm({
         />
       </div>
       {errors.description ? (
-        <p className="mb-2 text-[12.5px] text-[var(--error)]">{errors.description.message}</p>
+        <p className="mb-2 text-[13px] text-[var(--error)]">{errors.description.message}</p>
       ) : null}
 
       <div className="my-3 border-t border-[var(--border)]" />

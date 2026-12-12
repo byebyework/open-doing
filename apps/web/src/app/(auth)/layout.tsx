@@ -39,7 +39,7 @@ export default async function AuthLayout({ children }: { children: ReactNode }) 
         </div>
 
         <div className="relative my-auto max-w-[420px] py-10">
-          <p className="text-[28px] font-extrabold leading-[1.3] tracking-[-0.01em]">
+          <p className="text-[30px] font-extrabold leading-[1.3] tracking-[-0.01em]">
             {t("brandLine1")}
             <br />
             {t("brandLine2")}

@@ -355,7 +355,7 @@ export function SpaceGantt({
           <span
             data-testid="gantt-today-marker"
             aria-hidden="true"
-            className="absolute top-1 h-4 -translate-x-1/2 whitespace-nowrap rounded-full bg-[var(--primary)] px-[7px] text-[10px] font-semibold leading-4 text-white"
+            className="absolute top-1 h-4 -translate-x-1/2 whitespace-nowrap rounded-full bg-[var(--primary)] px-[7px] text-[11px] font-semibold leading-4 text-white"
             style={{ left: todayChipLeft }}
           >
             {tDate("today")}

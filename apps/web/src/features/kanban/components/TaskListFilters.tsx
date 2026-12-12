@@ -41,7 +41,7 @@ const PRIORITY_OPTIONS = [
 
 /** 触发器基础样式：label（弱化）+ 当前值 + chevron；选中非「全部」时高亮。 */
 const TRIGGER_BASE =
-  "inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-[var(--radius-pill)] border px-2.5 text-[12.5px] leading-none transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--primary)]";
+  "inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-[var(--radius-pill)] border px-2.5 text-[13px] leading-none transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--primary)]";
 
 export function filterTriggerClass(active: boolean): string {
   return cn(

@@ -154,7 +154,7 @@ export function ProfileForm({ profile }: ProfileFormProps) {
             {...register("nickname")}
           />
           {errors.nickname ? (
-            <p id="profile-nickname-error" className="text-[12.5px] text-[var(--error)]">
+            <p id="profile-nickname-error" className="text-[13px] text-[var(--error)]">
               {errors.nickname.message}
             </p>
           ) : null}
@@ -200,7 +200,7 @@ export function ProfileForm({ profile }: ProfileFormProps) {
             )}
           />
           {errors.gender ? (
-            <p id="profile-gender-error" className="text-[12.5px] text-[var(--error)]">
+            <p id="profile-gender-error" className="text-[13px] text-[var(--error)]">
               {errors.gender.message}
             </p>
           ) : null}
@@ -221,7 +221,7 @@ export function ProfileForm({ profile }: ProfileFormProps) {
             {...register("email")}
           />
           {errors.email ? (
-            <p id="profile-email-error" className="text-[12.5px] text-[var(--error)]">
+            <p id="profile-email-error" className="text-[13px] text-[var(--error)]">
               {errors.email.message}
             </p>
           ) : null}
@@ -242,7 +242,7 @@ export function ProfileForm({ profile }: ProfileFormProps) {
             {...register("phone")}
           />
           {errors.phone ? (
-            <p id="profile-phone-error" className="text-[12.5px] text-[var(--error)]">
+            <p id="profile-phone-error" className="text-[13px] text-[var(--error)]">
               {errors.phone.message}
             </p>
           ) : null}

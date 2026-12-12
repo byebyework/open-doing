@@ -132,7 +132,7 @@ export default async function PersonalSettingsPage() {
 
           <div className="flex items-center gap-4 py-[15px]">
             <div className="min-w-0 flex-1 leading-[1.45]">
-              <div className="text-[13.5px] font-semibold text-[var(--ink-900)]">
+              <div className="text-[13px] font-semibold text-[var(--ink-900)]">
                 {t("byRecentActivity")}
               </div>
               <div className="mt-0.5 text-[12px] text-[color:var(--color-text-muted)]">

@@ -45,7 +45,7 @@ function Card({
       </h2>
       {children}
       {footer ? (
-        <footer className="mt-4 border-t border-[var(--border-default)] pt-4 text-[12.5px] text-[var(--muted-foreground)]">
+        <footer className="mt-4 border-t border-[var(--border-default)] pt-4 text-[13px] text-[var(--muted-foreground)]">
           {footer}
         </footer>
       ) : null}
@@ -100,7 +100,7 @@ export async function UserIdentityHeader({ user }: { user: DetailUser }) {
         <h1 className="break-words text-[30px] font-bold leading-[1.15] tracking-[-0.01em] text-[var(--ink-900)]">
           {name}
         </h1>
-        <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[13.5px] text-[var(--muted-foreground)]">
+        <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[13px] text-[var(--muted-foreground)]">
           <span className="font-mono text-[13px] font-semibold tracking-[0.02em] text-[var(--ink-500)]">
             {user.uid}
           </span>
@@ -130,7 +130,7 @@ export async function TeamsCard({ teams }: { teams: DetailTeam[] }) {
             <div key={team.id} className="flex items-center gap-3 py-[11px]">
               <UserAvatar userId={team.id} name={team.name} />
               <div className="min-w-0 flex-1 leading-[1.3]">
-                <div className="truncate text-[13.5px] font-semibold text-[var(--ink-900)]">
+                <div className="truncate text-[13px] font-semibold text-[var(--ink-900)]">
                   {team.name}
                 </div>
                 <div className="text-[12px] text-[var(--muted-foreground)]">
@@ -266,7 +266,7 @@ export async function SelfActionsCard() {
 
   return (
     <Card title={t("detailActionsTitle")}>
-      <p className="text-[12.5px] text-[var(--muted-foreground)]">
+      <p className="text-[13px] text-[var(--muted-foreground)]">
         {t("detailSelfHint")}
       </p>
     </Card>

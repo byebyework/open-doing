@@ -301,7 +301,7 @@ export function ProjectListTable({
       <div className="overflow-x-auto rounded-[var(--radius-12)] border border-[var(--border)] bg-[var(--card)]">
         <table className="w-full min-w-[880px] border-collapse text-[13px]">
           <thead>
-            <tr className="border-b border-[var(--border)] text-[12.5px] text-[var(--color-text-muted)]">
+            <tr className="border-b border-[var(--border)] text-[13px] text-[var(--color-text-muted)]">
               <th className="px-4 py-2.5 text-left font-medium">{t("colName")}</th>
               <th className="px-3 py-2.5 text-left font-medium">{t("colProgress")}</th>
               <th className="px-3 py-2.5 text-left font-medium">{t("colPriority")}</th>
@@ -437,7 +437,7 @@ export function ProjectListTable({
 
       {/* 客户端分页：仅超过一页时显示（上一页/下一页 + 页码 + 总数）。 */}
       {totalPages > 1 ? (
-        <div className="flex items-center justify-end gap-3 text-[12.5px] text-[var(--color-text-muted)]">
+        <div className="flex items-center justify-end gap-3 text-[13px] text-[var(--color-text-muted)]">
           <span data-testid="project-page-info">
             {t("pageInfo", { page, total: totalPages, count: filtered.length })}
           </span>

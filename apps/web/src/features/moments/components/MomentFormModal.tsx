@@ -222,7 +222,7 @@ export function MomentFormModal({
             {errors.title ? (
               <p
                 id="moment-form-title-error"
-                className="text-[12.5px] text-[var(--error)]"
+                className="text-[13px] text-[var(--error)]"
               >
                 {errors.title}
               </p>
@@ -279,12 +279,12 @@ export function MomentFormModal({
               {dateErrorFor("shared") ? (
                 <p
                   id="moment-form-date-error"
-                  className="mt-2 text-[12.5px] text-[var(--error)]"
+                  className="mt-2 text-[13px] text-[var(--error)]"
                 >
                   {dateErrorFor("shared")}
                 </p>
               ) : null}
-              <p className="mt-2 text-[11.5px] text-[var(--ink-400)]">
+              <p className="mt-2 text-[11px] text-[var(--ink-400)]">
                 {t("form.upHint")}
               </p>
             </div>
@@ -309,12 +309,12 @@ export function MomentFormModal({
               {dateErrorFor("shared") ? (
                 <p
                   id="moment-form-date-error"
-                  className="mt-2 text-[12.5px] text-[var(--error)]"
+                  className="mt-2 text-[13px] text-[var(--error)]"
                 >
                   {dateErrorFor("shared")}
                 </p>
               ) : null}
-              <p className="mt-2 text-[11.5px] text-[var(--ink-400)]">
+              <p className="mt-2 text-[11px] text-[var(--ink-400)]">
                 {t("form.downHint")}
               </p>
             </div>
@@ -433,24 +433,24 @@ export function MomentFormModal({
                   {dateErrorFor("yearly") ? (
                     <p
                       id="moment-form-yearly-date-error"
-                      className="mt-2 text-[12.5px] text-[var(--error)]"
+                      className="mt-2 text-[13px] text-[var(--error)]"
                     >
                       {dateErrorFor("yearly")}
                     </p>
                   ) : null}
-                  <p className="mt-2 text-[11.5px] text-[var(--ink-400)]">
+                  <p className="mt-2 text-[11px] text-[var(--ink-400)]">
                     {t("form.yearlyHint")}
                   </p>
                 </div>
               ) : null}
 
               {dateErrorFor("other") ? (
-                <p className="mt-2 text-[12.5px] text-[var(--error)]">
+                <p className="mt-2 text-[13px] text-[var(--error)]">
                   {dateErrorFor("other")}
                 </p>
               ) : null}
 
-              <p className="mt-3 text-[11.5px] text-[var(--ink-400)]">
+              <p className="mt-3 text-[11px] text-[var(--ink-400)]">
                 {t("form.occurrenceHint")}
               </p>
             </div>

@@ -94,7 +94,7 @@ export async function MomentsWidget({
         </h2>
         <Link
           href={href}
-          className="ml-auto inline-flex items-center gap-0.5 whitespace-nowrap text-[12.5px] font-semibold text-[var(--purple-600)] no-underline transition-colors hover:text-[var(--purple-700)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--purple-600)]"
+          className="ml-auto inline-flex items-center gap-0.5 whitespace-nowrap text-[13px] font-semibold text-[var(--purple-600)] no-underline transition-colors hover:text-[var(--purple-700)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--purple-600)]"
         >
           {t("widget.manage")}
           <svg
@@ -150,7 +150,7 @@ export async function MomentsWidget({
                   className={`flex min-w-0 items-center gap-3 rounded-[var(--radius-card)] px-4 py-3 no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--purple-600)] ${TONE_CLASS[moment.mode]}`}
                 >
                   <span className="min-w-0">
-                    <span className="block truncate text-[13.5px] font-bold text-[var(--ink-900)]">
+                    <span className="block truncate text-[13px] font-bold text-[var(--ink-900)]">
                       {moment.title}
                     </span>
                     <span className="mt-0.5 block truncate text-[11px] text-[var(--ink-500)]">
@@ -162,7 +162,7 @@ export async function MomentsWidget({
                       {prefix}
                     </span>
                     <span
-                      className={`text-[26px] font-bold leading-none tabular-nums ${NUMBER_TONE_CLASS[moment.mode]}`}
+                      className={`text-[30px] font-bold leading-none tabular-nums ${NUMBER_TONE_CLASS[moment.mode]}`}
                     >
                       {numberFormat.format(rawCount)}
                     </span>

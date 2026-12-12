@@ -318,7 +318,7 @@ export function ProjectMilestonesSection({
                   )}
                 </div>
                 {item.description ? (
-                  <p className="mt-0.5 truncate text-[12.5px] text-[var(--color-text-muted)]">
+                  <p className="mt-0.5 truncate text-[13px] text-[var(--color-text-muted)]">
                     {item.description}
                   </p>
                 ) : null}
@@ -354,7 +354,7 @@ export function ProjectMilestonesSection({
           ),
         )}
         {milestones.length === 0 && !adding ? (
-          <li className="py-2 text-[12.5px] text-[var(--color-text-muted)]">-</li>
+          <li className="py-2 text-[13px] text-[var(--color-text-muted)]">-</li>
         ) : null}
       </ul>
 

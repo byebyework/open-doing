@@ -9,7 +9,7 @@ const ICON_CLASS = "h-[17px] w-[17px] shrink-0 opacity-[0.85]";
 
 /** 导航项基础样式（原型 `.nav-item`：8px 12px、8px 圆角、13.5px）。 */
 const NAV_ITEM_BASE =
-  "flex items-center gap-[10px] rounded-[var(--radius-8)] px-3 py-2 text-[13.5px] font-medium no-underline transition-colors";
+  "flex items-center gap-[10px] rounded-[var(--radius-8)] px-3 py-2 text-[13px] font-medium no-underline transition-colors";
 
 /** 未选中态：次要文字色，hover 用浅灰表面。 */
 const NAV_ITEM_IDLE =

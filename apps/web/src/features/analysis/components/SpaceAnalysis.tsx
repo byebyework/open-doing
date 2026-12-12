@@ -285,7 +285,7 @@ async function PersonalBody({
           <CardHeader
             title={t("flowTitle")}
             extra={
-              <span className="inline-flex items-center gap-3.5 text-[12.5px] text-[var(--ink-500)]">
+              <span className="inline-flex items-center gap-3.5 text-[13px] text-[var(--ink-500)]">
                 <span className="inline-flex items-center">
                   <LegendSwatch color="var(--cyan-500)" />
                   {t("legendCreated")}
@@ -705,7 +705,7 @@ async function TeamBody({
                   🕸
                 </span>
                 <div className="min-w-0 flex-1">
-                  <div className="text-[13.5px] font-semibold leading-[1.35] text-[var(--ink-900)]">
+                  <div className="text-[13px] font-semibold leading-[1.35] text-[var(--ink-900)]">
                     {task.title}
                   </div>
                   <div className="mt-1 text-[12px] text-[var(--ink-500)]">
