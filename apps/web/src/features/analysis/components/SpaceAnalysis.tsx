@@ -1,3 +1,4 @@
+import { PageContainer } from "@/components/ui/PageContainer";
 import { addDays, displayName } from "@open-doing/types";
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
@@ -789,9 +790,9 @@ export async function SpaceAnalysis({
   }
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-[1320px]">
+    <PageContainer>
       <AnalysisPageHeader variant={variant} range={range} basePath={basePath} />
       {body}
-    </div>
+    </PageContainer>
   );
 }

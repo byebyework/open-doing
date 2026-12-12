@@ -1,3 +1,4 @@
+import { PageContainer } from "@/components/ui/PageContainer";
 import { displayName } from "@open-doing/types";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -82,7 +83,7 @@ export default async function InvitesPage() {
   const everythingEmpty = received.length === 0 && myJoinRequests.length === 0;
 
   return (
-    <div className="mx-auto w-full max-w-[820px] py-8 min-[861px]:py-10">
+    <PageContainer width="medium" className="py-8 min-[861px]:py-10">
       <PageHeader className="mb-6" title={t("invitesTitle")} subtitle={t("invitesSubtitle")} />
 
       {everythingEmpty ? (
@@ -239,6 +240,6 @@ export default async function InvitesPage() {
           {user.uid}
         </span>
       </p>
-    </div>
+    </PageContainer>
   );
 }

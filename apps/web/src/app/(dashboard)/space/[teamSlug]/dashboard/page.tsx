@@ -1,3 +1,4 @@
+import { PageContainer } from "@/components/ui/PageContainer";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
@@ -67,7 +68,7 @@ export default async function TeamDashboardPage(
   });
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-[1080px]">
+    <PageContainer width="admin">
       <PageHeader title={tNav("dashboard")} subtitle={t("teamSubtitle")} />
 
       <div className="mt-6 grid grid-cols-2 gap-3 min-[861px]:grid-cols-4 min-[861px]:gap-4">
@@ -203,6 +204,6 @@ export default async function TeamDashboardPage(
           </HintBadge>
         </div>
       </section>
-    </div>
+    </PageContainer>
   );
 }

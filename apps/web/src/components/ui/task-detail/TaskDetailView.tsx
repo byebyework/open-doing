@@ -1,5 +1,6 @@
 "use client";
 
+import { PageContainer } from "@/components/ui/PageContainer";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CharCounter } from "@/components/ui/CharCounter";
 import type {
@@ -617,7 +618,7 @@ export function TaskDetailView({
       : assigneeChoices.find((option) => option.id === assigneeId)?.email ?? null;
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-[1320px]">
+    <PageContainer>
       <Link
         href={backHref}
         className="mb-4 inline-block text-[13px] text-[var(--ink-500)] no-underline hover:text-[var(--purple-600)] hover:underline"
@@ -1010,6 +1011,6 @@ export function TaskDetailView({
         onConfirm={handleDelete}
         onCancel={() => setDeleteOpen(false)}
       />
-    </div>
+    </PageContainer>
   );
 }

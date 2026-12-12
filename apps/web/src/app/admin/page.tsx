@@ -1,3 +1,4 @@
+import { PageContainer } from "@/components/ui/PageContainer";
 import { getTranslations } from "next-intl/server";
 
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -19,9 +20,9 @@ export default async function AdminOverviewPage() {
   ]);
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-[1080px]">
+    <PageContainer width="admin">
       <PageHeader title={t("overviewTitle")} subtitle={t("overviewSubtitle")} />
       <OverviewCards overview={overview} codes={codes} />
-    </div>
+    </PageContainer>
   );
 }

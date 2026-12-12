@@ -1,3 +1,4 @@
+import { PageContainer } from "@/components/ui/PageContainer";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
@@ -147,7 +148,7 @@ export default async function PersonalProjectPage({
   }
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-[1320px]">
+    <PageContainer>
       <nav
         aria-label={tCommon("breadcrumb")}
         className="flex min-w-0 items-center gap-2 text-[13px] text-[var(--ink-400)]"
@@ -236,6 +237,6 @@ export default async function PersonalProjectPage({
           )}
         </div>
       </ProjectDetailLayout>
-    </div>
+    </PageContainer>
   );
 }

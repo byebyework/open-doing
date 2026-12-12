@@ -1,3 +1,4 @@
+import { PageContainer } from "@/components/ui/PageContainer";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 
@@ -51,7 +52,7 @@ export default async function NewTeamProjectPage({
     .sort((a, b) => a.name.localeCompare(b.name));
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-[680px]">
+    <PageContainer width="form">
       <nav
         aria-label={tCommon("breadcrumb")}
         className="flex min-w-0 items-center gap-2 text-[13px] text-[var(--ink-400)]"
@@ -75,6 +76,6 @@ export default async function NewTeamProjectPage({
           dependencyPool={dependencyPool}
         />
       </section>
-    </div>
+    </PageContainer>
   );
 }

@@ -1,3 +1,4 @@
+import { PageContainer } from "@/components/ui/PageContainer";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { getTranslations } from "next-intl/server";
@@ -34,13 +35,13 @@ export default async function McpIntegrationPage() {
     process.env.MCP_PUBLIC_ORIGIN ?? (host ? `${proto}://${host}` : "");
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-[820px]">
+    <PageContainer width="medium">
       <McpIntegrationPanel
         keys={keys}
         teams={teams.map((team) => ({ id: team.id, name: team.name }))}
         mcpOrigin={mcpOrigin}
         mcpEnabled={mcpEnabled}
       />
-    </div>
+    </PageContainer>
   );
 }

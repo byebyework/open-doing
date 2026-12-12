@@ -1,3 +1,4 @@
+import { PageContainer } from "@/components/ui/PageContainer";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 
@@ -86,7 +87,7 @@ export default async function PersonalDashboardPage() {
       : t("overdueHintNone");
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-[1080px]">
+    <PageContainer width="admin">
       <WelcomeToast name={displayName(user)} />
       <PageHeader
         title={tNav("dashboard")}
@@ -153,6 +154,6 @@ export default async function PersonalDashboardPage() {
           items={[t("listHintItem1"), t("listHintItem2")]}
         />
       </div>
-    </div>
+    </PageContainer>
   );
 }

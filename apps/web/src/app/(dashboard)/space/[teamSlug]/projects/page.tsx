@@ -1,3 +1,4 @@
+import { PageContainer } from "@/components/ui/PageContainer";
 import { averageProjectProgress, displayName } from "@open-doing/types";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
@@ -103,7 +104,7 @@ export default async function TeamProjectsPage(
   }));
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-[1320px]" data-testid="projects-list-page">
+    <PageContainer data-testid="projects-list-page">
       <PageHeader
         title={
           <>
@@ -141,6 +142,6 @@ export default async function TeamProjectsPage(
           />
         </div>
       )}
-    </div>
+    </PageContainer>
   );
 }

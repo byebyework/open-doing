@@ -1,3 +1,4 @@
+import { PageContainer } from "@/components/ui/PageContainer";
 import type { Metadata } from "next";
 import { displayName } from "@open-doing/types";
 import { getTranslations } from "next-intl/server";
@@ -85,7 +86,7 @@ export default async function TeamCalendarPage(
   }
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-[1320px]">
+    <PageContainer>
       <PageHeader title={tNav("calendar")} subtitle={t("teamSubtitle")} />
 
       <div className="mt-5">
@@ -108,6 +109,6 @@ export default async function TeamCalendarPage(
           }}
         />
       </div>
-    </div>
+    </PageContainer>
   );
 }

@@ -1,3 +1,4 @@
+import { PageContainer } from "@/components/ui/PageContainer";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
@@ -68,7 +69,7 @@ export default async function PersonalSettingsPage() {
 
   return (
     // 单列收窄：容器贴合表单内容宽（~600px），输入框全宽填满卡片，避免右侧留白。
-    <div className="mx-auto w-full min-w-0 max-w-[600px]">
+    <PageContainer width="narrow">
       <PageHeader className="mb-6" title={t("title")} subtitle={t("subtitle")} />
 
       <div className="flex flex-col gap-4">
@@ -147,6 +148,6 @@ export default async function PersonalSettingsPage() {
           </div>
         </section>
       </div>
-    </div>
+    </PageContainer>
   );
 }

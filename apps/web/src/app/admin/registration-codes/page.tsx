@@ -1,3 +1,4 @@
+import { PageContainer } from "@/components/ui/PageContainer";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 
@@ -25,13 +26,13 @@ export default async function AdminRegistrationCodesPage() {
   const codes = await listAdminCodes();
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-[1080px]">
+    <PageContainer width="admin">
       <PageHeader
         title={t("codesTitle")}
         subtitle={t("codesSubtitle")}
         actions={<CreateCodeDialog />}
       />
       <CodesTable codes={codes} />
-    </div>
+    </PageContainer>
   );
 }

@@ -1,3 +1,4 @@
+import { PageContainer } from "@/components/ui/PageContainer";
 import { displayName } from "@open-doing/types";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
@@ -70,7 +71,7 @@ export default async function TeamSettingsPage(
     }));
 
   return (
-    <div className="mx-auto w-full max-w-[820px] py-8 min-[861px]:py-10">
+    <PageContainer width="medium" className="py-8 min-[861px]:py-10">
       <div className="mb-1 text-[13px] text-[var(--ink-400)]">
         {team.name} <span className="mx-1">/</span> {t("settingsHeading")}
       </div>
@@ -230,6 +231,6 @@ export default async function TeamSettingsPage(
           </div>
         ) : null}
       </section>
-    </div>
+    </PageContainer>
   );
 }
