@@ -312,7 +312,14 @@ export function SpaceGantt({
         >
           {coarseBands.map((band) => {
             const left = diffDays(rangeStart, band.start) * dayWidth;
-            if (timelineWidth - left < COARSE_LABEL_MIN_ROOM) return null;
+            const bandWidth = diffDays(band.start, band.end) * dayWidth;
+            // WHY: the label must sit inside its own band; a leading sliver (range starts a few days before a boundary) is narrower than the label and would run into the next one.
+            if (
+              timelineWidth - left < COARSE_LABEL_MIN_ROOM ||
+              bandWidth < COARSE_LABEL_MIN_ROOM
+            ) {
+              return null;
+            }
             return (
               <span
                 key={band.start}
@@ -576,8 +583,9 @@ export function SpaceGantt({
       </>
     );
     const href = resolveHref(row);
+    // WHY: no z-index here — a stacking context on the row would trap the sticky left block below the today line when the timeline is panned past today.
     const className = cn(
-      "group relative z-[1] flex h-11 items-stretch border-b border-(--ink-900)/[0.06]",
+      "group flex h-11 items-stretch border-b border-(--ink-900)/[0.06]",
       ROW_HOVER_CLASS,
     );
     return href ? (
@@ -617,7 +625,7 @@ export function SpaceGantt({
         data-testid="gantt-group-header"
         aria-expanded={!collapsed}
         onClick={() => toggleGroup(group.projectId)}
-        className="relative z-[1] flex h-9 items-stretch border-b border-(--ink-900)/[0.06] bg-[var(--surface-subtle)] text-left"
+        className="flex h-9 items-stretch border-b border-(--ink-900)/[0.06] bg-[var(--surface-subtle)] text-left"
       >
         <span
           className="sticky left-0 z-10 flex shrink-0 items-center gap-2 bg-[var(--surface-subtle)] px-5"
@@ -659,7 +667,7 @@ export function SpaceGantt({
         data-fold={name}
         aria-expanded={open}
         onClick={toggle}
-        className="relative z-[1] flex h-9 items-stretch border-b border-(--ink-900)/[0.06] bg-[var(--surface-white)] text-left"
+        className="flex h-9 items-stretch border-b border-(--ink-900)/[0.06] bg-[var(--surface-white)] text-left"
       >
         <span
           className="sticky left-0 z-10 flex shrink-0 items-center gap-2 bg-[var(--surface-white)] px-5 text-[12px] text-[var(--ink-500)]"
@@ -729,7 +737,7 @@ export function SpaceGantt({
         >
           <div className="relative" style={{ width: contentWidth }}>
             {renderGrid()}
-            <div className="relative z-[1] flex border-b border-(--ink-900)/[0.06]">
+            <div className="flex border-b border-(--ink-900)/[0.06]">
               <div
                 data-testid="gantt-left-header"
                 className={cn(

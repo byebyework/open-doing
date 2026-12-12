@@ -315,6 +315,28 @@ describe("SpaceGantt（甘特视图渲染 + today 锚定）", () => {
     expect(document.querySelectorAll('[data-testid="gantt-month-line"]')).toHaveLength(1);
   });
 
+  it("行、表头、组头、折叠行不建立独立层叠上下文：今天竖线滚到左侧时被左块盖住", () => {
+    renderGantt();
+    for (const selector of ['[data-testid="gantt-row"]', '[data-testid="gantt-group-header"]', '[data-testid="gantt-fold"]']) {
+      const el = document.querySelector(selector) as HTMLElement;
+      expect(el.className).not.toContain("z-[1]");
+    }
+    const leftHeader = document.querySelector('[data-testid="gantt-left-header"]') as HTMLElement;
+    expect(leftHeader.parentElement?.className).not.toContain("z-[1]");
+    expect(leftHeader.className).toContain("z-10");
+    const title = rowByTitle("逾期未完成").querySelector('[data-testid="gantt-title"]') as HTMLElement;
+    expect(title.closest(".sticky")?.className).toContain("z-10");
+  });
+
+  it("上行标签：所在分段不足 90px 时不渲染（月初残段不与下一个月标签重叠）", () => {
+    renderGantt([
+      card({ id: "a", title: "月初逾期", dueDate: "2026-12-02" }),
+      card({ id: "b", title: "远期", startDate: "2027-05-20", dueDate: "2027-06-01" }),
+    ]);
+    const labels = [...document.querySelectorAll('[data-testid="gantt-coarse-label"]')].map((n) => n.textContent);
+    expect(labels.slice(0, 2)).toEqual(["2026年12月", "2027年1月"]);
+  });
+
   it("今天：竖线用品牌紫，表头有「今天」胶囊", () => {
     renderGantt();
     const line = document.querySelector('[data-testid="gantt-today-line"]') as HTMLElement;

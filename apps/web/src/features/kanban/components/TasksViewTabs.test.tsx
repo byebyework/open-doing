@@ -860,7 +860,8 @@ describe("TasksViewTabs（看板 / 列表 / 甘特图三视图壳）", () => {
     expect(ganttScaleButton("month").getAttribute("aria-pressed")).toBe(
       "true",
     );
-    expect(ganttCoarseLabels()).toEqual(["2026年10月", "2026年11月", "2026年12月"]);
+    // 10 月只剩 10-28..11-01 四天（40px），不足 90px，标签不渲染
+    expect(ganttCoarseLabels()).toEqual(["2026年11月", "2026年12月"]);
 
     const monthBar = ganttRowByTitle("排期任务").querySelector<HTMLElement>(
       '[data-testid="gantt-bar"]',
