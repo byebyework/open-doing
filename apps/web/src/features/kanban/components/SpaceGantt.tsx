@@ -2,12 +2,13 @@
 
 import type { KanbanCardItem, TeamKanbanCardItem } from "@open-doing/core/features/kanban/service";
 import { addDays, isOverdue, type TaskStatus } from "@open-doing/types";
-import { ChevronDownIcon, TriangleAlertIcon } from "lucide-react";
+import { ChevronDownIcon, ChevronRightIcon, TriangleAlertIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import {
   Fragment,
   useCallback,
+  useMemo,
   useRef,
   useState,
   type JSX,
@@ -30,16 +31,16 @@ import {
   barGeometry,
   computeGanttRange,
   diffDays,
+  ganttHealth,
   GANTT_DAY_WIDTH,
   layoutGanttRows,
   type AxisBand,
   type AxisUnit,
+  type GanttHealth,
   type GanttRange,
   type GanttRowGroup,
   type GanttScale,
 } from "../gantt-layout";
-import { STATUS_KEYS } from "./SpaceKanban";
-import { STATUS_TONE } from "./SpaceTaskTable";
 
 export interface SpaceGanttProps {
   variant: "personal" | "team";
@@ -50,7 +51,9 @@ export interface SpaceGanttProps {
 }
 
 const LEFT_WIDTH = 340;
-const LEFT_GRID_COLS = "grid-cols-[minmax(0,1fr)_88px_56px]";
+const LEFT_GRID_COLS = "grid-cols-[minmax(0,1fr)_56px_84px] gap-3 px-5";
+const CARD_CLASS =
+  "rounded-[var(--radius-card)] bg-[var(--surface-white)] shadow-[var(--shadow-rest)]";
 const TIMELINE_SLACK = 64;
 const MIN_BAND_LABEL_WIDTH = 64;
 const AXIS_COARSE_HEIGHT = 28;
@@ -69,21 +72,21 @@ const FILL_BG: Record<TaskStatus, string> = {
   done: "bg-[var(--status-done)]",
 };
 
-const STATUS_DOT: Record<TaskStatus, string> = {
-  todo: "bg-[var(--status-todo)]",
-  in_progress: "bg-[var(--status-progress)]",
-  done: "bg-[var(--status-done)]",
-};
-
 const OPEN_BAR_MASK =
   "[mask-image:linear-gradient(to_right,black_calc(100%-16px),transparent)]";
 
-const LEGEND_ITEMS = [
-  ["ganttLegendProgress", "bg-[var(--status-progress)]"],
-  ["ganttLegendDone", "bg-[var(--status-done)]"],
-  ["ganttLegendTodo", "bg-[var(--status-todo)]"],
-  ["ganttLegendOverdue", "bg-[var(--status-overdue)]"],
-] as const;
+const REMAINING_TONE: Record<GanttHealth, string> = {
+  done: "text-[var(--ink-400)]",
+  overdue: "text-[var(--error-600)] font-semibold",
+  soon: "text-[#a66b00] font-semibold",
+  ok: "text-[var(--ink-500)]",
+};
+
+const GLYPH_TONE: Record<TaskStatus, string> = {
+  todo: "text-[var(--ink-400)]",
+  in_progress: "text-[var(--ink-700)]",
+  done: "text-[var(--ink-400)]",
+};
 
 const RING_RADIUS = 8;
 const RING_CIRC = 2 * Math.PI * RING_RADIUS;
@@ -91,6 +94,37 @@ const RING_CIRC = 2 * Math.PI * RING_RADIUS;
 function isMonday(date: string): boolean {
   const [year, month, day] = date.split("-").map(Number);
   return new Date(Date.UTC(year, month - 1, day)).getUTCDay() === 1;
+}
+
+function statusGlyph(status: TaskStatus): ReactNode {
+  if (status === "todo") {
+    return (
+      <svg viewBox="0 0 12 12" className="block size-3">
+        <circle cx="6" cy="6" r="4.25" fill="none" stroke="currentColor" strokeWidth="1.5" />
+      </svg>
+    );
+  }
+  if (status === "in_progress") {
+    return (
+      <svg viewBox="0 0 12 12" className="block size-3">
+        <circle cx="6" cy="6" r="4.25" fill="none" stroke="currentColor" strokeWidth="1.5" />
+        <path d="M6 1.75a4.25 4.25 0 0 1 0 8.5z" fill="currentColor" />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 12 12" className="block size-3">
+      <circle cx="6" cy="6" r="5.25" fill="currentColor" />
+      <path
+        d="M3.7 6.2l1.6 1.6 3-3.3"
+        fill="none"
+        stroke="var(--surface-white)"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
 }
 
 function coarseUnitFor(scale: GanttScale): AxisUnit {
@@ -121,26 +155,41 @@ export function SpaceGantt({
   const [collapsedGroupIds, setCollapsedGroupIds] = useState<Set<string>>(
     () => new Set(),
   );
+  const [unscheduledOpen, setUnscheduledOpen] = useState(false);
+  const [olderDoneOpen, setOlderDoneOpen] = useState(status === "done");
+  const [seenStatus, setSeenStatus] = useState(status);
+  if (status !== seenStatus) {
+    setSeenStatus(status);
+    setOlderDoneOpen(status === "done");
+  }
 
   const visibleRows =
     status === "all" ? rows : rows.filter((r) => r.status === status);
-  const range = computeGanttRange(visibleRows, today);
-  const totalDays = diffDays(range.start, range.end) + 1;
-  // WHY: 每档统一取 max(档位基数, 撑满所需)——content 恒 ≥ 视口，短日期范围下
-  // 固定日宽会把时间轴缩成窄带、右侧留白（季度档实测 508 < 1145）；档位基数
-  // 仍是密度下限（长范围压缩到基数后溢出滚动）。
-  const dayWidth = Math.max(
-    GANTT_DAY_WIDTH[scale],
-    availWidth > 0 ? (availWidth - LEFT_WIDTH) / totalDays : 0,
-  );
-  // WHY: 撑满之外恒留 64px 保底余量——任何档位都有可拖空间，grab 承诺永不落空；
-  // 溢出时基数已超余量，取 max 不改变周档等大基数行为。
-  const timelineWidth = Math.max(
-    totalDays * dayWidth,
-    availWidth > 0 ? availWidth - LEFT_WIDTH + TIMELINE_SLACK : 0,
-  );
-  const contentWidth = LEFT_WIDTH + timelineWidth;
-
+  const { groups, unscheduled, olderDone } = layoutGanttRows(visibleRows, today);
+  const renderedRows = [
+    ...groups.flatMap((group) => group.rows),
+    ...(olderDoneOpen ? olderDone : []),
+    ...(unscheduledOpen ? unscheduled : []),
+  ];
+  const { range, dayWidth, timelineWidth, contentWidth } = useMemo(() => {
+    const range = computeGanttRange(renderedRows, today);
+    const totalDays = diffDays(range.start, range.end) + 1;
+    // WHY: 每档统一取 max(档位基数, 撑满所需)——content 恒 ≥ 视口，短日期范围下
+    // 固定日宽会把时间轴缩成窄带、右侧留白（季度档实测 508 < 1145）；档位基数
+    // 仍是密度下限（长范围压缩到基数后溢出滚动）。
+    const dayWidth = Math.max(
+      GANTT_DAY_WIDTH[scale],
+      availWidth > 0 ? (availWidth - LEFT_WIDTH) / totalDays : 0,
+    );
+    // WHY: 撑满之外恒留 64px 保底余量——任何档位都有可拖空间，grab 承诺永不落空；
+    // 溢出时基数已超余量，取 max 不改变周档等大基数行为。
+    const timelineWidth = Math.max(
+      totalDays * dayWidth,
+      availWidth > 0 ? availWidth - LEFT_WIDTH + TIMELINE_SLACK : 0,
+    );
+    return { range, dayWidth, timelineWidth, contentWidth: LEFT_WIDTH + timelineWidth };
+  }, [renderedRows, today, scale, availWidth]);
+  const rangeStart = range.start;
   const weekTile = 7 * dayWidth;
   let firstMonday = range.start;
   while (!isMonday(firstMonday)) firstMonday = addDays(firstMonday, 1);
@@ -156,7 +205,7 @@ export function SpaceGantt({
       if (el) {
         el.scrollLeft = Math.max(
           0,
-          diffDays(range.start, today) * dayWidth +
+          diffDays(rangeStart, today) * dayWidth +
             dayWidth / 2 -
             el.clientWidth / 2,
         );
@@ -164,7 +213,7 @@ export function SpaceGantt({
         todayScrollRef.current = () => {
           el.scrollLeft = Math.max(
             0,
-            diffDays(range.start, today) * dayWidth +
+            diffDays(rangeStart, today) * dayWidth +
               dayWidth / 2 -
               el.clientWidth / 2,
           );
@@ -183,39 +232,16 @@ export function SpaceGantt({
         roRef.current = null;
       }
     },
-    [range.start, dayWidth, today, todayScrollRef],
+    [rangeStart, dayWidth, today, todayScrollRef],
   );
 
   const dragStartX = useRef<number | null>(null);
   const startScrollLeft = useRef(0);
   const draggingRef = useRef(false);
 
-  // WHY: the legend is panel chrome promised by the reference (permanent row at the panel top), so it must survive a filter that empties the rows.
-  function renderLegend(): ReactNode {
-    return (
-      <div data-testid="gantt-legend" className="mt-3 flex items-center justify-between">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          {LEGEND_ITEMS.map(([key, dotClass]) => (
-            <span
-              key={key}
-              className="flex items-center gap-1.5 text-[12px] text-[var(--ink-500)]"
-            >
-              <span aria-hidden className={cn("size-2 shrink-0 rounded-full", dotClass)} />
-              {t(key)}
-            </span>
-          ))}
-        </div>
-        <span className="hidden text-[12px] text-[var(--ink-500)] md:block">
-          {t("ganttHoverHint")}
-        </span>
-      </div>
-    );
-  }
-
   if (visibleRows.length === 0) {
     return (
-      <div data-testid="space-gantt">
-        {renderLegend()}
+      <div data-testid="space-gantt" className={CARD_CLASS}>
         <EmptyState
           title={t("listEmptyTitle")}
           description={t("listEmptyDescription")}
@@ -473,51 +499,64 @@ export function SpaceGantt({
     );
   }
 
+  function remainingText(row: KanbanCardItem, health: GanttHealth): string {
+    if (health === "done") return t("colDone");
+    if (row.dueDate == null) return t("ganttNoDue");
+    if (health === "overdue") {
+      return t("ganttOverdueDays", { days: diffDays(row.dueDate, today) });
+    }
+    if (row.dueDate === today) return t("dueTodayShort");
+    if (row.dueDate === addDays(today, 1)) return t("dueTomorrowShort");
+    return t("ganttDaysLeft", { days: diffDays(today, row.dueDate) });
+  }
+
   function renderRow(row: KanbanCardItem): ReactNode {
-    const overdue = row.dueDate != null && isOverdue(row.dueDate, row.status, today);
-    const progressPercent = progressPercentOf(row);
+    const health = ganttHealth(row, today);
+    const isDone = row.status === "done";
     const inner = (
       <>
         <div
           className={cn(
-            "sticky left-0 z-10 grid shrink-0 items-center gap-1.5 bg-inherit px-3",
+            "sticky left-0 z-10 grid shrink-0 items-center bg-inherit",
             LEFT_GRID_COLS,
           )}
           style={{ width: LEFT_WIDTH }}
         >
           <div className="flex min-w-0 items-center gap-2">
             <span
-              data-testid="gantt-status-dot"
+              data-testid="gantt-status-glyph"
+              data-status={row.status}
               aria-hidden
-              className={cn(
-                "size-2 shrink-0 rounded-full",
-                overdue
-                  ? "bg-[var(--status-overdue)]"
-                  : STATUS_DOT[row.status],
-              )}
-            />
+              className={cn("size-3 shrink-0", GLYPH_TONE[row.status])}
+            >
+              {statusGlyph(row.status)}
+            </span>
             <span
               data-testid="gantt-title"
-              className="min-w-0 truncate text-[13px] text-[var(--ink-900)]"
+              className={cn(
+                "min-w-0 truncate text-[13px]",
+                isDone ? "text-[var(--ink-400)]" : "text-[var(--ink-900)]",
+              )}
               title={row.title}
             >
               {row.title}
             </span>
           </div>
           <span
-            data-testid="gantt-status-pill"
+            data-testid="gantt-due"
             className={cn(
-              "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[12px] font-semibold leading-none",
-              STATUS_TONE[row.status],
+              "text-[12px] tabular-nums",
+              isDone ? "text-[var(--ink-400)]" : "text-[var(--ink-500)]",
             )}
           >
-            {t(STATUS_KEYS[row.status])}
+            {row.dueDate ? row.dueDate.slice(5) : "—"}
           </span>
           <span
-            data-testid="gantt-progress-percent"
-            className="text-right text-[12px] text-[var(--ink-500)]"
+            data-testid="gantt-remaining"
+            data-health={health}
+            className={cn("whitespace-nowrap text-[12px]", REMAINING_TONE[health])}
           >
-            {progressPercent}%
+            {remainingText(row, health)}
           </span>
         </div>
         <div
@@ -544,7 +583,7 @@ export function SpaceGantt({
     );
     const href = resolveHref(row);
     const className =
-      "flex h-10 items-stretch border-b border-(--ink-900)/[0.06] bg-[var(--surface-white)]";
+      "flex h-11 items-stretch border-b border-(--ink-900)/[0.06] bg-[var(--surface-white)]";
     return href ? (
       <Link
         key={row.id}
@@ -582,37 +621,72 @@ export function SpaceGantt({
         data-testid="gantt-group-header"
         aria-expanded={!collapsed}
         onClick={() => toggleGroup(group.projectId)}
-        className="flex h-8 items-stretch border-b border-(--ink-900)/[0.06] bg-[var(--surface-subtle)] text-left"
+        className="flex h-9 items-stretch border-b border-(--ink-900)/[0.06] bg-[var(--surface-subtle)] text-left"
       >
         <span
-          className="sticky left-0 z-10 flex shrink-0 items-center gap-1.5 bg-[var(--surface-subtle)] px-3 text-[12px] font-medium text-[var(--ink-900)]"
+          className="sticky left-0 z-10 flex shrink-0 items-center gap-2 bg-[var(--surface-subtle)] px-5"
           style={{ width: LEFT_WIDTH }}
         >
           <ChevronDownIcon
             aria-hidden
             className={cn(
-              "size-3.5 shrink-0 transition-transform",
+              "size-3.5 shrink-0 text-[var(--ink-400)] transition-transform",
               collapsed && "-rotate-90",
             )}
           />
-          <span className="min-w-0 truncate">
+          <span className="min-w-0 truncate text-[13px] font-semibold text-[var(--ink-900)]">
             {variant === "team"
               ? group.projectName
               : group.projectName || t("personalFallback")}
           </span>
-          <span className="text-[var(--ink-500)]">({group.rows.length})</span>
+          <span className="text-[12px] text-[var(--ink-400)]">
+            {group.rows.length}
+          </span>
         </span>
         <span className="shrink-0" style={{ width: timelineWidth }} />
       </button>
     );
   }
 
-  const { groups, unscheduled } = layoutGanttRows(visibleRows, today);
+  function renderFold(
+    name: "unscheduled" | "olderDone",
+    label: string,
+    count: number,
+    open: boolean,
+    toggle: () => void,
+  ): ReactNode {
+    if (count === 0) return null;
+    return (
+      <button
+        type="button"
+        data-testid="gantt-fold"
+        data-fold={name}
+        aria-expanded={open}
+        onClick={toggle}
+        className="flex h-9 items-stretch border-b border-(--ink-900)/[0.06] bg-[var(--surface-white)] text-left"
+      >
+        <span
+          className="sticky left-0 z-10 flex shrink-0 items-center gap-2 bg-[var(--surface-white)] px-5 text-[12px] text-[var(--ink-500)]"
+          style={{ width: LEFT_WIDTH }}
+        >
+          <ChevronRightIcon
+            aria-hidden
+            className={cn(
+              "size-3.5 shrink-0 text-[var(--ink-400)] transition-transform",
+              open && "rotate-90",
+            )}
+          />
+          <span>{label}</span>
+          <span className="text-[var(--ink-400)]">{count}</span>
+        </span>
+        <span className="shrink-0" style={{ width: timelineWidth }} />
+      </button>
+    );
+  }
 
   return (
     <TooltipProvider delayDuration={400}>
-      <div data-testid="space-gantt">
-        {renderLegend()}
+      <div data-testid="space-gantt" className={CARD_CLASS}>
         {/* WHY: key={scale} remounts the scroller so the anchor ref re-runs at the new dayWidth. */}
       <div
         key={scale}
@@ -662,14 +736,14 @@ export function SpaceGantt({
             <div
               data-testid="gantt-left-header"
               className={cn(
-                "sticky left-0 z-10 grid shrink-0 items-center gap-1.5 bg-[var(--surface-white)] px-3 text-[12px] font-medium text-[var(--ink-500)]",
+                "sticky left-0 z-10 grid shrink-0 items-center bg-[var(--surface-white)] text-[12px] text-[var(--ink-400)]",
                 LEFT_GRID_COLS,
               )}
               style={{ width: LEFT_WIDTH, height: AXIS_HEADER_HEIGHT }}
             >
               <span className="min-w-0 truncate">{tTasks("colTask")}</span>
-              <span>{tTasks("statusLabel")}</span>
-              <span className="text-right">{tTasks("colProgress")}</span>
+              <span>{t("ganttColDue")}</span>
+              <span>{t("ganttColRemaining")}</span>
             </div>
             <div className="shrink-0" style={{ width: timelineWidth }}>
               <div
@@ -708,21 +782,22 @@ export function SpaceGantt({
                   : group.rows.map((row) => renderRow(row))}
               </Fragment>
             ))}
-            {unscheduled.length > 0 ? (
-              <div
-                data-testid="gantt-unscheduled-separator"
-                className="flex h-8 items-center border-b border-(--ink-900)/[0.06] bg-[var(--surface-subtle)]"
-              >
-                <div
-                  className="sticky left-0 z-10 shrink-0 bg-[var(--surface-subtle)] px-3 text-[12px] font-medium text-[var(--ink-500)]"
-                  style={{ width: LEFT_WIDTH }}
-                >
-                  {t("ganttUnscheduled")}
-                </div>
-                <div className="shrink-0" style={{ width: timelineWidth }} />
-              </div>
-            ) : null}
-            {unscheduled.map((row) => renderRow(row))}
+            {renderFold(
+              "unscheduled",
+              t("ganttUnscheduled"),
+              unscheduled.length,
+              unscheduledOpen,
+              () => setUnscheduledOpen((open) => !open),
+            )}
+            {unscheduledOpen ? unscheduled.map((row) => renderRow(row)) : null}
+            {renderFold(
+              "olderDone",
+              t("ganttOlderDone"),
+              olderDone.length,
+              olderDoneOpen,
+              () => setOlderDoneOpen((open) => !open),
+            )}
+            {olderDoneOpen ? olderDone.map((row) => renderRow(row)) : null}
             <div
               data-testid="gantt-today-line"
               aria-hidden="true"
