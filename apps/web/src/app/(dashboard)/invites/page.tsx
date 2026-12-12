@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { Badge } from "@/components/ui/shadcn/badge";
+import { buttonVariants } from "@/components/ui/shadcn/button-variants";
 import { requireUser } from "@/features/auth/session";
 import { formatTaskTimestamp } from "@/lib/date-display";
 import { listReceivedInvites } from "@/features/teams/invites/service";
@@ -89,7 +90,10 @@ export default async function InvitesPage() {
           title={t("emptyTitle")}
           description={t("emptyDesc")}
           action={
-            <Link href={joinTeamHref()} className="bg-gradient-to-r from-[var(--purple-600)] to-[var(--cyan-500)] font-semibold text-white no-underline shadow-[var(--shadow-btn)] transition-shadow hover:shadow-[var(--shadow-btn-hover)] rounded-[var(--radius)] inline-flex items-center justify-center gap-2 px-4 h-9 text-[14px]">
+            <Link
+              href={joinTeamHref()}
+              className={buttonVariants({ variant: "gradient" }) + " no-underline"}
+            >
               {t("joinPageTitle")}
             </Link>
           }

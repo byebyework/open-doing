@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
 
 import { CARD_SHELL } from "@/components/ui/card";
+import { buttonVariants } from "@/components/ui/shadcn/button-variants";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { moduleHref } from "@open-doing/core/lib/routes";
 import { WEEKDAY_KEYS } from "@open-doing/core/lib/today";
@@ -117,10 +118,7 @@ export async function MomentsWidget({
           title={t("widget.emptyTitle")}
           description={t("widget.emptyBody")}
           action={
-            <Link
-              href={href}
-              className="inline-flex h-9 items-center justify-center rounded-[var(--radius-pill)] bg-[image:var(--brand-gradient)] px-4 text-[14px] font-semibold text-white no-underline shadow-[var(--shadow-btn)] transition-shadow hover:shadow-[var(--shadow-btn-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--purple-600)]"
-            >
+            <Link href={href} className={buttonVariants({ variant: "gradient" }) + " no-underline"}>
               {t("widget.emptyAction")}
             </Link>
           }

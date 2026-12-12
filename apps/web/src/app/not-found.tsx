@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 
+import { buttonVariants } from "@/components/ui/shadcn/button-variants";
+
 /**
  * 全局 404 页面。
  *
@@ -26,10 +28,7 @@ export default function NotFound() {
         <p className="text-[14px] text-[var(--ink-500)]" data-testid="not-found-message">
           {t("message")}
         </p>
-        <Link
-          href="/"
-          className="mt-2 inline-flex h-10 items-center rounded-md bg-[image:var(--brand-gradient)] px-6 text-sm font-semibold text-white shadow-xs transition-opacity hover:opacity-90"
-        >
+        <Link href="/" className={"mt-2 no-underline " + buttonVariants({ variant: "gradient", size: "lg" })}>
           {t("backHome")}
         </Link>
       </div>
