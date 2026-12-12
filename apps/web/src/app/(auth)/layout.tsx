@@ -26,7 +26,7 @@ export default async function AuthLayout({ children }: { children: ReactNode }) 
           className="pointer-events-none absolute inset-0"
           style={{
             background:
-              "radial-gradient(520px 360px at 82% -5%, rgba(0,196,204,0.35), transparent 60%), radial-gradient(480px 420px at 8% 108%, rgba(125,42,232,0.55), transparent 62%)",
+              "radial-gradient(520px 360px at 82% -5%, var(--cyan-35), transparent 60%), radial-gradient(480px 420px at 8% 108%, var(--purple-55), transparent 62%)",
           }}
           aria-hidden="true"
         />

@@ -38,9 +38,6 @@ const WHITELIST: { file: RegExp; value: RegExp; why: string }[] = [
   { file: /BrandMark\.tsx$/, value: /./, why: "SVG logo 内部色值" },
   { file: /shadcn\/chart\.tsx$/, value: /#(ccc|fff)/, why: "vendored recharts 默认配置" },
   { file: /trend-chart\.test\.tsx$/, value: /#0e9ba3/, why: "断言图表派生色，非生产字面量" },
-  // Task 4 移除：日历色盘 / auth 光斑
-  { file: /./, value: /#(0088ff|e91e63)/, why: "Task 4 迁移" },
-  { file: /\(auth\)\/layout\.tsx$/, value: /rgba\((0, ?196, ?204, ?0\.35|125, ?42, ?232, ?0\.55)\)/, why: "Task 4 迁移" },
   // Task 5 移除：invites 图标底并入 --purple-14
   { file: /invites\/page\.tsx$/, value: /rgba\(125, ?42, ?232, ?0\.12\)/, why: "Task 5 迁移（并入 --purple-14）" },
   // 永久白名单：装饰性微阴影

@@ -84,11 +84,11 @@ const CELL_CHIP_LIMIT = 3;
 /** 固定格高（px）：内容只截断不撑格，整月行高恒定。 */
 const CELL_HEIGHT = 138;
 
-/** 负责人头像定色盘（含原型示例色：林紫 / 何蓝 / 苏粉）。 */
+/** 负责人头像定色盘（色值均为 tokens.css 槽位，含原型示例色：林紫 / 何蓝 / 苏粉）。 */
 const ASSIGNEE_COLORS = [
   "var(--purple-600)",
-  "#0088ff",
-  "#e91e63",
+  "var(--calendar-event-blue)",
+  "var(--calendar-event-pink)",
   "var(--success-500)",
   "var(--accent-tangerine)",
   "var(--accent-lavender)",
