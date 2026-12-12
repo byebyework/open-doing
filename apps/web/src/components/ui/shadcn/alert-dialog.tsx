@@ -73,7 +73,7 @@ function AlertDialogOverlay({
       <motion.div
         data-slot="alert-dialog-overlay"
         className={cn(
-          "fixed inset-0 z-50 bg-[rgba(14,19,24,0.45)]",
+          "fixed inset-0 z-50 bg-[var(--overlay-bg)]",
           className,
         )}
         initial={{ opacity: 0 }}

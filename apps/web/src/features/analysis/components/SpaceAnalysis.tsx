@@ -47,7 +47,7 @@ const CARD_CLASS = `${CARD_SHELL} min-w-0 p-4 min-[861px]:p-5`;
 /** 原型 `.callout.info` 的配色（设计令牌 info 系列）。 */
 const INFO_CALLOUT_STYLE = {
   background: "var(--info-bg)",
-  color: "#0b6fb8",
+  color: "var(--info-600)",
 } as const;
 
 /** 页头：标题 + 口径说明 + 右侧范围切换。 */
@@ -720,7 +720,7 @@ async function TeamBody({
                   className="ml-auto inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-[12px] font-semibold"
                   style={{
                     background: "var(--status-due-soon-bg)",
-                    color: "#a66b00",
+                    color: "var(--warning-600)",
                   }}
                 >
                   {t("stalledBadge", { days: task.stalledDays })}

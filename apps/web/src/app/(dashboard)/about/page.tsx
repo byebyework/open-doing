@@ -107,7 +107,7 @@ export default async function AboutPage() {
             <InfoRow label={t("fieldEnv")}>
               <Badge
                 variant="outline"
-                className="border-[var(--info-bg)] bg-[var(--info-bg)] text-[#0b6fb8]"
+                className="border-[var(--info-bg)] bg-[var(--info-bg)] text-[var(--info-600)]"
               >
                 {process.env.NODE_ENV === "production"
                   ? t("envProduction")

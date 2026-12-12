@@ -364,7 +364,7 @@ export function ProjectForm({
           <div
             key={item.key}
             data-testid={`${testIdPrefix}-milestone-item`}
-            className="flex items-center gap-2 rounded-[var(--radius-md)] border border-[var(--border)] px-3 py-2"
+            className="flex items-center gap-2 rounded-[var(--radius-8)] border border-[var(--border)] px-3 py-2"
           >
             <FlagIcon className="size-3.5 text-[var(--color-primary)]" aria-hidden="true" />
             <button
@@ -427,7 +427,7 @@ export function ProjectForm({
         <div
           role="alert"
           data-testid={`${testIdPrefix}-form-error`}
-          className="mb-3 rounded-[var(--radius-md)] border border-[var(--error)] bg-[var(--error-muted,var(--error))]/10 px-3 py-2 text-[12.5px] text-[var(--error)]"
+          className="mb-3 rounded-[var(--radius-8)] border border-[var(--error)] bg-[var(--error-bg)] px-3 py-2 text-[12.5px] text-[var(--error)]"
         >
           {formError}
         </div>
@@ -678,7 +678,7 @@ export function ProjectForm({
 
       {/* 里程碑折叠行：仅新建（编辑态统一在详情页管理）。 */}
       {!isEdit ? (
-        <div className="rounded-[var(--radius-lg)] border border-[var(--border)] px-3 py-2.5">
+        <div className="rounded-[var(--radius-12)] border border-[var(--border)] px-3 py-2.5">
           <div className="flex items-center gap-2">
             <button
               type="button"

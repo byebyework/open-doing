@@ -21,7 +21,7 @@ export default async function AuthLayout({ children }: { children: ReactNode }) 
   return (
     <div className="grid min-h-screen grid-cols-1 bg-white min-[861px]:grid-cols-[1.05fr_1fr]">
       {/* 品牌侧板 */}
-      <aside className="relative hidden flex-col overflow-hidden bg-[#1b0a3a] p-10 text-white min-[861px]:flex">
+      <aside className="relative hidden flex-col overflow-hidden bg-[var(--purple-900)] p-10 text-white min-[861px]:flex">
         <div
           className="pointer-events-none absolute inset-0"
           style={{

@@ -183,7 +183,7 @@ describe("SpaceGantt（甘特视图渲染 + today 锚定）", () => {
     expect(remaining("逾期未完成").className).toContain("text-[var(--error-600)]");
     expect(remaining("今天到期").textContent).toBe("今天到期");
     expect(remaining("今天到期").getAttribute("data-health")).toBe("soon");
-    expect(remaining("今天到期").className).toContain("text-[#a66b00]");
+    expect(remaining("今天到期").className).toContain("text-[var(--warning-600)]");
     expect(remaining("明天到期").textContent).toBe("明天到期");
     expect(remaining("还有五天").textContent).toBe("还有 5 天");
     expect(remaining("仅开始").textContent).toBe("未设截止");

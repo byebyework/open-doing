@@ -67,7 +67,7 @@ export function TagOptionList({
             >
               <span
                 aria-hidden
-                className="flex size-3.5 shrink-0 items-center justify-center rounded border border-[var(--line-300)]"
+                className="flex size-3.5 shrink-0 items-center justify-center rounded border border-[var(--border-strong)]"
               >
                 {checked ? (
                   <CheckIcon className="size-3 text-[var(--purple-600)]" />
@@ -139,7 +139,7 @@ export function TaskTagPicker({
           <button
             type="button"
             data-testid="task-tag-picker-trigger"
-            className="inline-flex size-7 items-center justify-center rounded-md border border-[var(--line-200)] bg-transparent text-[var(--muted-foreground)] transition-colors hover:bg-[var(--purple-08)] hover:text-[var(--purple-600)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--color-focus-ring)]"
+            className="inline-flex size-7 items-center justify-center rounded-md border border-[var(--border-default)] bg-transparent text-[var(--muted-foreground)] transition-colors hover:bg-[var(--purple-08)] hover:text-[var(--purple-600)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--color-focus-ring)]"
             aria-label={t("editTags")}
             aria-expanded={open}
           >

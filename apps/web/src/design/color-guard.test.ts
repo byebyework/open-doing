@@ -31,9 +31,6 @@ const testFiles = [...walk(SRC)].filter((f) => /\.test\.(ts|tsx)$/.test(f) && !f
 /** var() 白名单：已知的失效/特殊引用，随修复任务删除。 */
 const VAR_WHITELIST: { file: RegExp; name: RegExp; why: string }[] = [
   { file: /invites\/page\.tsx$/, name: /^--radius$/, why: "已知失效引用（tokens.css 刻意未定义 --radius），Task 5 改用 buttonVariants 修复" },
-  { file: /./, name: /^--line-(200|300)$/, why: "从未定义的存量失效引用（边框回退 currentColor），Task 3 迁移到 --border-default/--border-strong" },
-  { file: /./, name: /^--brand$/, why: "失效引用（聚焦描边回退 initial），Task 3 迁移到 --ring" },
-  { file: /./, name: /^--radius-(md|lg)$/, why: "失效引用（tokens.css 刻意省略 shadcn 派生档，圆角回退直角），Task 3 迁移到 --radius-8/--radius-12" },
 ];
 
 /** 白名单：迁移期间的存量字面量；每条迁移任务完成后删除对应条目。 */
@@ -41,9 +38,6 @@ const WHITELIST: { file: RegExp; value: RegExp; why: string }[] = [
   { file: /BrandMark\.tsx$/, value: /./, why: "SVG logo 内部色值" },
   { file: /shadcn\/chart\.tsx$/, value: /#(ccc|fff)/, why: "vendored recharts 默认配置" },
   { file: /trend-chart\.test\.tsx$/, value: /#0e9ba3/, why: "断言图表派生色，非生产字面量" },
-  // Task 3 移除：新语义档色
-  { file: /./, value: /#(a66b00|8a5b00|8a5800|b35400|6d4fd4|1f9d78|eceef0|0b6fb8|f0a01e|c3c8cf|1b0a3a)/, why: "Task 3 迁移" },
-  { file: /./, value: /rgba\((14, ?19, ?24, ?0\.45|255, ?255, ?255, ?0\.85|15, ?23, ?42, ?0\.08)\)/, why: "Task 3 迁移（overlay 遮罩 / Topbar 玻璃底 / 卡片 hover 阴影）" },
   // Task 4 移除：日历色盘 / auth 光斑
   { file: /./, value: /#(0088ff|e91e63)/, why: "Task 4 迁移" },
   { file: /\(auth\)\/layout\.tsx$/, value: /rgba\((0, ?196, ?204, ?0\.35|125, ?42, ?232, ?0\.55)\)/, why: "Task 4 迁移" },

@@ -725,7 +725,7 @@ export function ProjectOverviewPanel({
                     router.refresh();
                   }}
                   disabled={!canManage || saving}
-                  className="mt-1 ml-6 resize-none rounded-[var(--radius-md)] border-none bg-transparent px-2 py-1 text-[12.5px] leading-relaxed text-[var(--color-text-secondary)] shadow-none focus-visible:ring-0 hover:bg-[var(--color-surface-hover)] dark:bg-transparent"
+                  className="mt-1 ml-6 resize-none rounded-[var(--radius-8)] border-none bg-transparent px-2 py-1 text-[12.5px] leading-relaxed text-[var(--color-text-secondary)] shadow-none focus-visible:ring-0 hover:bg-[var(--color-surface-hover)] dark:bg-transparent"
                   />
                   </motion.div>
                 ) : null}
@@ -740,7 +740,7 @@ export function ProjectOverviewPanel({
         {milestoneCreating && canManage ? (
           <div
             data-testid="overview-milestone-creating"
-            className="mt-1 flex flex-col gap-1 rounded-[var(--radius-md)] bg-[var(--color-surface-inset)] px-3 py-2"
+            className="mt-1 flex flex-col gap-1 rounded-[var(--radius-8)] bg-[var(--color-surface-inset)] px-3 py-2"
           >
             <div className="flex items-center gap-2">
             <span

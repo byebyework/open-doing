@@ -40,7 +40,7 @@ function LoadSummary({ member }: { member: MemberLoad }) {
       value: member.inProgress,
       color: "var(--ink-500)",
     },
-    { key: "loadDueSoon", value: member.dueSoon, color: "#a66b00" },
+    { key: "loadDueSoon", value: member.dueSoon, color: "var(--warning-600)" },
     { key: "loadOverdue", value: member.overdue, color: "var(--status-overdue)" },
   ] as const;
 
@@ -90,7 +90,7 @@ export function MemberLoadList({ members, today }: MemberLoadListProps) {
         return (
           <li
             key={member.userId}
-            className="border-t border-[#eceef0] first:border-t-0"
+            className="border-t border-[var(--border-subtle)] first:border-t-0"
           >
             <button
               type="button"

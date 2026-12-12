@@ -6,8 +6,8 @@ import { useTranslations } from "next-intl";
 /**
  * 优先级展示样式（对照原型 `.pri` / `.pri-dot`）。
  *
- * 非 token 字面量 `#a66b00` / `#f0a01e` / `#c3c8cf` 与原型一致，
- * 属于记忆中「无对应 token 的既有例外」。
+ * 优先级三档的色值沉淀在 tokens.css：high 走 --status-overdue，medium 走
+ * --warning-600 / --priority-medium，low 走 --ink-400 / --priority-low。
  */
 const PRIORITY_STYLE: Record<
   TaskPriority,
@@ -20,13 +20,13 @@ const PRIORITY_STYLE: Record<
   },
   medium: {
     labelKey: "priorityMedium",
-    className: "text-[#a66b00]",
-    dotClassName: "bg-[#f0a01e]",
+    className: "text-[var(--warning-600)]",
+    dotClassName: "bg-[var(--priority-medium)]",
   },
   low: {
     labelKey: "priorityLow",
     className: "text-[var(--ink-400)]",
-    dotClassName: "bg-[#c3c8cf]",
+    dotClassName: "bg-[var(--priority-low)]",
   },
 };
 

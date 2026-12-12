@@ -16,7 +16,7 @@ export const HEALTH_COLOR_RULES = {
     background: "var(--status-overdue-bg)",
   },
   dueSoon: {
-    color: "#a66b00",
+    color: "var(--warning-600)",
     background: "var(--status-due-soon-bg)",
   },
   normal: {

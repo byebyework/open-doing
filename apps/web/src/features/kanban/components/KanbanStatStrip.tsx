@@ -104,7 +104,7 @@ export function KanbanStatStrip({
       label: t("statDueSoon"),
       value: stats.dueSoon,
       delta: t("statDueSoonDelta", { start: today, end: addDays(today, 3) }),
-      valueClass: "text-[#a66b00]",
+      valueClass: "text-[var(--warning-600)]",
     },
   ];
 

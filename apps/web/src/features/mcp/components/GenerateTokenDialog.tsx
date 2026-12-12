@@ -427,7 +427,7 @@ export function GenerateTokenDialog({
 
           {projectScope === "selected" && teamProjects.length > 0 ? (
             <div
-              className="max-h-40 space-y-1.5 overflow-y-auto rounded-[var(--radius-8)] border border-[var(--line-200)] p-2"
+              className="max-h-40 space-y-1.5 overflow-y-auto rounded-[var(--radius-8)] border border-[var(--border-default)] p-2"
               data-testid="generate-project-list"
             >
               {teamProjects.map((project) => (

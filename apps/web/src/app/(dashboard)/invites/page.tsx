@@ -209,7 +209,7 @@ export default async function InvitesPage() {
               </thead>
               <tbody>
                 {historyRows.map((row) => (
-                  <tr key={row.key} className="border-t border-[#eceef0]">
+                  <tr key={row.key} className="border-t border-[var(--border-subtle)]">
                     <td className="py-2.5 font-medium text-[var(--ink-900)]">{row.teamName}</td>
                     <td className="py-2.5">
                       <Badge variant="neutral">{t(row.typeKey)}</Badge>

@@ -170,8 +170,8 @@ export function ProjectTag({
       className="inline-flex max-w-[180px] items-center truncate rounded-full px-2 py-0.5 text-[11px] font-semibold"
       style={
         isTeam
-          ? { background: "var(--accent-lavender-bg)", color: "#6d4fd4" }
-          : { background: "var(--accent-mint-bg)", color: "#1f9d78" }
+          ? { background: "var(--accent-lavender-bg)", color: "var(--accent-lavender-text)" }
+          : { background: "var(--accent-mint-bg)", color: "var(--accent-mint-text)" }
       }
     >
       {label}
@@ -221,7 +221,7 @@ export function DueLabel({ card, today }: { card: BoardCard; today: string }) {
   if (card.dueDate === today || daysBetween(today, card.dueDate) === 1) {
     return (
       <span
-        className="whitespace-nowrap text-[12.5px] font-semibold text-[#a66b00]"
+        className="whitespace-nowrap text-[12.5px] font-semibold text-[var(--warning-600)]"
         title={card.dueDate}
       >
         {formatTaskDate(card.dueDate)}

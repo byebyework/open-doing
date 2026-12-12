@@ -112,7 +112,7 @@ export function TaskStatusMenu({
           type="button"
           aria-label={t("statusMenuAria", { title: task.title })}
           data-testid="status-menu-trigger"
-          className="inline-flex cursor-pointer items-center gap-1 rounded-[var(--radius-pill)] outline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--brand)] disabled:cursor-default"
+          className="inline-flex cursor-pointer items-center gap-1 rounded-[var(--radius-pill)] outline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--ring)] disabled:cursor-default"
         >
           <StatusTag status={task.status} />
           <ChevronDownIcon

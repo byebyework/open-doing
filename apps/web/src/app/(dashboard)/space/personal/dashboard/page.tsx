@@ -118,7 +118,7 @@ export default async function PersonalDashboardPage() {
             today: stats.dueToday,
             tomorrow: tomorrowCount,
           })}
-          color="#a66b00"
+          color="var(--warning-600)"
         />
         <StatCard
           label={t("statOverdue")}

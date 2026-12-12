@@ -86,7 +86,7 @@ export default async function TeamDashboardPage(
           label={t("statDueSoonTasks")}
           value={overview.teamStats.dueSoonCount}
           hint={t("statDueSoonTasksHint")}
-          color="#a66b00"
+          color="var(--warning-600)"
         />
         <StatCard
           label={t("statOverdue")}

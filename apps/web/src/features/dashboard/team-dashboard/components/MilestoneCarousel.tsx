@@ -35,7 +35,7 @@ const KIND_META = {
   },
   dueSoon: {
     icon: "⏳",
-    color: "#a66b00",
+    color: "var(--warning-600)",
     background: "var(--status-due-soon-bg)",
   },
   upcoming: {
@@ -132,7 +132,7 @@ export function MilestoneCarousel({
                 return (
                   <div
                     key={task.id}
-                    className="border-t border-[#eceef0] first:border-t-0"
+                    className="border-t border-[var(--border-subtle)] first:border-t-0"
                   >
                     <Link
                       href={task.href}
@@ -156,7 +156,7 @@ export function MilestoneCarousel({
                           <span aria-hidden="true">·</span>
                           <span
                             className={
-                              task.assigneeName ? undefined : "text-[#a66b00]"
+                              task.assigneeName ? undefined : "text-[var(--warning-600)]"
                             }
                           >
                             {task.assigneeName ?? tTasks("unassigned")}

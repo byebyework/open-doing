@@ -86,7 +86,7 @@ export function JoinRequestList({ teamId, requests }: JoinRequestListProps) {
           // 而不是把页面撑出横向滚动。
           <div
             key={`${teamId}:${request.id}`}
-            className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-[#eceef0] py-2.5 first:border-t-0"
+            className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-[var(--border-subtle)] py-2.5 first:border-t-0"
           >
             <UserAvatar userId={user.id} name={displayName(user)} />
             <span className="max-w-[180px] truncate text-[13px] font-medium text-[var(--ink-900)]">
@@ -135,7 +135,7 @@ export function JoinRequestList({ teamId, requests }: JoinRequestListProps) {
         return (
           <div
             key={`${teamId}:${request.id}`}
-            className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-[#eceef0] py-2.5"
+            className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-[var(--border-subtle)] py-2.5"
           >
             <Badge
               variant={resultVariant}

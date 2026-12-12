@@ -107,7 +107,7 @@ function DueTag({
       style={
         tone === "overdue"
           ? { background: "var(--status-overdue-bg)", color: "var(--status-overdue)" }
-          : { background: "var(--status-due-soon-bg)", color: "#a66b00" }
+          : { background: "var(--status-due-soon-bg)", color: "var(--warning-600)" }
       }
     >
       {children}
@@ -945,7 +945,7 @@ export function TaskDetailView({
               className="mt-4 flex items-start gap-2 rounded-lg px-3 py-2.5 text-[12px] leading-relaxed"
               style={{
                 background: "var(--info-bg)",
-                color: "#0b6fb8",
+                color: "var(--info-600)",
               }}
             >
               <span aria-hidden="true">ℹ</span>

@@ -63,7 +63,7 @@ export function HBarList({ rows }: { rows: HBarRow[] }) {
                     className="ml-1.5 inline-flex items-center rounded-full px-2.5 py-0.5 align-middle text-[12px] font-medium"
                     style={{
                       background: "var(--accent-lavender-bg)",
-                      color: "#6d4fd4",
+                      color: "var(--accent-lavender-text)",
                     }}
                   >
                     {row.tag}

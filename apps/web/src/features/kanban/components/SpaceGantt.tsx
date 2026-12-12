@@ -80,7 +80,7 @@ const FINE_DOT_STYLE = {
 const REMAINING_TONE: Record<GanttHealth, string> = {
   done: "text-[var(--ink-400)]",
   overdue: "text-[var(--error-600)] font-semibold",
-  soon: "text-[#a66b00] font-semibold",
+  soon: "text-[var(--warning-600)] font-semibold",
   ok: "text-[var(--ink-500)]",
 };
 

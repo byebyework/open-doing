@@ -62,7 +62,7 @@ function SourceTag({ task }: { task: MyTaskListItem }) {
       className="inline-flex max-w-[240px] items-center truncate rounded-full px-2 py-0.5 text-[11.5px] font-medium"
       style={
         isTeam
-          ? { background: "var(--accent-lavender-bg)", color: "#6d4fd4" }
+          ? { background: "var(--accent-lavender-bg)", color: "var(--accent-lavender-text)" }
           : { background: "var(--accent-mint-bg)", color: "var(--accent-mint)" }
       }
     >
@@ -95,7 +95,7 @@ function DueLabel({
 
   return (
     <span
-      className="whitespace-nowrap text-[12.5px] font-semibold text-[#a66b00]"
+      className="whitespace-nowrap text-[12.5px] font-semibold text-[var(--warning-600)]"
       title={dueDate}
     >
       {formatTaskDate(dueDate)}
@@ -196,7 +196,7 @@ export function TodayTaskList({
         </span>
         <span
           className="whitespace-nowrap rounded-full px-2 py-0.5 text-[11.5px] font-medium"
-          style={{ background: "var(--status-due-soon-bg)", color: "#a66b00" }}
+          style={{ background: "var(--status-due-soon-bg)", color: "var(--warning-600)" }}
         >
           {t("badgeToday", { count: todayCount })}
         </span>
@@ -215,7 +215,7 @@ export function TodayTaskList({
             return (
               <li
                 key={task.id}
-                className="border-t border-[#eceef0] first:border-t-0"
+                className="border-t border-[var(--border-subtle)] first:border-t-0"
               >
                 <div
                   className={`flex min-w-0 items-start gap-3 py-3 transition-opacity ${

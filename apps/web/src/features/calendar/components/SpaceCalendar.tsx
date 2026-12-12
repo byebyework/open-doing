@@ -104,8 +104,8 @@ type Tone = "done" | "overdue" | "today" | "soon" | "later";
 const CHIP_TONE_CLASS: Record<Tone, string> = {
   done: "",
   overdue: "bg-[var(--error-bg)] text-[var(--error-500)]",
-  today: "bg-[var(--warning-bg)] text-[#8a5800]",
-  soon: "bg-[var(--accent-tangerine-bg)] text-[#b35400]",
+  today: "bg-[var(--warning-bg)] text-[var(--warning-700)]",
+  soon: "bg-[var(--accent-tangerine-bg)] text-[var(--accent-tangerine-text)]",
   later: "bg-[var(--surface-inset)] text-[var(--ink-700)]",
 };
 
@@ -489,7 +489,7 @@ function WeekItem({
     meta?.kind === "overdue"
       ? "text-[var(--error-500)] font-medium"
       : meta?.kind === "daysLeft" && meta.days <= 3
-        ? "text-[#b35400]"
+        ? "text-[var(--accent-tangerine-text)]"
         : "text-[var(--ink-400)]";
 
   return (

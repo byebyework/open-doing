@@ -110,7 +110,7 @@ describe("KanbanStatStrip（统计即筛选）", () => {
     );
 
     expect(html).toContain("var(--error)");
-    expect(html).toContain("#a66b00");
+    expect(html).toContain("var(--warning-600)");
   });
 
   // —— view 贯通：统计条导航不得丢掉 TasksViewTabs 写入的 ?view=list / ?view=gantt ——

@@ -73,7 +73,7 @@ export async function MemberList({
           {members.map(({ membership, user }) => {
             const roleVariant = ROLE_VARIANTS[membership.role];
             return (
-              <tr key={membership.id} className="border-t border-[#eceef0]">
+              <tr key={membership.id} className="border-t border-[var(--border-subtle)]">
                 <td className="py-2.5">
                   <span className="flex items-center gap-2.5">
                     <UserAvatar userId={user.id} name={displayName(user)} />

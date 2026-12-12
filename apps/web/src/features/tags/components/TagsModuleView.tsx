@@ -190,7 +190,7 @@ export function TagsModuleView({ space, initialTags, canManage }: TagsModuleView
                     <TagPill name={tag.name} color={tag.color} />
                   </td>
                   <td className="border-b border-[var(--border-default)] px-4 py-3">
-                    <span className="inline-flex items-center gap-1.5 rounded-md border border-[var(--line-200)] px-2 py-1 text-[12px] text-[var(--ink-900)]">
+                    <span className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-default)] px-2 py-1 text-[12px] text-[var(--ink-900)]">
                       {tag.type === "project" ? (
                         <FolderIcon className="size-3.5 text-[var(--purple-600)]" aria-hidden />
                       ) : (

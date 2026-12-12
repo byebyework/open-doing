@@ -219,7 +219,7 @@ export function ProjectListTable({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-2 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--card)] px-3 py-2.5">
+      <div className="flex flex-wrap items-center gap-2 rounded-[var(--radius-12)] border border-[var(--border)] bg-[var(--card)] px-3 py-2.5">
         {/* 状态筛选下拉（全部 + 五态；替换原 tabs）。 */}
         <Select
           value={filters.status}
@@ -298,7 +298,7 @@ export function ProjectListTable({
         </div>
       </div>
 
-      <div className="overflow-x-auto rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--card)]">
+      <div className="overflow-x-auto rounded-[var(--radius-12)] border border-[var(--border)] bg-[var(--card)]">
         <table className="w-full min-w-[880px] border-collapse text-[13px]">
           <thead>
             <tr className="border-b border-[var(--border)] text-[12.5px] text-[var(--color-text-muted)]">

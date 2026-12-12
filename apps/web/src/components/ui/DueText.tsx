@@ -38,7 +38,7 @@ export function DueText({ dueDate, status, today }: DueTextProps) {
   if (isDueSoon(dueDate, status, today)) {
     return (
       <span
-        className="inline-flex items-center whitespace-nowrap text-[12.5px] font-semibold text-[#a66b00]"
+        className="inline-flex items-center whitespace-nowrap text-[12.5px] font-semibold text-[var(--warning-600)]"
         title={dueDate}
       >
         {formatTaskDate(dueDate)}

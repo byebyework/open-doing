@@ -116,7 +116,7 @@ export function ProjectPropertiesPanel({
   return (
     <section
       data-testid="project-properties-panel"
-      className="rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--card)] p-4"
+      className="rounded-[var(--radius-12)] border border-[var(--border)] bg-[var(--card)] p-4"
     >
       <button
         type="button"
