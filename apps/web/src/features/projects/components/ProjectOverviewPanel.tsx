@@ -292,6 +292,7 @@ export function ProjectOverviewPanel({
   return (
     <div className="mx-auto flex w-full max-w-[760px] flex-col gap-5">
       {/* 大标题（内联改名：点标题进入编辑，Enter/保存提交，Esc 取消） */}
+      {/* WHY: 内联编辑标题（点击进入 Input 编辑态）无法套 PageHeader，类规格手工对齐 */}
       <h1 className="break-words text-[30px] font-bold leading-[1.15] tracking-[-0.01em] text-[var(--ink-900)]">
         {editingField === "name" ? (
           <motion.div {...EDITOR_ENTRANCE} className="relative pr-[88px]">

@@ -1,3 +1,5 @@
+import { PageHeader } from "@/components/ui/PageHeader";
+
 import type { LegalDocProps } from "./legal-doc-types";
 
 /**
@@ -17,12 +19,14 @@ export function LegalDoc({
 }: LegalDocProps) {
   return (
     <article className="mx-auto max-w-2xl px-6 py-12">
-      <h1 className="text-[26px] font-extrabold tracking-[-0.01em] text-[var(--ink-900)]">
-        {title}
-      </h1>
-      <p className="mt-2 text-[13px] text-[var(--ink-400)]">
-        {versionLabel} {version} · {effectiveLabel} {effectiveDate}
-      </p>
+      <PageHeader
+        title={title}
+        subtitle={
+          <>
+            {versionLabel} {version} · {effectiveLabel} {effectiveDate}
+          </>
+        }
+      />
       <p className="mt-6 text-[14px] leading-6 text-[var(--ink-700)]">{intro}</p>
 
       {sections.map((section) => (

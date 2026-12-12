@@ -96,7 +96,8 @@ export async function UserIdentityHeader({ user }: { user: DetailUser }) {
         className="rounded-[var(--radius-12)]"
       />
       <div className="min-w-0">
-        <h1 className="break-words text-[24px] font-bold leading-[1.15] tracking-[-0.01em] text-[var(--ink-900)]">
+        {/* WHY: 头像+标题的自定义头行无法套 PageHeader 的 <header> 布局，类规格手工对齐 PageHeader（30px H1） */}
+        <h1 className="break-words text-[30px] font-bold leading-[1.15] tracking-[-0.01em] text-[var(--ink-900)]">
           {name}
         </h1>
         <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[13.5px] text-[var(--muted-foreground)]">

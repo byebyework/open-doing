@@ -22,7 +22,7 @@ export default function NotFound() {
         >
           404
         </p>
-        <h1 className="text-[18px] font-semibold text-[var(--ink-900)]">
+        <h1 className="text-[16px] font-semibold text-[var(--ink-900)]">
           {t("title")}
         </h1>
         <p className="text-[14px] text-[var(--ink-500)]" data-testid="not-found-message">

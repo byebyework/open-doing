@@ -84,7 +84,7 @@ export function LoginForm() {
     <div>
       <BrandMark className="h-10 w-10" />
 
-      <h1 className="mb-2 mt-5 text-[26px] font-extrabold tracking-[-0.01em] text-[var(--ink-900)]">
+      <h1 className="mb-2 mt-5 text-[22px] font-extrabold tracking-[-0.01em] text-[var(--ink-900)]">
         {t("welcomeBack")}
       </h1>
       <p className="mb-7 text-[14px] text-[var(--ink-500)]">{t("loginSubtitle")}</p>

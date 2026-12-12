@@ -628,7 +628,8 @@ export function TaskDetailView({
       <div className="grid min-w-0 grid-cols-1 items-start gap-6 min-[1101px]:grid-cols-[minmax(0,1fr)_300px]">
         {/* 左列：任务主体 */}
         <div className="min-w-0">
-          <h1 className="break-words text-[30px] font-bold leading-[1.2] tracking-[-0.01em] text-[var(--ink-900)]">
+          {/* WHY: 标题嵌在 grid 左列无法套 PageHeader，类规格手工对齐（含 leading-[1.15]） */}
+          <h1 className="break-words text-[30px] font-bold leading-[1.15] tracking-[-0.01em] text-[var(--ink-900)]">
             {task.title}
           </h1>
 
