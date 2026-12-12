@@ -363,7 +363,7 @@ const GANTT_ROWS: KanbanCardItem[] = [
     startDate: "2026-10-31",
     dueDate: "2026-11-30",
   }),
-  // WHY: range 必须铺满 54 天，年刻度下单条轴带（54 × 1.2px = 64.8px）才过 64px 的标签显隐阈值。
+  // WHY: range 必须铺满 54 天，年刻度下时间轴（54 × 1.2px = 64.8px）才不足 90px，上行标签按规则隐藏。
   ganttCard({ id: "due", title: "仅截止", dueDate: "2026-12-17" }),
 ];
 
@@ -388,14 +388,11 @@ function ganttRowByTitle(title: string): HTMLElement {
 }
 
 function ganttCoarseLabels(): string[] {
-  // WHY: bands narrower than 64px intentionally drop their label in renderCoarseAxis; this helper asserts the visible ones.
   return Array.from(
     document.querySelectorAll<HTMLElement>(
-      '[data-testid="gantt-axis-coarse"] > div',
+      '[data-testid="gantt-coarse-label"]',
     ),
-  )
-    .filter((band) => parseFloat(band.style.width) >= 64)
-    .map((band) => band.textContent ?? "");
+  ).map((label) => label.textContent ?? "");
 }
 
 describe("TasksViewTabs（看板 / 列表 / 甘特图三视图壳）", () => {
@@ -863,7 +860,7 @@ describe("TasksViewTabs（看板 / 列表 / 甘特图三视图壳）", () => {
     expect(ganttScaleButton("month").getAttribute("aria-pressed")).toBe(
       "true",
     );
-    expect(ganttCoarseLabels()).toEqual(["2026-11", "2026-12"]);
+    expect(ganttCoarseLabels()).toEqual(["2026年10月", "2026年11月", "2026年12月"]);
 
     const monthBar = ganttRowByTitle("排期任务").querySelector<HTMLElement>(
       '[data-testid="gantt-bar"]',
@@ -888,7 +885,8 @@ describe("TasksViewTabs（看板 / 列表 / 甘特图三视图壳）", () => {
     );
     expect(yearBar?.style.width).toBe(`${expectedYear.width}px`);
     expect(yearBar?.style.width).not.toBe(monthWidth);
-    expect(ganttCoarseLabels()).toEqual(["2026"]);
+    // jsdom 视口为 0：年刻度时间轴 64.8px，不足 90px，上行标签隐藏
+    expect(ganttCoarseLabels()).toEqual([]);
   });
 
   it("状态下拉选「进行中」：触发器文案更新，context.status 同步", () => {
