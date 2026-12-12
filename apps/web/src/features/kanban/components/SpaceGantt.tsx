@@ -1,9 +1,9 @@
 "use client";
 
 import type { KanbanCardItem, TeamKanbanCardItem } from "@open-doing/core/features/kanban/service";
-import { addDays, isOverdue, type TaskStatus } from "@open-doing/types";
-import { ChevronDownIcon, ChevronRightIcon, TriangleAlertIcon } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { addDays, type TaskStatus } from "@open-doing/types";
+import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
 import {
   Fragment,
@@ -29,15 +29,17 @@ import { useGanttControls } from "../gantt-controls-context";
 import {
   axisBands,
   barGeometry,
+  coarseUnitFor,
   computeGanttRange,
   diffDays,
   ganttHealth,
   GANTT_DAY_WIDTH,
   layoutGanttRows,
+  overrunGeometry,
+  fineTickDates,
   type AxisBand,
   type AxisUnit,
   type GanttHealth,
-  type GanttRange,
   type GanttRowGroup,
   type GanttScale,
 } from "../gantt-layout";
@@ -55,25 +57,24 @@ const LEFT_GRID_COLS = "grid-cols-[minmax(0,1fr)_56px_84px] gap-3 px-5";
 const CARD_CLASS =
   "rounded-[var(--radius-card)] bg-[var(--surface-white)] shadow-[var(--shadow-rest)]";
 const TIMELINE_SLACK = 64;
-const MIN_BAND_LABEL_WIDTH = 64;
 const AXIS_COARSE_HEIGHT = 28;
 const AXIS_FINE_HEIGHT = 24;
 const AXIS_HEADER_HEIGHT = AXIS_COARSE_HEIGHT + AXIS_FINE_HEIGHT;
-
-const BAR_BG: Record<TaskStatus, string> = {
-  todo: "bg-[var(--status-todo-bg)]",
-  in_progress: "bg-[var(--status-progress-bg)]",
-  done: "bg-[var(--status-done-bg)]",
-};
-
-const FILL_BG: Record<TaskStatus, string> = {
-  todo: "bg-[var(--status-todo)]",
-  in_progress: "bg-[var(--status-progress)]",
-  done: "bg-[var(--status-done)]",
-};
+const COARSE_LABEL_MIN_ROOM = 90;
+const FINE_LABEL_MIN_ROOM = 40;
+const TODAY_CHIP_HALF_WIDTH = 17;
+const ROW_HOVER_CLASS = "hover:bg-(--ink-900)/[0.03]";
+const ROW_HOVER_LEFT_CLASS =
+  "group-hover:bg-[color-mix(in_srgb,var(--ink-900)_3%,var(--surface-white))]";
 
 const OPEN_BAR_MASK =
   "[mask-image:linear-gradient(to_right,black_calc(100%-16px),transparent)]";
+
+const FINE_DOT_STYLE = {
+  backgroundImage:
+    "linear-gradient(to bottom, color-mix(in srgb, var(--ink-900) 16%, transparent) 1px, transparent 1px)",
+  backgroundSize: "1px 5px",
+};
 
 const REMAINING_TONE: Record<GanttHealth, string> = {
   done: "text-[var(--ink-400)]",
@@ -88,13 +89,26 @@ const GLYPH_TONE: Record<TaskStatus, string> = {
   done: "text-[var(--ink-400)]",
 };
 
-const RING_RADIUS = 8;
-const RING_CIRC = 2 * Math.PI * RING_RADIUS;
+const BAR_TONE: Record<GanttHealth, string> = {
+  done: "bg-[var(--border-strong)]",
+  overdue: "bg-[var(--surface-inset)]",
+  soon: "bg-[var(--status-due-soon-bg)]",
+  ok: "bg-[var(--surface-inset)]",
+};
 
-function isMonday(date: string): boolean {
-  const [year, month, day] = date.split("-").map(Number);
-  return new Date(Date.UTC(year, month - 1, day)).getUTCDay() === 1;
-}
+const FILL_TONE: Record<GanttHealth, string> = {
+  done: "bg-[var(--border-strong)]",
+  overdue: "bg-[var(--ink-700)]",
+  soon: "bg-[var(--status-due-soon)]",
+  ok: "bg-[var(--ink-700)]",
+};
+
+const DUE_POINT_TONE: Record<GanttHealth, string> = {
+  done: "bg-[var(--ink-400)]",
+  overdue: "bg-[var(--status-overdue)]",
+  soon: "bg-[var(--status-due-soon)]",
+  ok: "bg-[var(--ink-500)]",
+};
 
 function statusGlyph(status: TaskStatus): ReactNode {
   if (status === "todo") {
@@ -127,17 +141,21 @@ function statusGlyph(status: TaskStatus): ReactNode {
   );
 }
 
-function coarseUnitFor(scale: GanttScale): AxisUnit {
-  if (scale === "quarter") return "quarter";
-  if (scale === "year") return "year";
-  return "month";
+function formatMonth(date: string, locale: string, withYear: boolean): string {
+  return new Intl.DateTimeFormat(locale, {
+    year: withYear ? "numeric" : undefined,
+    month: "short",
+    timeZone: "UTC",
+  }).format(new Date(`${date}T00:00:00Z`));
 }
 
-function bandBox(band: AxisBand, range: GanttRange, dayWidth: number) {
-  return {
-    left: diffDays(range.start, band.start) * dayWidth,
-    width: diffDays(band.start, band.end) * dayWidth,
-  };
+function fineLabel(date: string, scale: GanttScale, locale: string): string {
+  if (scale === "week") return String(Number(date.slice(8, 10)));
+  if (scale === "month") {
+    return `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`;
+  }
+  if (scale === "quarter") return formatMonth(date, locale, false);
+  return String(Number(date.slice(5, 7)));
 }
 
 export function SpaceGantt({
@@ -150,6 +168,7 @@ export function SpaceGantt({
   const t = useTranslations("kanban");
   const tTasks = useTranslations("tasks");
   const tDate = useTranslations("date");
+  const locale = useLocale();
   const { scale, status, todayScrollRef } = useGanttControls();
   const [availWidth, setAvailWidth] = useState(0);
   const [collapsedGroupIds, setCollapsedGroupIds] = useState<Set<string>>(
@@ -163,15 +182,24 @@ export function SpaceGantt({
     setOlderDoneOpen(status === "done");
   }
 
-  const visibleRows =
-    status === "all" ? rows : rows.filter((r) => r.status === status);
-  const { groups, unscheduled, olderDone } = layoutGanttRows(visibleRows, today);
-  const renderedRows = [
-    ...groups.flatMap((group) => group.rows),
-    ...(olderDoneOpen ? olderDone : []),
-    ...(unscheduledOpen ? unscheduled : []),
-  ];
-  const { range, dayWidth, timelineWidth, contentWidth } = useMemo(() => {
+  const {
+    groups,
+    unscheduled,
+    olderDone,
+    rowCount,
+    range,
+    dayWidth,
+    timelineWidth,
+    contentWidth,
+  } = useMemo(() => {
+    const visibleRows =
+      status === "all" ? rows : rows.filter((r) => r.status === status);
+    const { groups, unscheduled, olderDone } = layoutGanttRows(visibleRows, today);
+    const renderedRows = [
+      ...groups.flatMap((group) => group.rows),
+      ...(olderDoneOpen ? olderDone : []),
+      ...(unscheduledOpen ? unscheduled : []),
+    ];
     const range = computeGanttRange(renderedRows, today);
     const totalDays = diffDays(range.start, range.end) + 1;
     // WHY: 每档统一取 max(档位基数, 撑满所需)——content 恒 ≥ 视口，短日期范围下
@@ -187,16 +215,24 @@ export function SpaceGantt({
       totalDays * dayWidth,
       availWidth > 0 ? availWidth - LEFT_WIDTH + TIMELINE_SLACK : 0,
     );
-    return { range, dayWidth, timelineWidth, contentWidth: LEFT_WIDTH + timelineWidth };
-  }, [renderedRows, today, scale, availWidth]);
+    return {
+      groups,
+      unscheduled,
+      olderDone,
+      rowCount: visibleRows.length,
+      range,
+      dayWidth,
+      timelineWidth,
+      contentWidth: LEFT_WIDTH + timelineWidth,
+    };
+  }, [rows, status, today, olderDoneOpen, unscheduledOpen, scale, availWidth]);
   const rangeStart = range.start;
-  const weekTile = 7 * dayWidth;
-  let firstMonday = range.start;
-  while (!isMonday(firstMonday)) firstMonday = addDays(firstMonday, 1);
-  const gridOffsetPx =
-    ((diffDays(range.start, firstMonday) * dayWidth) % weekTile + weekTile) %
-    weekTile;
-  const firstMondayOffset = diffDays(range.start, firstMonday);
+  const todayX = diffDays(rangeStart, today) * dayWidth + dayWidth / 2;
+  const coarseBands = axisBands(range, coarseUnitFor(scale));
+  const fineTicks = fineTickDates(range, scale);
+  const monthStarts = axisBands(range, "month")
+    .map((band) => band.start)
+    .filter((start) => diffDays(rangeStart, start) > 0);
 
   const roRef = useRef<ResizeObserver | null>(null);
 
@@ -239,7 +275,7 @@ export function SpaceGantt({
   const startScrollLeft = useRef(0);
   const draggingRef = useRef(false);
 
-  if (visibleRows.length === 0) {
+  if (rowCount === 0) {
     return (
       <div data-testid="space-gantt" className={CARD_CLASS}>
         <EmptyState
@@ -250,57 +286,118 @@ export function SpaceGantt({
     );
   }
 
-  const coarseBands = axisBands(range, coarseUnitFor(scale));
-  const fineBands = axisBands(range, scale === "week" || scale === "month" ? "day" : "month");
-
-  function renderCoarseAxis(): ReactNode {
-    return coarseBands.map((band) => {
-      const box = bandBox(band, range, dayWidth);
-      return (
-        <div
-          key={band.start}
-          className="absolute top-0 bottom-0 flex items-center overflow-hidden whitespace-nowrap border-l border-(--ink-900)/[0.08] px-1.5 text-[11px] font-medium text-[var(--ink-500)]"
-          style={{ left: box.left, width: box.width }}
-        >
-          {box.width < MIN_BAND_LABEL_WIDTH ? null : band.label}
-        </div>
-      );
-    });
-  }
-
-  function renderFineAxis(): ReactNode {
-    if (scale === "week" || scale === "month") {
-      return fineBands.map((band) => {
-        const day = Number(band.start.slice(8, 10));
-        // WHY: anchor sparse month labels to the same first-Monday cadence as the row grid lines, so a label never sits a day off its grid line.
-        if (
-          scale === "month" &&
-          (diffDays(range.start, band.start) - firstMondayOffset) % 7 !== 0
-        )
-          return null;
-        return (
-          <div
-            key={band.start}
-            className="absolute top-0 bottom-0 flex items-center justify-center overflow-hidden text-[10px] text-[var(--ink-500)]"
-            style={{ left: diffDays(range.start, band.start) * dayWidth, width: dayWidth }}
-          >
-            {day}
-          </div>
-        );
+  function coarseLabel(band: AxisBand, unit: AxisUnit): string {
+    if (unit === "quarter") {
+      return t("ganttQuarterLabel", {
+        year: band.start.slice(0, 4),
+        quarter: Math.ceil(Number(band.start.slice(5, 7)) / 3),
       });
     }
-    return fineBands.map((band) => {
-      const box = bandBox(band, range, dayWidth);
-      return (
+    if (unit === "year") return band.start.slice(0, 4);
+    return formatMonth(band.start, locale, true);
+  }
+
+  function renderAxis(): ReactNode {
+    const unit = coarseUnitFor(scale);
+    const todayChipLeft = Math.min(
+      Math.max(todayX, TODAY_CHIP_HALF_WIDTH),
+      Math.max(timelineWidth - TODAY_CHIP_HALF_WIDTH, TODAY_CHIP_HALF_WIDTH),
+    );
+    return (
+      <div className="shrink-0" style={{ width: timelineWidth }}>
         <div
-          key={band.start}
-          className="absolute top-0 bottom-0 flex items-center justify-center overflow-hidden border-l border-(--ink-900)/[0.08] text-[10px] text-[var(--ink-500)]"
-          style={{ left: box.left, width: box.width }}
+          data-testid="gantt-axis-coarse"
+          className="relative"
+          style={{ height: AXIS_COARSE_HEIGHT }}
         >
-          {band.start.slice(5, 7)}
+          {coarseBands.map((band) => {
+            const left = diffDays(rangeStart, band.start) * dayWidth;
+            if (timelineWidth - left < COARSE_LABEL_MIN_ROOM) return null;
+            return (
+              <span
+                key={band.start}
+                data-testid="gantt-coarse-label"
+                className="absolute top-0 bottom-0 flex items-center whitespace-nowrap pl-2 text-[12px] font-medium text-[var(--ink-500)]"
+                style={{ left }}
+              >
+                {coarseLabel(band, unit)}
+              </span>
+            );
+          })}
         </div>
-      );
-    });
+        <div
+          data-testid="gantt-axis-fine"
+          className="relative"
+          style={{ height: AXIS_FINE_HEIGHT }}
+        >
+          {fineTicks.map((date) => {
+            const left = diffDays(rangeStart, date) * dayWidth;
+            if (timelineWidth - left < FINE_LABEL_MIN_ROOM) return null;
+            return (
+              <span
+                key={date}
+                data-testid="gantt-fine-label"
+                className="absolute top-0 bottom-0 flex items-center whitespace-nowrap pl-1.5 text-[11px] text-[var(--ink-400)]"
+                style={{ left }}
+              >
+                {fineLabel(date, scale, locale)}
+              </span>
+            );
+          })}
+          <span
+            data-testid="gantt-today-marker"
+            aria-hidden="true"
+            className="absolute top-1 h-4 -translate-x-1/2 whitespace-nowrap rounded-full bg-[var(--primary)] px-[7px] text-[10px] font-semibold leading-4 text-white"
+            style={{ left: todayChipLeft }}
+          >
+            {tDate("today")}
+          </span>
+        </div>
+      </div>
+    );
+  }
+
+  function renderGrid(): ReactNode {
+    return (
+      <>
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 z-0"
+          style={{ left: LEFT_WIDTH, width: timelineWidth }}
+        >
+          {fineTicks.map((date) => (
+            <i
+              key={date}
+              data-testid="gantt-fine-line"
+              className="absolute inset-y-0 w-px"
+              style={{
+                left: diffDays(rangeStart, date) * dayWidth,
+                ...FINE_DOT_STYLE,
+              }}
+            />
+          ))}
+          {monthStarts.map((date) => (
+            <i
+              key={date}
+              data-testid="gantt-month-line"
+              className="absolute inset-y-0 w-px bg-[var(--ink-900)] opacity-[0.07]"
+              style={{ left: diffDays(rangeStart, date) * dayWidth }}
+            />
+          ))}
+        </div>
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 z-[3]"
+          style={{ left: LEFT_WIDTH, width: timelineWidth }}
+        >
+          <i
+            data-testid="gantt-today-line"
+            className="absolute inset-y-0 w-px bg-[var(--primary)]"
+            style={{ left: todayX }}
+          />
+        </div>
+      </>
+    );
   }
 
   function resolveHref(row: KanbanCardItem): string | null {
@@ -338,106 +435,36 @@ export function SpaceGantt({
     );
   }
 
-  // WHY: the progress column and the in-bar percent must read the same number
-  // for the same row (a done row without subtasks is 100% in both, never a 0
-  // cell next to a full 100% bar).
-  function progressPercentOf(row: KanbanCardItem): number {
-    if (row.status === "done") return 100;
-    return row.subtaskTotal > 0
-      ? Math.round((row.subtaskDone / row.subtaskTotal) * 100)
-      : 0;
-  }
-
-  function overdueDaysOf(row: KanbanCardItem): number | null {
-    return row.dueDate != null && isOverdue(row.dueDate, row.status, today)
-      ? diffDays(row.dueDate, today)
-      : null;
-  }
-
   function renderGeometry(row: KanbanCardItem): ReactNode {
     const geometry = barGeometry(row, range, dayWidth);
     if (geometry.kind === "unscheduled") return null;
     const segments = scheduleTitle(row);
-    const overdueDays = overdueDaysOf(row);
+    const health = ganttHealth(row, today);
 
     if (geometry.kind === "duePoint") {
-      const hasRing = row.subtaskTotal > 0 && row.status !== "done";
-      const pct = hasRing
-        ? Math.round((row.subtaskDone / row.subtaskTotal) * 100)
-        : 0;
-      return (
-        <>
-          {scheduleTooltip(
-            segments,
-            <div
-              className="absolute top-1/2 flex size-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center"
-              style={{ left: geometry.left }}
-            >
-              {hasRing ? (
-                <svg
-                  data-testid="gantt-due-ring"
-                  data-progress={pct}
-                  viewBox="0 0 20 20"
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 -rotate-90"
-                >
-                  <circle
-                    cx="10"
-                    cy="10"
-                    r={RING_RADIUS}
-                    fill="none"
-                    stroke="var(--ink-400)"
-                    strokeWidth="2.5"
-                  />
-                  <circle
-                    cx="10"
-                    cy="10"
-                    r={RING_RADIUS}
-                    fill="none"
-                    stroke="var(--primary)"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                    strokeDasharray={`${(pct / 100) * RING_CIRC} ${RING_CIRC}`}
-                  />
-                </svg>
-              ) : null}
-              <div
-                data-testid="gantt-due-point"
-                className={cn(
-                  "size-2.5 rotate-45",
-                  overdueDays != null
-                    ? "bg-[var(--status-overdue)]"
-                    : "bg-[var(--ink-400)]",
-                )}
-              />
-            </div>,
+      return scheduleTooltip(
+        segments,
+        <div
+          data-testid="gantt-due-point"
+          data-health={health}
+          className={cn(
+            "absolute top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rotate-45 rounded-[1.5px]",
+            DUE_POINT_TONE[health],
           )}
-          {overdueDays != null ? (
-            <span
-              data-testid="gantt-overdue-days"
-              className="absolute top-1/2 flex -translate-y-1/2 items-center gap-1 whitespace-nowrap text-[12px] text-[var(--error-600)]"
-              style={{ left: geometry.left + 12 }}
-            >
-              <TriangleAlertIcon
-                aria-hidden
-                className="size-3.5 shrink-0 text-[var(--status-overdue)]"
-              />
-              {t("ganttOverdueDays", { days: overdueDays })}
-            </span>
-          ) : null}
-        </>
+          style={{ left: geometry.left }}
+        />,
       );
     }
 
-    const fillWidth =
-      row.subtaskTotal > 0
-        ? (row.subtaskDone / row.subtaskTotal) * 100
-        : 0;
     const isDone = row.status === "done";
-    const percent = progressPercentOf(row);
-    const overdue = overdueDays != null;
-    // WHY: white percent text is only legible while the fill still covers the label (left-3 + ~28px); below that it would sit white-on-pastel, so small fills use ink like the 0% case. done 行恒 ink——白字压 #00b894 仅 2.54:1。
-    const labelOnFill = isDone || (fillWidth / 100) * geometry.width >= 40;
+    const fillRatio =
+      row.subtaskTotal > 0 ? row.subtaskDone / row.subtaskTotal : 0;
+    const percent = Math.round(fillRatio * 100);
+    const overrun = overrunGeometry(row, range, today, dayWidth);
+    const showPercent =
+      row.dueDate != null && !isDone && percent > 0 && percent < 100;
+    const percentLeft = overrun ? todayX + 8 : geometry.left + geometry.width + 8;
+
     return (
       <>
         {scheduleTooltip(
@@ -445,54 +472,37 @@ export function SpaceGantt({
           <div
             data-testid="gantt-bar"
             data-kind={geometry.kind}
+            data-health={health}
             className={cn(
-              "absolute top-1/2 h-7 -translate-y-1/2 rounded-full",
-              isDone
-                ? "bg-[var(--status-done)]"
-                : overdue
-                  ? "bg-[var(--status-overdue-bg)] border border-[var(--status-overdue)]"
-                  : BAR_BG[row.status],
-              geometry.kind === "openBar" &&
-                !overdue &&
-                !isDone &&
-                "border border-[var(--ink-400)]",
+              "absolute top-1/2 h-3 -translate-y-1/2 overflow-hidden rounded-full",
+              BAR_TONE[health],
               geometry.kind === "openBar" && OPEN_BAR_MASK,
             )}
             style={{ left: geometry.left, width: geometry.width }}
           >
-            {row.subtaskTotal > 0 && !isDone ? (
+            {!isDone && row.subtaskTotal > 0 ? (
               <div
                 data-testid="gantt-progress"
-                className={cn("h-full rounded-full", FILL_BG[row.status])}
-                style={{ width: `${fillWidth}%` }}
+                className={cn("h-full rounded-full", FILL_TONE[health])}
+                style={{ width: `${fillRatio * 100}%` }}
               />
-            ) : null}
-            {row.subtaskTotal > 0 ? (
-              <span
-                data-testid="gantt-bar-percent"
-                className={cn(
-                  "absolute left-3 top-1/2 -translate-y-1/2 text-[12px] font-semibold",
-                  percent > 0 && labelOnFill && !isDone
-                    ? "text-[var(--surface-white)]"
-                    : "text-[var(--ink-900)]",
-                )}
-              >
-                {percent}%
-              </span>
             ) : null}
           </div>,
         )}
-        {overdue ? (
+        {overrun ? (
+          <div
+            data-testid="gantt-overrun"
+            className="absolute top-1/2 h-0.5 -translate-y-1/2 rounded-[1px] bg-[var(--status-overdue)]"
+            style={{ left: overrun.left, width: overrun.width }}
+          />
+        ) : null}
+        {showPercent ? (
           <span
-            data-testid="gantt-overdue-days"
-            className="absolute top-1/2 flex -translate-y-1/2 items-center gap-1 whitespace-nowrap text-[12px] text-[var(--error-600)]"
-            style={{ left: geometry.left + geometry.width + 8 }}
+            data-testid="gantt-percent"
+            className="absolute top-1/2 -translate-y-1/2 whitespace-nowrap text-[11px] tabular-nums text-[var(--ink-500)]"
+            style={{ left: percentLeft }}
           >
-            <TriangleAlertIcon
-              aria-hidden
-              className="size-3.5 shrink-0 text-[var(--status-overdue)]"
-            />
-            {t("ganttOverdueDays", { days: overdueDays })}
+            {percent}%
           </span>
         ) : null}
       </>
@@ -517,7 +527,8 @@ export function SpaceGantt({
       <>
         <div
           className={cn(
-            "sticky left-0 z-10 grid shrink-0 items-center bg-inherit",
+            "sticky left-0 z-10 grid shrink-0 items-center bg-[var(--surface-white)]",
+            ROW_HOVER_LEFT_CLASS,
             LEFT_GRID_COLS,
           )}
           style={{ width: LEFT_WIDTH }}
@@ -559,31 +570,16 @@ export function SpaceGantt({
             {remainingText(row, health)}
           </span>
         </div>
-        <div
-          className="relative shrink-0"
-          style={{
-            width: timelineWidth,
-            backgroundImage:
-              "linear-gradient(to right, var(--border-default) 1px, transparent 1px)",
-            backgroundSize: `${weekTile}px 100%`,
-            backgroundPosition: `${gridOffsetPx}px 0`,
-          }}
-        >
-          {coarseBands.slice(1).map((band) => (
-            <div
-              key={band.start}
-              data-testid="gantt-month-line"
-              className="absolute inset-y-0 w-px bg-[var(--ink-400)]"
-              style={{ left: bandBox(band, range, dayWidth).left }}
-            />
-          ))}
+        <div className="relative shrink-0" style={{ width: timelineWidth }}>
           {renderGeometry(row)}
         </div>
       </>
     );
     const href = resolveHref(row);
-    const className =
-      "flex h-11 items-stretch border-b border-(--ink-900)/[0.06] bg-[var(--surface-white)]";
+    const className = cn(
+      "group relative z-[1] flex h-11 items-stretch border-b border-(--ink-900)/[0.06]",
+      ROW_HOVER_CLASS,
+    );
     return href ? (
       <Link
         key={row.id}
@@ -621,7 +617,7 @@ export function SpaceGantt({
         data-testid="gantt-group-header"
         aria-expanded={!collapsed}
         onClick={() => toggleGroup(group.projectId)}
-        className="flex h-9 items-stretch border-b border-(--ink-900)/[0.06] bg-[var(--surface-subtle)] text-left"
+        className="relative z-[1] flex h-9 items-stretch border-b border-(--ink-900)/[0.06] bg-[var(--surface-subtle)] text-left"
       >
         <span
           className="sticky left-0 z-10 flex shrink-0 items-center gap-2 bg-[var(--surface-subtle)] px-5"
@@ -663,7 +659,7 @@ export function SpaceGantt({
         data-fold={name}
         aria-expanded={open}
         onClick={toggle}
-        className="flex h-9 items-stretch border-b border-(--ink-900)/[0.06] bg-[var(--surface-white)] text-left"
+        className="relative z-[1] flex h-9 items-stretch border-b border-(--ink-900)/[0.06] bg-[var(--surface-white)] text-left"
       >
         <span
           className="sticky left-0 z-10 flex shrink-0 items-center gap-2 bg-[var(--surface-white)] px-5 text-[12px] text-[var(--ink-500)]"
@@ -688,131 +684,95 @@ export function SpaceGantt({
     <TooltipProvider delayDuration={400}>
       <div data-testid="space-gantt" className={CARD_CLASS}>
         {/* WHY: key={scale} remounts the scroller so the anchor ref re-runs at the new dayWidth. */}
-      <div
-        key={scale}
-        ref={anchorRef}
-        data-testid="gantt-scroll"
-        className="overflow-x-auto cursor-grab active:cursor-grabbing"
-        onPointerDown={(e) => {
-          dragStartX.current = e.clientX;
-          startScrollLeft.current = e.currentTarget.scrollLeft;
-          draggingRef.current = false;
-        }}
-        onDragStart={(e) => e.preventDefault()}
-        onPointerMove={(e) => {
-          if (dragStartX.current == null) return;
-          const dx = e.clientX - dragStartX.current;
-          if (!draggingRef.current && Math.abs(dx) > 5) {
-            draggingRef.current = true;
-            // WHY: capture starts only once panning begins — holding it from pointerdown would retarget the compatibility mouseup/click to the scroller and break row <a> navigation; without it, dragging past the scroller edge stops pointermove and the pan dies mid-gesture. jsdom lacks active pointers, hence the guard.
-            try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* jsdom / inactive pointer */ }
-          }
-          if (draggingRef.current) {
-            e.currentTarget.scrollLeft = startScrollLeft.current - dx;
-            e.preventDefault();
-          }
-        }}
-        // WHY: click fires after pointerup, so the flag must survive until the capture-phase click handler consumes it.
-        onPointerUp={() => {
-          dragStartX.current = null;
-        }}
-        onPointerLeave={() => {
-          dragStartX.current = null;
-        }}
-        onPointerCancel={() => {
-          dragStartX.current = null;
-          draggingRef.current = false;
-        }}
-        onClickCapture={(e) => {
-          if (draggingRef.current) {
-            e.preventDefault();
-            e.stopPropagation();
+        <div
+          key={scale}
+          ref={anchorRef}
+          data-testid="gantt-scroll"
+          className="overflow-x-auto cursor-grab active:cursor-grabbing"
+          onPointerDown={(e) => {
+            dragStartX.current = e.clientX;
+            startScrollLeft.current = e.currentTarget.scrollLeft;
             draggingRef.current = false;
-          }
-        }}
-      >
-        <div style={{ width: contentWidth }}>
-          <div className="flex border-b border-(--ink-900)/[0.06]">
-            <div
-              data-testid="gantt-left-header"
-              className={cn(
-                "sticky left-0 z-10 grid shrink-0 items-center bg-[var(--surface-white)] text-[12px] text-[var(--ink-400)]",
-                LEFT_GRID_COLS,
-              )}
-              style={{ width: LEFT_WIDTH, height: AXIS_HEADER_HEIGHT }}
-            >
-              <span className="min-w-0 truncate">{tTasks("colTask")}</span>
-              <span>{t("ganttColDue")}</span>
-              <span>{t("ganttColRemaining")}</span>
-            </div>
-            <div className="shrink-0" style={{ width: timelineWidth }}>
-              <div
-                data-testid="gantt-axis-coarse"
-                className="relative"
-                style={{ height: AXIS_COARSE_HEIGHT }}
-              >
-                {renderCoarseAxis()}
-              </div>
-              <div
-                data-testid="gantt-axis-fine"
-                className="relative"
-                style={{ height: AXIS_FINE_HEIGHT }}
-              >
-                {renderFineAxis()}
-                <div
-                  data-testid="gantt-today-marker"
-                  aria-hidden="true"
-                  className="absolute top-0 bottom-0 flex -translate-x-1/2 items-center whitespace-nowrap rounded-full bg-[var(--surface-white)] px-1 text-[10px] font-medium text-[var(--primary)]"
-                  style={{
-                    left:
-                      diffDays(range.start, today) * dayWidth + dayWidth / 2,
-                  }}
-                >
-                  {tDate("today")}
-                </div>
-              </div>
-            </div>
-          </div>
+          }}
+          onDragStart={(e) => e.preventDefault()}
+          onPointerMove={(e) => {
+            if (dragStartX.current == null) return;
+            const dx = e.clientX - dragStartX.current;
+            if (!draggingRef.current && Math.abs(dx) > 5) {
+              draggingRef.current = true;
+              // WHY: capture starts only once panning begins — holding it from pointerdown would retarget the compatibility mouseup/click to the scroller and break row <a> navigation; without it, dragging past the scroller edge stops pointermove and the pan dies mid-gesture. jsdom lacks active pointers, hence the guard.
+              try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* jsdom / inactive pointer */ }
+            }
+            if (draggingRef.current) {
+              e.currentTarget.scrollLeft = startScrollLeft.current - dx;
+              e.preventDefault();
+            }
+          }}
+          // WHY: click fires after pointerup, so the flag must survive until the capture-phase click handler consumes it.
+          onPointerUp={() => {
+            dragStartX.current = null;
+          }}
+          onPointerLeave={() => {
+            dragStartX.current = null;
+          }}
+          onPointerCancel={() => {
+            dragStartX.current = null;
+            draggingRef.current = false;
+          }}
+          onClickCapture={(e) => {
+            if (draggingRef.current) {
+              e.preventDefault();
+              e.stopPropagation();
+              draggingRef.current = false;
+            }
+          }}
+        >
           <div className="relative" style={{ width: contentWidth }}>
-            {groups.map((group) => (
-              <Fragment key={group.projectId}>
-                {renderGroupHeader(group)}
-                {collapsedGroupIds.has(group.projectId)
-                  ? null
-                  : group.rows.map((row) => renderRow(row))}
-              </Fragment>
-            ))}
-            {renderFold(
-              "unscheduled",
-              t("ganttUnscheduled"),
-              unscheduled.length,
-              unscheduledOpen,
-              () => setUnscheduledOpen((open) => !open),
-            )}
-            {unscheduledOpen ? unscheduled.map((row) => renderRow(row)) : null}
-            {renderFold(
-              "olderDone",
-              t("ganttOlderDone"),
-              olderDone.length,
-              olderDoneOpen,
-              () => setOlderDoneOpen((open) => !open),
-            )}
-            {olderDoneOpen ? olderDone.map((row) => renderRow(row)) : null}
-            <div
-              data-testid="gantt-today-line"
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 w-px bg-[var(--primary)] opacity-50"
-              style={{
-                left:
-                  LEFT_WIDTH +
-                  diffDays(range.start, today) * dayWidth +
-                  dayWidth / 2,
-              }}
-            />
+            {renderGrid()}
+            <div className="relative z-[1] flex border-b border-(--ink-900)/[0.06]">
+              <div
+                data-testid="gantt-left-header"
+                className={cn(
+                  "sticky left-0 z-10 grid shrink-0 items-center bg-[var(--surface-white)] text-[12px] text-[var(--ink-400)]",
+                  LEFT_GRID_COLS,
+                )}
+                style={{ width: LEFT_WIDTH, height: AXIS_HEADER_HEIGHT }}
+              >
+                <span className="min-w-0 truncate">{tTasks("colTask")}</span>
+                <span>{t("ganttColDue")}</span>
+                <span>{t("ganttColRemaining")}</span>
+              </div>
+              {renderAxis()}
+            </div>
+            <div className="relative" style={{ width: contentWidth }}>
+              {groups.map((group) => (
+                <Fragment key={group.projectId}>
+                  {renderGroupHeader(group)}
+                  {collapsedGroupIds.has(group.projectId)
+                    ? null
+                    : group.rows.map((row) => renderRow(row))}
+                </Fragment>
+              ))}
+              {renderFold(
+                "unscheduled",
+                t("ganttUnscheduled"),
+                unscheduled.length,
+                unscheduledOpen,
+                () => setUnscheduledOpen((open) => !open),
+              )}
+              {unscheduledOpen ? unscheduled.map((row) => renderRow(row)) : null}
+              {renderFold(
+                "olderDone",
+                t("ganttOlderDone"),
+                olderDone.length,
+                olderDoneOpen,
+                () => setOlderDoneOpen((open) => !open),
+              )}
+              {olderDoneOpen ? olderDone.map((row) => renderRow(row)) : null}
+            </div>
           </div>
         </div>
       </div>
-    </div>
     </TooltipProvider>
   );
 }

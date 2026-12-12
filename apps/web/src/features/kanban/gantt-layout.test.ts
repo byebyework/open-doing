@@ -159,6 +159,6 @@ describe("gantt-layout", () => {
   });
 
   it("coarseUnitFor: 周/月 → month，季度 → quarter，年 → year", () => {
-    expect(["week", "month", "quarter", "year"].map(coarseUnitFor)).toEqual(["month", "month", "quarter", "year"]);
+    expect((["week", "month", "quarter", "year"] as const).map(coarseUnitFor)).toEqual(["month", "month", "quarter", "year"]);
   });
 });

@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { KanbanCardItem } from "@open-doing/core/features/kanban/service";
 import type { AppLocale } from "@open-doing/core/i18n/config";
 import type { GanttScale } from "../gantt-layout";
+import en from "@/i18n/messages/en.json";
 import zh from "@/i18n/messages/zh.json";
 
 import {
@@ -38,8 +39,10 @@ const { SpaceGantt } = await import("./SpaceGantt");
 const {
   computeGanttRange,
   diffDays,
+  fineTickDates,
   GANTT_DAY_WIDTH,
   layoutGanttRows,
+  overrunGeometry,
 } = await import("../gantt-layout");
 
 const TODAY = "2026-12-08";
@@ -92,7 +95,9 @@ describe("SpaceGantt（甘特视图渲染 + today 锚定）", () => {
     vi.clearAllMocks();
   });
 
-  function renderGantt(
+  function renderGanttWith(
+    messages: typeof zh,
+    locale: AppLocale,
     rows: KanbanCardItem[] = FIXTURE_ROWS,
     extra: Partial<SpaceGanttProps> = {},
     controls?: GanttControlsValue,
@@ -108,7 +113,7 @@ describe("SpaceGantt（甘特视图渲染 + today 锚定）", () => {
     );
     act(() => {
       root.render(
-        <NextIntlClientProvider locale={"zh" as AppLocale} messages={zh}>
+        <NextIntlClientProvider locale={locale} messages={messages}>
           {controls ? (
             <GanttControlsProvider value={controls}>
               {gantt}
@@ -119,6 +124,14 @@ describe("SpaceGantt（甘特视图渲染 + today 锚定）", () => {
         </NextIntlClientProvider>,
       );
     });
+  }
+
+  function renderGantt(
+    rows: KanbanCardItem[] = FIXTURE_ROWS,
+    extra: Partial<SpaceGanttProps> = {},
+    controls?: GanttControlsValue,
+  ): void {
+    renderGanttWith(zh, "zh" as AppLocale, rows, extra, controls);
   }
 
   function controls(
@@ -222,6 +235,112 @@ describe("SpaceGantt（甘特视图渲染 + today 锚定）", () => {
     renderGantt(undefined, {}, controls({ status: "done" }));
     expect(document.querySelector('[data-testid="gantt-fold"][data-fold="olderDone"]')?.getAttribute("aria-expanded")).toBe("true");
     expect(rowByTitle("旧已完成")).toBeTruthy();
+  });
+
+  const todayX = () => diffDays(range().start, TODAY) * GANTT_DAY_WIDTH.month + GANTT_DAY_WIDTH.month / 2;
+
+  it("任务条：12px 胶囊，底轨 surface-inset，进度填充 ink-700", () => {
+    renderGantt();
+    const bar = rowByTitle("逾期未完成").querySelector('[data-testid="gantt-bar"]') as HTMLElement;
+    expect(bar.getAttribute("data-kind")).toBe("bar");
+    expect(bar.getAttribute("data-health")).toBe("overdue");
+    expect(bar.className).toContain("h-3");
+    expect(bar.className).toContain("rounded-full");
+    expect(bar.className).toContain("bg-[var(--surface-inset)]");
+    const fill = bar.querySelector('[data-testid="gantt-progress"]') as HTMLElement;
+    expect(fill.className).toContain("bg-[var(--ink-700)]");
+    expect(fill.style.width).toBe("60%");
+  });
+
+  it("临期条换临期色；已完成条整条 border-strong 且无填充", () => {
+    renderGantt();
+    const soon = rowByTitle("今天到期").querySelector('[data-testid="gantt-bar"]') as HTMLElement;
+    expect(soon.className).toContain("bg-[var(--status-due-soon-bg)]");
+    expect(soon.querySelector('[data-testid="gantt-progress"]')?.className).toContain("bg-[var(--status-due-soon)]");
+    const done = rowByTitle("已完成").querySelector('[data-testid="gantt-bar"]') as HTMLElement;
+    expect(done.className).toContain("bg-[var(--border-strong)]");
+    expect(done.querySelector('[data-testid="gantt-progress"]')).toBeNull();
+  });
+
+  it("逾期：条本身不着色，逾期线从条尾画到今天", () => {
+    renderGantt();
+    const row = rowByTitle("逾期未完成");
+    expect(row.querySelector('[data-testid="gantt-bar"]')?.className).not.toContain("status-overdue");
+    const overrun = row.querySelector('[data-testid="gantt-overrun"]') as HTMLElement;
+    expect(overrunGeometry(overdueRow, range(), TODAY, GANTT_DAY_WIDTH.month)).toEqual({ left: parseFloat(overrun.style.left), width: parseFloat(overrun.style.width) });
+    expect(overrun.className).toContain("bg-[var(--status-overdue)]");
+    expect(rowByTitle("还有五天").querySelector('[data-testid="gantt-overrun"]')).toBeNull();
+  });
+
+  it("逾期线最小宽度：季度刻度逾期 1 天仍有 6px", () => {
+    renderGantt([card({ id: "q", title: "季度逾期", startDate: "2026-12-01", dueDate: "2026-12-07" })], {}, controls({ scale: "quarter" }));
+    const overrun = rowByTitle("季度逾期").querySelector('[data-testid="gantt-overrun"]') as HTMLElement;
+    expect(parseFloat(overrun.style.width)).toBe(6);
+  });
+
+  it("百分比：只在有起止、未完成、0–100% 之间显示；逾期写在今天线右侧", () => {
+    renderGantt();
+    const pct = rowByTitle("逾期未完成").querySelector('[data-testid="gantt-percent"]') as HTMLElement;
+    expect(pct.textContent).toBe("60%");
+    expect(parseFloat(pct.style.left)).toBe(todayX() + 8);
+    for (const title of ["还有五天", "仅开始", "已完成", "明天到期"]) {
+      expect(rowByTitle(title).querySelector('[data-testid="gantt-percent"]')).toBeNull();
+    }
+  });
+
+  it("只有开始：条画到范围右端并渐隐；只有截止：菱形按健康度着色、无进度环", () => {
+    renderGantt();
+    const open = rowByTitle("仅开始").querySelector('[data-testid="gantt-bar"]') as HTMLElement;
+    expect(open.getAttribute("data-kind")).toBe("openBar");
+    expect(open.className).toContain("mask-image");
+    const due = rowByTitle("明天到期").querySelector('[data-testid="gantt-due-point"]') as HTMLElement;
+    expect(due.className).toContain("rotate-45");
+    expect(due.className).toContain("bg-[var(--status-due-soon)]");
+    expect(document.querySelector('[data-testid="gantt-due-ring"]')).toBeNull();
+    expect(document.querySelector('[data-testid="gantt-bar-percent"]')).toBeNull();
+    expect(document.querySelector('[data-testid="gantt-overdue-days"]')).toBeNull();
+  });
+
+  it("逾期且只有截止日期：菱形用逾期色", () => {
+    renderGantt([card({ id: "d", title: "逾期菱形", dueDate: "2026-12-01" })]);
+    expect(rowByTitle("逾期菱形").querySelector('[data-testid="gantt-due-point"]')?.className).toContain("bg-[var(--status-overdue)]");
+  });
+
+  it("月刻度：细标签是每周一的 M/D，细线与月份线按 fineTickDates 渲染", () => {
+    renderGantt();
+    const labels = [...document.querySelectorAll('[data-testid="gantt-axis-fine"] [data-testid="gantt-fine-label"]')].map((n) => n.textContent);
+    // jsdom 里视口宽为 0，时间轴只有 190px：12/14 左侧剩 30px，放不下标签，被隐藏
+    expect(labels).toEqual(["11/30", "12/7"]);
+    expect(document.querySelectorAll('[data-testid="gantt-fine-line"]')).toHaveLength(fineTickDates(range(), "month").length);
+    expect(document.querySelectorAll('[data-testid="gantt-month-line"]')).toHaveLength(1);
+  });
+
+  it("今天：竖线用品牌紫，表头有「今天」胶囊", () => {
+    renderGantt();
+    const line = document.querySelector('[data-testid="gantt-today-line"]') as HTMLElement;
+    expect(line.className).toContain("bg-[var(--primary)]");
+    expect(document.querySelector('[data-testid="gantt-today-marker"]')?.textContent).toBe("今天");
+  });
+
+  it("季度刻度：上行标签是 2026 Q4", () => {
+    // 季度档日宽 3.5px，jsdom 视口为 0：默认夹具的时间轴只有 66px，放不下上行标签（不足 90px 不渲染），所以给一个跨季度的范围
+    renderGantt([card({ id: "wide", title: "宽范围", startDate: "2026-10-01", dueDate: "2027-03-01" })], {}, controls({ scale: "quarter" }));
+    expect([...document.querySelectorAll('[data-testid="gantt-coarse-label"]')].map((n) => n.textContent)).toContain("2026 Q4");
+  });
+
+  it("旧已完成默认收起时范围不含它；展开后范围撑开", () => {
+    renderGantt();
+    const before = (rowByTitle("逾期未完成").querySelector('[data-testid="gantt-bar"]') as HTMLElement).style.left;
+    act(() => (document.querySelector('[data-testid="gantt-fold"][data-fold="olderDone"]') as HTMLElement).click());
+    const after = (rowByTitle("逾期未完成").querySelector('[data-testid="gantt-bar"]') as HTMLElement).style.left;
+    expect(parseFloat(after)).toBeGreaterThan(parseFloat(before));
+  });
+
+  it("英文界面：倒计时与季度标签", () => {
+    renderGanttWith(en, "en" as AppLocale);
+    expect(rowByTitle("今天到期").querySelector('[data-testid="gantt-remaining"]')?.textContent).toBe("Due today");
+    expect(rowByTitle("还有五天").querySelector('[data-testid="gantt-remaining"]')?.textContent).toBe("5 days left");
+    expect(rowByTitle("逾期未完成").querySelector('[data-testid="gantt-remaining"]')?.textContent).toBe("4 days overdue");
   });
 
   it("group headers render with name + count; click collapses member rows", () => {
