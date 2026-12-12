@@ -62,6 +62,7 @@ const AXIS_FINE_HEIGHT = 24;
 const AXIS_HEADER_HEIGHT = AXIS_COARSE_HEIGHT + AXIS_FINE_HEIGHT;
 const COARSE_LABEL_MIN_ROOM = 90;
 const FINE_LABEL_MIN_ROOM = 40;
+const PERCENT_LABEL_MIN_ROOM = 32;
 const TODAY_CHIP_HALF_WIDTH = 17;
 const ROW_HOVER_CLASS = "hover:bg-(--ink-900)/[0.03]";
 const ROW_HOVER_LEFT_CLASS =
@@ -468,9 +469,14 @@ export function SpaceGantt({
       row.subtaskTotal > 0 ? row.subtaskDone / row.subtaskTotal : 0;
     const percent = Math.round(fillRatio * 100);
     const overrun = overrunGeometry(row, range, today, dayWidth);
-    const showPercent =
-      row.dueDate != null && !isDone && percent > 0 && percent < 100;
     const percentLeft = overrun ? todayX + 8 : geometry.left + geometry.width + 8;
+    // WHY: a label pushed against the timeline's right edge would clip at the viewport; the axis labels hide for the same reason (COARSE/FINE_LABEL_MIN_ROOM).
+    const showPercent =
+      row.dueDate != null &&
+      !isDone &&
+      percent > 0 &&
+      percent < 100 &&
+      timelineWidth - percentLeft >= PERCENT_LABEL_MIN_ROOM;
 
     return (
       <>

@@ -288,6 +288,20 @@ describe("SpaceGantt（甘特视图渲染 + today 锚定）", () => {
     }
   });
 
+  it("百分比：贴着时间轴右缘放不下时不渲染（不出界）", () => {
+    // 季度档日宽 3.5px、jsdom 视口为 0：贴右缘的标签只剩个位数 px 空间，直接隐藏而不是被裁剪
+    renderGantt(
+      [
+        card({ id: "edge-ok", title: "右缘进行", status: "in_progress", startDate: "2026-12-05", dueDate: "2026-12-11", subtaskTotal: 5, subtaskDone: 2 }),
+        card({ id: "edge-od", title: "右缘逾期", status: "in_progress", startDate: "2026-12-03", dueDate: "2026-12-05", subtaskTotal: 5, subtaskDone: 2 }),
+      ],
+      {},
+      controls({ scale: "quarter" }),
+    );
+    expect(rowByTitle("右缘进行").querySelector('[data-testid="gantt-percent"]')).toBeNull();
+    expect(rowByTitle("右缘逾期").querySelector('[data-testid="gantt-percent"]')).toBeNull();
+  });
+
   it("只有开始：条画到范围右端并渐隐；只有截止：菱形按健康度着色、无进度环", () => {
     renderGantt();
     const open = rowByTitle("仅开始").querySelector('[data-testid="gantt-bar"]') as HTMLElement;
