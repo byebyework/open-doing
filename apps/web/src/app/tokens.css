@@ -176,7 +176,7 @@
   --card-bg: var(--color-surface);
   --card-radius: var(--radius-card);
   --card-border: 1px solid var(--color-border);
-  --card-padding: var(--space-5);
+  --card-padding: var(--space-4);
   --card-shadow: var(--shadow-rest);
   --card-shadow-hover: var(--shadow-card-hover);
 
@@ -277,6 +277,33 @@
   --moment-up-color: var(--success-500);
   --moment-down-color: #a66b00;
   --moment-periodic-color: var(--purple-600);
+
+  /* ------------------------------------------------------------------------
+     2026-12-12 设计系统统一:存量字面量色全部沉淀(设计文档 §5.1.2/§5.1.3)。
+     本文件自此为唯一视觉基准;docs/design-system.md(任务 9 落地)为其说明书。
+     ------------------------------------------------------------------------ */
+  --warning-600: #a66b00;        /* due-soon / 中优先级文本 */
+  --warning-700: #8a5b00;        /* warning Alert / 日历 today 文本(原 #8a5800 并档) */
+  --accent-lavender-text: #6d4fd4;
+  --accent-mint-text: #1f9d78;
+  --accent-tangerine-text: #b35400;
+  --border-subtle: #eceef0;      /* 行分隔线,淡于 --border-default */
+  --info-600: #0b6fb8;
+  --priority-medium: #f0a01e;
+  --priority-low: #c3c8cf;
+  --calendar-event-blue: #0088ff;
+  --calendar-event-pink: #e91e63;
+  --purple-900: #1b0a3a;
+  --purple-55: rgba(125, 42, 232, 0.55);
+  --cyan-35: rgba(0, 196, 204, 0.35);
+  --overlay-bg: rgba(14, 19, 24, 0.45);
+  --surface-glass: rgba(255, 255, 255, 0.85); /* Topbar 毛玻璃底,配合 backdrop-blur */
+
+  /* 页面容器档位（§5.1.4；landing 1120 不设档，见任务 9 文档） */
+  --content-max-width-admin: 1080px;
+  --content-max-width-medium: 820px;
+  --content-max-width-form: 680px;
+  --content-max-width-narrow: 600px;
 }
 
 /* 可选：暗色主题预留入口（v1 只做亮色）
