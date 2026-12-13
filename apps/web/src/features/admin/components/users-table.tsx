@@ -16,7 +16,7 @@ const TH_CLASS =
 
 /** 主行单元格样式（原型 .table td：12px 内边距、行间分隔线）。 */
 const TD_CLASS =
-  "border-b border-[var(--border-default)] px-3 py-3 align-middle";
+  "border-b border-[var(--border-subtle)] px-3 py-3 align-middle";
 
 /** 状态 / 身份徽标样式（原型 .badge-done / .badge-disabled / .badge-admin）。 */
 const BADGE_CLASS = "px-2 py-0 text-[12px] font-semibold";
@@ -94,7 +94,7 @@ export async function UsersTable({ users }: { users: AdminUserSummary[] }) {
           {users.map((user) => (
             <tr
               key={user.id}
-              className={`transition-colors hover:bg-[var(--muted)] ${
+              className={`transition-colors hover:bg-[var(--color-surface-hover)] ${
                 user.isDisabled ? "text-[var(--text-faint)]" : ""
               }`}
             >

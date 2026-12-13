@@ -301,17 +301,17 @@ export function ProjectListTable({
       <div className="overflow-x-auto rounded-[var(--radius-12)] border border-[var(--border)] bg-[var(--card)]">
         <table className="w-full min-w-[880px] border-collapse text-[13px]">
           <thead>
-            <tr className="border-b border-[var(--border)] text-[13px] text-[var(--color-text-muted)]">
-              <th className="px-4 py-2.5 text-left font-medium">{t("colName")}</th>
-              <th className="px-3 py-2.5 text-left font-medium">{t("colProgress")}</th>
-              <th className="px-3 py-2.5 text-left font-medium">{t("colPriority")}</th>
+            <tr className="border-b border-[var(--border-default)]">
+              <th className="px-3 pb-3 pt-1 text-left text-[12px] font-semibold uppercase tracking-[0.04em] text-[var(--ink-400)]">{t("colName")}</th>
+              <th className="px-3 pb-3 pt-1 text-left text-[12px] font-semibold uppercase tracking-[0.04em] text-[var(--ink-400)]">{t("colProgress")}</th>
+              <th className="px-3 pb-3 pt-1 text-left text-[12px] font-semibold uppercase tracking-[0.04em] text-[var(--ink-400)]">{t("colPriority")}</th>
               {showLeadColumn ? (
-                <th className="px-3 py-2.5 text-left font-medium">{t("colLead")}</th>
+                <th className="px-3 pb-3 pt-1 text-left text-[12px] font-semibold uppercase tracking-[0.04em] text-[var(--ink-400)]">{t("colLead")}</th>
               ) : null}
-              <th className="px-3 py-2.5 text-left font-medium">{t("colDueDate")}</th>
-              <th className="px-3 py-2.5 text-left font-medium">{t("colTaskCount")}</th>
-              <th className="px-4 py-2.5 text-left font-medium">{t("colStatus")}</th>
-              <th className="px-4 py-2.5 text-right font-medium">{t("colActions")}</th>
+              <th className="px-3 pb-3 pt-1 text-left text-[12px] font-semibold uppercase tracking-[0.04em] text-[var(--ink-400)]">{t("colDueDate")}</th>
+              <th className="px-3 pb-3 pt-1 text-left text-[12px] font-semibold uppercase tracking-[0.04em] text-[var(--ink-400)]">{t("colTaskCount")}</th>
+              <th className="px-3 pb-3 pt-1 text-left text-[12px] font-semibold uppercase tracking-[0.04em] text-[var(--ink-400)]">{t("colStatus")}</th>
+              <th className="px-3 pb-3 pt-1 text-right text-left text-[12px] font-semibold uppercase tracking-[0.04em] text-[var(--ink-400)]">{t("colActions")}</th>
             </tr>
           </thead>
           <tbody>
@@ -338,9 +338,9 @@ export function ProjectListTable({
                     if (target.closest("a,button")) return;
                     router.push(row.href);
                   }}
-                  className="cursor-pointer border-b border-[var(--border)] transition-colors last:border-b-0 hover:bg-[var(--color-surface-hover)]"
+                  className="cursor-pointer border-b border-[var(--border-subtle)] transition-colors last:border-b-0 hover:bg-[var(--color-surface-hover)]"
                 >
-                  <td className="px-4 py-3" data-testid={`project-row-${index}`}>
+                  <td className="px-3 py-3" data-testid={`project-row-${index}`}>
                     <Link
                       href={row.href}
                       className="block min-w-0 max-w-full cursor-pointer text-left"

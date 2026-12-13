@@ -8,6 +8,7 @@ import { toast } from "sonner";
 
 import type { TagType, TagWithUsage } from "@open-doing/types";
 
+import { CARD_SHELL } from "@/components/ui/card";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { Button } from "@/components/ui/shadcn/button";
 import { Input } from "@/components/ui/shadcn/input";
@@ -101,7 +102,7 @@ export function TagsModuleView({ space, initialTags, canManage }: TagsModuleView
   return (
     <div data-testid="tags-module-page">
       {/* 工具行：tabs + 搜索（照原型两张卡片行） */}
-      <div className="rounded-xl border border-[var(--border-default)] bg-white p-4 shadow-[var(--shadow-rest)]">
+      <div className="${CARD_SHELL}">
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-1" role="tablist" aria-label={t("title")}>
             {TABS.map(({ key, label, count }) => (
@@ -155,7 +156,7 @@ export function TagsModuleView({ space, initialTags, canManage }: TagsModuleView
       </div>
 
       {/* 表格 */}
-      <div className="mt-4 overflow-hidden rounded-xl border border-[var(--border-default)] bg-white shadow-[var(--shadow-rest)]">
+      <div className="mt-4 overflow-hidden ${CARD_SHELL}">
         <table className="w-full border-collapse text-left text-[13px]">
           <thead>
             <tr>
@@ -169,7 +170,7 @@ export function TagsModuleView({ space, initialTags, canManage }: TagsModuleView
               ].map((label) => (
                 <th
                   key={label}
-                  className="border-b border-[var(--border-default)] px-4 py-3 text-[12px] font-semibold uppercase tracking-[0.04em] text-[var(--ink-400)]"
+                  className="border-b border-[var(--border-default)] px-3 py-3 text-[12px] font-semibold uppercase tracking-[0.04em] text-[var(--ink-400)]"
                 >
                   {label}
                 </th>
@@ -185,11 +186,11 @@ export function TagsModuleView({ space, initialTags, canManage }: TagsModuleView
               </tr>
             ) : (
               visibleTags.map((tag) => (
-                <tr key={tag.id} className="transition-colors hover:bg-[var(--surface-subtle)]" data-testid="tags-module-row">
-                  <td className="border-b border-[var(--border-default)] px-4 py-3">
+                <tr key={tag.id} className="transition-colors hover:bg-[var(--color-surface-hover)]" data-testid="tags-module-row">
+                  <td className="border-b border-[var(--border-subtle)] px-3 py-3">
                     <TagPill name={tag.name} color={tag.color} />
                   </td>
-                  <td className="border-b border-[var(--border-default)] px-4 py-3">
+                  <td className="border-b border-[var(--border-subtle)] px-3 py-3">
                     <span className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-default)] px-2 py-1 text-[12px] text-[var(--ink-900)]">
                       {tag.type === "project" ? (
                         <FolderIcon className="size-3.5 text-[var(--purple-600)]" aria-hidden />
@@ -199,18 +200,18 @@ export function TagsModuleView({ space, initialTags, canManage }: TagsModuleView
                       {tag.type === "project" ? t("typeProject") : t("typeTask")}
                     </span>
                   </td>
-                  <td className="max-w-[240px] truncate border-b border-[var(--border-default)] px-4 py-3 text-[var(--muted-foreground)]">
+                  <td className="max-w-[240px] truncate border-b border-[var(--border-subtle)] px-3 py-3 text-[var(--muted-foreground)]">
                     {tag.description ?? "—"}
                   </td>
-                  <td className="border-b border-[var(--border-default)] px-4 py-3 tabular-nums">
+                  <td className="border-b border-[var(--border-subtle)] px-3 py-3 tabular-nums">
                     {tag.type === "project"
                       ? t("relatedProjects", { count: tag.usageCount })
                       : t("relatedTasks", { count: tag.usageCount })}
                   </td>
-                  <td className="border-b border-[var(--border-default)] px-4 py-3 tabular-nums text-[var(--muted-foreground)]">
+                  <td className="border-b border-[var(--border-subtle)] px-3 py-3 tabular-nums text-[var(--muted-foreground)]">
                     {tag.updatedAt.slice(0, 10)}
                   </td>
-                  <td className="border-b border-[var(--border-default)] px-4 py-3">
+                  <td className="border-b border-[var(--border-subtle)] px-3 py-3">
                     {canManage ? (
                       <span className="flex items-center gap-0.5">
                         <Button
