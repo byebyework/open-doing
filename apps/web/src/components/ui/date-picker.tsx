@@ -31,6 +31,7 @@ import { CalendarPlusIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
 
+import { attrPillTriggerClass } from "@/features/projects/components/AttrPill";
 import { Calendar } from "@/components/ui/shadcn/calendar";
 import { Input } from "@/components/ui/shadcn/input";
 import {
@@ -209,9 +210,12 @@ export function DatePill({
     <label
       htmlFor={id}
       className={cn(
-        "inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-[13px] leading-none text-[var(--color-text)] transition-colors hover:bg-[var(--color-surface-hover)]",
+        // Label 元素 hosting 内嵌 Input：外壳与 AttrPill 同源（attrPillTriggerClass），
+        // 禁用/错误态在此叠加；错误态 ring 对齐表单 aria-invalid 规格。
+        attrPillTriggerClass(false),
         disabled && "cursor-not-allowed opacity-50",
-        invalid && "border-[var(--error)]",
+        invalid &&
+          "border-[var(--error)] ring-[3px] ring-[var(--error)]/25",
       )}
     >
       <CalendarPlusIcon className="size-3.5 text-[var(--color-text-muted)]" aria-hidden />
