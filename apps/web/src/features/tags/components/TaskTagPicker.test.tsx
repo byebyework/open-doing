@@ -69,7 +69,9 @@ describe("TaskTagPicker", () => {
 
     const trigger = document.querySelector<HTMLButtonElement>("[data-testid='task-tag-picker-trigger']")!;
     act(() => {
-      trigger.click();
+      trigger.dispatchEvent(
+        new MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0 }),
+      );
     });
 
     const option = document.querySelector<HTMLButtonElement>("[data-testid='task-tag-option-t1']")!;
@@ -85,7 +87,9 @@ describe("TaskTagPicker", () => {
     const onChange2 = vi.fn();
     harness.renderPicker({ value: ["t1"], onChange: onChange2 });
     act(() => {
-      document.querySelector<HTMLButtonElement>("[data-testid='task-tag-picker-trigger']")!.click();
+      document
+        .querySelector<HTMLButtonElement>("[data-testid='task-tag-picker-trigger']")!
+        .dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0 }));
     });
     act(() => {
       document.querySelector<HTMLButtonElement>("[data-testid='task-tag-option-t1']")!.click();
@@ -96,7 +100,9 @@ describe("TaskTagPicker", () => {
   it("pool 为空时打开即提示先建标签", () => {
     harness.renderPicker({ value: [], pool: [] });
     act(() => {
-      document.querySelector<HTMLButtonElement>("[data-testid='task-tag-picker-trigger']")!.click();
+      document
+        .querySelector<HTMLButtonElement>("[data-testid='task-tag-picker-trigger']")!
+        .dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0 }));
     });
     expect(document.body.textContent).toContain("还没有标签");
   });

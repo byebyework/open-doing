@@ -585,7 +585,7 @@ export function ProjectForm({
             </AttrPill>
           )}
         />
-        <AttrPill
+        <AttrPillMenu
           testid={`${testIdPrefix}-priority-pill`}
           icon={<FlagIcon className="size-3.5" aria-hidden="true" />}
           label={t("priorityLabel")}
@@ -593,48 +593,39 @@ export function ProjectForm({
           valueActive
           disabled={submitting}
         >
-          {(close) => (
-            <div className="flex flex-col">
-              {PRIORITIES.map(({ value, testidSuffix }) => (
-                <button
-                  key={value}
-                  type="button"
-                  data-testid={`${testIdPrefix}-priority-option-${testidSuffix}`}
-                  className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] transition-colors hover:bg-[var(--color-surface-hover)]"
-                  onClick={() => {
-                    setPriority(value);
-                    close();
-                  }}
-                >
-                  <FlagIcon className="size-3.5 text-[var(--color-text-muted)]" aria-hidden="true" />
-                  {priorityLabel(value)}
-                </button>
-              ))}
-            </div>
-          )}
-        </AttrPill>
+          {PRIORITIES.map(({ value, testidSuffix }) => (
+            <DropdownMenuItem
+              key={value}
+              data-testid={`${testIdPrefix}-priority-option-${testidSuffix}`}
+              onSelect={() => {
+                setPriority(value);
+              }}
+            >
+              <FlagIcon className="size-3.5 text-[var(--color-text-muted)]" aria-hidden="true" />
+              {priorityLabel(value)}
+            </DropdownMenuItem>
+          ))}
+        </AttrPillMenu>
         {/* 空池也渲染：TagOptionList 自带 tags.emptyPool 空态（入口常显）。 */}
-        <AttrPill
+        <AttrPillMenu
           testid={`${testIdPrefix}-labels-pill`}
           icon={<TagIcon className="size-3.5" aria-hidden="true" />}
           label={tTags("tagNameLabel")}
           value={tagIds.length > 0 ? String(tagIds.length) : undefined}
           disabled={submitting}
         >
-          {() => (
-            <TagOptionList
-              pool={projectTagPool}
-              value={tagIds}
-              onToggle={(tagId) => {
-                setTagIds((current) =>
-                  current.includes(tagId)
-                    ? current.filter((id) => id !== tagId)
-                    : [...current, tagId],
-                );
-              }}
-            />
-          )}
-        </AttrPill>
+          <TagOptionList
+            pool={projectTagPool}
+            value={tagIds}
+            onToggle={(tagId) => {
+              setTagIds((current) =>
+                current.includes(tagId)
+                  ? current.filter((id) => id !== tagId)
+                  : [...current, tagId],
+              );
+            }}
+          />
+        </AttrPillMenu>
         <DependencyMenu
           pool={dependencyPool.filter((candidate) => candidate.id !== project?.id)}
           blocking={dependencies.blocking}

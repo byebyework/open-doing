@@ -2,15 +2,17 @@
 
 import { CheckIcon, PlusIcon, TagIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
 
 import type { Tag } from "@open-doing/types";
 
 import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/shadcn/popover";
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from "@/components/ui/shadcn/dropdown-menu";
+
+import { attrPillTriggerClass } from "@/features/projects/components/AttrPill";
 
 import { tagColorStyle } from "./tag-colors";
 import { TagPill } from "./TagPill";
@@ -32,10 +34,8 @@ export interface TaskTagPickerProps {
 }
 
 /**
- * 标签多选选项列表（PopoverContent 内共用；表格单元格与表单同构交互）。
- *
- * 勾选态用图标 span：vendored Checkbox 本体是 <button>，嵌在 option button
- * 内会触发 HTML button-in-button 水合错误。
+ * 标签多选选项列表（DropdownMenuContent 内共用；表格单元格与表单同构交互）。
+ * 勾选态由 vendored CheckboxItem 内建指示器承载（组件层统一 Task 4）。
  */
 export function TagOptionList({
   pool,
@@ -51,39 +51,28 @@ export function TagOptionList({
   }
 
   return (
-    <ul className="max-h-56 overflow-y-auto">
+    <>
       {pool.map((tag) => {
         const checked = value.includes(tag.id);
         const style = tagColorStyle(tag.color);
         return (
-          <li key={tag.id}>
-            <button
-              type="button"
-              role="checkbox"
-              aria-checked={checked}
-              data-testid={`task-tag-option-${tag.id}`}
-              onClick={() => onToggle(tag.id)}
-              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] transition-colors hover:bg-[var(--purple-08)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--color-focus-ring)]"
-            >
-              <span
-                aria-hidden
-                className="flex size-3.5 shrink-0 items-center justify-center rounded border border-[var(--border-strong)]"
-              >
-                {checked ? (
-                  <CheckIcon className="size-3 text-[var(--purple-600)]" />
-                ) : null}
-              </span>
-              <span
-                className="inline-block size-2.5 shrink-0 rounded-full"
-                style={{ backgroundColor: style.color }}
-                aria-hidden
-              />
-              <span className="truncate">{tag.name}</span>
-            </button>
-          </li>
+          <DropdownMenuCheckboxItem
+            key={tag.id}
+            checked={checked}
+            onCheckedChange={() => onToggle(tag.id)}
+            onSelect={(event) => event.preventDefault()}
+            data-testid={`task-tag-option-${tag.id}`}
+          >
+            <span
+              className="inline-block size-2.5 shrink-0 rounded-full"
+              style={{ backgroundColor: style.color }}
+              aria-hidden
+            />
+            <span className="truncate">{tag.name}</span>
+          </DropdownMenuCheckboxItem>
         );
       })}
-    </ul>
+    </>
   );
 }
 
@@ -110,7 +99,6 @@ export function TaskTagPicker({
   trigger = "pills",
 }: TaskTagPickerProps) {
   const t = useTranslations("tags");
-  const [open, setOpen] = useState(false);
 
   const selected = pool.filter((tag) => value.includes(tag.id));
 
@@ -133,15 +121,14 @@ export function TaskTagPicker({
   }
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
         {trigger === "icon" ? (
           <button
             type="button"
             data-testid="task-tag-picker-trigger"
             className="inline-flex size-7 items-center justify-center rounded-md border border-[var(--border-default)] bg-transparent text-[var(--muted-foreground)] transition-colors hover:bg-[var(--purple-08)] hover:text-[var(--purple-600)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--color-focus-ring)]"
             aria-label={t("editTags")}
-            aria-expanded={open}
           >
             <PlusIcon className="size-3.5" aria-hidden />
           </button>
@@ -149,9 +136,8 @@ export function TaskTagPicker({
           <button
             type="button"
             data-testid="task-tag-picker-trigger"
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-[13px] leading-none text-[var(--color-text)] transition-colors hover:bg-[var(--color-surface-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus-ring)]"
+            className={attrPillTriggerClass(false)}
             aria-label={t("editTags")}
-            aria-expanded={open}
           >
             <span className="text-[var(--color-text-muted)]">
               <TagIcon className="size-3.5" aria-hidden />
@@ -165,10 +151,10 @@ export function TaskTagPicker({
             )}
           </button>
         )}
-      </PopoverTrigger>
-      <PopoverContent align="start" className="w-56 p-2" data-testid="task-tag-picker-content">
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-56" data-testid="task-tag-picker-content">
         <TagOptionList pool={pool} value={value} onToggle={toggle} />
-      </PopoverContent>
-    </Popover>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

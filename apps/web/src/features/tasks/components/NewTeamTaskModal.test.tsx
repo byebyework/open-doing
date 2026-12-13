@@ -73,7 +73,9 @@ describe("NewTeamTaskModal 空标签池", () => {
     );
     expect(trigger, "tag picker hidden with empty pool").not.toBeNull();
     act(() => {
-      trigger!.click();
+      trigger!.dispatchEvent(
+        new MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0 }),
+      );
     });
     expect(document.body.textContent).toContain(zh.tags.emptyPool);
   });
