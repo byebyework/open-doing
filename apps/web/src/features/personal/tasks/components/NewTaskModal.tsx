@@ -426,7 +426,7 @@ export function NewTaskModal({
             </p>
           ) : null}
 
-          <DialogFooter className="mt-4">
+          <DialogFooter>
             <Button type="button" variant="outline" disabled={submitting} onClick={onCancel}>
               {tCommon("cancel")}
             </Button>

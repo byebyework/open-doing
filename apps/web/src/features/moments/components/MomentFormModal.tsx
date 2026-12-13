@@ -474,7 +474,7 @@ export function MomentFormModal({
             </div>
           ) : null}
 
-          <DialogFooter className="mt-5">
+          <DialogFooter>
             <Button
               type="button"
               variant="ghost"

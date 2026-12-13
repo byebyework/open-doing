@@ -111,6 +111,13 @@ via `DropdownMenuCheckboxItem` with `onSelect` preventDefault); pills hosting a 
 stay on the `AttrPill` Popover shell (kept-bubble class). Self-drawn panels must never
 re-introduce a third hover color or hand-written overlay shadows.
 
+**Dialogs** — Content uses `--radius-12` + `shadow-[var(--shadow-modal)]` + `p-6 gap-4`;
+the footer spacing is carried by `DialogFooter` itself (no caller `mt-*`). Width is
+per-content with three named tiers: 440px (confirm dialogs), 520px (form modals),
+900px (structured task/project forms). Task-modal inline title inputs at h2 (22px)
+are a named exception (Linear-style inline titles, the in-dialog counterpart of the
+page-H1 tier); compact task forms may use `flex-col gap-3` as a documented variant.
+
 **PageHeader** — the only page-level H1 on dashboard/space/admin pages (30px H1 +
 13px subtitle + right-aligned actions). Pages whose header embeds non-text content
 (avatar rows, inline-edit titles, detail grids) keep a custom layout but must copy

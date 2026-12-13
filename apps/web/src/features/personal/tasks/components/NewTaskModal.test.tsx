@@ -123,7 +123,6 @@ describe("NewTaskModal（个人）空标签池", () => {
     )!;
     const footer = submit.closest("div")!;
     expect(footer.className).toContain("justify-end");
-    expect(footer.className).toContain("mt-4");
   });
 
   it("起止日期并入属性胶囊行，与 AttrPill 同风格", () => {
