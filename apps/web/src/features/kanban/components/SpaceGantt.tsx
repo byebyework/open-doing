@@ -702,7 +702,7 @@ export function SpaceGantt({
           key={scale}
           ref={anchorRef}
           data-testid="gantt-scroll"
-          className="overflow-x-auto cursor-grab active:cursor-grabbing"
+          className="max-h-[min(72dvh,720px)] overflow-y-auto overflow-x-auto cursor-grab active:cursor-grabbing"
           onPointerDown={(e) => {
             dragStartX.current = e.clientX;
             startScrollLeft.current = e.currentTarget.scrollLeft;
@@ -743,7 +743,7 @@ export function SpaceGantt({
         >
           <div className="relative" style={{ width: contentWidth }}>
             {renderGrid()}
-            <div className="flex border-b border-(--ink-900)/[0.06]">
+            <div className="sticky top-0 z-20 flex border-b border-(--ink-900)/[0.06] bg-[var(--surface-white)]">
               <div
                 data-testid="gantt-left-header"
                 className={cn(

@@ -15,6 +15,7 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import { Loader2Icon } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { cn } from "@/lib/utils";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -488,7 +489,11 @@ function SpaceKanbanColumn({
           : "bg-[var(--surface-subtle)]"
       }`}
     >
-      <header className="flex items-center gap-2 px-2 pb-3 pt-1">
+      <header
+        className={cn(
+          "sticky top-[60px] z-10 -mx-3 flex items-center gap-2 bg-[var(--surface-subtle)] px-5 pb-3 pt-2",
+        )}
+      >
         <span className="text-[13px] font-bold text-[var(--ink-900)]">
           {t(STATUS_KEYS[status])}
         </span>
