@@ -102,7 +102,7 @@ export function TagsModuleView({ space, initialTags, canManage }: TagsModuleView
   return (
     <div data-testid="tags-module-page">
       {/* 工具行：tabs + 搜索（照原型两张卡片行） */}
-      <div className="${CARD_SHELL}">
+      <div className={CARD_SHELL}>
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-1" role="tablist" aria-label={t("title")}>
             {TABS.map(({ key, label, count }) => (
@@ -156,7 +156,7 @@ export function TagsModuleView({ space, initialTags, canManage }: TagsModuleView
       </div>
 
       {/* 表格 */}
-      <div className="mt-4 overflow-hidden ${CARD_SHELL}">
+      <div className={"mt-4 overflow-hidden " + CARD_SHELL}>
         <table className="w-full border-collapse text-left text-[13px]">
           <thead>
             <tr>

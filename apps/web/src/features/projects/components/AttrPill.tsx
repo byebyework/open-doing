@@ -24,7 +24,7 @@ export interface AttrPillProps {
 
 /** pill 触发器统一外壳（AttrPill 与 AttrPillMenu 共用；规格：docs/design-system.md）。 */
 export function attrPillTriggerClass(quiet: boolean, className?: string) {
-  return `inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] leading-none text-[var(--color-text)] transition-colors hover:bg-[var(--color-surface-hover)] disabled:opacity-50 ${quiet ? "" : "border border-[var(--border)] bg-[var(--card)]"} ${className ?? ""}`;
+  return `inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] leading-none text-[var(--color-text)] transition-colors hover:bg-[var(--color-surface-hover)] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus-ring)] ${quiet ? "" : "border border-[var(--border)] bg-[var(--card)]"} ${className ?? ""}`;
 }
 
 export function AttrPill({

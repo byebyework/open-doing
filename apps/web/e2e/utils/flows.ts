@@ -13,13 +13,16 @@ export const E2E_PASSWORD = "e2e-password-123";
  * 键盘开启让 Radix 自动聚焦首项，随后的选项 click 落在 content（pointer-events:auto）内。
  */
 export async function openDropdownMenu(
-  scope: Page | Locator,
+  scope: Locator,
   testId: string,
 ): Promise<void> {
   const trigger = scope.getByTestId(testId);
   await trigger.focus();
-  const keyboard = "keyboard" in scope ? scope.keyboard : scope.page().keyboard;
+  const keyboard = scope.page().keyboard;
   await keyboard.press("Enter");
+  // 等开菜单动画稳定：入场期间 item 会位移，Playwright 的 pointerdown 落空而
+  // pointerup 命中，Radix 的 pointerup 补发 click + 真实 click 会双重切换。
+  await scope.page().waitForTimeout(400);
 }
 
 
