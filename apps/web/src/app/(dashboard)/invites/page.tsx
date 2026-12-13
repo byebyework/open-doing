@@ -140,7 +140,7 @@ export default async function InvitesPage() {
                           />
                         ))}
                         {memberCount > memberAvatars.length ? (
-                          <span className="grid h-5 w-5 place-items-center rounded-full border border-[var(--border-default)] bg-[var(--card)] text-[11px] font-bold text-[var(--muted-foreground)]">
+                          <span className="flex h-5 min-w-5 items-center justify-center rounded-full border border-[var(--border-default)] bg-[var(--card)] px-1 text-[11px] font-bold text-[var(--muted-foreground)]">
                             +{Number(memberCount) - memberAvatars.length}
                           </span>
                         ) : null}

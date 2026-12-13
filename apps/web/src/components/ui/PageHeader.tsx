@@ -1,7 +1,7 @@
 /**
- * 共享页头：对齐原型 .page-header / .page-actions —— 左列 30px H1（--text-h1 规格）
- * + 13.5px 副标题（.sub，--muted-foreground），右侧 actions（gap-2，窄屏换行）。
- * 全部页面统一用这一规格，不再各页内联复制页头 JSX。
+ * 共享页头：30px H1（--text-h1 规格）+ 13px 副标题（--muted-foreground），
+ * 右侧 actions（gap-2，窄屏换行）。
+ * 全部页面统一用这一规格，不再各页内联复制页头 JSX（规格说明：docs/design-system.md）。
  */
 import * as React from "react";
 

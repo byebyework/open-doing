@@ -269,7 +269,7 @@ describe("ProjectTimeline", () => {
     expect(textarea.getAttribute("aria-label")).toBe("回复内容");
     expect(toggle!.getAttribute("aria-expanded")).toBe("true");
 
-    // H1 字号收敛：pill meta 档 12px，回复正文与根评论同档 13.5px。
+    // 字号归档：pill meta 档 12px，回复正文与根评论同档 13px（sm 档）。
     expect(toggle!.className).toContain("text-[12px]");
     expect(toggle!.className).not.toContain("text-[13px]");
     const replyParagraph = Array.from(
