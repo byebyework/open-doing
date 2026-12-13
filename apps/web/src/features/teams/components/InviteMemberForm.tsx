@@ -89,7 +89,7 @@ export function InviteMemberForm({ teamId }: { teamId: string }) {
         <div className="mb-4 flex flex-col gap-2">
           <Label htmlFor="invite-uid">{t("uidLabel")}</Label>
           {/* doing_ 前缀壳：复刻 antd Input prefix 的形态（对照 team-settings 原型）。 */}
-          <div className="flex h-9 items-center rounded-[var(--radius-8)] border border-input bg-card px-3 shadow-xs transition-[color,box-shadow] focus-within:ring-[3px] focus-within:ring-ring/40">
+          <div className="flex h-[var(--input-height)] items-center rounded-[var(--radius-8)] border border-input bg-card px-3 shadow-xs transition-[color,box-shadow] focus-within:ring-[3px] focus-within:ring-ring/40">
             <span className="select-none text-[14px] text-[var(--ink-400)]" aria-hidden="true">
               doing_
             </span>
