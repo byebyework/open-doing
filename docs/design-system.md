@@ -118,6 +118,12 @@ per-content with three named tiers: 440px (confirm dialogs), 520px (form modals)
 are a named exception (Linear-style inline titles, the in-dialog counterpart of the
 page-H1 tier); compact task forms may use `flex-col gap-3` as a documented variant.
 
+**Attribute pills** — the Linear-style form attribute rows use a **compact pill tier
+(~30px, `attrPillTriggerClass`)**, deliberately smaller than the 36px input tier;
+`DatePill`/`TaskTagPicker`/`AttrPillMenu` share that one shell constant. Invalid state
+adds `border-[var(--error)] ring-[3px] ring-[var(--error)]/25`, matching the form
+`aria-invalid` spec.
+
 **PageHeader** — the only page-level H1 on dashboard/space/admin pages (30px H1 +
 13px subtitle + right-aligned actions). Pages whose header embeds non-text content
 (avatar rows, inline-edit titles, detail grids) keep a custom layout but must copy
