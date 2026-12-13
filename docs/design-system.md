@@ -98,6 +98,19 @@ registered in its `BRAND_ENTRY` list). Never hand-write `bg-gradient-to-r` or in
 brand-gradient styles. Decorative (non-clickable) gradient surfaces may use
 `var(--brand-gradient)` directly.
 
+**Overlays (menus / popovers / dialogs)** — shadows come only from tokens: menus,
+popovers, tooltips and select panels use `shadow-[var(--shadow-popover)]`; dialogs,
+alert dialogs and sheets use `shadow-[var(--shadow-modal)]` (Tailwind built-in
+`shadow-md/lg/xl` are banned in overlay files — enforced by
+`apps/web/src/design/overlay-shadow-guard.test.ts`). Radius tiers: menus/bubbles 8px,
+dialogs/sheets 12px. Hover is two-tier: **menu items** (DropdownMenu/Select semantics)
+use `focus:bg-accent` (the violet surface-cool tint); **rows** (notification lists,
+table rows) use `var(--color-surface-hover)`. Menu-like pill pickers go through
+`AttrPillMenu` (vendored DropdownMenu base — keyboard navigation for free, multi-select
+via `DropdownMenuCheckboxItem` with `onSelect` preventDefault); pills hosting a Calendar
+stay on the `AttrPill` Popover shell (kept-bubble class). Self-drawn panels must never
+re-introduce a third hover color or hand-written overlay shadows.
+
 **PageHeader** — the only page-level H1 on dashboard/space/admin pages (30px H1 +
 13px subtitle + right-aligned actions). Pages whose header embeds non-text content
 (avatar rows, inline-edit titles, detail grids) keep a custom layout but must copy
