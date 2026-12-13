@@ -275,6 +275,7 @@ export function SpaceGantt({
   const dragStartX = useRef<number | null>(null);
   const startScrollLeft = useRef(0);
   const draggingRef = useRef(false);
+  const axisStripRef = useRef<HTMLDivElement | null>(null);
 
   if (rowCount === 0) {
     return (
@@ -697,12 +698,38 @@ export function SpaceGantt({
   return (
     <TooltipProvider delayDuration={400}>
       <div data-testid="space-gantt" className={CARD_CLASS}>
+        {/* 表头行独立于横向滚动容器：页面级 sticky 吸顶（若留在 overflow-x-auto
+            内，该容器同时是纵向滚动容器，会吞掉纵向 sticky 且产生内滚双滑轨）；
+            轴刻度经 scrollLeft 单向同步跟随主滚动器（同步目标 overflow-hidden，
+            不可独立滚动，无反馈环）。 */}
+        <div className="sticky top-[60px] z-20 flex border-b border-(--ink-900)/[0.06] bg-[var(--surface-white)]">
+          <div
+            data-testid="gantt-left-header"
+            className={cn(
+              "grid shrink-0 items-center text-[12px] text-[var(--ink-400)]",
+              LEFT_GRID_COLS,
+            )}
+            style={{ width: LEFT_WIDTH, height: AXIS_HEADER_HEIGHT }}
+          >
+            <span className="min-w-0 truncate pl-5">{tTasks("colTask")}</span>
+            <span>{t("ganttColDue")}</span>
+            <span>{t("ganttColRemaining")}</span>
+          </div>
+          <div ref={axisStripRef} className="min-w-0 flex-1 overflow-hidden">
+            <div style={{ width: timelineWidth }}>{renderAxis()}</div>
+          </div>
+        </div>
         {/* WHY: key={scale} remounts the scroller so the anchor ref re-runs at the new dayWidth. */}
         <div
           key={scale}
           ref={anchorRef}
           data-testid="gantt-scroll"
-          className="max-h-[min(72dvh,720px)] overflow-y-auto overflow-x-auto cursor-grab active:cursor-grabbing"
+          className="overflow-x-auto cursor-grab active:cursor-grabbing"
+          onScroll={(event) => {
+            if (axisStripRef.current) {
+              axisStripRef.current.scrollLeft = event.currentTarget.scrollLeft;
+            }
+          }}
           onPointerDown={(e) => {
             dragStartX.current = e.clientX;
             startScrollLeft.current = e.currentTarget.scrollLeft;
@@ -743,21 +770,6 @@ export function SpaceGantt({
         >
           <div className="relative" style={{ width: contentWidth }}>
             {renderGrid()}
-            <div className="sticky top-0 z-20 flex border-b border-(--ink-900)/[0.06] bg-[var(--surface-white)]">
-              <div
-                data-testid="gantt-left-header"
-                className={cn(
-                  "sticky left-0 z-10 grid shrink-0 items-center bg-[var(--surface-white)] text-[12px] text-[var(--ink-400)]",
-                  LEFT_GRID_COLS,
-                )}
-                style={{ width: LEFT_WIDTH, height: AXIS_HEADER_HEIGHT }}
-              >
-                <span className="min-w-0 truncate">{tTasks("colTask")}</span>
-                <span>{t("ganttColDue")}</span>
-                <span>{t("ganttColRemaining")}</span>
-              </div>
-              {renderAxis()}
-            </div>
             <div className="relative" style={{ width: contentWidth }}>
               {groups.map((group) => (
                 <Fragment key={group.projectId}>

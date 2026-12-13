@@ -329,17 +329,18 @@ describe("SpaceGantt（甘特视图渲染 + today 锚定）", () => {
     expect(document.querySelectorAll('[data-testid="gantt-month-line"]')).toHaveLength(1);
   });
 
-  it("行、表头、组头、折叠行不建立独立层叠上下文：今天竖线滚到左侧时被左块盖住", () => {
+  it("行、组头、折叠行不建立独立层叠上下文：今天竖线滚到左侧时被左块盖住", () => {
     renderGantt();
     for (const selector of ['[data-testid="gantt-row"]', '[data-testid="gantt-group-header"]', '[data-testid="gantt-fold"]']) {
       const el = document.querySelector(selector) as HTMLElement;
       expect(el.className).not.toContain("z-[1]");
     }
-    const leftHeader = document.querySelector('[data-testid="gantt-left-header"]') as HTMLElement;
-    expect(leftHeader.parentElement?.className).not.toContain("z-[1]");
-    expect(leftHeader.className).toContain("z-10");
     const title = rowByTitle("逾期未完成").querySelector('[data-testid="gantt-title"]') as HTMLElement;
     expect(title.closest(".sticky")?.className).toContain("z-10");
+    // 表头行已挪出滚动容器（页面级 sticky 吸顶）：其层叠上下文独立于
+    // 今天竖线所在的滚动内容，不再参与“左块盖住竖线”的几何。
+    const leftHeader = document.querySelector('[data-testid="gantt-left-header"]') as HTMLElement;
+    expect(leftHeader.closest(".sticky")?.className).toContain("z-20");
   });
 
   it("上行标签：所在分段不足 90px 时不渲染（月初残段不与下一个月标签重叠）", () => {
