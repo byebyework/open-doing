@@ -133,7 +133,8 @@
     "nextPage": "下一页",
     "morePages": "更多页",
     "copyCopied": "已复制 {value}",
-    "copyFailed": "复制失败，请手动选择"
+    "copyFailed": "复制失败，请手动选择",
+    "batchSelected": "已选 {count} 项"
   },
   "errors": {
     "notLoggedIn": "请先登录",
@@ -426,7 +427,10 @@
     "tagsLabel": "标签",
     "milestoneInvalid": "里程碑不属于该项目",
     "milestoneLabel": "里程碑",
-    "milestoneNone": "无里程碑"
+    "milestoneNone": "无里程碑",
+    "batchDeleteConfirmTitle": "确认删除这些任务？",
+    "batchDeleteConfirmDescription": "选中的任务及其子任务将被删除，不可恢复。",
+    "batchDeleteConfirmLabel": "删除"
   },
   "moments": {
     "titleRequired": "请填写名称",
@@ -740,7 +744,11 @@
     "previewFallback": "标签预览",
     "randomColorAria": "随机选择颜色",
     "editTitle": "编辑标签",
-    "createTitle": "新建标签"
+    "createTitle": "新建标签",
+    "batchDeleted": "已批量删除 {count} 个标签",
+    "batchDeleteConfirmTitle": "确认删除这些标签？",
+    "batchDeleteConfirmDescription": "被删除的标签将从关联任务上移除。",
+    "batchDeleteConfirmLabel": "删除"
   },
   "personal": {
     "space": "个人空间",
@@ -918,7 +926,12 @@
     "activityDependencyRemoved": "移除了依赖：{direction} {names}",
     "dependencyTargetInvalid": "依赖项目不存在或不在同一空间",
     "dependencySelf": "项目不能依赖自己",
-    "dependencyCycle": "依赖关系不能形成循环"
+    "dependencyCycle": "依赖关系不能形成循环",
+    "batchStatusUpdated": "已批量更新 {count} 个项目的状态",
+    "batchDeleted": "已批量删除 {count} 个项目",
+    "batchDeleteConfirmTitle": "确认删除这些项目？",
+    "batchDeleteConfirmDescription": "选中的项目及其全部任务、里程碑将被删除，不可恢复。",
+    "batchDeleteConfirmLabel": "删除"
   },
   "dashboard": {
     "title": "仪表盘",
@@ -1066,7 +1079,15 @@
     "filterProjectLabel": "项目",
     "filterAll": "全部",
     "listEmptyTitle": "暂无任务",
-    "listEmptyDescription": "当前筛选下没有任务。"
+    "listEmptyDescription": "当前筛选下没有任务。",
+    "batchStatusTitle": "批量修改状态",
+    "batchPriorityTitle": "批量修改优先级",
+    "batchDeleted": "已批量删除 {count} 项任务",
+    "batchStatusUpdated": "已批量更新 {count} 项任务的状态",
+    "batchPriorityUpdated": "已批量更新 {count} 项任务的优先级",
+    "batchDeleteConfirmTitle": "确认删除这些任务？",
+    "batchDeleteConfirmDescription": "选中的任务及其子任务将被删除，不可恢复。",
+    "batchDeleteConfirmLabel": "删除"
   },
   "calendar": {
     "calendar": "日历",
@@ -1410,7 +1431,23 @@
     "targetNotFound": "目标用户不存在或已被删除",
     "selfOperation": "不能对自己执行该操作",
     "actionFailed": "操作失败，请重试",
-    "adminMaxUsesRange": "次数上限需在 1–1000 之间"
+    "adminMaxUsesRange": "次数上限需在 1–1000 之间",
+    "batchDisabled": "已批量禁用 {count} 个账号",
+    "batchEnabled": "已批量启用 {count} 个账号",
+    "batchAdminGranted": "已批量授予 {count} 个账号管理员权限",
+    "batchAdminRevoked": "已批量撤销 {count} 个账号的管理员权限",
+    "batchDisableConfirmTitle": "确认禁用这些账号？",
+    "batchDisableConfirmDescription": "被禁用的账号将立即退出登录且无法再登录。",
+    "batchDisableConfirmLabel": "禁用",
+    "batchEnableConfirmTitle": "确认启用这些账号？",
+    "batchEnableConfirmDescription": "启用的账号将恢复登录能力。",
+    "batchEnableConfirmLabel": "启用",
+    "batchGrantConfirmTitle": "确认授予管理员权限？",
+    "batchGrantConfirmDescription": "被授权的账号将获得管理员工作台的全部权限。",
+    "batchGrantConfirmLabel": "授予",
+    "batchRevokeConfirmTitle": "确认撤销管理员权限？",
+    "batchRevokeConfirmDescription": "撤销后这些账号将失去管理员工作台访问能力。",
+    "batchRevokeConfirmLabel": "撤销"
   },
   "meta": {
     "appTitle": "Open Doing",

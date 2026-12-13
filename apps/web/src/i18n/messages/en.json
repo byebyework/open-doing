@@ -133,7 +133,8 @@
     "nextPage": "Next page",
     "morePages": "More pages",
     "copyCopied": "Copied {value}",
-    "copyFailed": "Copy failed. Please select it manually."
+    "copyFailed": "Copy failed. Please select it manually.",
+    "batchSelected": "{count} selected"
   },
   "errors": {
     "notLoggedIn": "Please sign in first",
@@ -426,7 +427,10 @@
     "tagsLabel": "Tags",
     "milestoneInvalid": "Milestone does not belong to this project",
     "milestoneLabel": "Milestone",
-    "milestoneNone": "No milestone"
+    "milestoneNone": "No milestone",
+    "batchDeleteConfirmTitle": "Delete these tasks?",
+    "batchDeleteConfirmDescription": "The selected tasks and their subtasks will be deleted. This cannot be undone.",
+    "batchDeleteConfirmLabel": "Delete"
   },
   "moments": {
     "titleRequired": "Title is required",
@@ -740,7 +744,11 @@
     "previewFallback": "Preview",
     "randomColorAria": "Pick a random color",
     "editTitle": "Edit tag",
-    "createTitle": "New tag"
+    "createTitle": "New tag",
+    "batchDeleted": "Deleted {count} tags",
+    "batchDeleteConfirmTitle": "Delete these tags?",
+    "batchDeleteConfirmDescription": "The deleted tags will be removed from the tasks that use them.",
+    "batchDeleteConfirmLabel": "Delete"
   },
   "personal": {
     "space": "Personal space",
@@ -918,7 +926,12 @@
     "activityDependencyRemoved": "Removed dependency: {direction} {names}",
     "dependencyTargetInvalid": "Dependency project not found or outside this space",
     "dependencySelf": "A project cannot depend on itself",
-    "dependencyCycle": "Dependencies cannot form a cycle"
+    "dependencyCycle": "Dependencies cannot form a cycle",
+    "batchStatusUpdated": "Updated status of {count} projects",
+    "batchDeleted": "Deleted {count} projects",
+    "batchDeleteConfirmTitle": "Delete these projects?",
+    "batchDeleteConfirmDescription": "The selected projects and all their tasks and milestones will be deleted. This cannot be undone.",
+    "batchDeleteConfirmLabel": "Delete"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -1066,7 +1079,15 @@
     "filterProjectLabel": "Project",
     "filterAll": "All",
     "listEmptyTitle": "No tasks",
-    "listEmptyDescription": "No tasks match the current filters."
+    "listEmptyDescription": "No tasks match the current filters.",
+    "batchStatusTitle": "Change status",
+    "batchPriorityTitle": "Change priority",
+    "batchDeleted": "Deleted {count} tasks",
+    "batchStatusUpdated": "Updated status of {count} tasks",
+    "batchPriorityUpdated": "Updated priority of {count} tasks",
+    "batchDeleteConfirmTitle": "Delete these tasks?",
+    "batchDeleteConfirmDescription": "The selected tasks and their subtasks will be deleted. This cannot be undone.",
+    "batchDeleteConfirmLabel": "Delete"
   },
   "calendar": {
     "calendar": "Calendar",
@@ -1410,7 +1431,23 @@
     "targetNotFound": "The target user does not exist or has been deleted",
     "selfOperation": "You cannot perform this action on yourself",
     "actionFailed": "Operation failed, please try again",
-    "adminMaxUsesRange": "Max uses must be between 1 and 1000"
+    "adminMaxUsesRange": "Max uses must be between 1 and 1000",
+    "batchDisabled": "Disabled {count} accounts",
+    "batchEnabled": "Enabled {count} accounts",
+    "batchAdminGranted": "Granted admin to {count} accounts",
+    "batchAdminRevoked": "Revoked admin from {count} accounts",
+    "batchDisableConfirmTitle": "Disable these accounts?",
+    "batchDisableConfirmDescription": "Disabled accounts are signed out immediately and cannot sign in again.",
+    "batchDisableConfirmLabel": "Disable",
+    "batchEnableConfirmTitle": "Enable these accounts?",
+    "batchEnableConfirmDescription": "Enabled accounts can sign in again.",
+    "batchEnableConfirmLabel": "Enable",
+    "batchGrantConfirmTitle": "Grant admin access?",
+    "batchGrantConfirmDescription": "These accounts will get full admin workbench access.",
+    "batchGrantConfirmLabel": "Grant",
+    "batchRevokeConfirmTitle": "Revoke admin access?",
+    "batchRevokeConfirmDescription": "These accounts will lose admin workbench access.",
+    "batchRevokeConfirmLabel": "Revoke"
   },
   "meta": {
     "appTitle": "Open Doing",
