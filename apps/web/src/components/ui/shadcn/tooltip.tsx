@@ -63,7 +63,7 @@ function TooltipContent({
         <motion.div
           data-slot="tooltip-content"
           className={cn(
-            "bg-popover text-popover-foreground z-50 rounded-[var(--radius-8)] border px-3 py-1.5 text-xs shadow-md outline-hidden",
+            "bg-popover text-popover-foreground z-50 rounded-[var(--radius-8)] border px-3 py-1.5 text-xs shadow-[var(--shadow-popover)] outline-hidden",
             className,
           )}
           style={{

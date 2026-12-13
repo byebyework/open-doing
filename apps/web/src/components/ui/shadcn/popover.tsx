@@ -69,7 +69,7 @@ function PopoverContent({
         <motion.div
           data-slot="popover-content"
           className={cn(
-            "bg-popover text-popover-foreground z-50 w-72 rounded-[var(--radius-8)] border p-4 shadow-md outline-hidden",
+            "bg-popover text-popover-foreground z-50 w-72 rounded-[var(--radius-8)] border p-4 shadow-[var(--shadow-popover)] outline-hidden",
             className,
           )}
           style={{

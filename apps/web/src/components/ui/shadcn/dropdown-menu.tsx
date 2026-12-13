@@ -88,7 +88,7 @@ function DropdownMenuContent({
         <motion.div
           data-slot="dropdown-menu-content"
           className={cn(
-            "bg-popover text-popover-foreground z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-[8rem] overflow-x-hidden overflow-y-auto rounded-[var(--radius-8)] border p-1 shadow-md",
+            "bg-popover text-popover-foreground z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-[8rem] overflow-x-hidden overflow-y-auto rounded-[var(--radius-8)] border p-1 shadow-[var(--shadow-popover)]",
             className,
           )}
           style={{
@@ -298,7 +298,7 @@ function DropdownMenuSubContent({
       <motion.div
         data-slot="dropdown-menu-sub-content"
         className={cn(
-          "bg-popover text-popover-foreground z-50 min-w-[8rem] overflow-hidden rounded-[var(--radius-8)] border p-1 shadow-lg",
+          "bg-popover text-popover-foreground z-50 min-w-[8rem] overflow-hidden rounded-[var(--radius-8)] border p-1 shadow-[var(--shadow-popover)]",
           className,
         )}
         style={{
