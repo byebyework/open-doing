@@ -1,3 +1,4 @@
+import { PageContainer } from "@/components/ui/PageContainer";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 
@@ -18,11 +19,11 @@ export default async function PersonalTagsPage() {
   const tags = await listTags({ ownerId: user.id });
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-[1320px]">
+    <PageContainer>
       <PageHeader title={t("title")} subtitle={t("subtitle")} />
       <div className="mt-6">
         <TagsModuleView space={{ kind: "personal" }} initialTags={tags} canManage />
       </div>
-    </div>
+    </PageContainer>
   );
 }

@@ -79,12 +79,18 @@ export const TEST_IDS = {
     taskFilterPriority: "task-filter-priority",
     /** 项目筛选（TaskProjectFilter，URL 驱动、两视图常驻）触发器。 */
     taskFilterProject: "task-filter-project",
-    /** 看板 / 列表双视图切换 tab（TasksViewTabs）。 */
+    /** 看板 / 列表 / 甘特三视图切换 tab（TasksViewTabs）。 */
     viewTabBoard: "tasks-view-tab-board",
     viewTabList: "tasks-view-tab-list",
-    /** 双视图面板（两面板常驻，非激活面板 inert）。 */
+    viewTabGantt: "tasks-view-tab-gantt",
+    /** 三视图面板（面板常驻，非激活面板 inert）。 */
     viewPanelBoard: "tasks-view-panel-board",
     viewPanelList: "tasks-view-panel-list",
+    viewPanelGantt: "tasks-view-panel-gantt",
+    /** 甘特图根容器与档位切换按钮（SpaceGantt）。 */
+    ganttPanel: "space-gantt",
+    ganttScale: (scale: "week" | "month" | "quarter" | "year") =>
+      `gantt-scale-${scale}`,
     /** 任务页列表视图表格（SpaceTaskTable）。 */
     taskTable: "space-task-table",
     /** 列表分页行（页码 / 每页条数 / 上下一页）。 */

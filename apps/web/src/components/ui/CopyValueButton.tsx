@@ -37,7 +37,7 @@ export function CopyValueButton({ value, label }: { value: string; label: string
       onClick={handleCopy}
       aria-label={label}
       title={label}
-      className="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-[6px] text-[var(--ink-500)] transition-colors duration-150 hover:bg-[var(--muted)] hover:text-[var(--ink-700)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] disabled:cursor-not-allowed disabled:opacity-50"
+      className="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-[var(--ink-500)] transition-colors duration-150 hover:bg-[var(--muted)] hover:text-[var(--ink-700)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] disabled:cursor-not-allowed disabled:opacity-50"
     >
       {copied ? (
         <CheckIcon size={13} aria-hidden="true" />

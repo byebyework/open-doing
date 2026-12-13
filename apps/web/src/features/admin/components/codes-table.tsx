@@ -24,7 +24,7 @@ const TH_CLASS =
 
 /** 主行单元格样式（原型 .table td：12px 内边距、行间分隔线）。 */
 const TD_CLASS =
-  "border-b border-[var(--border-default)] px-3 py-3 align-middle";
+  "border-b border-[var(--border-subtle)] px-3 py-3 align-middle";
 
 /** 用量百分比：与概览卡同口径（clamp 0–100，maxUses 为 0 视为满额）。 */
 function usagePercent(maxUses: number, usedCount: number): number {
@@ -53,7 +53,7 @@ export function CodesTable({ codes }: { codes: AdminCodeRow[] }) {
 
   return (
     <section className={`mt-6 min-w-0 overflow-x-auto ${CARD_SHELL} px-4 py-4 min-[861px]:px-5`}>
-      <table className="w-full min-w-[720px] border-collapse text-left text-[13.5px]">
+      <table className="w-full min-w-[720px] border-collapse text-left text-[13px]">
         <thead>
           <tr>
             <th className={TH_CLASS}>{t("colCode")}</th>
@@ -72,7 +72,7 @@ export function CodesTable({ codes }: { codes: AdminCodeRow[] }) {
 
             return (
               <Fragment key={code.code}>
-                <tr className="transition-colors hover:bg-[var(--muted)]">
+                <tr className="transition-colors hover:bg-[var(--color-surface-hover)]">
                   <td className={TD_CLASS}>
                     <code className="font-mono text-[13px] font-semibold tracking-[0.02em] text-[var(--ink-900)]">
                       {code.code}
@@ -86,7 +86,7 @@ export function CodesTable({ codes }: { codes: AdminCodeRow[] }) {
                         aria-valuemin={0}
                         aria-valuemax={100}
                         aria-valuenow={Math.round(percent)}
-                        className="h-[6px] flex-1 overflow-hidden rounded-full bg-[var(--surface-inset)]"
+                        className="h-[var(--progress-height)] flex-1 overflow-hidden rounded-[var(--progress-radius)] bg-[var(--surface-inset)]"
                       >
                         <div
                           className="h-full rounded-full"
@@ -133,7 +133,7 @@ export function CodesTable({ codes }: { codes: AdminCodeRow[] }) {
                   <td colSpan={5} className="bg-[var(--muted)] px-3 pb-3 pt-0">
                     <div className="flex flex-col rounded-[var(--radius-8)] border border-[var(--border-default)] bg-white px-3 py-2">
                       {code.usedBy.length === 0 ? (
-                        <p className="px-1 py-3 text-[12.5px] text-[var(--ink-400)]">
+                        <p className="px-1 py-3 text-[13px] text-[var(--ink-400)]">
                           {t("usedByUnknown")}
                         </p>
                       ) : (
@@ -145,13 +145,13 @@ export function CodesTable({ codes }: { codes: AdminCodeRow[] }) {
                               key={user.id}
                               className={`flex items-center gap-2 px-1 py-2 ${
                                 userIndex > 0
-                                  ? "border-t border-[var(--border-default)]"
+                                  ? "border-t border-[var(--border-subtle)]"
                                   : ""
                               }`}
                             >
                               <UserAvatar userId={user.id} name={name} size={24} />
                               <span className="flex min-w-0 items-center gap-2">
-                                <span className="truncate text-[13.5px] font-semibold text-[var(--ink-900)]">
+                                <span className="truncate text-[13px] font-semibold text-[var(--ink-900)]">
                                   {name}
                                 </span>
                                 <span className="truncate font-mono text-[11px] text-[var(--ink-400)]">

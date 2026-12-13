@@ -24,8 +24,8 @@ describe("共享原子件换芯(antd → shadcn,公开 props 不变)", () => {
 
     expect(html).toContain('data-slot="badge"');
     expect(html).toContain("未开始");
-    // pill 形态:任意值 radius 取 tokens pill 槽位
-    expect(html).toContain("rounded-[var(--radius-pill)]");
+    // pill 形态:radius 经组件级 tag token 间接取 pill 槽位
+    expect(html).toContain("rounded-[var(--tag-radius)]");
     expect(html).not.toContain("ant-");
   });
 

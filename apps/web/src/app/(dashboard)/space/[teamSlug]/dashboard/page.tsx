@@ -1,3 +1,4 @@
+import { PageContainer } from "@/components/ui/PageContainer";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
@@ -67,7 +68,7 @@ export default async function TeamDashboardPage(
   });
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-[1080px]">
+    <PageContainer width="admin">
       <PageHeader title={tNav("dashboard")} subtitle={t("teamSubtitle")} />
 
       <div className="mt-6 grid grid-cols-2 gap-3 min-[861px]:grid-cols-4 min-[861px]:gap-4">
@@ -86,7 +87,7 @@ export default async function TeamDashboardPage(
           label={t("statDueSoonTasks")}
           value={overview.teamStats.dueSoonCount}
           hint={t("statDueSoonTasksHint")}
-          color="#a66b00"
+          color="var(--warning-600)"
         />
         <StatCard
           label={t("statOverdue")}
@@ -126,11 +127,11 @@ export default async function TeamDashboardPage(
                   <li key={project.projectId} className="min-w-0">
                     <Link
                       href={teamProjectHref(team.slug, project.projectSlug)}
-                      className="-m-1 block min-w-0 rounded-lg p-1 hover:bg-[#f4f5f7]"
+                      className="-m-1 block min-w-0 rounded-lg p-1 hover:bg-[var(--surface-subtle)]"
                     >
                       <div className="flex min-w-0 items-center gap-2">
                         <div className="min-w-0 flex-1">
-                          <div className="truncate text-[13.5px] font-semibold text-[var(--ink-900)]">
+                          <div className="truncate text-[13px] font-semibold text-[var(--ink-900)]">
                             {project.projectName}
                           </div>
                           <div className="mt-0.5 text-[12px] text-[var(--ink-400)]">
@@ -138,7 +139,7 @@ export default async function TeamDashboardPage(
                           </div>
                         </div>
                         <span
-                          className="shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[11.5px] font-medium"
+                          className="shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium"
                           style={{
                             color: rule.color,
                             background: rule.background,
@@ -147,7 +148,7 @@ export default async function TeamDashboardPage(
                           {t(HEALTH_LABEL_KEYS[level])}
                         </span>
                         <span
-                          className="w-10 shrink-0 text-right text-[12.5px] font-semibold"
+                          className="w-10 shrink-0 text-right text-[13px] font-semibold"
                           style={{ color: rule.color }}
                         >
                           {percent}%
@@ -203,6 +204,6 @@ export default async function TeamDashboardPage(
           </HintBadge>
         </div>
       </section>
-    </div>
+    </PageContainer>
   );
 }

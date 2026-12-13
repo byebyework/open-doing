@@ -21,11 +21,11 @@ import type { SpaceNavData } from "./SpaceNavData";
  * 侧栏收起态（`SidebarShell` 的 `data-collapsed`）下隐藏文字、图标居中。
  */
 const NAV_ITEM_BASE =
-  "relative flex items-center gap-[10px] rounded-lg px-3 py-2 text-[13.5px] font-medium no-underline transition-colors group-data-[collapsed]/sidebar:justify-center group-data-[collapsed]/sidebar:px-0";
+  "relative flex items-center gap-[10px] rounded-lg px-3 py-2 text-[13px] font-medium no-underline transition-colors group-data-[collapsed]/sidebar:justify-center group-data-[collapsed]/sidebar:px-0";
 
 /** 未选中态：次要文字色，hover 用浅灰表面。 */
 const NAV_ITEM_IDLE =
-  "text-[#3c4043] hover:bg-[#f4f5f7] hover:text-[var(--ink-900)]";
+  "text-[var(--ink-700)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-900)]";
 
 /** 当前路由态：品牌紫文字 + 8% 紫底（原型 `.nav-item.active`）。 */
 const NAV_ITEM_ACTIVE =

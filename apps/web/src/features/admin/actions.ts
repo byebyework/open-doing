@@ -6,7 +6,13 @@ import { getCurrentUser } from "@/features/auth/session";
 import { standardFailuresForRequest } from "@/lib/action-failure";
 import { db } from "@open-doing/core/server/db/client";
 
-import { AdminError, setUserAdmin, setUserDisabled } from "./service";
+import {
+  AdminError,
+  setUserAdmin,
+  setUserAdminBatch,
+  setUserDisabled,
+  setUserDisabledBatch,
+} from "./service";
 
 /** 注册码次数上限的合法区间（与新增注册码表单一致）。 */
 const MAX_USES_MIN = 1;
@@ -80,6 +86,42 @@ export async function createRegistrationCodeAction(
 }
 
 /** 禁用 / 解禁目标用户（不允许操作自己）。 */
+/** 数据表批量禁用/启用（排除操作者自身，事务 all-or-nothing）。 */
+export async function setUserDisabledBatchAction(
+  ids: string[],
+  disabled: boolean,
+): Promise<ActionResult<{ count: number }>> {
+  const actor = await getCurrentUser();
+  if (!actor?.isAdmin) {
+    return (await standardFailuresForRequest()).forbidden();
+  }
+
+  try {
+    const count = await setUserDisabledBatch(ids, disabled, actor.id);
+    return { ok: true, data: { count } };
+  } catch (error) {
+    return toFailure(error);
+  }
+}
+
+/** 数据表批量授予/撤销管理员。 */
+export async function setUserAdminBatchAction(
+  ids: string[],
+  admin: boolean,
+): Promise<ActionResult<{ count: number }>> {
+  const actor = await getCurrentUser();
+  if (!actor?.isAdmin) {
+    return (await standardFailuresForRequest()).forbidden();
+  }
+
+  try {
+    const count = await setUserAdminBatch(ids, admin, actor.id);
+    return { ok: true, data: { count } };
+  } catch (error) {
+    return toFailure(error);
+  }
+}
+
 export async function setUserDisabledAction(
   targetId: string,
   disabled: boolean,

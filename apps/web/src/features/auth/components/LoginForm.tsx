@@ -84,7 +84,7 @@ export function LoginForm() {
     <div>
       <BrandMark className="h-10 w-10" />
 
-      <h1 className="mb-2 mt-5 text-[26px] font-extrabold tracking-[-0.01em] text-[var(--ink-900)]">
+      <h1 className="mb-2 mt-5 text-[22px] font-extrabold tracking-[-0.01em] text-[var(--ink-900)]">
         {t("welcomeBack")}
       </h1>
       <p className="mb-7 text-[14px] text-[var(--ink-500)]">{t("loginSubtitle")}</p>
@@ -112,7 +112,7 @@ export function LoginForm() {
             {...register("username")}
           />
           {errors.username ? (
-            <p id="login-username-error" className="text-[12.5px] text-[var(--error)]">
+            <p id="login-username-error" className="text-[13px] text-[var(--error)]">
               {errors.username.message}
             </p>
           ) : null}
@@ -133,7 +133,7 @@ export function LoginForm() {
             {...register("password")}
           />
           {errors.password ? (
-            <p id="login-password-error" className="text-[12.5px] text-[var(--error)]">
+            <p id="login-password-error" className="text-[13px] text-[var(--error)]">
               {errors.password.message}
             </p>
           ) : null}

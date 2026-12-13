@@ -39,6 +39,8 @@ import {
   setTeamTaskTags,
   toggleTeamSubtask,
   updateTeamTask,
+  updateTeamTasks,
+  deleteTeamTasks,
 } from "./service";
 
 const hasTestDatabase = Boolean(process.env.TEST_DATABASE_URL);
@@ -1662,5 +1664,66 @@ describe.skipIf(!hasTestDatabase)("listMyTasks", () => {
       db,
     );
     expect(byEmptyWhitelist).toEqual([]);
+  });
+  describe("批量更新与批量删除", () => {
+    it("owner 批量改状态：全部行更新、count 正确、done 语义落 completedAt", async () => {
+      const { owner, team, project } = await setupTeamWithProject(db);
+      const t1 = await createTeamTask({ teamId: team.id, projectId: project.id, actorId: owner.id, title: "批量 A" }, db);
+      const t2 = await createTeamTask({ teamId: team.id, projectId: project.id, actorId: owner.id, title: "批量 B" }, db);
+
+      const count = await updateTeamTasks(
+        { teamId: team.id, actorId: owner.id, ids: [t1.id, t2.id], patch: { status: "done" } },
+        db,
+      );
+
+      expect(count).toBe(2);
+      const refreshed1 = (await getTeamTaskDetail({ teamId: team.id, taskId: t1.id, actorId: owner.id }, db))!;
+      expect(refreshed1.status).toBe("done");
+      const row1 = await db.select({ completedAt: tasks.completedAt }).from(tasks).where(eq(tasks.id, t1.id));
+      expect(row1[0]?.completedAt).not.toBeNull();
+    });
+
+    it("member 批量更新含他人任务：整体回滚（all-or-nothing）", async () => {
+      const { owner, team, project } = await setupTeamWithProject(db);
+      const member = await createUser(db, uniqueName("member"));
+      await addMember(db, team.id, member.id, "member");
+      const own = await createTeamTask({ teamId: team.id, projectId: project.id, actorId: member.id, title: "member 自己的" }, db);
+      const others = await createTeamTask({ teamId: team.id, projectId: project.id, actorId: owner.id, title: "owner 的" }, db);
+
+      await expect(
+        updateTeamTasks(
+          { teamId: team.id, actorId: member.id, ids: [own.id, others.id], patch: { status: "done" } },
+          db,
+        ),
+      ).rejects.toThrow();
+
+      const refreshed = (await getTeamTaskDetail({ teamId: team.id, taskId: own.id, actorId: member.id }, db))!;
+      expect(refreshed.status).not.toBe("done");
+    });
+
+    it("member 批量更新自己的任务：成功", async () => {
+      const { owner, team, project } = await setupTeamWithProject(db);
+      const member = await createUser(db, uniqueName("member"));
+      await addMember(db, team.id, member.id, "member");
+      const own = await createTeamTask({ teamId: team.id, projectId: project.id, actorId: member.id, title: "member 自己的" }, db);
+
+      const count = await updateTeamTasks(
+        { teamId: team.id, actorId: member.id, ids: [own.id], patch: { priority: "high" } },
+        db,
+      );
+      expect(count).toBe(1);
+    });
+
+    it("owner 批量删除：行被删除；含不存在 id 时抛错", async () => {
+      const { owner, team, project } = await setupTeamWithProject(db);
+      const t1 = await createTeamTask({ teamId: team.id, projectId: project.id, actorId: owner.id, title: "删除 A" }, db);
+
+      const count = await deleteTeamTasks({ teamId: team.id, actorId: owner.id, ids: [t1.id] }, db);
+      expect(count).toBe(1);
+
+      await expect(
+        deleteTeamTasks({ teamId: team.id, actorId: owner.id, ids: [crypto.randomUUID()] }, db),
+      ).rejects.toThrow();
+    });
   });
 });

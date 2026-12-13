@@ -2,9 +2,8 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CharCounter } from "@/components/ui/CharCounter";
-import { DatePicker } from "@/components/ui/date-picker";
 import { TASK_PRIORITIES, type TaskPriority } from "@open-doing/types";
-import { Loader2Icon } from "lucide-react";
+import { CalendarPlusIcon, CheckIcon, FolderIcon, FlagIcon, Loader2Icon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -23,15 +22,15 @@ import {
 } from "@/components/ui/shadcn/dialog";
 import { Input } from "@/components/ui/shadcn/input";
 import { Label } from "@/components/ui/shadcn/label";
+import { DatePill } from "@/components/ui/date-picker";
+import { AttrPillMenu } from "@/features/projects/components/AttrPillMenu";
 import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/shadcn/select";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@/components/ui/shadcn/dropdown-menu";
 import { Textarea } from "@/components/ui/shadcn/textarea";
 import { priorityLabelKey } from "@/components/ui/PriorityChip";
 import { applyActionErrors } from "@/lib/action-form";
@@ -253,7 +252,7 @@ export function NewTaskModal({
         if (!next) onCancel();
       }}
     >
-      <DialogContent className="sm:max-w-[520px]">
+      <DialogContent className="flex h-[min(90dvh,880px)] w-full flex-col gap-3 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:max-w-[900px]">
         <DialogHeader>
           <DialogTitle>{t("newTaskTitle")}</DialogTitle>
         </DialogHeader>
@@ -264,149 +263,155 @@ export function NewTaskModal({
           </Alert>
         ) : null}
 
-        <form onSubmit={onSubmit} noValidate>
-          <div className="mb-4 flex flex-col gap-2">
-            <Label htmlFor="dashboard-task-title">{t("title")}</Label>
-            <Input
-              id="dashboard-task-title"
-              type="text"
-              placeholder={t("titlePlaceholder")}
-              maxLength={TASK_TITLE_MAX_LENGTH}
-              autoFocus
-              aria-invalid={errors.title ? true : undefined}
-              aria-describedby={errors.title ? "dashboard-task-title-error" : undefined}
+        <form onSubmit={onSubmit} noValidate className="flex h-full flex-col">
+          {/* 大标题内联输入（任务弹窗族同款：占位即标签）。 */}
+          <Input
+            id="dashboard-task-title"
+            type="text"
+            data-testid="task-title-input"
+            placeholder={t("titlePlaceholder")}
+            maxLength={TASK_TITLE_MAX_LENGTH}
+            autoFocus
+            aria-invalid={errors.title ? true : undefined}
+            aria-describedby={errors.title ? "dashboard-task-title-error" : undefined}
+            disabled={submitting}
+            className="h-auto border-none bg-transparent px-0 text-[22px] font-semibold shadow-none focus-visible:ring-0 dark:bg-transparent"
+            {...register("title")}
+          />
+          {errors.title ? (
+            <p id="dashboard-task-title-error" className="mb-2 text-[13px] text-[var(--error)]">
+              {errors.title.message}
+            </p>
+          ) : null}
+
+          <div className="my-3 flex flex-wrap items-center gap-2">
+            {/* 项目 pill：跨空间（个人空间组 + 团队分组），分组经 DropdownMenuLabel 呈现。 */}
+            <AttrPillMenu
+              testid="task-project-select"
+              icon={<FolderIcon className="size-3.5" aria-hidden="true" />}
+              label={t("spaceProjectLabel")}
+              value={
+                watch("projectId") === NO_PROJECT
+                  ? t("noProjectOption")
+                  : (projects.find((project) => project.projectId === watch("projectId"))?.projectName ?? "")
+              }
+              valueActive
               disabled={submitting}
-              {...register("title")}
+            >
+              {projectGroups.map((group) => (
+                <div key={group.label}>
+                  <DropdownMenuLabel>{group.label}</DropdownMenuLabel>
+                  {group.options.map((option) => (
+                    <DropdownMenuItem
+                      key={option.value}
+                      data-testid={`task-project-option-${option.value}`}
+                      onSelect={() => {
+                        setValue("projectId", option.value);
+                      }}
+                    >
+                      <FolderIcon className="size-3.5 text-[var(--color-text-muted)]" aria-hidden="true" />
+                      <span className="flex-1">{option.label}</span>
+                      {watch("projectId") === option.value ? (
+                        <CheckIcon className="size-3.5 text-[var(--color-text)]" aria-hidden="true" />
+                      ) : null}
+                    </DropdownMenuItem>
+                  ))}
+                </div>
+              ))}
+            </AttrPillMenu>
+
+            <AttrPillMenu
+              testid="task-priority-select"
+              icon={<FlagIcon className="size-3.5" aria-hidden="true" />}
+              label={t("priority")}
+              value={t(priorityLabelKey(watch("priority") as TaskPriority))}
+              valueActive
+              disabled={submitting}
+            >
+              {TASK_PRIORITIES.map((candidate) => (
+                <DropdownMenuItem
+                  key={candidate}
+                  data-testid={`task-priority-option-${candidate}`}
+                  onSelect={() => {
+                    setValue("priority", candidate);
+                  }}
+                >
+                  <FlagIcon className="size-3.5 text-[var(--color-text-muted)]" aria-hidden="true" />
+                  {t(priorityLabelKey(candidate))}
+                </DropdownMenuItem>
+              ))}
+            </AttrPillMenu>
+
+            <Controller
+              control={control}
+              name="startDate"
+              render={({ field }) => (
+                <DatePill
+                  id="dashboard-task-start-date"
+                  testid="task-start-date-input"
+                  label={t("startDateLabel")}
+                  value={field.value ?? ""}
+                  onChange={field.onChange}
+                  disabled={submitting}
+                  invalid={errors.startDate ? true : undefined}
+                />
+              )}
             />
-                        <CharCounter value={titleValue} max={TASK_TITLE_MAX_LENGTH} />
-{errors.title ? (
-              <p id="dashboard-task-title-error" className="text-[12.5px] text-[var(--error)]">
-                {errors.title.message}
-              </p>
-            ) : null}
+            <Controller
+              control={control}
+              name="dueDate"
+              render={({ field }) => (
+                <DatePill
+                  id="dashboard-task-due-date"
+                  testid="task-due-date-input"
+                  label={t("dueDateLabel")}
+                  value={field.value ?? ""}
+                  onChange={field.onChange}
+                  disabled={submitting}
+                  invalid={errors.dueDate ? true : undefined}
+                />
+              )}
+            />
           </div>
 
-          <div className="mb-4 flex flex-col gap-2">
-            <Label>{t("spaceProjectLabel")}</Label>
-            <Select
-              value={watch("projectId")}
-              onValueChange={(value) => setValue("projectId", value)}
-            >
-              <SelectTrigger className="w-full" data-testid="task-project-select">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {projectGroups.map((group) => (
-                  <SelectGroup key={group.label}>
-                    <SelectLabel>{group.label}</SelectLabel>
-                    {group.options.map((option) => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          {errors.startDate ? (
+            <p className="text-[13px] text-[var(--error)]">{errors.startDate.message}</p>
+          ) : null}
+          {errors.dueDate ? (
+            <p className="text-[13px] text-[var(--error)]">{errors.dueDate.message}</p>
+          ) : null}
 
-          <div className="mb-4 flex flex-col gap-2">
-            <Label>{t("priority")}</Label>
-            <Select
-              value={watch("priority")}
-              onValueChange={(value) => setValue("priority", value)}
-            >
-              <SelectTrigger className="w-full" data-testid="task-priority-select">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {TASK_PRIORITIES.map((candidate) => (
-                  <SelectItem key={candidate} value={candidate}>
-                    {t(priorityLabelKey(candidate))}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          <div className="my-3 border-t border-[var(--border)]" />
 
-          {/* 开始 / 截止同行排布（两列）。 */}
-          <div className="mb-4 grid grid-cols-2 gap-4">
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="dashboard-task-start-date">{t("startDateLabel")}</Label>
-              <Controller
-                control={control}
-                name="startDate"
-                render={({ field }) => (
-                  <DatePicker
-                    id="dashboard-task-start-date"
-                    value={field.value ?? ""}
-                    onChange={field.onChange}
-                    disabled={submitting}
-                    invalid={errors.startDate ? true : undefined}
-                  />
-                )}
-              />
-              {errors.startDate ? (
-                <p className="text-[12.5px] text-[var(--error)]">
-                  {errors.startDate.message}
-                </p>
-              ) : null}
-            </div>
-
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="dashboard-task-due-date">{t("dueDateLabel")}</Label>
-              <Controller
-                control={control}
-                name="dueDate"
-                render={({ field }) => (
-                  <DatePicker
-                    id="dashboard-task-due-date"
-                    value={field.value ?? ""}
-                    onChange={field.onChange}
-                    disabled={submitting}
-                    invalid={errors.dueDate ? true : undefined}
-                  />
-                )}
-              />
-              {errors.dueDate ? (
-                <p className="text-[12.5px] text-[var(--error)]">
-                  {errors.dueDate.message}
-                </p>
-              ) : null}
-            </div>
-          </div>
-
-          <div className="mb-4 flex flex-col gap-2">
-            <Label htmlFor="dashboard-task-description">
-              {t("descriptionLabel")}
-            </Label>
+          {/* 描述区（任务弹窗族同款弹性大区）。 */}
+          <div className="flex min-h-0 flex-1 flex-col">
             <Textarea
               id="dashboard-task-description"
-              rows={4}
               placeholder={t("descriptionPlaceholder")}
               aria-invalid={errors.description ? true : undefined}
               aria-describedby={
                 errors.description ? "dashboard-task-description-error" : undefined
               }
               disabled={submitting}
+              className="min-h-[120px] flex-1 resize-none border-none bg-transparent px-0 text-[14px] leading-relaxed shadow-none focus-visible:ring-0 dark:bg-transparent"
               {...register("description")}
             />
-                        <CharCounter value={descriptionValue} max={TASK_DESCRIPTION_MAX_LENGTH} />
-{errors.description ? (
-              <p
-                id="dashboard-task-description-error"
-                className="text-[12.5px] text-[var(--error)]"
-              >
-                {errors.description.message}
-              </p>
-            ) : null}
+            <CharCounter value={descriptionValue} max={TASK_DESCRIPTION_MAX_LENGTH} />
           </div>
+          {errors.description ? (
+            <p
+              id="dashboard-task-description-error"
+              className="text-[13px] text-[var(--error)]"
+            >
+              {errors.description.message}
+            </p>
+          ) : null}
 
           <DialogFooter>
             <Button type="button" variant="outline" disabled={submitting} onClick={onCancel}>
               {tCommon("cancel")}
             </Button>
-            <Button type="submit" disabled={submitting}>
+            <Button type="submit" disabled={submitting} data-testid="task-create-submit-button">
               {submitting ? <Loader2Icon className="animate-spin" aria-hidden="true" /> : null}
               {t("okCreateTask")}
             </Button>

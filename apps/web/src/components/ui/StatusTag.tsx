@@ -27,10 +27,7 @@ export function StatusTag({ status }: StatusTagProps) {
   const { labelKey, variant } = STATUS_VARIANT[status];
 
   return (
-    <Badge
-      variant={variant}
-      className="rounded-[var(--radius-pill)] px-2 py-0 text-[12px] font-medium leading-5"
-    >
+    <Badge variant={variant} className="font-medium">
       {t(labelKey as "notStarted")}
     </Badge>
   );

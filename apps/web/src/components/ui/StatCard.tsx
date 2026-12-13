@@ -53,12 +53,12 @@ export function StatCard({
             {icon}
           </span>
         ) : null}
-        <span className="text-[12.5px] font-medium text-[var(--ink-500)]">
+        <span className="text-[13px] font-medium text-[var(--ink-500)]">
           {label}
         </span>
       </div>
       <div
-        className="mt-1 text-[28px] font-bold leading-none tracking-[-0.01em] text-[var(--ink-900)]"
+        className="mt-1 text-[30px] font-bold leading-none tracking-[-0.01em] text-[var(--ink-900)]"
         style={color ? { color } : undefined}
       >
         {value}

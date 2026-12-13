@@ -21,7 +21,9 @@ import {
   removeProjectDependencyAction as removePersonalProjectDependencyAction,
 } from "@/features/personal/projects/actions";
 
-import { AttrPill } from "./AttrPill";
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/shadcn/dropdown-menu";
+import { AttrPillMenu } from "./AttrPillMenu";
+
 import { DependencyPickerList } from "./DependencyPickerList";
 import { type ProjectFormSpace } from "./ProjectForm";
 
@@ -129,25 +131,24 @@ export function DependencyRows({
   );
 
   const addPill = (direction: ProjectDependencyDirection) => (
-    <AttrPill
+    <AttrPillMenu
       quiet
       testid={`${testIdPrefix}-dependency-add-${direction}`}
       icon={<PlusIcon className="size-3.5" aria-hidden="true" />}
       label=""
+      contentClassName="w-[240px]"
     >
-      {() => (
-        <div className="flex max-h-56 w-[240px] flex-col overflow-y-auto">
-          <DependencyPickerList
-            candidates={candidatesFor(direction)}
-            selected={dependencies[direction].map((ref) => ref.id)}
-            onToggle={(id) => void addDependency(direction, id)}
-            testIdPrefix={testIdPrefix}
-            direction={direction}
-            grouped={space.kind === "team"}
-          />
-        </div>
-      )}
-    </AttrPill>
+      <div className="flex max-h-56 flex-col overflow-y-auto">
+        <DependencyPickerList
+          candidates={candidatesFor(direction)}
+          selected={dependencies[direction].map((ref) => ref.id)}
+          onToggle={(id) => void addDependency(direction, id)}
+          testIdPrefix={testIdPrefix}
+          direction={direction}
+          grouped={space.kind === "team"}
+        />
+      </div>
+    </AttrPillMenu>
   );
 
   const rows = ROW_ORDER.map((direction) => {

@@ -35,13 +35,13 @@ const KIND_META = {
   },
   dueSoon: {
     icon: "⏳",
-    color: "#a66b00",
+    color: "var(--warning-600)",
     background: "var(--status-due-soon-bg)",
   },
   upcoming: {
     icon: "📅",
     color: "var(--ink-500)",
-    background: "#e8eaed",
+    background: "var(--surface-inset)",
   },
 } as const;
 
@@ -132,11 +132,11 @@ export function MilestoneCarousel({
                 return (
                   <div
                     key={task.id}
-                    className="border-t border-[#eceef0] first:border-t-0"
+                    className="border-t border-[var(--border-subtle)] first:border-t-0"
                   >
                     <Link
                       href={task.href}
-                      className="flex min-w-0 items-start gap-2.5 rounded-md py-[11px] hover:bg-[#f4f5f7]"
+                      className="flex min-w-0 items-start gap-2.5 rounded-md py-[11px] hover:bg-[var(--surface-subtle)]"
                     >
                       <span
                         aria-hidden="true"
@@ -146,7 +146,7 @@ export function MilestoneCarousel({
                         {meta.icon}
                       </span>
                       <div className="min-w-0 flex-1">
-                        <div className="truncate text-[13.5px] font-semibold leading-[1.35] text-[var(--ink-900)]">
+                        <div className="truncate text-[13px] font-semibold leading-[1.35] text-[var(--ink-900)]">
                           {task.title}
                         </div>
                         <div className="mt-[3px] flex min-w-0 flex-wrap items-center gap-x-1 text-[12px] text-[var(--ink-500)]">
@@ -156,7 +156,7 @@ export function MilestoneCarousel({
                           <span aria-hidden="true">·</span>
                           <span
                             className={
-                              task.assigneeName ? undefined : "text-[#a66b00]"
+                              task.assigneeName ? undefined : "text-[var(--warning-600)]"
                             }
                           >
                             {task.assigneeName ?? tTasks("unassigned")}

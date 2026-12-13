@@ -78,6 +78,7 @@ function personalRow(overrides: Partial<KanbanCardItem>): KanbanCardItem {
     status: "todo",
     priority: "medium",
     dueDate: null,
+    startDate: null,
     projectId: "proj-1",
     projectName: "官网改版",
     subtaskTotal: 0,
@@ -734,11 +735,12 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
             taskHrefs={{}}
           />
         }
+        gantt={<div data-testid="slot-gantt" />}
       />,
     );
     expect(bodyRows()).toHaveLength(3);
 
-    // 项目筛选由 TasksViewTabs 的 TaskProjectFilter 承担（URL 驱动，两视图
+    // 项目筛选由 TasksViewTabs 的 TaskProjectFilter 承担（URL 驱动，三视图
     // 常驻）：新触发器在（来自 TaskProjectFilter），旧命名不在（历史残留）。
     expect(
       document.querySelector('[data-testid="task-filter-project"]'),

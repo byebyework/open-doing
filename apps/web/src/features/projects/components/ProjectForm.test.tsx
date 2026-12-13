@@ -157,7 +157,7 @@ describe("ProjectForm", () => {
     expect(pill().textContent).toContain("中优先级");
 
     setInput("test-project-name-input", "Prio Project");
-    click("test-project-priority-pill");
+    openMenu("test-project-priority-pill");
     click("test-project-priority-option-high");
     submit();
     await act(async () => {});
@@ -183,9 +183,9 @@ describe("ProjectForm", () => {
     });
 
     setInput("test-project-name-input", "Staffed Project");
-    click("test-project-lead-pill");
+    openMenu("test-project-lead-pill");
     click("test-project-lead-option-m1");
-    click("test-project-members-pill");
+    openMenu("test-project-members-pill");
     click("test-project-member-option-m2");
     submit();
     await act(async () => {});
@@ -489,7 +489,7 @@ describe("ProjectForm", () => {
     );
     expect(pill, "labels pill hidden with empty pool").not.toBeNull();
 
-    click("test-project-labels-pill");
+    openMenu("test-project-labels-pill");
     expect(document.body.textContent).toContain(zh.tags.emptyPool);
   });
 

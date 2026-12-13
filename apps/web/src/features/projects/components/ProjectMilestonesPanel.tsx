@@ -34,7 +34,7 @@ export function ProjectMilestonesPanel({
   return (
     <section
       data-testid="project-milestones-panel"
-      className="rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--card)] p-4"
+      className="rounded-[var(--radius-12)] border border-[var(--border)] bg-[var(--card)] p-4"
     >
       <div className="mb-2 flex w-full items-center gap-2">
         <button

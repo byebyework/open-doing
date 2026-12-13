@@ -1,3 +1,4 @@
+import { PageContainer } from "@/components/ui/PageContainer";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 
@@ -30,13 +31,13 @@ export default async function PersonalMomentsPage() {
   const moments = await listMoments({ userId: user.id, today });
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-[1320px]">
+    <PageContainer>
       <PageHeader
         title={t("page.title")}
         subtitle={t("page.subtitle")}
         actions={<NewMomentButton />}
       />
       <MomentsBoard initialMoments={moments} today={today} />
-    </div>
+    </PageContainer>
   );
 }

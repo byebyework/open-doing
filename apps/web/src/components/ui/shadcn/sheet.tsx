@@ -78,7 +78,7 @@ function SheetOverlay({
       <motion.div
         data-slot="sheet-overlay"
         className={cn(
-          "fixed inset-0 z-50 bg-[rgba(14,19,24,0.45)]",
+          "fixed inset-0 z-50 bg-[var(--overlay-bg)]",
           className,
         )}
         initial={{ opacity: 0 }}
@@ -110,7 +110,7 @@ function SheetContent({
         <motion.div
           data-slot="sheet-content"
           className={cn(
-            "bg-card fixed z-50 flex flex-col gap-4 shadow-lg",
+            "bg-card fixed z-50 flex flex-col gap-4 shadow-[var(--shadow-modal)]",
             side === "right" &&
               "inset-y-0 right-0 h-full w-3/4 border-l sm:max-w-sm",
             side === "left" &&

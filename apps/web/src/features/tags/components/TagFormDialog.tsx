@@ -182,7 +182,7 @@ export function TagFormDialog({
         </DialogHeader>
 
         {/* 实时预览区 */}
-        <div className="flex min-h-14 items-center justify-center rounded-lg border border-[var(--line-200)] bg-[var(--surface-cool)] py-3">
+        <div className="flex min-h-14 items-center justify-center rounded-lg border border-[var(--border-default)] bg-[var(--surface-cool)] py-3">
           <TagPill name={name.trim() || t("previewFallback")} color={color} size="md" />
         </div>
 
@@ -219,10 +219,10 @@ export function TagFormDialog({
                   disabled={isEdit}
                   onClick={() => setType(value)}
                   data-testid={`tagform-type-${value}`}
-                  className={`flex items-center justify-center gap-2 rounded-lg border px-3 py-2.5 text-[13.5px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--color-focus-ring)] disabled:cursor-not-allowed disabled:opacity-60 ${
+                  className={`flex items-center justify-center gap-2 rounded-lg border px-3 py-2.5 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--color-focus-ring)] disabled:cursor-not-allowed disabled:opacity-60 ${
                     active
                       ? "border-[var(--purple-600)] bg-[var(--purple-08)] text-[var(--purple-600)]"
-                      : "border-[var(--line-200)] text-[var(--ink-900)] hover:border-[var(--purple-30)]"
+                      : "border-[var(--border-default)] text-[var(--ink-900)] hover:border-[var(--purple-30)]"
                   }`}
                 >
                   <Icon className="size-4" aria-hidden />

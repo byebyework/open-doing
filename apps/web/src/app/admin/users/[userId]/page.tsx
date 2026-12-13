@@ -1,3 +1,4 @@
+import { PageContainer } from "@/components/ui/PageContainer";
 import { displayName } from "@open-doing/types";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -68,7 +69,7 @@ export default async function AdminUserDetailPage({
   const isSelf = actor.id === detail.user.id;
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-[1080px]">
+    <PageContainer width="admin">
       <nav
         aria-label={tCommon("breadcrumb")}
         className="flex min-w-0 items-center gap-2 text-[13px] text-[var(--ink-400)]"
@@ -108,6 +109,6 @@ export default async function AdminUserDetailPage({
           )}
         </div>
       </div>
-    </div>
+    </PageContainer>
   );
 }

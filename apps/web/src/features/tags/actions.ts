@@ -11,7 +11,7 @@ import { projects, tasks } from "@open-doing/core/server/db/schema";
 import { DomainError } from "@open-doing/core/lib/domain-error";
 import { standardFailuresForRequest } from "@/lib/action-failure";
 
-import { createTag, deleteTag, updateTag } from "@open-doing/core/features/tags/service";
+import { createTag, deleteTag, deleteTags, updateTag } from "@open-doing/core/features/tags/service";
 import { setTeamTaskTags } from "@open-doing/core/features/tasks/service";
 import { setPersonalTaskTags } from "@open-doing/core/features/personal/tasks/service";
 
@@ -107,6 +107,26 @@ export async function updateTagAction(input: {
 }
 
 /** 删除标签（task_tags 外键级联清理）。 */
+/** 数据表批量删除标签（作用域内 all-or-nothing）。 */
+export async function deleteTagsAction(
+  input: { ids: string[]; teamId?: string },
+): Promise<ActionResult<{ count: number }>> {
+  const user = await getCurrentUser();
+  if (!user) return (await standardFailuresForRequest()).notLoggedIn();
+
+  try {
+    const count = await deleteTags({
+      ids: input.ids,
+      teamId: input.teamId,
+      ownerId: input.teamId ? undefined : user.id,
+      actorId: user.id,
+    });
+    return { ok: true, data: { count } };
+  } catch (error) {
+    return toFailure(error);
+  }
+}
+
 export async function deleteTagAction(input: {
   teamId?: string;
   tagId: string;

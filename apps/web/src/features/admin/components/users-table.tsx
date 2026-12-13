@@ -16,10 +16,10 @@ const TH_CLASS =
 
 /** 主行单元格样式（原型 .table td：12px 内边距、行间分隔线）。 */
 const TD_CLASS =
-  "border-b border-[var(--border-default)] px-3 py-3 align-middle";
+  "border-b border-[var(--border-subtle)] px-3 py-3 align-middle";
 
 /** 状态 / 身份徽标样式（原型 .badge-done / .badge-disabled / .badge-admin）。 */
-const BADGE_CLASS = "px-2 py-0 text-[12px] font-semibold";
+const BADGE_CLASS = "font-semibold";
 const BADGE_DISABLED = "bg-[var(--error-bg)] text-[var(--error)]";
 const BADGE_ADMIN = "bg-[var(--primary-bg)] text-[var(--purple-600)]";
 
@@ -46,7 +46,7 @@ function UserCell({
       <UserAvatar userId={user.id} name={name} size={30} />
       <span className="flex min-w-0 items-center gap-1.5">
         <span
-          className={`truncate text-[13.5px] font-semibold ${
+          className={`truncate text-[13px] font-semibold ${
             muted
               ? "text-[var(--text-faint)]"
               : "text-[var(--ink-900)] group-hover:text-[var(--purple-600)]"
@@ -75,7 +75,7 @@ export async function UsersTable({ users }: { users: AdminUserSummary[] }) {
 
   return (
     <section className={`min-w-0 overflow-x-auto ${CARD_SHELL} px-4 py-4 min-[861px]:px-5`}>
-      <table className="w-full min-w-[720px] border-collapse text-left text-[13.5px]">
+      <table className="w-full min-w-[720px] border-collapse text-left text-[13px]">
         <thead>
           <tr>
             <th className={TH_CLASS}>{t("colUser")}</th>
@@ -94,7 +94,7 @@ export async function UsersTable({ users }: { users: AdminUserSummary[] }) {
           {users.map((user) => (
             <tr
               key={user.id}
-              className={`transition-colors hover:bg-[var(--muted)] ${
+              className={`transition-colors hover:bg-[var(--color-surface-hover)] ${
                 user.isDisabled ? "text-[var(--text-faint)]" : ""
               }`}
             >

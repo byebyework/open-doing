@@ -81,7 +81,7 @@ export function ProjectStatsCard({
     <Link
       href={href}
       data-testid={PROJECT_CARD_TEST_ID}
-      className="block rounded-xl border border-[var(--border)] bg-card p-4 text-inherit no-underline shadow-sm transition-[border-color,box-shadow] hover:border-[var(--primary)] hover:shadow-[0_6px_18px_rgba(15,23,42,0.08)]"
+      className="block rounded-xl border border-[var(--border)] bg-card p-4 text-inherit no-underline shadow-sm transition-[border-color,box-shadow] hover:border-[var(--primary)] hover:shadow-[var(--shadow-card-hover)]"
     >
       <div className="mb-1.5 flex min-w-0 items-center gap-2">
         <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-[var(--ink-900)]">
@@ -110,7 +110,7 @@ export function ProjectStatsCard({
         </p>
       ) : null}
       {description ? (
-        <p className="mb-3.5 line-clamp-2 min-h-[34px] text-[12.5px] leading-5 text-[var(--muted-foreground)]">
+        <p className="mb-3.5 line-clamp-2 min-h-[34px] text-[13px] leading-5 text-[var(--muted-foreground)]">
           {description}
         </p>
       ) : null}

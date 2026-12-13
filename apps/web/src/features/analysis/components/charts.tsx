@@ -2,7 +2,7 @@
  * 分析页的非趋势类自绘图表（服务端可渲染，无 "use client"、不依赖图表库）。
  *
  * `HBarList`（横向条列表）与 `WeekMiniBars`（6 根迷你柱）逐项对照
- * `docs/prototypes/space-analysis-{personal,team}.html` 的 `.hbar-*` /
+ * `docs/archive/prototypes/space-analysis-{personal,team}.html` 的 `.hbar-*` /
  * `.week-bars` 区块；hover 说明走原生 `title`，不产生客户端 JS。
  * 趋势柱状图已迁移为 recharts 版客户端组件，见 `./trend-chart`。
  */
@@ -48,7 +48,7 @@ export function HBarList({ rows }: { rows: HBarRow[] }) {
           >
             {row.sub !== undefined ? (
               <div className="w-24 flex-none leading-[1.3]">
-                <div className="truncate text-[13.5px] font-semibold text-[var(--ink-900)]">
+                <div className="truncate text-[13px] font-semibold text-[var(--ink-900)]">
                   {row.name}
                 </div>
                 <div className="truncate text-[12px] text-[var(--ink-500)]">
@@ -56,14 +56,14 @@ export function HBarList({ rows }: { rows: HBarRow[] }) {
                 </div>
               </div>
             ) : (
-              <div className="w-[170px] flex-none truncate whitespace-nowrap text-[13.5px] font-semibold text-[var(--ink-900)]">
+              <div className="w-[170px] flex-none truncate whitespace-nowrap text-[13px] font-semibold text-[var(--ink-900)]">
                 {row.name}
                 {row.tag ? (
                   <span
                     className="ml-1.5 inline-flex items-center rounded-full px-2.5 py-0.5 align-middle text-[12px] font-medium"
                     style={{
-                      background: "rgba(155, 135, 245, 0.14)",
-                      color: "#6d4fd4",
+                      background: "var(--accent-lavender-bg)",
+                      color: "var(--accent-lavender-text)",
                     }}
                   >
                     {row.tag}
@@ -85,7 +85,7 @@ export function HBarList({ rows }: { rows: HBarRow[] }) {
                 />
               ) : null}
               <b
-                className="flex-none text-[12.5px] font-semibold text-[#3c4043]"
+                className="flex-none text-[13px] font-semibold text-[var(--ink-700)]"
                 style={{ fontVariantNumeric: "tabular-nums" }}
               >
                 {row.count}

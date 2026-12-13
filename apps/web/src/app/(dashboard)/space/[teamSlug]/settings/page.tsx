@@ -1,3 +1,4 @@
+import { PageContainer } from "@/components/ui/PageContainer";
 import { displayName } from "@open-doing/types";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
@@ -70,7 +71,7 @@ export default async function TeamSettingsPage(
     }));
 
   return (
-    <div className="mx-auto w-full max-w-[820px] py-8 min-[861px]:py-10">
+    <PageContainer width="medium" className="py-8 min-[861px]:py-10">
       <div className="mb-1 text-[13px] text-[var(--ink-400)]">
         {team.name} <span className="mx-1">/</span> {t("settingsHeading")}
       </div>
@@ -113,7 +114,7 @@ export default async function TeamSettingsPage(
               // 一行放不下时折行，而不是把页面撑出横向滚动。
               <div
                 key={invite.id}
-                className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-[#eceef0] py-2.5 first:border-t-0"
+                className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-[var(--border-subtle)] py-2.5 first:border-t-0"
               >
                 <Badge
                   variant="info"
@@ -230,6 +231,6 @@ export default async function TeamSettingsPage(
           </div>
         ) : null}
       </section>
-    </div>
+    </PageContainer>
   );
 }

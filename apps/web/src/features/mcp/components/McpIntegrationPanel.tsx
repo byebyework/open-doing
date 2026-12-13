@@ -236,7 +236,7 @@ export function McpIntegrationPanel({
                           {key.name}
                         </span>
                       ) : null}
-                      <span className="font-mono text-[12.5px] text-[var(--ink-500)]">
+                      <span className="font-mono text-[13px] text-[var(--ink-500)]">
                         {key.keyPrefix}****
                       </span>
                       <Badge variant="outline">{key.teamName}</Badge>
@@ -343,7 +343,7 @@ export function McpIntegrationPanel({
                 {t("copy")}
               </Button>
             </div>
-            <pre className="max-h-[420px] overflow-auto bg-[var(--ink-900)] p-4 font-mono text-[12.5px] leading-relaxed text-[var(--surface-white)] whitespace-pre-wrap break-all">
+            <pre className="max-h-[420px] overflow-auto bg-[var(--ink-900)] p-4 font-mono text-[13px] leading-relaxed text-[var(--surface-white)] whitespace-pre-wrap break-all">
               {config}
             </pre>
         </div>
@@ -392,11 +392,11 @@ export function McpIntegrationPanel({
                   <path d="M11 4l1.5 4.5L17 10l-4.5 1.5L11 16l-1.5-4.5L5 10l4.5-1.5z" />
                   <path d="M18.5 14.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z" />
                 </svg>
-                <span className="min-w-0 truncate font-mono text-[13.5px] font-semibold text-[var(--ink-900)]">
+                <span className="min-w-0 truncate font-mono text-[13px] font-semibold text-[var(--ink-900)]">
                   {tool.name}
                 </span>
               </div>
-              <p className="mt-1.5 text-[12.5px] text-[color:var(--color-text-muted)]">
+              <p className="mt-1.5 text-[13px] text-[color:var(--color-text-muted)]">
                 {t(`toolDesc_${tool.name}`)}
               </p>
             </div>

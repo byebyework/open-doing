@@ -79,7 +79,7 @@ function DialogOverlay({
       <motion.div
         data-slot="dialog-overlay"
         className={cn(
-          "fixed inset-0 z-50 bg-[rgba(14,19,24,0.45)]",
+          "fixed inset-0 z-50 bg-[var(--overlay-bg)]",
           className,
         )}
         initial={{ opacity: 0 }}
@@ -107,7 +107,7 @@ function DialogContent({
         <motion.div
           data-slot="dialog-content"
           className={cn(
-            "bg-card fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] max-h-[calc(100dvh-4rem)] overflow-y-auto gap-4 rounded-[var(--radius-12)] p-6 shadow-lg sm:max-w-lg",
+            "bg-card fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] max-h-[calc(100dvh-4rem)] overflow-y-auto gap-4 rounded-[var(--radius-12)] p-6 shadow-[var(--shadow-modal)] sm:max-w-lg",
             className,
           )}
           style={{ x: "-50%", y: "-50%" }}
@@ -119,7 +119,7 @@ function DialogContent({
           {showCloseButton && (
             <DialogPrimitive.Close
               data-slot="dialog-close"
-              className="ring-offset-background focus:ring-ring/40 data-[state=open]:bg-accent data-[state=open]:text-muted-foreground absolute top-4 right-4 rounded-[var(--radius-4)] opacity-60 transition-[opacity,box-shadow] outline-none hover:opacity-100 focus:ring-[3px] focus:ring-[3px] disabled:pointer-events-none [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0"
+              className="ring-offset-background focus:ring-ring/40 data-[state=open]:bg-accent data-[state=open]:text-muted-foreground absolute top-4 right-4 rounded-[var(--radius-4)] opacity-60 transition-[opacity,box-shadow] outline-none hover:opacity-100 focus:ring-[3px] disabled:pointer-events-none [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0"
             >
               <XIcon />
               <span className="sr-only">{t("close")}</span>
@@ -161,7 +161,7 @@ function DialogTitle({
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
-      className={cn("text-lg leading-none font-semibold", className)}
+      className={cn("text-[16px] leading-none font-semibold", className)}
       {...props}
     />
   );

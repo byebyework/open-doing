@@ -157,7 +157,7 @@ export function MomentCard({
         <span className="text-[13px] text-[var(--ink-500)]">{prefix}</span>
         <span
           className={cn(
-            "text-[32px] font-bold leading-none tracking-[-0.02em] tabular-nums",
+            "text-[30px] font-bold leading-none tracking-[-0.02em] tabular-nums",
             NUMBER_TONE_CLASS[moment.mode],
           )}
         >

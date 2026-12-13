@@ -598,6 +598,132 @@ export async function deleteTeamTask(
   }
 }
 
+/**
+ * 批量更新团队任务的状态/优先级（数据表批量操作）。
+ *
+ * 事务内逐行 `canEditTask` 断言（member 仅本人），任一失败整体回滚；
+ * 状态翻转沿用单条路径的 completed_at 语义（done→done 保留原完成时刻）。
+ */
+export async function updateTeamTasks(
+  input: {
+    teamId: string;
+    actorId: string;
+    ids: string[];
+    patch: { status?: TaskStatus; priority?: TaskPriority };
+  },
+  client: DbClient = db,
+): Promise<number> {
+  const { teamId, actorId, ids, patch } = input;
+  if (ids.length === 0) return 0;
+
+  return await client.transaction(async (tx) => {
+    const role = await requireMember(teamId, actorId, tx);
+
+    const rows = await tx
+      .select({
+        id: tasks.id,
+        status: tasks.status,
+        priority: tasks.priority,
+        assigneeId: tasks.assigneeId,
+      })
+      .from(tasks)
+      .innerJoin(projects, eq(tasks.projectId, projects.id))
+      .where(
+        and(
+          inArray(tasks.id, ids),
+          eq(tasks.spaceType, "team"),
+          eq(projects.teamId, teamId),
+        ),
+      );
+
+    if (rows.length !== ids.length) {
+      throw new DomainError("任务不存在或无权访问", undefined, { key: "taskNotFound" });
+    }
+
+    for (const row of rows) {
+      assertCanEditTask({ role, actorId, assigneeId: row.assigneeId });
+    }
+
+    for (const row of rows) {
+      const changes: {
+        status?: TaskStatus;
+        priority?: TaskPriority;
+        completedAt?: Date | null;
+        updatedAt: Date;
+      } = { updatedAt: new Date() };
+      if (patch.status !== undefined && row.status !== patch.status) {
+        const status = validateTaskStatus(patch.status);
+        changes.status = status;
+        if (status === "done") {
+          changes.completedAt = new Date();
+        } else if (row.status === "done") {
+          changes.completedAt = null;
+        }
+      }
+      if (patch.priority !== undefined) {
+        changes.priority = validateTaskPriority(patch.priority);
+      }
+      await tx.update(tasks).set(changes).where(eq(tasks.id, row.id));
+    }
+
+    return rows.length;
+  });
+}
+
+/** 批量删除团队任务（同逐行 `canDeleteTask` 断言，all-or-nothing）。 */
+export async function deleteTeamTasks(
+  input: { teamId: string; actorId: string; ids: string[] },
+  client: DbClient = db,
+): Promise<number> {
+  const { teamId, actorId, ids } = input;
+  if (ids.length === 0) return 0;
+
+  return await client.transaction(async (tx) => {
+    const role = await requireMember(teamId, actorId, tx);
+
+    const rows = await tx
+      .select({ id: tasks.id, assigneeId: tasks.assigneeId })
+      .from(tasks)
+      .innerJoin(projects, eq(tasks.projectId, projects.id))
+      .where(
+        and(
+          inArray(tasks.id, ids),
+          eq(tasks.spaceType, "team"),
+          eq(projects.teamId, teamId),
+        ),
+      );
+
+    if (rows.length !== ids.length) {
+      throw new DomainError("任务不存在或无权访问", undefined, { key: "taskNotFound" });
+    }
+
+    for (const row of rows) {
+      assertCanDeleteTask({ role, actorId, assigneeId: row.assigneeId });
+    }
+
+    // DELETE 语句无法跨表引用（无 USING），改用团队项目 id 集收窄。
+    const teamProjectIds = await tx
+      .select({ id: projects.id })
+      .from(projects)
+      .where(eq(projects.teamId, teamId));
+
+    await tx
+      .delete(tasks)
+      .where(
+        and(
+          inArray(tasks.id, ids),
+          eq(tasks.spaceType, "team"),
+          inArray(
+            tasks.projectId,
+            teamProjectIds.map((project) => project.id),
+          ),
+        ),
+      );
+
+    return rows.length;
+  });
+}
+
 /** 新增子任务（需 `task:edit`）。 */
 export async function addTeamSubtask(
   input: { teamId: string; taskId: string; actorId: string; title: string },

@@ -102,7 +102,7 @@ export function CreateTeamForm() {
           />
           <CharCounter value={nameValue} max={NAME_MAX_LENGTH} />
             {errors.name ? (
-            <p id="create-team-name-error" className="text-[12.5px] text-[var(--error)]">
+            <p id="create-team-name-error" className="text-[13px] text-[var(--error)]">
               {errors.name.message}
             </p>
           ) : null}

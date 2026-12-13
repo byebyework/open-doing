@@ -97,7 +97,7 @@ export function Topbar({ user, mobileNav }: TopbarProps) {
   }
 
   return (
-    <header className="sticky top-0 z-20 flex h-[60px] items-center gap-3 border-b border-[var(--border-default)] bg-[rgba(255,255,255,0.85)] px-4 backdrop-blur min-[861px]:gap-4 min-[861px]:px-6">
+    <header className="sticky top-0 z-20 flex h-[60px] items-center gap-3 border-b border-[var(--border-default)] bg-[var(--surface-glass)] px-4 backdrop-blur min-[861px]:gap-4 min-[861px]:px-6">
       {/* 移动端导航入口（<861px 显示，由 MobileNav 负责） */}
       {mobileNav}
 
@@ -111,7 +111,7 @@ export function Topbar({ user, mobileNav }: TopbarProps) {
           sidebarCollapsed ? t("expandSidebar") : t("collapseSidebar")
         }
         title={sidebarCollapsed ? t("expandSidebar") : t("collapseSidebar")}
-        className="hidden size-9 shrink-0 items-center justify-center rounded-lg text-[var(--ink-500)] transition-colors duration-150 hover:bg-[#f4f5f7] hover:text-[var(--ink-900)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--primary)] min-[861px]:inline-flex"
+        className="hidden size-9 shrink-0 items-center justify-center rounded-lg text-[var(--ink-500)] transition-colors duration-150 hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-900)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--primary)] min-[861px]:inline-flex"
       >
         {/* 面板折叠图标：外框 + 左分隔线 + chevron（收起时朝右） */}
         <svg
@@ -185,7 +185,7 @@ export function Topbar({ user, mobileNav }: TopbarProps) {
         </DropdownMenu>
       ) : (
         <span
-          className="h-[30px] w-[30px] shrink-0 rounded-full bg-[#e8eaed]"
+          className="h-[30px] w-[30px] shrink-0 rounded-full bg-[var(--surface-inset)]"
           aria-label={t("notSignedInAria")}
           role="img"
         />

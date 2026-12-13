@@ -68,7 +68,7 @@ export function ProjectMilestoneEditor({
   return (
     /* 内联式编辑器（对照 Linear Create milestone）：无边框输入 + 小号日期
      * pill + 小号按钮，弱化卡片感；不再重复「里程碑」标题（外层行已有）。 */
-    <div className="mt-2 flex flex-col gap-1 rounded-[var(--radius-lg)] bg-[var(--color-surface-inset)] px-3 py-2.5">
+    <div className="mt-2 flex flex-col gap-1 rounded-[var(--radius-12)] bg-[var(--color-surface-inset)] px-3 py-2.5">
       <div className="flex items-center gap-2">
         <FlagIcon className="size-3.5 shrink-0 text-[var(--color-text-muted)]" aria-hidden="true" />
         <Input

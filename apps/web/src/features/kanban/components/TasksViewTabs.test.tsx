@@ -14,11 +14,37 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
+vi.mock("next/link", () => ({
+  default: (props: {
+    href: string;
+    className?: string;
+    "data-testid"?: string;
+    children?: React.ReactNode;
+  }) => (
+    <a
+      href={props.href}
+      className={props.className}
+      data-testid={props["data-testid"]}
+    >
+      {props.children}
+    </a>
+  ),
+}));
+
+import type { KanbanCardItem } from "@open-doing/core/features/kanban/service";
+
 import en from "@/i18n/messages/en.json";
 import zh from "@/i18n/messages/zh.json";
 
+import { useGanttControls } from "../gantt-controls-context";
+import {
+  barGeometry,
+  computeGanttRange,
+  GANTT_DAY_WIDTH,
+} from "../gantt-layout";
 import { useListFilters } from "../list-filters-context";
 import { filterTaskRows } from "../sort-task-rows";
+import { SpaceGantt } from "./SpaceGantt";
 import { TasksViewTabs, type TasksView } from "./TasksViewTabs";
 
 /** 筛选下拉依赖的项目池（id/name/slug，页面同款形状）。 */
@@ -35,7 +61,7 @@ const FILTER_SELECTOR = {
 } as const;
 
 /**
- * 双视图壳探针：仓库 vitest 是 node 环境（无 @testing-library），交互
+ * 三视图壳探针：仓库 vitest 是 node 环境（无 @testing-library），交互
  * 组件测试沿用 LanguageSwitch.test.tsx 的 jsdom + React 官方 act 最小
  * 探针写法：真实挂载到 DOM、原生 click / KeyboardEvent、读 DOM 属性。
  *
@@ -47,11 +73,13 @@ const FILTER_SELECTOR = {
 const TAB_SELECTOR = {
   board: '[data-testid="tasks-view-tab-board"]',
   list: '[data-testid="tasks-view-tab-list"]',
+  gantt: '[data-testid="tasks-view-tab-gantt"]',
 } as const;
 
 const PANEL_SELECTOR = {
   board: '[data-testid="tasks-view-panel-board"]',
   list: '[data-testid="tasks-view-panel-list"]',
+  gantt: '[data-testid="tasks-view-panel-gantt"]',
 } as const;
 
 let container: HTMLDivElement;
@@ -79,6 +107,7 @@ function renderTabs(
   listSlot: ReactNode = <div data-testid="slot-list">列表内容</div>,
   tagOptions?: { id: string; name: string }[],
   milestoneOptions?: { id: string; name: string }[],
+  ganttSlot: ReactNode = <div data-testid="slot-gantt">甘特内容</div>,
 ): void {
   act(() => {
     root.render(
@@ -88,6 +117,7 @@ function renderTabs(
           projects={projects}
           board={<div data-testid="slot-board">看板内容</div>}
           list={listSlot}
+          gantt={ganttSlot}
           tagOptions={tagOptions}
           milestoneOptions={milestoneOptions}
         />
@@ -238,7 +268,134 @@ function pressArrow(element: HTMLElement, key: "ArrowLeft" | "ArrowRight"): void
   });
 }
 
-describe("TasksViewTabs（看板 / 列表双视图壳）", () => {
+const GANTT_CONTROL_SELECTOR = {
+  status: '[data-testid="gantt-status-filter"]',
+  today: '[data-testid="gantt-today-button"]',
+} as const;
+
+function ganttScaleButton(scale: string): HTMLButtonElement {
+  const button = container.querySelector<HTMLButtonElement>(
+    `[data-testid="gantt-scale-${scale}"]`,
+  );
+  if (!button) throw new Error(`missing scale button ${scale}`);
+  return button;
+}
+
+function ganttScaleTestIds(): (string | null)[] {
+  return Array.from(
+    container.querySelectorAll('[data-testid^="gantt-scale-"]'),
+  ).map((button) => button.getAttribute("data-testid"));
+}
+
+function openGanttStatusMenu(): void {
+  const trigger = container.querySelector<HTMLElement>(
+    GANTT_CONTROL_SELECTOR.status,
+  );
+  if (!trigger) throw new Error("missing gantt status trigger");
+  act(() => {
+    trigger.dispatchEvent(
+      new MouseEvent("pointerdown", { bubbles: true, cancelable: true }),
+    );
+  });
+}
+
+function clickGanttStatusOption(value: string): void {
+  const option = document.body.querySelector<HTMLElement>(
+    `[data-testid="gantt-status-option-${value}"]`,
+  );
+  if (!option) throw new Error(`missing gantt status option ${value}`);
+  act(() => {
+    option.dispatchEvent(
+      new MouseEvent("click", { bubbles: true, cancelable: true }),
+    );
+  });
+}
+
+const ganttTodaySpy = vi.fn();
+
+// WHY: 渲染期直写 ref 是测试专用的登记捷径（生产端的滚动登记由 Task 3
+// 的 anchorRef 承担），省掉为单测再造一层 provider 装具。
+function GanttControlsProbe() {
+  const { scale, status, todayScrollRef } = useGanttControls();
+  // eslint-disable-next-line react-hooks/refs -- 测试专用登记捷径，见上方 WHY。
+  todayScrollRef.current = ganttTodaySpy;
+  return (
+    <div>
+      <span data-testid="gantt-probe-scale">{scale}</span>
+      <span data-testid="gantt-probe-status">{status}</span>
+    </div>
+  );
+}
+
+const GANTT_TODAY = "2026-12-08";
+
+function ganttCard(overrides: Partial<KanbanCardItem>): KanbanCardItem {
+  return {
+    id: "row-1",
+    title: "任务",
+    status: "todo",
+    priority: "medium",
+    dueDate: null,
+    startDate: null,
+    projectId: "proj-1",
+    projectName: "官网改版",
+    subtaskTotal: 0,
+    subtaskDone: 0,
+    completedAt: null,
+    tags: [],
+    ...overrides,
+  };
+}
+
+const GANTT_ROWS: KanbanCardItem[] = [
+  ganttCard({
+    id: "bar",
+    title: "排期任务",
+    status: "in_progress",
+    startDate: "2026-12-01",
+    dueDate: "2026-12-10",
+    priority: "high",
+  }),
+  ganttCard({
+    id: "done",
+    title: "已完成",
+    status: "done",
+    startDate: "2026-10-31",
+    dueDate: "2026-11-30",
+  }),
+  // WHY: range 必须铺满 54 天，年刻度下时间轴（54 × 1.2px = 64.8px）才不足 90px，上行标签按规则隐藏。
+  ganttCard({ id: "due", title: "仅截止", dueDate: "2026-12-17" }),
+];
+
+function ganttFixtureSlot(): ReactNode {
+  return (
+    <SpaceGantt
+      variant="personal"
+      rows={GANTT_ROWS}
+      today={GANTT_TODAY}
+      taskHrefs={{}}
+    />
+  );
+}
+
+function ganttRowByTitle(title: string): HTMLElement {
+  const span = Array.from(
+    document.querySelectorAll(`span[title="${title}"]`),
+  )[0];
+  const row = span?.closest('[data-testid="gantt-row"]');
+  if (!row) throw new Error(`missing gantt row for ${title}`);
+  return row as HTMLElement;
+}
+
+function ganttCoarseLabels(): string[] {
+  return Array.from(
+    document.querySelectorAll<HTMLElement>(
+      '[data-testid="gantt-coarse-label"]',
+    ),
+  ).map((label) => label.textContent ?? "");
+}
+
+describe("TasksViewTabs（看板 / 列表 / 甘特图三视图壳）", () => {
   it("initialView=board：board 面板可见，list 面板 inert + aria-hidden", () => {
     renderTabs("board");
 
@@ -289,6 +446,110 @@ describe("TasksViewTabs（看板 / 列表双视图壳）", () => {
     click(tab("board"));
 
     expect(lastSyncedUrl()).toBe("http://localhost:3000/space/personal/tasks");
+  });
+
+  it("initialView=gantt：gantt 面板激活，board/list inert", () => {
+    renderTabs("gantt");
+
+    const gantt = panel("gantt");
+
+    expect(
+      container.querySelector('[data-testid="slot-gantt"]'),
+      "missing gantt slot",
+    ).not.toBeNull();
+    expect(gantt.hasAttribute("inert")).toBe(false);
+    expect(gantt.getAttribute("aria-hidden")).toBeNull();
+    expect(gantt.className).not.toContain("pointer-events-none");
+    expect(gantt.className).not.toContain("absolute");
+
+    expect(panel("board").hasAttribute("inert")).toBe(true);
+    expect(panel("board").getAttribute("aria-hidden")).toBe("true");
+    expect(panel("list").hasAttribute("inert")).toBe(true);
+    expect(panel("list").getAttribute("aria-hidden")).toBe("true");
+
+    expect(tab("gantt").getAttribute("aria-selected")).toBe("true");
+    expect(tab("gantt").getAttribute("tabindex")).toBe("0");
+    expect(tab("board").getAttribute("tabindex")).toBe("-1");
+    expect(tab("list").getAttribute("tabindex")).toBe("-1");
+  });
+
+  it("点击 gantt tab：URL 同步 ?view=gantt，gantt 面板可见、其余 inert", () => {
+    renderTabs("board");
+
+    click(tab("gantt"));
+
+    expect(panel("gantt").hasAttribute("inert")).toBe(false);
+    expect(panel("gantt").getAttribute("aria-hidden")).toBeNull();
+    expect(panel("board").hasAttribute("inert")).toBe(true);
+    expect(panel("list").hasAttribute("inert")).toBe(true);
+    expect(tab("gantt").getAttribute("aria-selected")).toBe("true");
+    expect(lastSyncedUrl()).toBe(
+      "http://localhost:3000/space/personal/tasks?view=gantt",
+    );
+  });
+
+  it("从 gantt 点看板：view 参数删除且 page/size 一并清掉", () => {
+    renderTabs("gantt");
+    window.history.replaceState(
+      null,
+      "",
+      "/space/personal/tasks?view=gantt&page=3&size=20",
+    );
+
+    click(tab("board"));
+
+    expect(lastSyncedUrl()).toBe("http://localhost:3000/space/personal/tasks");
+    expect(panel("board").hasAttribute("inert")).toBe(false);
+  });
+
+  it("方向键三 tab 游走：ArrowRight board→list→gantt（gantt 处不回绕），ArrowLeft 反向", () => {
+    renderTabs("board");
+
+    act(() => {
+      tab("board").focus();
+    });
+
+    pressArrow(tab("board"), "ArrowRight");
+    expect(document.activeElement).toBe(tab("list"));
+    expect(panel("list").hasAttribute("inert")).toBe(false);
+
+    pressArrow(tab("list"), "ArrowRight");
+    expect(document.activeElement).toBe(tab("gantt"));
+    expect(panel("gantt").hasAttribute("inert")).toBe(false);
+
+    pressArrow(tab("gantt"), "ArrowRight");
+    expect(document.activeElement).toBe(tab("gantt"));
+    expect(panel("gantt").hasAttribute("inert")).toBe(false);
+
+    pressArrow(tab("gantt"), "ArrowLeft");
+    expect(document.activeElement).toBe(tab("list"));
+    expect(panel("list").hasAttribute("inert")).toBe(false);
+
+    pressArrow(tab("list"), "ArrowLeft");
+    expect(document.activeElement).toBe(tab("board"));
+    expect(panel("board").hasAttribute("inert")).toBe(false);
+
+    pressArrow(tab("board"), "ArrowLeft");
+    expect(document.activeElement).toBe(tab("board"));
+    expect(panel("board").hasAttribute("inert")).toBe(false);
+  });
+
+  it("gantt 视图：有项目池时项目筛选渲染，TaskListFilters 不渲染", () => {
+    renderTabs("gantt", PROJECTS);
+
+    expect(
+      document.querySelector('[data-testid="task-filter-project"]'),
+      "missing project filter",
+    ).not.toBeNull();
+    expect(filterTrigger("status")).toBeNull();
+    expect(filterTrigger("priority")).toBeNull();
+    expect(filterTrigger("tag")).toBeNull();
+    expect(filterTrigger("milestone")).toBeNull();
+  });
+
+  it("tabGantt 标签在 zh / en 消息包中都存在", () => {
+    expect(zh.kanban.tabGantt).toBe("甘特图");
+    expect(en.kanban.tabGantt).toBe("Gantt");
   });
 
   it("tablist 语义 + roving tabindex + 方向键切换且焦点随迁", () => {
@@ -448,10 +709,10 @@ describe("TasksViewTabs（看板 / 列表双视图壳）", () => {
     expect(document.querySelector('[data-testid="task-filter-tag"]')).toBeNull();
   });
 
-  it("项目筛选两视图常驻：看板视图只有项目下拉，列表视图三者齐全", () => {
+  it("项目筛选三视图常驻：看板视图只有项目下拉，列表视图三者齐全", () => {
     renderTabs("board", PROJECTS);
 
-    // 看板视图：项目筛选保留（URL 驱动，服务端过滤两视图），本地状态 /
+    // 看板视图：项目筛选保留（URL 驱动，服务端过滤三视图），本地状态 /
     // 优先级筛选不出现。
     expect(
       document.querySelector('[data-testid="task-filter-project"]'),
@@ -531,5 +792,142 @@ describe("TasksViewTabs（看板 / 列表双视图壳）", () => {
     expect(en.kanban.filterPriorityLabel).toBe("Priority");
     expect(en.kanban.filterProjectLabel).toBe("Project");
     expect(en.kanban.filterAll).toBe("All");
+  });
+
+  it("甘特视图渲染状态 / 今天 / 刻度切换；看板、列表不渲染", () => {
+    renderTabs("board", PROJECTS);
+
+    expect(container.querySelector(GANTT_CONTROL_SELECTOR.status)).toBeNull();
+    expect(container.querySelector(GANTT_CONTROL_SELECTOR.today)).toBeNull();
+    expect(ganttScaleTestIds()).toEqual([]);
+
+    click(tab("list"));
+    expect(container.querySelector(GANTT_CONTROL_SELECTOR.status)).toBeNull();
+    expect(container.querySelector(GANTT_CONTROL_SELECTOR.today)).toBeNull();
+    expect(ganttScaleTestIds()).toEqual([]);
+
+    click(tab("gantt"));
+    const status = container.querySelector(GANTT_CONTROL_SELECTOR.status);
+    const today = container.querySelector(GANTT_CONTROL_SELECTOR.today);
+    expect(status, "missing gantt status filter").not.toBeNull();
+    expect(today, "missing gantt today button").not.toBeNull();
+    expect(ganttScaleTestIds()).toEqual([
+      "gantt-scale-week",
+      "gantt-scale-month",
+      "gantt-scale-quarter",
+      "gantt-scale-year",
+    ]);
+
+    const projectFilter = document.querySelector(
+      '[data-testid="task-filter-project"]',
+    );
+    expect(projectFilter, "missing project filter").not.toBeNull();
+    // 甘特分支只插入一次，通用分支不再渲染 → 恰好一个项目筛选触发器。
+    expect(
+      document.querySelectorAll('[data-testid="task-filter-project"]'),
+    ).toHaveLength(1);
+    // 顺序（参考稿 §1）：状态 → 项目 → 今天 → 刻度。
+    expect(
+      status!.compareDocumentPosition(projectFilter!) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).not.toBe(0);
+    expect(
+      projectFilter!.compareDocumentPosition(today!) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).not.toBe(0);
+    expect(
+      today!.compareDocumentPosition(ganttScaleButton("week")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).not.toBe(0);
+  });
+
+  it("刻度切换迁至 tab 行：点「年」更新 aria-pressed，甘特几何随刻度变化（原 SpaceGantt 刻度测试移植）", () => {
+    renderTabs(
+      "gantt",
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      ganttFixtureSlot(),
+    );
+
+    expect(ganttScaleTestIds()).toEqual([
+      "gantt-scale-week",
+      "gantt-scale-month",
+      "gantt-scale-quarter",
+      "gantt-scale-year",
+    ]);
+    expect(ganttScaleButton("month").getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+    // 10 月只剩 10-28..11-01 四天（40px），不足 90px，标签不渲染
+    expect(ganttCoarseLabels()).toEqual(["2026年11月", "2026年12月"]);
+
+    const monthBar = ganttRowByTitle("排期任务").querySelector<HTMLElement>(
+      '[data-testid="gantt-bar"]',
+    );
+    const monthWidth = monthBar?.style.width;
+    expect(monthWidth).toBe("100px");
+
+    click(ganttScaleButton("year"));
+
+    expect(ganttScaleButton("month").getAttribute("aria-pressed")).toBe(
+      "false",
+    );
+    expect(ganttScaleButton("year").getAttribute("aria-pressed")).toBe("true");
+    const expectedYear = barGeometry(
+      { startDate: "2026-12-01", dueDate: "2026-12-10" },
+      computeGanttRange(GANTT_ROWS, GANTT_TODAY),
+      GANTT_DAY_WIDTH.year,
+    );
+    if (expectedYear.kind !== "bar") throw new Error("expected bar geometry");
+    const yearBar = ganttRowByTitle("排期任务").querySelector<HTMLElement>(
+      '[data-testid="gantt-bar"]',
+    );
+    expect(yearBar?.style.width).toBe(`${expectedYear.width}px`);
+    expect(yearBar?.style.width).not.toBe(monthWidth);
+    // jsdom 视口为 0：年刻度时间轴 64.8px，不足 90px，上行标签隐藏
+    expect(ganttCoarseLabels()).toEqual([]);
+  });
+
+  it("状态下拉选「进行中」：触发器文案更新，context.status 同步", () => {
+    renderTabs(
+      "gantt",
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      <GanttControlsProbe />,
+    );
+
+    const trigger = () =>
+      container.querySelector<HTMLElement>(GANTT_CONTROL_SELECTOR.status);
+    expect(trigger()?.textContent).toContain(zh.kanban.filterStatusLabel);
+    expect(trigger()?.textContent).toContain(zh.kanban.filterAll);
+
+    openGanttStatusMenu();
+    clickGanttStatusOption("in_progress");
+
+    expect(trigger()?.textContent).toContain(zh.kanban.colInProgress);
+    expect(trigger()?.textContent).not.toContain(zh.kanban.filterAll);
+    expect(
+      container.querySelector('[data-testid="gantt-probe-status"]')
+        ?.textContent,
+    ).toBe("in_progress");
+  });
+
+  it("今天按钮触发探针登记的 todayScrollRef 回调", () => {
+    renderTabs(
+      "gantt",
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      <GanttControlsProbe />,
+    );
+
+    expect(ganttTodaySpy).not.toHaveBeenCalled();
+    click(container.querySelector<HTMLElement>(GANTT_CONTROL_SELECTOR.today)!);
+    expect(ganttTodaySpy).toHaveBeenCalledTimes(1);
   });
 });

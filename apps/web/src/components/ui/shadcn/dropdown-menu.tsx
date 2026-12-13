@@ -45,9 +45,13 @@ const {
 });
 
 function DropdownMenu({
+  // WHY: 默认非 modal——多选 CheckboxItem（onSelect preventDefault 保持开启）挂在
+  // 表单 Dialog 内时，modal=true 的 body pointer-events:none 会吞掉提交点击
+  // （组件层统一审查 I1）；非 modal 与旧 Popover 交互语义一致。
+  modal = false,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
-  return <DropdownMenuRoot {...props} />;
+  return <DropdownMenuRoot modal={modal} {...props} />;
 }
 
 function DropdownMenuPortal({
@@ -88,7 +92,7 @@ function DropdownMenuContent({
         <motion.div
           data-slot="dropdown-menu-content"
           className={cn(
-            "bg-popover text-popover-foreground z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-[8rem] overflow-x-hidden overflow-y-auto rounded-[var(--radius-8)] border p-1 shadow-md",
+            "bg-popover text-popover-foreground z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-[8rem] overflow-x-hidden overflow-y-auto rounded-[var(--radius-8)] border p-1 shadow-[var(--shadow-popover)]",
             className,
           )}
           style={{
@@ -298,7 +302,7 @@ function DropdownMenuSubContent({
       <motion.div
         data-slot="dropdown-menu-sub-content"
         className={cn(
-          "bg-popover text-popover-foreground z-50 min-w-[8rem] overflow-hidden rounded-[var(--radius-8)] border p-1 shadow-lg",
+          "bg-popover text-popover-foreground z-50 min-w-[8rem] overflow-hidden rounded-[var(--radius-8)] border p-1 shadow-[var(--shadow-popover)]",
           className,
         )}
         style={{

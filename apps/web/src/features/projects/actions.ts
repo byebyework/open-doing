@@ -22,12 +22,14 @@ import {
   createTeamProject,
   deleteProjectComment,
   deleteTeamProject,
+  deleteTeamProjects,
   deleteTeamProjectMilestone,
   listTeamProjectMilestones,
   removeTeamProjectDependency,
   updateTeamProject,
   updateTeamProjectMilestone,
   updateTeamProjectStatus,
+  updateTeamProjectsStatus,
 } from "@open-doing/core/features/projects/service";
 import { standardFailuresForRequest } from "@/lib/action-failure";
 
@@ -174,6 +176,41 @@ export async function deleteTeamProjectMilestoneAction(input: {
 }
 
 /** 删除团队项目（仅 owner/admin）；任务 / 子任务 / 评论 / 通知级联删除。 */
+/** 数据表批量更新团队项目状态（requireManageRole 在 service 事务内断言）。 */
+export async function updateTeamProjectsStatusAction(
+  input: { teamId: string; ids: string[]; status: ProjectStatus },
+): Promise<ActionResult<{ count: number }>> {
+  const user = await getCurrentUser();
+  if (!user) return (await standardFailuresForRequest()).notLoggedIn();
+
+  try {
+    const count = await updateTeamProjectsStatus({
+      teamId: input.teamId,
+      actorId: user.id,
+      ids: input.ids,
+      status: input.status,
+    });
+    return { ok: true, data: { count } };
+  } catch (error) {
+    return toFailure(error);
+  }
+}
+
+/** 数据表批量删除团队项目（级联任务/里程碑由 FK 承担）。 */
+export async function deleteTeamProjectsAction(
+  input: { teamId: string; ids: string[] },
+): Promise<ActionResult<{ count: number }>> {
+  const user = await getCurrentUser();
+  if (!user) return (await standardFailuresForRequest()).notLoggedIn();
+
+  try {
+    const count = await deleteTeamProjects({ teamId: input.teamId, actorId: user.id, ids: input.ids });
+    return { ok: true, data: { count } };
+  } catch (error) {
+    return toFailure(error);
+  }
+}
+
 export async function deleteTeamProjectAction(input: {
   teamId: string;
   projectId: string;

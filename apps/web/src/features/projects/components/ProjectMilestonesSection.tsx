@@ -185,7 +185,7 @@ export function ProjectMilestonesSection({
   return (
     <section
       data-testid="project-milestones-section"
-      className={compact ? "flex flex-col" : "rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--card)] p-4"}
+      className={compact ? "flex flex-col" : "rounded-[var(--radius-12)] border border-[var(--border)] bg-[var(--card)] p-4"}
     >
       {!compact ? (
         <div className="flex items-center gap-2">
@@ -214,7 +214,7 @@ export function ProjectMilestonesSection({
 
       {adding && canManage ? (
         compact ? (
-          <div className="mt-2 flex items-center gap-2 rounded-[var(--radius-md)] bg-[var(--color-surface-inset)] px-3 py-2">
+          <div className="mt-2 flex items-center gap-2 rounded-[var(--radius-8)] bg-[var(--color-surface-inset)] px-3 py-2">
             <span
               className="inline-block size-2.5 shrink-0 rotate-45 rounded-[2px] border border-[var(--color-text-muted)]"
               aria-hidden="true"
@@ -318,7 +318,7 @@ export function ProjectMilestonesSection({
                   )}
                 </div>
                 {item.description ? (
-                  <p className="mt-0.5 truncate text-[12.5px] text-[var(--color-text-muted)]">
+                  <p className="mt-0.5 truncate text-[13px] text-[var(--color-text-muted)]">
                     {item.description}
                   </p>
                 ) : null}
@@ -354,7 +354,7 @@ export function ProjectMilestonesSection({
           ),
         )}
         {milestones.length === 0 && !adding ? (
-          <li className="py-2 text-[12.5px] text-[var(--color-text-muted)]">-</li>
+          <li className="py-2 text-[13px] text-[var(--color-text-muted)]">-</li>
         ) : null}
       </ul>
 

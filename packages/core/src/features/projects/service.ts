@@ -1594,3 +1594,68 @@ export async function applyProjectTags(
     }
   });
 }
+
+
+/** 批量更新团队项目状态（仅 owner/admin；事务内逐项目记 activity）。 */
+export async function updateTeamProjectsStatus(
+  input: { teamId: string; actorId: string; ids: string[]; status: ProjectStatus },
+  client: DbClient = db,
+): Promise<number> {
+  const { teamId, actorId, ids } = input;
+  if (ids.length === 0) return 0;
+  const normalized = normalizeProjectStatus(input.status);
+
+  return await client.transaction(async (tx) => {
+    await requireManageRole(teamId, actorId, tx);
+
+    const rows = await tx
+      .select({ id: projects.id, status: projects.status })
+      .from(projects)
+      .where(and(inArray(projects.id, ids), eq(projects.teamId, teamId)));
+
+    if (rows.length !== ids.length) {
+      throw new DomainError("项目不存在或无权访问", undefined, { key: "projectNotFound" });
+    }
+
+    for (const row of rows) {
+      await tx.update(projects).set({ status: normalized }).where(eq(projects.id, row.id));
+      if (row.status !== normalized) {
+        await recordProjectActivity(
+          {
+            projectId: row.id,
+            actorId,
+            type: "status",
+            payload: { kind: "scalar", from: row.status, to: normalized },
+          },
+          tx,
+        );
+      }
+    }
+
+    return rows.length;
+  });
+}
+
+/** 批量删除团队项目（仅 owner/admin；级联由 FK 承担）。 */
+export async function deleteTeamProjects(
+  input: { teamId: string; actorId: string; ids: string[] },
+  client: DbClient = db,
+): Promise<number> {
+  const { teamId, actorId, ids } = input;
+  if (ids.length === 0) return 0;
+
+  return await client.transaction(async (tx) => {
+    await requireManageRole(teamId, actorId, tx);
+
+    const rows = await tx
+      .delete(projects)
+      .where(and(inArray(projects.id, ids), eq(projects.teamId, teamId)))
+      .returning({ id: projects.id });
+
+    if (rows.length !== ids.length) {
+      throw new DomainError("项目不存在或无权访问", undefined, { key: "projectNotFound" });
+    }
+
+    return rows.length;
+  });
+}

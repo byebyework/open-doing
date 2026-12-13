@@ -1,5 +1,6 @@
 "use client";
 
+import { PageContainer } from "@/components/ui/PageContainer";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CharCounter } from "@/components/ui/CharCounter";
 import type {
@@ -107,7 +108,7 @@ function DueTag({
       style={
         tone === "overdue"
           ? { background: "var(--status-overdue-bg)", color: "var(--status-overdue)" }
-          : { background: "var(--status-due-soon-bg)", color: "#a66b00" }
+          : { background: "var(--status-due-soon-bg)", color: "var(--warning-600)" }
       }
     >
       {children}
@@ -271,7 +272,7 @@ function EditTaskModal({
             />
                           <CharCounter value={titleValue} max={TASK_TITLE_MAX_LENGTH} />
 {errors.title ? (
-              <p id="edit-task-title-error" className="text-[12.5px] text-[var(--error)]">
+              <p id="edit-task-title-error" className="text-[13px] text-[var(--error)]">
                 {errors.title.message}
               </p>
             ) : null}
@@ -305,7 +306,7 @@ function EditTaskModal({
                 </SelectContent>
               </Select>
               {errors.projectId ? (
-                <p className="text-[12.5px] text-[var(--error)]">
+                <p className="text-[13px] text-[var(--error)]">
                   {errors.projectId.message}
                 </p>
               ) : null}
@@ -330,7 +331,7 @@ function EditTaskModal({
                 )}
               />
               {errors.startDate ? (
-                <p className="text-[12.5px] text-[var(--error)]">
+                <p className="text-[13px] text-[var(--error)]">
                   {errors.startDate.message}
                 </p>
               ) : null}
@@ -352,7 +353,7 @@ function EditTaskModal({
                 )}
               />
               {errors.dueDate ? (
-                <p className="text-[12.5px] text-[var(--error)]">
+                <p className="text-[13px] text-[var(--error)]">
                   {errors.dueDate.message}
                 </p>
               ) : null}
@@ -376,7 +377,7 @@ function EditTaskModal({
 {errors.description ? (
               <p
                 id="edit-task-description-error"
-                className="text-[12.5px] text-[var(--error)]"
+                className="text-[13px] text-[var(--error)]"
               >
                 {errors.description.message}
               </p>
@@ -401,7 +402,7 @@ function EditTaskModal({
 /**
  * 任务详情共享件（P-4 创建，J-5 原样复用）。
  *
- * 两栏布局对照 `docs/prototypes/task-detail.html`；个人态文案适配：
+ * 两栏布局对照 `docs/archive/prototypes/task-detail.html`；个人态文案适配：
  * - 隐藏团队语境的 info callout 与「全员可评论」后缀；
  * - 个人态责任人只展示本人，不提供选择器；团队态在可改派时渲染选择器
  *   （J-5 加法扩展，见 `assigneeOptions` / `onAssign`）；
@@ -617,7 +618,7 @@ export function TaskDetailView({
       : assigneeChoices.find((option) => option.id === assigneeId)?.email ?? null;
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-[1320px]">
+    <PageContainer>
       <Link
         href={backHref}
         className="mb-4 inline-block text-[13px] text-[var(--ink-500)] no-underline hover:text-[var(--purple-600)] hover:underline"
@@ -628,7 +629,8 @@ export function TaskDetailView({
       <div className="grid min-w-0 grid-cols-1 items-start gap-6 min-[1101px]:grid-cols-[minmax(0,1fr)_300px]">
         {/* 左列：任务主体 */}
         <div className="min-w-0">
-          <h1 className="break-words text-[30px] font-bold leading-[1.2] tracking-[-0.01em] text-[var(--ink-900)]">
+          {/* WHY: 标题嵌在 grid 左列无法套 PageHeader，类规格手工对齐（含 leading-[1.15]） */}
+          <h1 className="break-words text-[30px] font-bold leading-[1.15] tracking-[-0.01em] text-[var(--ink-900)]">
             {task.title}
           </h1>
 
@@ -645,7 +647,7 @@ export function TaskDetailView({
           </div>
 
           {task.description?.trim() ? (
-            <p className="mt-4 whitespace-pre-wrap break-words text-[14px] leading-[1.65] text-[#3c4043]">
+            <p className="mt-4 whitespace-pre-wrap break-words text-[14px] leading-[1.65] text-[var(--ink-700)]">
               {task.description}
             </p>
           ) : (
@@ -945,7 +947,7 @@ export function TaskDetailView({
               className="mt-4 flex items-start gap-2 rounded-lg px-3 py-2.5 text-[12px] leading-relaxed"
               style={{
                 background: "var(--info-bg)",
-                color: "#0b6fb8",
+                color: "var(--info-600)",
               }}
             >
               <span aria-hidden="true">ℹ</span>
@@ -1009,6 +1011,6 @@ export function TaskDetailView({
         onConfirm={handleDelete}
         onCancel={() => setDeleteOpen(false)}
       />
-    </div>
+    </PageContainer>
   );
 }

@@ -12,7 +12,10 @@ import { UserAvatar } from "@/components/ui/UserAvatar";
 import { TagPill } from "@/features/tags/components/TagPill";
 import { updatePersonalProjectAction } from "@/features/personal/projects/actions";
 import { updateTeamProjectAction } from "../actions";
+import { DropdownMenuCheckboxItem, DropdownMenuItem } from "@/components/ui/shadcn/dropdown-menu";
+
 import { AttrPill } from "./AttrPill";
+import { AttrPillMenu } from "./AttrPillMenu";
 import { CollapseReveal } from "./CollapseReveal";
 import { DependencyRows, type DependencyRowsProps } from "./DependencyRows";
 import { ProjectStatusPill } from "./ProjectStatusPill";
@@ -116,7 +119,7 @@ export function ProjectPropertiesPanel({
   return (
     <section
       data-testid="project-properties-panel"
-      className="rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--card)] p-4"
+      className="rounded-[var(--radius-12)] border border-[var(--border)] bg-[var(--card)] p-4"
     >
       <button
         type="button"
@@ -148,7 +151,7 @@ export function ProjectPropertiesPanel({
         )}
         {row(
           t("colPriority"),
-          <AttrPill
+          <AttrPillMenu
             quiet
             testid="properties-priority-pill"
             icon={null}
@@ -156,30 +159,23 @@ export function ProjectPropertiesPanel({
             valueActive
             disabled={!canManage}
           >
-            {(close) => (
-              <div className="flex flex-col">
-                {(["high", "medium", "low"] as const).map((value) => (
-                  <button
-                    key={value}
-                    type="button"
-                    data-testid={`properties-priority-option-${value}`}
-                    className="flex cursor-pointer items-center rounded-md px-2 py-1.5 text-left text-[13px] transition-colors hover:bg-[var(--color-surface-hover)]"
-                    onClick={() => {
-                      void saveField({ priority: value });
-                      close();
-                    }}
-                  >
-                    {priorityLabel(value)}
-                  </button>
-                ))}
-              </div>
-            )}
-          </AttrPill>,
+            {(["high", "medium", "low"] as const).map((value) => (
+              <DropdownMenuItem
+                key={value}
+                data-testid={`properties-priority-option-${value}`}
+                onSelect={() => {
+                  void saveField({ priority: value });
+                }}
+              >
+                {priorityLabel(value)}
+              </DropdownMenuItem>
+            ))}
+          </AttrPillMenu>,
         )}
         {space.kind === "team" && memberPool.length > 0
           ? row(
               t("leadLabel"),
-              <AttrPill
+              <AttrPillMenu
                 quiet
                 testid="properties-lead-pill"
                 icon={null}
@@ -196,50 +192,43 @@ export function ProjectPropertiesPanel({
                 valueActive
                 disabled={!canManage}
               >
-                {(close) => (
-                  <div className="flex max-h-56 flex-col overflow-y-auto">
-                    {leadId ? (
-                      <button
-                        type="button"
-                        data-testid="properties-lead-clear"
-                        className="flex cursor-pointer items-center rounded-md px-2 py-1.5 text-left text-[13px] text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)]"
-                        onClick={() => {
-                          // 负责人取消：同步移出成员（双向一致）
-                          const next = memberIds.filter((id) => id !== leadId);
-                          setMemberIds(next);
-                          setLeadId(null);
-                          void saveField({ leadId: null, memberIds: next });
-                          close();
-                        }}
-                      >
-                        {t("notSet")}
-                      </button>
-                    ) : null}
-                    {memberPool.map((member) => (
-                      <button
-                        key={member.id}
-                        type="button"
-                        data-testid={`properties-lead-option-${member.id}`}
-                        className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] transition-colors hover:bg-[var(--color-surface-hover)]"
-                        onClick={() => {
-                          setLeadId(member.id);
-                          void saveField({ leadId: member.id });
-                          close();
-                        }}
-                      >
-                        <UserAvatar userId={member.id} name={member.name} size={22} />
-                        {member.name}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </AttrPill>,
+                <div className="flex max-h-56 flex-col overflow-y-auto">
+                  {leadId ? (
+                    <DropdownMenuItem
+                      data-testid="properties-lead-clear"
+                      className="text-[var(--color-text-muted)]"
+                      onSelect={() => {
+                        // 负责人取消：同步移出成员（双向一致）
+                        const next = memberIds.filter((id) => id !== leadId);
+                        setMemberIds(next);
+                        setLeadId(null);
+                        void saveField({ leadId: null, memberIds: next });
+                      }}
+                    >
+                      {t("notSet")}
+                    </DropdownMenuItem>
+                  ) : null}
+                  {memberPool.map((member) => (
+                    <DropdownMenuItem
+                      key={member.id}
+                      data-testid={`properties-lead-option-${member.id}`}
+                      onSelect={() => {
+                        setLeadId(member.id);
+                        void saveField({ leadId: member.id });
+                      }}
+                    >
+                      <UserAvatar userId={member.id} name={member.name} size={22} />
+                      {member.name}
+                    </DropdownMenuItem>
+                  ))}
+                </div>
+              </AttrPillMenu>,
             )
           : null}
         {space.kind === "team" && memberPool.length > 0
           ? row(
               t("membersLabel"),
-              <AttrPill
+              <AttrPillMenu
                 quiet
                 testid="properties-members-pill"
                 icon={null}
@@ -270,43 +259,38 @@ export function ProjectPropertiesPanel({
                 }
                 disabled={!canManage}
               >
-                {(close) => (
-                  <div className="flex max-h-56 flex-col overflow-y-auto">
-                    {memberPool.map((member) => {
-                      const checked = memberIds.includes(member.id);
-                      return (
-                        <button
-                          key={member.id}
-                          type="button"
-                          data-testid={`properties-member-option-${member.id}`}
-                          className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] transition-colors hover:bg-[var(--color-surface-hover)]"
-                          onClick={() => {
-                            const next = checked
-                              ? memberIds.filter((id) => id !== member.id)
-                              : [...memberIds, member.id];
-                            setMemberIds(next);
-                            // 双向一致：移除的成员若是负责人，leadId 一并清空；
-                            // 否则透传 leadId，服务层不变式会把负责人自动并回成员。
-                            // 移除成员时（checked 为 true）若他是负责人 → 清空 leadId
-                            const clearLead = checked && member.id === leadId;
-                            void saveField({
-                              memberIds: next,
-                              leadId: clearLead ? null : leadId,
-                            });
-                            if (clearLead) setLeadId(null);
-                          }}
-                        >
-                          <UserAvatar userId={member.id} name={member.name} size={22} />
-                          <span className="flex-1">{member.name}</span>
-                          {checked ? (
-                            <CheckIcon className="size-3.5 text-[var(--color-text)]" aria-hidden="true" />
-                          ) : null}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </AttrPill>,
+                <div className="flex max-h-56 flex-col overflow-y-auto">
+                  {memberPool.map((member) => {
+                    const checked = memberIds.includes(member.id);
+                    return (
+                      <DropdownMenuCheckboxItem
+                        key={member.id}
+                        data-testid={`properties-member-option-${member.id}`}
+                        checked={checked}
+                        onCheckedChange={() => {
+                          const next = checked
+                            ? memberIds.filter((id) => id !== member.id)
+                            : [...memberIds, member.id];
+                          setMemberIds(next);
+                          // 双向一致：移除的成员若是负责人，leadId 一并清空；
+                          // 否则透传 leadId，服务层不变式会把负责人自动并回成员。
+                          // 移除成员时（checked 为 true）若他是负责人 → 清空 leadId
+                          const clearLead = checked && member.id === leadId;
+                          void saveField({
+                            memberIds: next,
+                            leadId: clearLead ? null : leadId,
+                          });
+                          if (clearLead) setLeadId(null);
+                        }}
+                        onSelect={(event) => event.preventDefault()}
+                      >
+                        <UserAvatar userId={member.id} name={member.name} size={22} />
+                        <span className="flex-1">{member.name}</span>
+                      </DropdownMenuCheckboxItem>
+                    );
+                  })}
+                </div>
+              </AttrPillMenu>,
             )
           : null}
         {row(

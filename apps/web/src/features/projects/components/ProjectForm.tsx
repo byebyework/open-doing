@@ -16,7 +16,10 @@ import { CharCounter } from "@/components/ui/CharCounter";
 import { Calendar } from "@/components/ui/shadcn/calendar";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { TaskTagPicker, TagOptionList } from "@/features/tags/components/TaskTagPicker";
+import { DropdownMenuCheckboxItem, DropdownMenuItem } from "@/components/ui/shadcn/dropdown-menu";
+
 import { AttrPill } from "./AttrPill";
+import { AttrPillMenu } from "./AttrPillMenu";
 import { DependencyMenu } from "./DependencyMenu";
 import {
   CalendarPlusIcon,
@@ -364,7 +367,7 @@ export function ProjectForm({
           <div
             key={item.key}
             data-testid={`${testIdPrefix}-milestone-item`}
-            className="flex items-center gap-2 rounded-[var(--radius-md)] border border-[var(--border)] px-3 py-2"
+            className="flex items-center gap-2 rounded-[var(--radius-8)] border border-[var(--border)] px-3 py-2"
           >
             <FlagIcon className="size-3.5 text-[var(--color-primary)]" aria-hidden="true" />
             <button
@@ -427,7 +430,7 @@ export function ProjectForm({
         <div
           role="alert"
           data-testid={`${testIdPrefix}-form-error`}
-          className="mb-3 rounded-[var(--radius-md)] border border-[var(--error)] bg-[var(--error-muted,var(--error))]/10 px-3 py-2 text-[12.5px] text-[var(--error)]"
+          className="mb-3 rounded-[var(--radius-8)] border border-[var(--error)] bg-[var(--error-bg)] px-3 py-2 text-[13px] text-[var(--error)]"
         >
           {formError}
         </div>
@@ -447,7 +450,7 @@ export function ProjectForm({
         {...register("name")}
       />
       {errors.name ? (
-        <p id={`${testIdPrefix}-name-error`} className="mb-2 text-[12.5px] text-[var(--error)]">
+        <p id={`${testIdPrefix}-name-error`} className="mb-2 text-[13px] text-[var(--error)]">
           {errors.name.message}
         </p>
       ) : null}
@@ -464,7 +467,7 @@ export function ProjectForm({
         {...register("summary")}
       />
       {errors.summary ? (
-        <p className="mb-2 text-[12.5px] text-[var(--error)]">{errors.summary.message}</p>
+        <p className="mb-2 text-[13px] text-[var(--error)]">{errors.summary.message}</p>
       ) : null}
 
       {/* 属性行 pill：状态 / [负责人 / 成员（团队）] / 起止 / 优先级 / 标签 / 依赖。 */}
@@ -477,7 +480,7 @@ export function ProjectForm({
         />
 
         {showMembership ? (
-          <AttrPill
+          <AttrPillMenu
             testid={`${testIdPrefix}-lead-pill`}
             icon={<UserIcon className="size-3.5" aria-hidden="true" />}
             label={t("leadLabel")}
@@ -485,65 +488,51 @@ export function ProjectForm({
             valueActive
             disabled={submitting}
           >
-            {(close) => (
-              <div className="flex flex-col">
-                {memberPool.map((member) => (
-                  <button
-                    key={member.id}
-                    type="button"
-                    data-testid={`${testIdPrefix}-lead-option-${member.id}`}
-                    className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] transition-colors hover:bg-[var(--color-surface-hover)]"
-                    onClick={() => {
-                      setLeadId(member.id);
-                      close();
-                    }}
-                  >
-                    <UserAvatar userId={member.id} name={member.name} size={22} />
-                    <span className="flex-1">{member.name}</span>
-                    {leadId === member.id ? (
-                      <CheckIcon className="size-3.5 text-[var(--color-text)]" aria-hidden="true" />
-                    ) : null}
-                  </button>
-                ))}
-              </div>
-            )}
-          </AttrPill>
+            {memberPool.map((member) => (
+              <DropdownMenuItem
+                key={member.id}
+                data-testid={`${testIdPrefix}-lead-option-${member.id}`}
+                onSelect={() => {
+                  setLeadId(member.id);
+                }}
+              >
+                <UserAvatar userId={member.id} name={member.name} size={22} />
+                <span className="flex-1">{member.name}</span>
+                {leadId === member.id ? (
+                  <CheckIcon className="size-3.5 text-[var(--color-text)]" aria-hidden="true" />
+                ) : null}
+              </DropdownMenuItem>
+            ))}
+          </AttrPillMenu>
         ) : null}
 
         {showMembership ? (
-          <AttrPill
+          <AttrPillMenu
             testid={`${testIdPrefix}-members-pill`}
             icon={<UsersIcon className="size-3.5" aria-hidden="true" />}
             label={t("membersLabel")}
             value={memberIds.length > 0 ? String(memberIds.length) : undefined}
             disabled={submitting}
           >
-            {(close) => (
-              <div className="flex flex-col">
-                {memberPool.map((member) => (
-                  <button
-                    key={member.id}
-                    type="button"
-                    data-testid={`${testIdPrefix}-member-option-${member.id}`}
-                    className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] transition-colors hover:bg-[var(--color-surface-hover)]"
-                    onClick={() => {
-                      setMemberIds((current) =>
-                        current.includes(member.id)
-                          ? current.filter((id) => id !== member.id)
-                          : [...current, member.id],
-                      );
-                    }}
-                  >
-                    <UserAvatar userId={member.id} name={member.name} size={22} />
-                    <span className="flex-1">{member.name}</span>
-                    {memberIds.includes(member.id) ? (
-                      <CheckIcon className="size-3.5 text-[var(--color-text)]" aria-hidden="true" />
-                    ) : null}
-                  </button>
-                ))}
-              </div>
-            )}
-          </AttrPill>
+            {memberPool.map((member) => (
+              <DropdownMenuCheckboxItem
+                key={member.id}
+                data-testid={`${testIdPrefix}-member-option-${member.id}`}
+                checked={memberIds.includes(member.id)}
+                onCheckedChange={() => {
+                  setMemberIds((current) =>
+                    current.includes(member.id)
+                      ? current.filter((id) => id !== member.id)
+                      : [...current, member.id],
+                  );
+                }}
+                onSelect={(event) => event.preventDefault()}
+              >
+                <UserAvatar userId={member.id} name={member.name} size={22} />
+                <span className="flex-1">{member.name}</span>
+              </DropdownMenuCheckboxItem>
+            ))}
+          </AttrPillMenu>
         ) : null}
 
         <Controller
@@ -596,7 +585,7 @@ export function ProjectForm({
             </AttrPill>
           )}
         />
-        <AttrPill
+        <AttrPillMenu
           testid={`${testIdPrefix}-priority-pill`}
           icon={<FlagIcon className="size-3.5" aria-hidden="true" />}
           label={t("priorityLabel")}
@@ -604,48 +593,39 @@ export function ProjectForm({
           valueActive
           disabled={submitting}
         >
-          {(close) => (
-            <div className="flex flex-col">
-              {PRIORITIES.map(({ value, testidSuffix }) => (
-                <button
-                  key={value}
-                  type="button"
-                  data-testid={`${testIdPrefix}-priority-option-${testidSuffix}`}
-                  className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] transition-colors hover:bg-[var(--color-surface-hover)]"
-                  onClick={() => {
-                    setPriority(value);
-                    close();
-                  }}
-                >
-                  <FlagIcon className="size-3.5 text-[var(--color-text-muted)]" aria-hidden="true" />
-                  {priorityLabel(value)}
-                </button>
-              ))}
-            </div>
-          )}
-        </AttrPill>
+          {PRIORITIES.map(({ value, testidSuffix }) => (
+            <DropdownMenuItem
+              key={value}
+              data-testid={`${testIdPrefix}-priority-option-${testidSuffix}`}
+              onSelect={() => {
+                setPriority(value);
+              }}
+            >
+              <FlagIcon className="size-3.5 text-[var(--color-text-muted)]" aria-hidden="true" />
+              {priorityLabel(value)}
+            </DropdownMenuItem>
+          ))}
+        </AttrPillMenu>
         {/* 空池也渲染：TagOptionList 自带 tags.emptyPool 空态（入口常显）。 */}
-        <AttrPill
+        <AttrPillMenu
           testid={`${testIdPrefix}-labels-pill`}
           icon={<TagIcon className="size-3.5" aria-hidden="true" />}
           label={tTags("tagNameLabel")}
           value={tagIds.length > 0 ? String(tagIds.length) : undefined}
           disabled={submitting}
         >
-          {() => (
-            <TagOptionList
-              pool={projectTagPool}
-              value={tagIds}
-              onToggle={(tagId) => {
-                setTagIds((current) =>
-                  current.includes(tagId)
-                    ? current.filter((id) => id !== tagId)
-                    : [...current, tagId],
-                );
-              }}
-            />
-          )}
-        </AttrPill>
+          <TagOptionList
+            pool={projectTagPool}
+            value={tagIds}
+            onToggle={(tagId) => {
+              setTagIds((current) =>
+                current.includes(tagId)
+                  ? current.filter((id) => id !== tagId)
+                  : [...current, tagId],
+              );
+            }}
+          />
+        </AttrPillMenu>
         <DependencyMenu
           pool={dependencyPool.filter((candidate) => candidate.id !== project?.id)}
           blocking={dependencies.blocking}
@@ -671,14 +651,14 @@ export function ProjectForm({
         />
       </div>
       {errors.description ? (
-        <p className="mb-2 text-[12.5px] text-[var(--error)]">{errors.description.message}</p>
+        <p className="mb-2 text-[13px] text-[var(--error)]">{errors.description.message}</p>
       ) : null}
 
       <div className="my-3 border-t border-[var(--border)]" />
 
       {/* 里程碑折叠行：仅新建（编辑态统一在详情页管理）。 */}
       {!isEdit ? (
-        <div className="rounded-[var(--radius-lg)] border border-[var(--border)] px-3 py-2.5">
+        <div className="rounded-[var(--radius-12)] border border-[var(--border)] px-3 py-2.5">
           <div className="flex items-center gap-2">
             <button
               type="button"

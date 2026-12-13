@@ -1,3 +1,4 @@
+import { PageContainer } from "@/components/ui/PageContainer";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
@@ -42,7 +43,7 @@ export default async function TeamTagsPage(
   const tags = await listTags({ teamId: team.id });
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-[1320px]">
+    <PageContainer>
       <PageHeader title={t("title")} subtitle={t("subtitle")} />
       <div className="mt-6">
         <TagsModuleView
@@ -51,6 +52,6 @@ export default async function TeamTagsPage(
           canManage={can(membership.role, "team:manage_projects")}
         />
       </div>
-    </div>
+    </PageContainer>
   );
 }

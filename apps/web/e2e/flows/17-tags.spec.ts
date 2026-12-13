@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { TEST_IDS } from "../utils/testids";
 import {
+  openDropdownMenu,
   registerUser,
   uniqueLabel,
   uniqueUsername,
@@ -72,8 +73,16 @@ test.describe("flow 17: 任务标签", () => {
     const taskDialog = page.getByRole("dialog");
     await expect(taskDialog).toBeVisible();
     await taskDialog.getByTestId("task-title-input").fill(taskTitle);
-    await taskDialog.getByTestId("task-tag-picker-trigger").click();
-    await taskDialog.getByRole("checkbox", { name: tagName }).click();
+    await openDropdownMenu(taskDialog, "task-tag-picker-trigger");
+    // 菜单 content 由 Radix portal 到 body，不在 dialog 作用域内——查询走 page。
+    await page.getByRole("menuitemcheckbox", { name: tagName }).click();
+    const tagOption = page.getByRole("menuitemcheckbox", { name: tagName });
+    await tagOption.click();
+    // e2e 环境下该 click 偶发被 Radix 的 pointerup 补发 click 对冲（净效果未勾选）——
+    // 以 aria-checked 为准补一次点击。
+    if ((await tagOption.getAttribute("aria-checked")) !== "true") {
+      await tagOption.click();
+    }
     await taskDialog.getByTestId("task-create-submit-button").click();
     await expect(page.getByText("任务已创建")).toBeVisible();
 

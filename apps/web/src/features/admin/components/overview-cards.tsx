@@ -95,14 +95,14 @@ const STATUS_LABEL_KEY = {
 } as const;
 
 /**
- * 状态徽标色组。临近耗尽（low）的文字用非 token 字面量 `#a66b00`（原型
- * `.badge-due-soon` 的精确取值，与 DueText 等处的 due-soon 文案约定一致）；
+ * 状态徽标色组。临近耗尽（low）的文字用 `var(--warning-600)`（原型
+ * `.badge-due-soon` 的精确取值，已沉淀为 token，与 DueText 等处的 due-soon 文案约定一致）；
  * `--status-due-soon` 的亮黄只适合作为进度条填充。
  */
 const STATUS_BADGE_CLASS: Record<CodeStatus, string> = {
   normal: "bg-[var(--status-done-bg)] text-[var(--status-done)]",
   exhausted: "bg-[var(--status-overdue-bg)] text-[var(--status-overdue)]",
-  low: "bg-[var(--status-due-soon-bg)] text-[#a66b00]",
+  low: "bg-[var(--status-due-soon-bg)] text-[var(--warning-600)]",
 };
 
 /** 状态 → 进度条填充色（原型 .progress.is-error / .is-warning）。 */
@@ -140,7 +140,7 @@ function SumRow({ label, value, color }: { label: string; value: number; color?:
     <div className="flex items-baseline gap-3 border-t border-[var(--border-default)] py-3 first:border-t-0">
       <span className="flex-1 text-[13px] text-[var(--muted-foreground)]">{label}</span>
       <span
-        className="text-[20px] font-extrabold tracking-[-0.02em] [font-variant-numeric:tabular-nums]"
+        className="text-[22px] font-extrabold tracking-[-0.02em] [font-variant-numeric:tabular-nums]"
         style={color ? { color } : undefined}
       >
         {value}
@@ -224,9 +224,8 @@ export async function OverviewCards({
 
           {lowCount > 0 ? (
             // 消费者级覆盖：vendored Alert 的 warning 变体文字用亮黄 `--warning`
-            // 在浅琥珀底上对比不足；改用原型 `.alert-warning` 的深琥珀字面量
-            // `#8a5b00`（非 token 属既有约定）。
-            <Alert variant="warning" className="mb-4 text-[#8a5b00]">
+            // 在浅琥珀底上对比不足；改用深琥珀档 `var(--warning-700)`。
+            <Alert variant="warning" className="mb-4 text-[var(--warning-700)]">
               <WarningIcon />
               <span>{t("regCodesLowWarning", { count: lowCount })}</span>
             </Alert>

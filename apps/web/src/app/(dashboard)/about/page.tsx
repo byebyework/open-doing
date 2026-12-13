@@ -1,3 +1,4 @@
+import { PageContainer } from "@/components/ui/PageContainer";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 
@@ -43,7 +44,7 @@ function Footnote({ children }: { children: React.ReactNode }) {
  *
  * 数据全部现查：版本来自 package.json，构建元数据来自镜像构建时注入的
  * GIT_COMMIT_SHA / BUILD_TIME（dev 缺失显示「未知（开发模式）」），运行
- * 时长为当前进程 uptime。样式对齐 docs/prototypes/about.html：
+ * 时长为当前进程 uptime。样式对齐 docs/archive/prototypes/about.html：
  * 双卡等高（items-stretch + flex 列 + 脚注沉底），基线 `.card + .card`
  * 的纵向 margin 在 grid 里归零（gap-4 已承担间距）。
  */
@@ -62,7 +63,7 @@ export default async function AboutPage() {
           : t("uptimeMoments");
 
   return (
-    <div className="mx-auto w-full max-w-[var(--content-max-width)]">
+    <PageContainer>
       <PageHeader title={t("title")} subtitle={t("subtitle")} />
 
       <div className="grid grid-cols-1 items-stretch gap-4 min-[1101px]:grid-cols-2">
@@ -107,7 +108,7 @@ export default async function AboutPage() {
             <InfoRow label={t("fieldEnv")}>
               <Badge
                 variant="outline"
-                className="border-[var(--info-bg)] bg-[var(--info-bg)] text-[#0b6fb8]"
+                className="border-[var(--info-bg)] bg-[var(--info-bg)] text-[var(--info-600)]"
               >
                 {process.env.NODE_ENV === "production"
                   ? t("envProduction")
@@ -125,6 +126,6 @@ export default async function AboutPage() {
           <Footnote>{t("uptimeFootnote")}</Footnote>
         </section>
       </div>
-    </div>
+    </PageContainer>
   );
 }

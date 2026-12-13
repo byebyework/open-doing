@@ -346,12 +346,12 @@ export function NotificationBell() {
               ? t("ariaLabelUnread", { count: unreadCount })
               : t("ariaLabel")
           }
-          className="relative grid size-9 place-items-center rounded-full text-[var(--ink-500)] transition-colors outline-none hover:bg-[#f4f5f7] focus-visible:ring-[3px] focus-visible:ring-ring/40"
+          className="relative grid size-9 place-items-center rounded-full text-[var(--ink-500)] transition-colors outline-none hover:bg-[var(--surface-subtle)] focus-visible:ring-[3px] focus-visible:ring-ring/40"
         >
           <BellIcon />
           {unreadCount > 0 ? (
             // 角标形态对齐原型 `.notif-dot`：错误色 pill、卡片色描边。
-            <span className="absolute top-[7px] right-[7px] grid h-[15px] min-w-[15px] place-items-center rounded-[var(--radius-pill)] border-2 border-[var(--card)] bg-[var(--error)] px-[3px] text-[9.5px] font-bold leading-none text-white">
+            <span className="absolute top-[7px] right-[7px] grid h-[15px] min-w-[15px] place-items-center rounded-[var(--radius-pill)] border-2 border-[var(--card)] bg-[var(--error)] px-[3px] text-[11px] font-bold leading-none text-white">
               {unreadCount > 99 ? "99+" : unreadCount}
             </span>
           ) : null}
@@ -408,7 +408,7 @@ export function NotificationBell() {
                   </span>
 
                   <span className="min-w-0 flex-1">
-                    <span className="block text-[12.5px] leading-[1.5] text-[var(--ink-900)]">
+                    <span className="block text-[13px] leading-[1.5] text-[var(--ink-900)]">
                       {body.parts.map((part, index) =>
                         part.bold ? (
                           <b key={index} className="font-semibold">

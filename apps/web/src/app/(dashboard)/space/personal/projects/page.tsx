@@ -1,4 +1,5 @@
 
+import { PageContainer } from "@/components/ui/PageContainer";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 
@@ -72,12 +73,12 @@ export default async function PersonalProjectsPage() {
   }));
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-[1320px]" data-testid="projects-list-page">
+    <PageContainer data-testid="projects-list-page">
       <PageHeader
         title={
           <>
             {t("listTitle")}{" "}
-            <span className="inline-flex items-center rounded-full bg-[var(--color-primary-bg)] px-2.5 py-0.5 align-middle text-[12.5px] font-medium text-[var(--color-primary)]">
+            <span className="inline-flex items-center rounded-full bg-[var(--color-primary-bg)] px-2.5 py-0.5 align-middle text-[13px] font-medium text-[var(--color-primary)]">
               {t("headerBadge", {
                 count: rows.length,
                 percent: Math.round(
@@ -111,6 +112,6 @@ export default async function PersonalProjectsPage() {
           />
         </div>
       )}
-    </div>
+    </PageContainer>
   );
 }

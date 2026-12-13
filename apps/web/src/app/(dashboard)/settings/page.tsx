@@ -1,3 +1,4 @@
+import { PageContainer } from "@/components/ui/PageContainer";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
@@ -52,7 +53,7 @@ function SettingsCardHeader({
 /**
  * 个人设置页（RSC，`/settings` 系统级路由）。
  *
- * 文案与版式对照 `docs/prototypes/space-settings-personal.html`：个人资料
+ * 文案与版式对照 `docs/archive/prototypes/space-settings-personal.html`：个人资料
  * （昵称 / 性别 / 邮箱 / 电话）、账户安全（改密码）、任务提醒（临期 /
  * 逾期开关，作用于 due-scan）、项目排序（服务端按最近活动排序的静态
  * 说明）。MCP 密钥与熔断开关在 `/mcp-integration` 页面。交互下沉到
@@ -68,7 +69,7 @@ export default async function PersonalSettingsPage() {
 
   return (
     // 单列收窄：容器贴合表单内容宽（~600px），输入框全宽填满卡片，避免右侧留白。
-    <div className="mx-auto w-full min-w-0 max-w-[600px]">
+    <PageContainer width="narrow">
       <PageHeader className="mb-6" title={t("title")} subtitle={t("subtitle")} />
 
       <div className="flex flex-col gap-4">
@@ -131,7 +132,7 @@ export default async function PersonalSettingsPage() {
 
           <div className="flex items-center gap-4 py-[15px]">
             <div className="min-w-0 flex-1 leading-[1.45]">
-              <div className="text-[13.5px] font-semibold text-[var(--ink-900)]">
+              <div className="text-[13px] font-semibold text-[var(--ink-900)]">
                 {t("byRecentActivity")}
               </div>
               <div className="mt-0.5 text-[12px] text-[color:var(--color-text-muted)]">
@@ -147,6 +148,6 @@ export default async function PersonalSettingsPage() {
           </div>
         </section>
       </div>
-    </div>
+    </PageContainer>
   );
 }

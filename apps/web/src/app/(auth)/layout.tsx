@@ -9,7 +9,7 @@ import { spaceDashboardHref } from "@open-doing/core/lib/routes";
 /**
  * 认证路由布局：左侧品牌渐变侧板 + 右侧居中表单区。
  *
- * 对照 docs/prototypes/login.html：桌面端双栏，≤860px 隐藏侧板，
+ * 对照 docs/archive/prototypes/login.html：桌面端双栏，≤860px 隐藏侧板，
  * 登录/注册页面（F-6）作为 children 渲染在右侧。
  * 已登录用户访问 /login、/register 时统一跳到个人空间首页。
  */
@@ -21,12 +21,12 @@ export default async function AuthLayout({ children }: { children: ReactNode }) 
   return (
     <div className="grid min-h-screen grid-cols-1 bg-white min-[861px]:grid-cols-[1.05fr_1fr]">
       {/* 品牌侧板 */}
-      <aside className="relative hidden flex-col overflow-hidden bg-[#1b0a3a] p-10 text-white min-[861px]:flex">
+      <aside className="relative hidden flex-col overflow-hidden bg-[var(--purple-900)] p-10 text-white min-[861px]:flex">
         <div
           className="pointer-events-none absolute inset-0"
           style={{
             background:
-              "radial-gradient(520px 360px at 82% -5%, rgba(0,196,204,0.35), transparent 60%), radial-gradient(480px 420px at 8% 108%, rgba(125,42,232,0.55), transparent 62%)",
+              "radial-gradient(520px 360px at 82% -5%, var(--cyan-35), transparent 60%), radial-gradient(480px 420px at 8% 108%, var(--purple-55), transparent 62%)",
           }}
           aria-hidden="true"
         />
@@ -39,7 +39,7 @@ export default async function AuthLayout({ children }: { children: ReactNode }) 
         </div>
 
         <div className="relative my-auto max-w-[420px] py-10">
-          <p className="text-[28px] font-extrabold leading-[1.3] tracking-[-0.01em]">
+          <p className="text-[30px] font-extrabold leading-[1.3] tracking-[-0.01em]">
             {t("brandLine1")}
             <br />
             {t("brandLine2")}

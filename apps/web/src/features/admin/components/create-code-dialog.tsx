@@ -158,14 +158,14 @@ export function CreateCodeDialog() {
                 <p
                   id="create-code-max-uses-error"
                   data-testid="code-max-uses-error"
-                  className="text-[12.5px] text-[var(--error)]"
+                  className="text-[13px] text-[var(--error)]"
                 >
                   {fieldError}
                 </p>
               ) : (
                 <p
                   id="create-code-max-uses-hint"
-                  className="text-[12.5px] text-[var(--ink-400)]"
+                  className="text-[13px] text-[var(--ink-400)]"
                 >
                   {t("codesMaxUsesHint")}
                 </p>

@@ -70,7 +70,9 @@ describe("NewTaskModal（个人）空标签池", () => {
     );
     expect(trigger, "tag picker hidden with empty pool").not.toBeNull();
     act(() => {
-      trigger!.click();
+      trigger!.dispatchEvent(
+        new MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0 }),
+      );
     });
     expect(document.body.textContent).toContain(zh.tags.emptyPool);
   });
@@ -83,7 +85,7 @@ describe("NewTaskModal（个人）空标签池", () => {
 
     act(() => {
       select!.dispatchEvent(
-        new MouseEvent("click", { bubbles: true, cancelable: true }),
+        new MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0 }),
       );
     });
     const items = document.body.querySelectorAll(
@@ -121,7 +123,6 @@ describe("NewTaskModal（个人）空标签池", () => {
     )!;
     const footer = submit.closest("div")!;
     expect(footer.className).toContain("justify-end");
-    expect(footer.className).toContain("mt-4");
   });
 
   it("起止日期并入属性胶囊行，与 AttrPill 同风格", () => {

@@ -7,7 +7,7 @@
  * - `dueSoon`：否则存在未完成且今天 / 明天到期的任务 → warning 色；
  * - `normal`：其余情况 → success 色。
  *
- * 颜色取值自设计令牌（docs/prototypes/assets/design-tokens.css 中的
+ * 颜色取值自设计令牌（docs/archive/prototypes/assets/design-tokens.css 中的
  * error-500 / warning-500 / success-500 及其背景色）。
  */
 export const HEALTH_COLOR_RULES = {
@@ -16,12 +16,12 @@ export const HEALTH_COLOR_RULES = {
     background: "var(--status-overdue-bg)",
   },
   dueSoon: {
-    color: "#a66b00",
+    color: "var(--warning-600)",
     background: "var(--status-due-soon-bg)",
   },
   normal: {
-    color: "#00b894",
-    background: "rgba(0, 184, 148, 0.1)",
+    color: "var(--success-500)",
+    background: "var(--success-bg)",
   },
 } as const;
 

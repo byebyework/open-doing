@@ -25,7 +25,7 @@ interface AudienceCardProps {
  * 单张场景卡：图标徽章 + 标题 + 正文。
  *
  * individual 为白底、蓝色 `User` 徽章；team 为紫青渐变浅底、紫色 `Users`
- * 徽章（配色对齐 mockup：蓝 #3ea6ff / 紫 #7d2ae8，分别走 `--accent-sky*`
+ * 徽章（配色对齐 mockup：蓝 var(--accent-sky) / 紫 var(--purple-600)，分别走 `--accent-sky*`
  * 与 `--purple-*` token）。卡片直接作为错峰淡入的 motion 子元素。
  */
 function AudienceCard({ icon: Icon, title, body, tone }: AudienceCardProps) {

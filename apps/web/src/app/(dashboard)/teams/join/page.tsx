@@ -1,3 +1,4 @@
+import { PageContainer } from "@/components/ui/PageContainer";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
@@ -24,7 +25,7 @@ export default async function JoinTeamPage() {
   const t = await getTranslations("teams");
 
   return (
-    <div className="mx-auto w-full max-w-[820px] py-8">
+    <PageContainer width="medium" className="py-8">
       <PageHeader className="mb-8" title={t("joinPageTitle")} subtitle={t("joinPageSubtitle")} />
 
       <JoinByCodeForm />
@@ -35,6 +36,6 @@ export default async function JoinTeamPage() {
           {t("createOwnTeam")}
         </Link>
       </p>
-    </div>
+    </PageContainer>
   );
 }

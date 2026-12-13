@@ -59,11 +59,11 @@ function SourceTag({ task }: { task: MyTaskListItem }) {
 
   return (
     <span
-      className="inline-flex max-w-[240px] items-center truncate rounded-full px-2 py-0.5 text-[11.5px] font-medium"
+      className="inline-flex max-w-[240px] items-center truncate rounded-full px-2 py-0.5 text-[11px] font-medium"
       style={
         isTeam
-          ? { background: "rgba(155,135,245,0.14)", color: "#6d4fd4" }
-          : { background: "rgba(72,201,151,0.12)", color: "#48c997" }
+          ? { background: "var(--accent-lavender-bg)", color: "var(--accent-lavender-text)" }
+          : { background: "var(--accent-mint-bg)", color: "var(--accent-mint)" }
       }
     >
       {label}
@@ -85,7 +85,7 @@ function DueLabel({
   if (dueDate < today) {
     return (
       <span
-        className="whitespace-nowrap text-[12.5px] font-semibold text-[var(--status-overdue)]"
+        className="whitespace-nowrap text-[13px] font-semibold text-[var(--status-overdue)]"
         title={dueDate}
       >
         {t("dueOverdueBadge", { date: formatTaskDate(dueDate), days: daysBetween(today, dueDate) })}
@@ -95,7 +95,7 @@ function DueLabel({
 
   return (
     <span
-      className="whitespace-nowrap text-[12.5px] font-semibold text-[#a66b00]"
+      className="whitespace-nowrap text-[13px] font-semibold text-[var(--warning-600)]"
       title={dueDate}
     >
       {formatTaskDate(dueDate)}
@@ -189,14 +189,14 @@ export function TodayTaskList({
           })}
         </h2>
         <span
-          className="ml-auto whitespace-nowrap rounded-full px-2 py-0.5 text-[11.5px] font-medium"
+          className="ml-auto whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium"
           style={{ background: "var(--status-overdue-bg)", color: "var(--status-overdue)" }}
         >
           {t("badgeOverdue", { count: overdueCount })}
         </span>
         <span
-          className="whitespace-nowrap rounded-full px-2 py-0.5 text-[11.5px] font-medium"
-          style={{ background: "var(--status-due-soon-bg)", color: "#a66b00" }}
+          className="whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium"
+          style={{ background: "var(--status-due-soon-bg)", color: "var(--warning-600)" }}
         >
           {t("badgeToday", { count: todayCount })}
         </span>
@@ -215,7 +215,7 @@ export function TodayTaskList({
             return (
               <li
                 key={task.id}
-                className="border-t border-[#eceef0] first:border-t-0"
+                className="border-t border-[var(--border-subtle)] first:border-t-0"
               >
                 <div
                   className={`flex min-w-0 items-start gap-3 py-3 transition-opacity ${
@@ -235,7 +235,7 @@ export function TodayTaskList({
                   <div className="min-w-0 flex-1">
                     <Link
                       href={task.href}
-                      className={`block truncate text-[13.5px] font-medium ${
+                      className={`block truncate text-[13px] font-medium ${
                         done
                           ? "text-[var(--ink-400)] line-through"
                           : "text-[var(--ink-900)] no-underline hover:underline"
@@ -263,7 +263,7 @@ export function TodayTaskList({
         <div className="border-t border-[var(--border-default)] px-4 py-3 min-[861px]:px-5">
           <Link
             href={moduleHref("personal", "tasks")}
-            className="text-[12.5px] text-[var(--purple-600)] no-underline hover:underline"
+            className="text-[13px] text-[var(--purple-600)] no-underline hover:underline"
           >
             {t("moreTasksFooter", {
               count: total - tasks.length,

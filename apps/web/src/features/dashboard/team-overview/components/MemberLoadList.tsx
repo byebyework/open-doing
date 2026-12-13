@@ -40,7 +40,7 @@ function LoadSummary({ member }: { member: MemberLoad }) {
       value: member.inProgress,
       color: "var(--ink-500)",
     },
-    { key: "loadDueSoon", value: member.dueSoon, color: "#a66b00" },
+    { key: "loadDueSoon", value: member.dueSoon, color: "var(--warning-600)" },
     { key: "loadOverdue", value: member.overdue, color: "var(--status-overdue)" },
   ] as const;
 
@@ -90,18 +90,18 @@ export function MemberLoadList({ members, today }: MemberLoadListProps) {
         return (
           <li
             key={member.userId}
-            className="border-t border-[#eceef0] first:border-t-0"
+            className="border-t border-[var(--border-subtle)] first:border-t-0"
           >
             <button
               type="button"
               aria-expanded={expanded}
               aria-controls={panelId}
               onClick={() => setExpandedUserId(expanded ? null : member.userId)}
-              className="flex w-full min-w-0 items-center gap-3 py-3 text-left hover:bg-[#f4f5f7]"
+              className="flex w-full min-w-0 items-center gap-3 py-3 text-left hover:bg-[var(--surface-subtle)]"
             >
               <UserAvatar userId={member.userId} name={displayName(member)} />
               <div className="min-w-0 flex-1">
-                <div className="truncate text-[13.5px] font-medium text-[var(--ink-900)]">
+                <div className="truncate text-[13px] font-medium text-[var(--ink-900)]">
                   {displayName(member)}
                 </div>
                 {/* 成员卡片展示邮箱（规格 §1）；未填写时不占行高。 */}
@@ -136,10 +136,10 @@ export function MemberLoadList({ members, today }: MemberLoadListProps) {
             {expanded ? (
               <div
                 id={panelId}
-                className="mb-3 min-w-0 rounded-lg bg-[#f4f5f7] px-3 py-2"
+                className="mb-3 min-w-0 rounded-lg bg-[var(--surface-subtle)] px-3 py-2"
               >
                 {groups.length === 0 ? (
-                  <p className="py-1 text-[12.5px] text-[var(--ink-400)]">
+                  <p className="py-1 text-[13px] text-[var(--ink-400)]">
                     {t("memberNoTasks")}
                   </p>
                 ) : (

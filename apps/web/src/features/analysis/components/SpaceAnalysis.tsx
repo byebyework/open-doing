@@ -1,3 +1,4 @@
+import { PageContainer } from "@/components/ui/PageContainer";
 import { addDays, displayName } from "@open-doing/types";
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
@@ -47,7 +48,7 @@ const CARD_CLASS = `${CARD_SHELL} min-w-0 p-4 min-[861px]:p-5`;
 /** 原型 `.callout.info` 的配色（设计令牌 info 系列）。 */
 const INFO_CALLOUT_STYLE = {
   background: "var(--info-bg)",
-  color: "#0b6fb8",
+  color: "var(--info-600)",
 } as const;
 
 /** 页头：标题 + 口径说明 + 右侧范围切换。 */
@@ -229,7 +230,7 @@ async function PersonalBody({
           label={t("statDoneThisMonth")}
           value={stats.doneThisMonth}
           hint={t("sinceDate", { date: monthStart })}
-          color="#00b894"
+          color="var(--success-500)"
         />
         <StatCard
           label={t("statOverdueNow")}
@@ -284,7 +285,7 @@ async function PersonalBody({
           <CardHeader
             title={t("flowTitle")}
             extra={
-              <span className="inline-flex items-center gap-3.5 text-[12.5px] text-[var(--ink-500)]">
+              <span className="inline-flex items-center gap-3.5 text-[13px] text-[var(--ink-500)]">
                 <span className="inline-flex items-center">
                   <LegendSwatch color="var(--cyan-500)" />
                   {t("legendCreated")}
@@ -478,7 +479,7 @@ async function TeamBody({
           hint={tDashboard("statDoneThisWeekHint", {
             date: weekStart,
           })}
-          color="#00b894"
+          color="var(--success-500)"
         />
       </div>
 
@@ -619,7 +620,7 @@ async function TeamBody({
 
                     <div
                       className="mt-2.5 h-1.5 overflow-hidden rounded-full"
-                      style={{ background: "#e8eaed" }}
+                      style={{ background: "var(--surface-inset)" }}
                     >
                       <span
                         className="block h-full rounded-full"
@@ -704,7 +705,7 @@ async function TeamBody({
                   🕸
                 </span>
                 <div className="min-w-0 flex-1">
-                  <div className="text-[13.5px] font-semibold leading-[1.35] text-[var(--ink-900)]">
+                  <div className="text-[13px] font-semibold leading-[1.35] text-[var(--ink-900)]">
                     {task.title}
                   </div>
                   <div className="mt-1 text-[12px] text-[var(--ink-500)]">
@@ -720,7 +721,7 @@ async function TeamBody({
                   className="ml-auto inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-[12px] font-semibold"
                   style={{
                     background: "var(--status-due-soon-bg)",
-                    color: "#a66b00",
+                    color: "var(--warning-600)",
                   }}
                 >
                   {t("stalledBadge", { days: task.stalledDays })}
@@ -789,9 +790,9 @@ export async function SpaceAnalysis({
   }
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-[1320px]">
+    <PageContainer>
       <AnalysisPageHeader variant={variant} range={range} basePath={basePath} />
       {body}
-    </div>
+    </PageContainer>
   );
 }

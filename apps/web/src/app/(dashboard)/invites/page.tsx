@@ -1,3 +1,4 @@
+import { PageContainer } from "@/components/ui/PageContainer";
 import { displayName } from "@open-doing/types";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -8,6 +9,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { Badge } from "@/components/ui/shadcn/badge";
+import { buttonVariants } from "@/components/ui/shadcn/button-variants";
 import { requireUser } from "@/features/auth/session";
 import { formatTaskTimestamp } from "@/lib/date-display";
 import { listReceivedInvites } from "@/features/teams/invites/service";
@@ -81,7 +83,7 @@ export default async function InvitesPage() {
   const everythingEmpty = received.length === 0 && myJoinRequests.length === 0;
 
   return (
-    <div className="mx-auto w-full max-w-[820px] py-8 min-[861px]:py-10">
+    <PageContainer width="medium" className="py-8 min-[861px]:py-10">
       <PageHeader className="mb-6" title={t("invitesTitle")} subtitle={t("invitesSubtitle")} />
 
       {everythingEmpty ? (
@@ -89,7 +91,10 @@ export default async function InvitesPage() {
           title={t("emptyTitle")}
           description={t("emptyDesc")}
           action={
-            <Link href={joinTeamHref()} className="bg-gradient-to-r from-[#7d2ae8] to-[#00c4cc] font-semibold text-white no-underline shadow-[var(--shadow-btn)] transition-shadow hover:shadow-[var(--shadow-btn-hover)] rounded-[var(--radius)] inline-flex items-center justify-center gap-2 px-4 h-9 text-[14px]">
+            <Link
+              href={joinTeamHref()}
+              className={buttonVariants() + " no-underline"}
+            >
               {t("joinPageTitle")}
             </Link>
           }
@@ -110,7 +115,7 @@ export default async function InvitesPage() {
                   key={invite.id}
                   className={`flex items-center gap-3 ${CARD_SHELL} p-4`}
                 >
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-[rgba(125,42,232,0.12)] text-[14px] font-bold text-[var(--purple-600)]">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-[var(--purple-14)] text-[14px] font-bold text-[var(--purple-600)]">
                     {team.name.slice(0, 1)}
                   </span>
                   <div className="min-w-0 flex-1">
@@ -135,7 +140,7 @@ export default async function InvitesPage() {
                           />
                         ))}
                         {memberCount > memberAvatars.length ? (
-                          <span className="grid h-5 w-5 place-items-center rounded-full border border-[var(--border-default)] bg-[var(--card)] text-[9px] font-bold text-[var(--muted-foreground)]">
+                          <span className="flex h-5 min-w-5 items-center justify-center rounded-full border border-[var(--border-default)] bg-[var(--card)] px-1 text-[11px] font-bold text-[var(--muted-foreground)]">
                             +{Number(memberCount) - memberAvatars.length}
                           </span>
                         ) : null}
@@ -164,7 +169,7 @@ export default async function InvitesPage() {
                   key={request.id}
                   className={`flex items-center gap-3 ${CARD_SHELL} p-4`}
                 >
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-[rgba(125,42,232,0.12)] text-[14px] font-bold text-[var(--purple-600)]">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-[var(--purple-14)] text-[14px] font-bold text-[var(--purple-600)]">
                     {team.name.slice(0, 1)}
                   </span>
                   <div className="min-w-0 flex-1">
@@ -209,7 +214,7 @@ export default async function InvitesPage() {
               </thead>
               <tbody>
                 {historyRows.map((row) => (
-                  <tr key={row.key} className="border-t border-[#eceef0]">
+                  <tr key={row.key} className="border-t border-[var(--border-subtle)]">
                     <td className="py-2.5 font-medium text-[var(--ink-900)]">{row.teamName}</td>
                     <td className="py-2.5">
                       <Badge variant="neutral">{t(row.typeKey)}</Badge>
@@ -235,6 +240,6 @@ export default async function InvitesPage() {
           {user.uid}
         </span>
       </p>
-    </div>
+    </PageContainer>
   );
 }

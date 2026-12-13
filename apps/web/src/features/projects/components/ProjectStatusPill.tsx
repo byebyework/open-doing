@@ -13,7 +13,9 @@ import {
 import { useTranslations } from "next-intl";
 
 import { PROJECT_STATUS_COLORS } from "@open-doing/core/features/projects/constants";
-import { AttrPill } from "./AttrPill";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/shadcn/dropdown-menu";
+
+import { attrPillTriggerClass } from "./AttrPill";
 
 /** 状态图标（对照 Linear：虚线圈/空心圆/黄色实心/蓝勾/灰叉；配色走 token）。 */
 const STATUS_ICONS: Record<ProjectStatus, React.ReactNode> = {
@@ -63,41 +65,36 @@ export function ProjectStatusPill({
     );
 
   return (
-    <AttrPill
-      testid={testid}
-      icon={
-        <span style={{ color: PROJECT_STATUS_COLORS[status] }}>{STATUS_ICONS[status]}</span>
-      }
-      label={statusLabel(status)}
-      valueActive={false}
-      disabled={disabled}
-      quiet={quiet}
-      className={quiet ? "" : "min-w-24"}
-    >
-      {(close) => (
-        <div className="flex flex-col">
-          {PROJECT_STATUSES.map((kind) => (
-            <button
-              key={kind}
-              type="button"
-              data-testid={`project-status-option-${kind}`}
-              className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] transition-colors hover:bg-[var(--color-surface-hover)]"
-              onClick={() => {
-                if (onChange) void onChange(kind);
-                close();
-              }}
-            >
-              <span style={{ color: PROJECT_STATUS_COLORS[kind] }}>
-                {STATUS_ICONS[kind]}
-              </span>
-              <span className="flex-1">{statusLabel(kind)}</span>
-              {kind === status ? (
-                <CheckIcon className="size-3.5 text-[var(--color-text)]" aria-hidden="true" />
-              ) : null}
-            </button>
-          ))}
-        </div>
-      )}
-    </AttrPill>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild disabled={disabled}>
+        <button
+          type="button"
+          data-testid={testid}
+          className={attrPillTriggerClass(quiet, quiet ? "" : "min-w-24")}
+        >
+          <span style={{ color: PROJECT_STATUS_COLORS[status] }}>{STATUS_ICONS[status]}</span>
+          <span>{statusLabel(status)}</span>
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start">
+        {PROJECT_STATUSES.map((kind) => (
+          <DropdownMenuItem
+            key={kind}
+            data-testid={`project-status-option-${kind}`}
+            onSelect={() => {
+              if (onChange) void onChange(kind);
+            }}
+          >
+            <span style={{ color: PROJECT_STATUS_COLORS[kind] }}>
+              {STATUS_ICONS[kind]}
+            </span>
+            <span className="flex-1">{statusLabel(kind)}</span>
+            {kind === status ? (
+              <CheckIcon className="size-3.5 text-[var(--color-text)]" aria-hidden="true" />
+            ) : null}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

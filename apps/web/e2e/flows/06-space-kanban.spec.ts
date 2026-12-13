@@ -4,6 +4,7 @@ import postgres from "postgres";
 import { E2E_DATABASE_URL, assertE2EDatabaseUrl } from "../utils/env";
 import { TEST_IDS } from "../utils/testids";
 import {
+  openDropdownMenu,
   createPersonalProject,
   createPersonalTask,
   openPersonalProject,
@@ -140,7 +141,7 @@ test.describe("flow 6: 空间级 Kanban", () => {
       await dialog.getByTestId(TEST_IDS.tasks.titleInput).fill(title);
       if (assignee) {
         // 胶囊 popover：trigger 走 testid，选项为 plain button + testid。
-        await dialog.getByTestId("task-assignee-select").click();
+        await openDropdownMenu(dialog, "task-assignee-select");
         await page
           .locator('[data-testid^="task-assignee-option-"]')
           .filter({ hasText: assignee })
@@ -431,7 +432,7 @@ test.describe("flow 6: 看板统计带", () => {
 });
 
 /**
- * 任务页双视图（看板 / 列表，TasksViewTabs + SpaceTaskTable）。
+ * 任务页三视图（看板 / 列表 / 甘特图，TasksViewTabs + SpaceTaskTable + SpaceGantt）。
  *
  * 覆盖（对照实现计划的 Task 5）：
  * 1. 默认看板且 URL 无 view；2. tab 切列表 + ?view=list 入 URL + Tab 遍历
@@ -439,9 +440,11 @@ test.describe("flow 6: 看板统计带", () => {
  * 4. 统计 chip 导航保留 view=list（view 贯通）；
  * 5. 窗口外已完成（updatedAt > 7 天）入列表、看板 done 列（未展开）不可见；
  * 6. 团队：member 会话可见「新建任务」并经弹窗创建成功出现在列表；
- * 7. 项目筛选 URL 驱动接管：两视图常驻、列表保留 view、看板随 ?project= 过滤。
+ * 7. 项目筛选 URL 驱动接管：两视图常驻、列表保留 view、看板随 ?project= 过滤；
+ * 8. 甘特图（plan Task 6）：tab 切换 / ?view=gantt 深链刷新 / 统计 chip 保参 /
+ * 档位切换 / 回看板清参。
  */
-test.describe("flow 6: 任务页双视图", () => {
+test.describe("flow 6: 任务页三视图", () => {
   test("个人任务页：tab 切换、深链接刷新、统计保留 view、更早已完成入列表", async ({
     page,
   }) => {
@@ -523,6 +526,95 @@ test.describe("flow 6: 任务页双视图", () => {
     await expect(table.getByText(doneTask, { exact: true })).toBeVisible();
     await expect(page.getByTestId(TEST_IDS.kanban.spaceColumnDone).getByText(doneTask, { exact: true })).toHaveCount(0);
     await expect(table.getByText(todoTask, { exact: true })).toBeVisible();
+  });
+
+  test("个人任务页：甘特图 tab 切换、深链接、统计 chip 保参、档位切换", async ({
+    page,
+  }) => {
+    const username = uniqueUsername("e2e_kg");
+    const projectName = uniqueLabel("E2E kg project");
+    const taskTitle = uniqueLabel("E2E kg task");
+
+    await registerUser(page, username);
+    await createPersonalProject(page, projectName);
+    await openPersonalProject(page, projectName);
+    // WHY: a far-future due date widens the gantt range so the week-scale
+    // timeline overflows the scroller — without overflow scrollLeft cannot
+    // change and the drag-pan assertion is vacuous.
+    await createPersonalTask(page, { title: taskTitle, dueDate: "2099-01-01" });
+
+    // 1. 默认看板 → 切甘特 tab：?view=gantt 入 URL，甘特面板 + space-gantt 可见，
+    //    任务标题出现在甘特行内（三面板常驻，标题断言锚定甘特面板）。
+    await page.goto("/space/personal/tasks");
+    await expect(page).toHaveURL(/\/space\/personal\/tasks$/);
+    const ganttTab = page.getByTestId(TEST_IDS.kanban.viewTabGantt);
+    const ganttPanel = page.getByTestId(TEST_IDS.kanban.viewPanelGantt);
+    const gantt = page.getByTestId(TEST_IDS.kanban.ganttPanel);
+    await expect(
+      page.getByTestId(TEST_IDS.kanban.viewTabBoard),
+    ).toHaveAttribute("aria-selected", "true");
+    await ganttTab.click();
+    await expect(page).toHaveURL(/\/space\/personal\/tasks\?view=gantt$/);
+    await expect(ganttTab).toHaveAttribute("aria-selected", "true");
+    await expect(ganttPanel).toBeVisible();
+    await expect(gantt).toBeVisible();
+    await expect(gantt.getByText(taskTitle, { exact: true })).toBeVisible();
+
+    // 2. 深链接：直开 ?view=gantt，刷新后首屏仍是甘特。
+    await page.goto("/space/personal/tasks?view=gantt");
+    await expect(ganttTab).toHaveAttribute("aria-selected", "true");
+    await page.reload();
+    await expect(ganttTab).toHaveAttribute("aria-selected", "true");
+    await expect(gantt.getByText(taskTitle, { exact: true })).toBeVisible();
+
+    // 3. 统计 chip 导航保留 view：URL 同时含 status=todo 与 view=gantt。
+    await page.locator('[data-filter="status:todo"]').click();
+    await expect(page).toHaveURL(
+      /\/space\/personal\/tasks\?status=todo&view=gantt$/,
+    );
+    await expect(ganttTab).toHaveAttribute("aria-selected", "true");
+
+    // 4. 档位切换：默认 month 激活，点 year 后 aria-pressed 跟迁，URL 不动。
+    await expect(
+      page.getByTestId(TEST_IDS.kanban.ganttScale("month")),
+    ).toHaveAttribute("aria-pressed", "true");
+    const yearScale = page.getByTestId(TEST_IDS.kanban.ganttScale("year"));
+    await yearScale.click();
+    await expect(yearScale).toHaveAttribute("aria-pressed", "true");
+    await expect(page).toHaveURL(/view=gantt/);
+
+    // 5. 周刻度下画布拖拽平移真实生效（行不可原生拖拽，dragstart 被抑制）。
+    await page.getByTestId(TEST_IDS.kanban.ganttScale("week")).click();
+    const scroller = page.getByTestId("gantt-scroll");
+    const before = await scroller.evaluate((el) => el.scrollLeft);
+    const box = (await scroller.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    for (let i = 1; i <= 8; i++) await page.mouse.move(box.x + box.width / 2 - i * 20, box.y + box.height / 2, { steps: 2 });
+    await page.mouse.up();
+    const after = await scroller.evaluate((el) => el.scrollLeft);
+    // WHY: 左拖使 scrollLeft 增大；`not.toBe` 会被 15px 的垂死手势骗过，必须钉死幅度。
+    expect(after - before).toBeGreaterThanOrEqual(100);
+    expect(await page.locator('[data-testid="gantt-row"]').first().getAttribute("draggable")).toBe("false");
+
+    // 6. 回看板：view/page 参数清空（status 保留），看板 tab 重新激活。
+    await page.getByTestId(TEST_IDS.kanban.viewTabBoard).click();
+    await expect(page).not.toHaveURL(/view=/);
+    await expect(page).not.toHaveURL(/page=/);
+    await expect(page).not.toHaveURL(/size=/);
+    await expect(
+      page.getByTestId(TEST_IDS.kanban.viewTabBoard),
+    ).toHaveAttribute("aria-selected", "true");
+
+    // 7. 行点击导航。
+    // WHY: pointerdown 提前 setPointerCapture 会把兼容 mouseup/click 重定向到滚动容器，行 <a> 的 Next-Link onClick 永远不触发。
+    await page.goto("/space/personal/tasks?view=gantt");
+    const row = gantt.locator('[data-testid="gantt-row"]', { hasText: taskTitle });
+    await expect(row).toHaveCount(1);
+    const rowHref = await row.getAttribute("href");
+    expect(rowHref).toBeTruthy();
+    await row.getByTestId("gantt-title").click();
+    await expect(page).toHaveURL(rowHref!);
   });
 
   test("团队任务页：member 会话可见新建任务，经弹窗创建成功出现在列表", async ({

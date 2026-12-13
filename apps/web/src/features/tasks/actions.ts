@@ -20,10 +20,12 @@ import {
   createTeamTask,
   deleteTeamComment,
   deleteTeamTask,
+  deleteTeamTasks,
   removeTeamSubtask,
   setTeamTaskTags,
   toggleTeamSubtask,
   updateTeamTask,
+  updateTeamTasks,
 } from "@open-doing/core/features/tasks/service";
 import { standardFailuresForRequest } from "@/lib/action-failure";
 
@@ -118,6 +120,38 @@ export async function updateTeamTaskAction(
 }
 
 /** 删除团队任务（owner/admin 任意，member 仅本人任务）。 */
+/** 数据表批量更新：状态/优先级（all-or-nothing，逐行 canEditTask）。 */
+export async function updateTeamTasksAction(
+  input: { teamId: string; ids: string[]; patch: { status?: TaskStatus; priority?: TaskPriority } },
+): Promise<ActionResult<{ count: number }>> {
+  const user = await getCurrentUser();
+  if (!user) return (await standardFailuresForRequest()).notLoggedIn();
+
+  try {
+    const count = await updateTeamTasks(
+      { teamId: input.teamId, actorId: user.id, ids: input.ids, patch: input.patch },
+    );
+    return { ok: true, data: { count } };
+  } catch (error) {
+    return toFailure(error);
+  }
+}
+
+/** 数据表批量删除（all-or-nothing，逐行 canDeleteTask）。 */
+export async function deleteTeamTasksAction(
+  input: { teamId: string; ids: string[] },
+): Promise<ActionResult<{ count: number }>> {
+  const user = await getCurrentUser();
+  if (!user) return (await standardFailuresForRequest()).notLoggedIn();
+
+  try {
+    const count = await deleteTeamTasks({ teamId: input.teamId, actorId: user.id, ids: input.ids });
+    return { ok: true, data: { count } };
+  } catch (error) {
+    return toFailure(error);
+  }
+}
+
 export async function deleteTeamTaskAction(input: {
   teamId: string;
   taskId: string;

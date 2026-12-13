@@ -86,10 +86,10 @@ export interface SpaceTaskTableProps {
 }
 
 /** 状态 pill 配色（与看板卡 / badge 同一组 token，无字面量色值）。 */
-const STATUS_TONE: Record<TaskStatus, string> = {
+export const STATUS_TONE: Record<TaskStatus, string> = {
   todo: "bg-[var(--status-todo-bg)] text-[var(--status-todo)]",
   in_progress: "bg-[var(--status-progress-bg)] text-[var(--status-progress)]",
-  done: "bg-[var(--status-done-bg)] text-[var(--status-done)]",
+  done: "bg-[var(--status-done-bg)] text-[var(--success-600)]",
 };
 
 /**
@@ -121,7 +121,7 @@ function TaskRowStatusPill({
       data-testid="task-status-pill"
       disabled={!editable || tablePending}
       aria-haspopup={editable ? "menu" : undefined}
-      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[12px] font-semibold leading-none transition-colors disabled:cursor-not-allowed ${STATUS_TONE[row.status]} ${
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-[var(--tag-radius)] px-2.5 py-0.5 text-[length:var(--tag-font-size)] font-semibold leading-none transition-colors disabled:cursor-not-allowed ${STATUS_TONE[row.status]} ${
         editable && !tablePending
           ? "cursor-pointer hover:shadow-[var(--shadow-rest)]"
           : ""
@@ -376,17 +376,20 @@ export function SpaceTaskTable({
   return (
     <>
       {/* 窄屏：表格横向滚动，页面本身不横向溢出。 */}
-      <div className="overflow-x-auto">
+      {/* WHY: overflow-x-auto 会创建滚动容器，吞掉 th 的页面级 sticky（垂直参照系
+          变成这个从不纵向滚动的 div）；桌面端内容宽于表 min-w，放开裁剪让吸顶
+          相对页面滚动生效；窄屏保留横向滚动（吸顶在窄屏不可用，可接受）。 */}
+      <div className="overflow-x-auto xl:overflow-visible">
         <table
           data-testid="space-task-table"
-          className="w-full min-w-[920px] border-collapse text-left text-[13.5px]"
+          className="w-full min-w-[920px] border-collapse text-left text-[13px]"
         >
           <thead>
             <tr>
               {columns.map(({ label, className }) => (
                 <th
                   key={label}
-                  className={`whitespace-nowrap border-b border-[var(--border-default)] px-3 pb-3 text-[12px] font-semibold uppercase tracking-[0.04em] text-[var(--ink-400)] ${className}`}
+                  className={`sticky top-[60px] z-10 whitespace-nowrap border-b border-[var(--border-default)] bg-[var(--card)] px-3 pb-3 pt-3 text-[12px] font-semibold uppercase tracking-[0.04em] text-[var(--ink-400)] ${className}`}
                 >
                   {label}
                 </th>
@@ -409,13 +412,13 @@ export function SpaceTaskTable({
               return (
                 <tr
                   key={row.id}
-                  className={`transition-colors hover:bg-[#f4f5f7] ${
+                  className={`transition-colors hover:bg-[var(--color-surface-hover)] ${
                     done ? "opacity-[0.62]" : ""
                   }`}
                 >
                   {/* WHY: max-w-0 让无空格长串不撑宽表格；min-w 兜底——表溢出时
                       max-w-0 会把标题列挤到只剩 padding，标题必须始终可读。 */}
-                  <td className="w-[40%] max-w-0 min-w-[240px] border-b border-[var(--border-default)] px-3 py-3 align-middle">
+                  <td className="w-[40%] max-w-0 min-w-[240px] border-b border-[var(--border-subtle)] px-3 py-3 align-middle">
                     {detailHref(row.id) ? (
                       <Link
                         href={detailHref(row.id)!}
@@ -440,33 +443,33 @@ export function SpaceTaskTable({
                     )}
                   </td>
 
-                  <td className="border-b border-[var(--border-default)] px-3 py-3 align-middle">
+                  <td className="border-b border-[var(--border-subtle)] px-3 py-3 align-middle">
                     <ProjectTag variant={variant} projectName={row.projectName} />
                   </td>
 
-                  <td className="border-b border-[var(--border-default)] px-3 py-3 align-middle">
+                  <td className="border-b border-[var(--border-subtle)] px-3 py-3 align-middle">
                     {row.milestoneName ? (
                       <span className="whitespace-nowrap text-[13px] text-[var(--color-text-secondary)]">
                         {row.milestoneName}
                       </span>
                     ) : (
-                      <span className="text-[12.5px] text-[var(--ink-400)]">—</span>
+                      <span className="text-[13px] text-[var(--ink-400)]">—</span>
                     )}
                   </td>
 
-                  <td className="border-b border-[var(--border-default)] px-3 py-3 align-middle">
+                  <td className="border-b border-[var(--border-subtle)] px-3 py-3 align-middle">
                     {(row.tags ?? []).length > 0 ? (
                       <TaskTags tags={row.tags ?? []} />
                     ) : (
-                      <span className="text-[12.5px] text-[var(--ink-400)]">—</span>
+                      <span className="text-[13px] text-[var(--ink-400)]">—</span>
                     )}
                   </td>
 
-                  <td className="border-b border-[var(--border-default)] px-3 py-3 align-middle">
+                  <td className="border-b border-[var(--border-subtle)] px-3 py-3 align-middle">
                     <PriorityChip priority={row.priority} />
                   </td>
 
-                  <td className="border-b border-[var(--border-default)] px-3 py-3 align-middle">
+                  <td className="border-b border-[var(--border-subtle)] px-3 py-3 align-middle">
                     <TaskRowStatusPill
                       row={row}
                       editable={canEditRow(row)}
@@ -478,7 +481,7 @@ export function SpaceTaskTable({
                   </td>
 
                   {variant === "team" ? (
-                    <td className="whitespace-nowrap border-b border-[var(--border-default)] px-3 py-3 align-middle">
+                    <td className="whitespace-nowrap border-b border-[var(--border-subtle)] px-3 py-3 align-middle">
                       {row.assigneeName ? (
                         <span className="flex items-center gap-2 text-[13px] text-[var(--ink-900)]">
                           {/* Avatar color is keyed by user id; "" is a deterministic sentinel never seeded from the name. */}
@@ -490,16 +493,16 @@ export function SpaceTaskTable({
                           {row.assigneeName}
                         </span>
                       ) : (
-                        <span className="text-[12.5px] text-[var(--ink-400)]">
+                        <span className="text-[13px] text-[var(--ink-400)]">
                           {t("unassigned")}
                         </span>
                       )}
                     </td>
                   ) : null}
 
-                  <td className="whitespace-nowrap border-b border-[var(--border-default)] px-3 py-3 align-middle">
+                  <td className="whitespace-nowrap border-b border-[var(--border-subtle)] px-3 py-3 align-middle">
                     {done ? (
-                      <span className="text-[12.5px] text-[var(--ink-400)]">—</span>
+                      <span className="text-[13px] text-[var(--ink-400)]">—</span>
                     ) : row.subtaskTotal > 0 ? (
                       <div>
                         <div className="mb-1 w-[110px]">
@@ -522,7 +525,7 @@ export function SpaceTaskTable({
                     )}
                   </td>
 
-                  <td className="whitespace-nowrap border-b border-[var(--border-default)] px-3 py-3 align-middle">
+                  <td className="whitespace-nowrap border-b border-[var(--border-subtle)] px-3 py-3 align-middle">
                     <DueLabel card={row} today={today} />
                   </td>
                 </tr>
@@ -534,7 +537,7 @@ export function SpaceTaskTable({
 
       {/* 客户端分页：条数超过最小页容量才出现（每页条数 / 页码 / 上下一页）。 */}
       {showPagination ? (
-        <div className="mt-3 flex items-center justify-end gap-3 text-[12.5px] text-[var(--color-text-muted)]">
+        <div className="mt-3 flex items-center justify-end gap-3 text-[13px] text-[var(--color-text-muted)]">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button

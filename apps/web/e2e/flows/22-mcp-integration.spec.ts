@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { TEST_IDS } from "../utils/testids";
-import { registerUser, uniqueLabel, uniqueUsername } from "../utils/flows";
+import { openDropdownMenu,  registerUser, uniqueLabel, uniqueUsername  } from "../utils/flows";
 
 /**
  * 关键流 22：`/mcp-integration` 页的 token 生命周期。
@@ -44,7 +44,7 @@ test.describe("flow 22: MCP 集成", () => {
     await expect(generateDialog).toBeVisible();
     await expect(generateDialog).toContainText("90 天");
     await generateDialog.getByTestId("generate-token-name-input").fill(tokenName);
-    await generateDialog.getByTestId("generate-team-select").click();
+    await openDropdownMenu(generateDialog, "generate-team-select");
     await page.getByRole("option", { name: teamName, exact: true }).click();
     await generateDialog.getByTestId("generate-preset-collab").click();
     await generateDialog.getByTestId("generate-submit").click();

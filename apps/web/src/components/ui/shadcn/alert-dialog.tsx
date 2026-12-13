@@ -73,7 +73,7 @@ function AlertDialogOverlay({
       <motion.div
         data-slot="alert-dialog-overlay"
         className={cn(
-          "fixed inset-0 z-50 bg-[rgba(14,19,24,0.45)]",
+          "fixed inset-0 z-50 bg-[var(--overlay-bg)]",
           className,
         )}
         initial={{ opacity: 0 }}
@@ -97,7 +97,7 @@ function AlertDialogContent({
         <motion.div
           data-slot="alert-dialog-content"
           className={cn(
-            "bg-card fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] gap-4 rounded-[var(--radius-12)] p-6 shadow-lg sm:max-w-lg",
+            "bg-card fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] gap-4 rounded-[var(--radius-12)] p-6 shadow-[var(--shadow-modal)] sm:max-w-lg",
             className,
           )}
           style={{ x: "-50%", y: "-50%" }}
@@ -148,7 +148,7 @@ function AlertDialogTitle({
   return (
     <AlertDialogPrimitive.Title
       data-slot="alert-dialog-title"
-      className={cn("text-lg font-semibold", className)}
+      className={cn("text-[16px] font-semibold", className)}
       {...props}
     />
   );

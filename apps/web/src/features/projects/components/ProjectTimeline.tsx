@@ -325,7 +325,7 @@ export function ProjectTimeline({
                 initial={{ opacity: 0, y: 2 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ ...ROW_TRANSITION, delay }}
-                className="flex items-start gap-2.5 text-[13.5px] leading-relaxed text-[var(--ink-700)]"
+                className="flex items-start gap-2.5 text-[13px] leading-relaxed text-[var(--ink-700)]"
               >
                 <Icon
                   className="mt-0.5 size-4 shrink-0 text-[var(--ink-400)]"
@@ -359,7 +359,7 @@ export function ProjectTimeline({
               />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                  <span className="text-[13.5px] font-semibold text-[var(--ink-900)]">
+                  <span className="text-[13px] font-semibold text-[var(--ink-900)]">
                     {item.author.name}
                   </span>
                   <span className="text-[12px] text-[var(--ink-400)]">
@@ -383,7 +383,7 @@ export function ProjectTimeline({
                     </Button>
                   ) : null}
                 </div>
-                <p className="mt-1 whitespace-pre-wrap break-words text-[13.5px] leading-relaxed text-[var(--ink-700)]">
+                <p className="mt-1 whitespace-pre-wrap break-words text-[13px] leading-relaxed text-[var(--ink-700)]">
                   {item.content}
                 </p>
 
@@ -417,7 +417,7 @@ export function ProjectTimeline({
                             />
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center gap-2">
-                                <span className="text-[13.5px] font-semibold text-[var(--ink-900)]">
+                                <span className="text-[13px] font-semibold text-[var(--ink-900)]">
                                   {reply.author.name}
                                 </span>
                                 <span className="text-[12px] text-[var(--ink-400)]">
@@ -444,7 +444,7 @@ export function ProjectTimeline({
                                   </Button>
                                 ) : null}
                               </div>
-                              <p className="mt-0.5 whitespace-pre-wrap break-words text-[13.5px] leading-relaxed text-[var(--ink-700)]">
+                              <p className="mt-0.5 whitespace-pre-wrap break-words text-[13px] leading-relaxed text-[var(--ink-700)]">
                                 {reply.content}
                               </p>
                             </div>

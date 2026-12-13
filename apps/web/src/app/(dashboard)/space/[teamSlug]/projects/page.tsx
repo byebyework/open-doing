@@ -1,3 +1,4 @@
+import { PageContainer } from "@/components/ui/PageContainer";
 import { averageProjectProgress, displayName } from "@open-doing/types";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
@@ -103,12 +104,12 @@ export default async function TeamProjectsPage(
   }));
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-[1320px]" data-testid="projects-list-page">
+    <PageContainer data-testid="projects-list-page">
       <PageHeader
         title={
           <>
             {t("listTitle")}{" "}
-            <span className="inline-flex items-center rounded-full bg-[var(--color-primary-bg)] px-2.5 py-0.5 align-middle text-[12.5px] font-medium text-[var(--color-primary)]">
+            <span className="inline-flex items-center rounded-full bg-[var(--color-primary-bg)] px-2.5 py-0.5 align-middle text-[13px] font-medium text-[var(--color-primary)]">
               {t("headerBadge", { count: rows.length, percent: overallPercent })}
             </span>
           </>
@@ -141,6 +142,6 @@ export default async function TeamProjectsPage(
           />
         </div>
       )}
-    </div>
+    </PageContainer>
   );
 }

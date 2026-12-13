@@ -169,7 +169,7 @@ export function UserActionsCard({
               {t(label)}
             </Button>
           ))}
-          <p className="mt-2 text-[12.5px] leading-[1.6] text-[var(--muted-foreground)]">
+          <p className="mt-2 text-[13px] leading-[1.6] text-[var(--muted-foreground)]">
             {t("detailActionsHint")}
           </p>
         </div>

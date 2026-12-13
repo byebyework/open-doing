@@ -55,7 +55,7 @@ export function TaskTagsCell({ taskId, space, pool, tags, canEdit, max = 2 }: Ta
 
   if (!canEdit) {
     return isEmpty ? (
-      <span className="text-[12.5px] text-[var(--ink-400)]">—</span>
+      <span className="text-[13px] text-[var(--ink-400)]">—</span>
     ) : (
       <TaskTags tags={current} max={max} />
     );

@@ -24,7 +24,6 @@ export function NewMomentButton() {
   return (
     <>
       <Button
-        variant="gradient"
         data-testid="moments-create-button"
         onClick={() => setOpen(true)}
       >

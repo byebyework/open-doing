@@ -14,12 +14,12 @@ export interface UserAvatarProps {
 
 /** 6 个分类点缀色：5 个 accent + 品牌紫（与原型 av-* 类一致）。 */
 export const ACCENT_COLORS = [
-  "#ff7059", // coral
-  "#ff9633", // tangerine
-  "#48c997", // mint
-  "#3ea6ff", // sky
-  "#9b87f5", // lavender
-  "#7d2ae8", // purple
+  "var(--accent-coral)", // coral
+  "var(--accent-tangerine)", // tangerine
+  "var(--accent-mint)", // mint
+  "var(--accent-sky)", // sky
+  "var(--accent-lavender)", // lavender
+  "var(--purple-600)", // purple
 ] as const;
 
 /**

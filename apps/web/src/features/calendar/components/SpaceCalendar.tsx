@@ -84,14 +84,14 @@ const CELL_CHIP_LIMIT = 3;
 /** 固定格高（px）：内容只截断不撑格，整月行高恒定。 */
 const CELL_HEIGHT = 138;
 
-/** 负责人头像定色盘（含原型示例色：林紫 / 何蓝 / 苏粉）。 */
+/** 负责人头像定色盘（色值均为 tokens.css 槽位，含原型示例色：林紫 / 何蓝 / 苏粉）。 */
 const ASSIGNEE_COLORS = [
-  "#7d2ae8",
-  "#0088ff",
-  "#e91e63",
-  "#00b894",
-  "#ff9633",
-  "#9b87f5",
+  "var(--purple-600)",
+  "var(--calendar-event-blue)",
+  "var(--calendar-event-pink)",
+  "var(--success-500)",
+  "var(--accent-tangerine)",
+  "var(--accent-lavender)",
 ] as const;
 
 /** 到期紧迫度：决定 chip 色条 / 底色 / meta 配色。 */
@@ -104,8 +104,8 @@ type Tone = "done" | "overdue" | "today" | "soon" | "later";
 const CHIP_TONE_CLASS: Record<Tone, string> = {
   done: "",
   overdue: "bg-[var(--error-bg)] text-[var(--error-500)]",
-  today: "bg-[var(--warning-bg)] text-[#8a5800]",
-  soon: "bg-[var(--accent-tangerine-bg)] text-[#b35400]",
+  today: "bg-[var(--warning-bg)] text-[var(--warning-700)]",
+  soon: "bg-[var(--accent-tangerine-bg)] text-[var(--accent-tangerine-text)]",
   later: "bg-[var(--surface-inset)] text-[var(--ink-700)]",
 };
 
@@ -216,7 +216,7 @@ function ChipUnassignedTag() {
   const tTasks = useTranslations("tasks");
 
   return (
-    <span className="ml-[3px] shrink-0 self-center whitespace-nowrap rounded-full border border-current px-1 text-[9.5px] leading-[1.5]">
+    <span className="ml-[3px] shrink-0 self-center whitespace-nowrap rounded-full border border-current px-1 text-[11px] leading-[1.5]">
       {tTasks("unassigned")}
     </span>
   );
@@ -227,7 +227,7 @@ function SidebarUnassignedTag() {
   const tTasks = useTranslations("tasks");
 
   return (
-    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--info-bg)] px-1.5 py-px text-[9.5px] font-medium text-[var(--info-500)]">
+    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--info-bg)] px-1.5 py-px text-[11px] font-medium text-[var(--info-500)]">
       <span className="h-1.5 w-1.5 rounded-full bg-current" />
       {tTasks("unassigned")}
     </span>
@@ -288,7 +288,7 @@ function CalendarChip({
   // done：无底色纯文本，淡显 + 划线（视觉重量低于一枚 chip）。
   if (tone === "done") {
     return (
-      <span className="ml-[9px] mt-[5px] block w-fit max-w-full text-[11.5px] leading-[1.4] text-[var(--ink-400)]">
+      <span className="ml-[9px] mt-[5px] block w-fit max-w-full text-[11px] leading-[1.4] text-[var(--ink-400)]">
         <TaskTitle
           item={item}
           href={href}
@@ -300,7 +300,7 @@ function CalendarChip({
 
   return (
     <div
-      className={`mt-[5px] flex w-fit max-w-full items-stretch overflow-hidden rounded-full text-[11.5px] leading-[1.4] ${CHIP_TONE_CLASS[tone]}`}
+      className={`mt-[5px] flex w-fit max-w-full items-stretch overflow-hidden rounded-full text-[11px] leading-[1.4] ${CHIP_TONE_CLASS[tone]}`}
     >
       <span className={`w-[3px] shrink-0 ${CHIP_BAR_CLASS[tone]}`} />
 
@@ -393,7 +393,7 @@ function CalendarDayCell({
         <span
           className={`inline-flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full tabular-nums ${
             isToday
-              ? "bg-[image:var(--brand-gradient)] text-[13.5px] font-bold text-white"
+              ? "bg-[image:var(--brand-gradient)] text-[13px] font-bold text-white"
               : isOut
                 ? "text-[color-mix(in_srgb,var(--ink-400)_50%,transparent)]"
                 : "text-[15px] text-[var(--ink-900)]"
@@ -489,12 +489,12 @@ function WeekItem({
     meta?.kind === "overdue"
       ? "text-[var(--error-500)] font-medium"
       : meta?.kind === "daysLeft" && meta.days <= 3
-        ? "text-[#b35400]"
+        ? "text-[var(--accent-tangerine-text)]"
         : "text-[var(--ink-400)]";
 
   return (
     <div
-      className={`-mx-2 flex items-center gap-1.5 rounded-md px-2 py-1 text-[12.5px] transition-colors duration-150 hover:bg-[var(--surface-subtle)] ${
+      className={`-mx-2 flex items-center gap-1.5 rounded-md px-2 py-1 text-[13px] transition-colors duration-150 hover:bg-[var(--surface-subtle)] ${
         item.done ? "text-[var(--ink-400)]" : "text-[var(--ink-900)]"
       }`}
     >
@@ -554,7 +554,7 @@ function UpcomingItem({
         <span className="text-[14px] font-semibold tabular-nums text-[var(--ink-700)]">
           {Number(item.dueDate.slice(8, 10))}
         </span>
-        <span className="mt-px text-[9px] text-[var(--ink-400)]">
+        <span className="mt-px text-[11px] text-[var(--ink-400)]">
           {monthTag}
         </span>
       </span>
@@ -564,7 +564,7 @@ function UpcomingItem({
       <TaskTitle
         item={item}
         href={href}
-        className="min-w-0 flex-1 truncate text-[12.5px] text-[var(--ink-900)]"
+        className="min-w-0 flex-1 truncate text-[13px] text-[var(--ink-900)]"
       />
 
       <span className="ml-auto shrink-0 whitespace-nowrap text-[11px] text-[var(--ink-400)]">
@@ -916,7 +916,7 @@ export function SpaceCalendar({
                       weekdays: "border-b border-b-[var(--border-default)]",
                       // 表头行高：上 12 / 下 10（对照原型 .cal2-headrow .h）。
                       weekday:
-                        "pb-2.5 pt-3 text-center text-[12.5px] font-normal text-[var(--ink-400)]",
+                        "pb-2.5 pt-3 text-center text-[13px] font-normal text-[var(--ink-400)]",
                       // 周间横分隔：极淡（55% 描边色），仅扫描用；与表头
                       // border-b 在 border-collapse 下并作一条。
                       week: "border-t border-t-[color-mix(in_srgb,var(--border-default)_55%,transparent)]",
@@ -1000,7 +1000,7 @@ export function SpaceCalendar({
                               {tDate(WEEKDAY_KEYS[weekdayIndex(today)])}{" "}
                               {formatTaskDate(today)}
                             </b>
-                            <span className="rounded-full bg-[var(--accent-lavender-bg)] px-1.5 py-px text-[10px] font-medium text-[var(--purple-600)]">
+                            <span className="rounded-full bg-[var(--accent-lavender-bg)] px-1.5 py-px text-[11px] font-medium text-[var(--purple-600)]">
                               {tCalendar("countItems", {
                                 count: group.items.length,
                               })}

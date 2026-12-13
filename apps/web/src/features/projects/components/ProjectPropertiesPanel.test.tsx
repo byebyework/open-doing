@@ -90,6 +90,17 @@ describe("ProjectPropertiesPanel 成员行", () => {
     });
   }
 
+  /** Radix DropdownMenuTrigger 由 pointerdown 打开（同 ProjectForm 探针）。 */
+  function openMenu(selector: string) {
+    const trigger = document.body.querySelector(selector);
+    if (!trigger) throw new Error(`missing trigger ${selector}`);
+    act(() => {
+      trigger.dispatchEvent(
+        new MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0 }),
+      );
+    });
+  }
+
   it("移除作为负责人的成员：leadId 同步清空", async () => {
     act(() => {
       root.render(
@@ -104,10 +115,10 @@ describe("ProjectPropertiesPanel 成员行", () => {
       );
     });
 
-    click('[data-testid="properties-members-pill"]');
+    openMenu('[data-testid="properties-members-pill"]');
     // 取消勾选 u1（他是负责人）
     click('[data-testid="properties-member-option-u1"]');
-    click('[data-testid="properties-members-pill"]');
+    openMenu('[data-testid="properties-members-pill"]');
 
     await act(async () => {});
     await act(async () => {});
@@ -134,7 +145,7 @@ describe("ProjectPropertiesPanel 成员行", () => {
       );
     });
 
-    click('[data-testid="properties-lead-pill"]');
+    openMenu('[data-testid="properties-lead-pill"]');
     click('[data-testid="properties-lead-clear"]');
 
     await act(async () => {});
@@ -258,9 +269,9 @@ describe("ProjectPropertiesPanel 成员行", () => {
       );
     });
 
-    click('[data-testid="properties-members-pill"]');
+    openMenu('[data-testid="properties-members-pill"]');
     click('[data-testid="properties-member-option-u2"]');
-    click('[data-testid="properties-members-pill"]'); // 收起并触发保存
+    openMenu('[data-testid="properties-members-pill"]'); // 收起
 
     await act(async () => {});
     await act(async () => {});
@@ -295,7 +306,7 @@ describe("ProjectPropertiesPanel 成员行", () => {
     const rowEl = pill.closest(".justify-between")!;
     const label = rowEl.querySelector(":scope > span")!;
     expect(label.className).toContain("text-[12px]");
-    expect(label.className).not.toContain("text-[12.5px]");
+    expect(label.className).not.toContain("text-[13px]");
   });
 });
 
@@ -323,6 +334,17 @@ describe("ProjectPropertiesPanel 依赖行", () => {
     if (!button) throw new Error(`missing ${selector}`);
     act(() => {
       button.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+  }
+
+  /** Radix DropdownMenuTrigger 由 pointerdown 打开（同 ProjectForm 探针）。 */
+  function openMenu(selector: string) {
+    const trigger = document.body.querySelector(selector);
+    if (!trigger) throw new Error(`missing trigger ${selector}`);
+    act(() => {
+      trigger.dispatchEvent(
+        new MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0 }),
+      );
     });
   }
 
@@ -396,7 +418,7 @@ describe("ProjectPropertiesPanel 依赖行", () => {
       targetId: "d1",
     });
 
-    click('[data-testid="properties-dependency-add-blockedBy"]');
+    openMenu('[data-testid="properties-dependency-add-blockedBy"]');
     click('[data-testid="properties-dependencies-option-blockedBy-c2"]');
     await act(async () => {});
     await act(async () => {});
@@ -427,7 +449,7 @@ describe("ProjectPropertiesPanel 依赖行", () => {
       dependencyPool: [{ id: "c2", name: "乙项目", slug: "beta", mine: false }],
     });
 
-    click('[data-testid="properties-dependency-add-blockedBy"]');
+    openMenu('[data-testid="properties-dependency-add-blockedBy"]');
     click('[data-testid="properties-dependencies-option-blockedBy-c2"]');
     await act(async () => {});
     await act(async () => {});
