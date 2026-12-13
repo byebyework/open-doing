@@ -386,7 +386,7 @@ export function SpaceTaskTable({
               {columns.map(({ label, className }) => (
                 <th
                   key={label}
-                  className={`whitespace-nowrap border-b border-[var(--border-default)] px-3 pb-3 text-[12px] font-semibold uppercase tracking-[0.04em] text-[var(--ink-400)] ${className}`}
+                  className={`sticky top-[60px] z-10 whitespace-nowrap border-b border-[var(--border-default)] bg-[var(--card)] px-3 pb-3 pt-3 text-[12px] font-semibold uppercase tracking-[0.04em] text-[var(--ink-400)] ${className}`}
                 >
                   {label}
                 </th>
