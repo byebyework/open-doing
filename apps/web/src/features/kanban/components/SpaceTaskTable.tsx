@@ -376,7 +376,10 @@ export function SpaceTaskTable({
   return (
     <>
       {/* 窄屏：表格横向滚动，页面本身不横向溢出。 */}
-      <div className="overflow-x-auto">
+      {/* WHY: overflow-x-auto 会创建滚动容器，吞掉 th 的页面级 sticky（垂直参照系
+          变成这个从不纵向滚动的 div）；桌面端内容宽于表 min-w，放开裁剪让吸顶
+          相对页面滚动生效；窄屏保留横向滚动（吸顶在窄屏不可用，可接受）。 */}
+      <div className="overflow-x-auto xl:overflow-visible">
         <table
           data-testid="space-task-table"
           className="w-full min-w-[920px] border-collapse text-left text-[13px]"
