@@ -19,12 +19,14 @@ import {
   addPersonalProjectMilestone,
   createPersonalProject,
   deletePersonalProject,
+  deletePersonalProjects,
   deletePersonalProjectMilestone,
   listPersonalProjectMilestones,
   removePersonalProjectDependency,
   updatePersonalProject,
   updatePersonalProjectMilestone,
   updatePersonalProjectStatus,
+  updatePersonalProjectsStatus,
 } from "@open-doing/core/features/personal/projects/service";
 import { standardFailuresForRequest } from "@/lib/action-failure";
 
@@ -127,6 +129,37 @@ export async function updatePersonalProjectAction(
 }
 
 /** 删除个人项目（仅本人；项目内任务由数据库级联删除）。 */
+/** 数据表批量更新个人项目状态（owner-only）。 */
+export async function updatePersonalProjectsStatusAction(
+  ids: string[],
+  status: ProjectStatus,
+): Promise<ActionResult<{ count: number }>> {
+  const user = await requireUser();
+  if (!user) return (await standardFailuresForRequest()).notLoggedIn();
+
+  try {
+    const count = await updatePersonalProjectsStatus(user.id, ids, status);
+    return { ok: true, data: { count } };
+  } catch (error) {
+    return toFailure(error);
+  }
+}
+
+/** 数据表批量删除个人项目。 */
+export async function deletePersonalProjectsAction(
+  ids: string[],
+): Promise<ActionResult<{ count: number }>> {
+  const user = await requireUser();
+  if (!user) return (await standardFailuresForRequest()).notLoggedIn();
+
+  try {
+    const count = await deletePersonalProjects(user.id, ids);
+    return { ok: true, data: { count } };
+  } catch (error) {
+    return toFailure(error);
+  }
+}
+
 export async function deletePersonalProjectAction(
   projectId: string,
 ): Promise<ActionResult<true>> {

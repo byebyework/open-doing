@@ -428,3 +428,40 @@ export async function setUserAdmin(
 ): Promise<void> {
   await updateUserFlag(targetId, actorId, { isAdmin: admin }, client);
 }
+
+
+/** 批量禁用/启用（事务；排除操作者自身——含 actorId 即整体抛错）。 */
+export async function setUserDisabledBatch(
+  ids: string[],
+  disabled: boolean,
+  actorId: string,
+  client: DbClient = db,
+): Promise<number> {
+  if (ids.length === 0) return 0;
+  if (ids.includes(actorId)) throw selfOperation();
+
+  return await client.transaction(async (tx) => {
+    for (const id of ids) {
+      await updateUserFlag(id, actorId, { isDisabled: disabled }, tx);
+    }
+    return ids.length;
+  });
+}
+
+/** 批量授予/撤销管理员（事务；排除操作者自身）。 */
+export async function setUserAdminBatch(
+  ids: string[],
+  admin: boolean,
+  actorId: string,
+  client: DbClient = db,
+): Promise<number> {
+  if (ids.length === 0) return 0;
+  if (ids.includes(actorId)) throw selfOperation();
+
+  return await client.transaction(async (tx) => {
+    for (const id of ids) {
+      await updateUserFlag(id, actorId, { isAdmin: admin }, tx);
+    }
+    return ids.length;
+  });
+}

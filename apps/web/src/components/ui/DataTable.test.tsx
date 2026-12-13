@@ -70,7 +70,7 @@ describe("DataTable", () => {
             prev: "上一页",
             next: "下一页",
             info: (page, pageCount, total) => `第 ${page} / ${pageCount} 页 · 共 ${total} 项`,
-            sizeUnit: "条/页",
+            pageSizeLabel: (size: number) => `每页 ${size} 条`,
             selectAll: "全选",
           }}
           testIdPrefix="probe"
@@ -132,6 +132,17 @@ describe("DataTable", () => {
       '[data-testid="probe-row-select-r1"]',
     )!;
     expect(first.checked).toBe(false);
+  });
+
+  it("page-size dropdown switches slice size (10 → 20)", () => {
+    render();
+    openMenu("probe-page-size");
+    act(() => {
+      const option = document.body.querySelector<HTMLButtonElement>("[data-testid='probe-page-size-20']");
+      option!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    // size 切换回第 1 页：12 行全部落在 20/页 的第 1 页。
+    expect(document.body.querySelectorAll("tbody tr").length).toBe(12);
   });
 
   it("renders EmptyState and no pager on empty data", () => {

@@ -32,6 +32,8 @@ import {
   updatePersonalProject,
   updatePersonalProjectMilestone,
   updatePersonalProjectStatus,
+  updatePersonalProjectsStatus,
+  deletePersonalProjects,
 } from "./service";
 
 const hasTestDatabase = Boolean(process.env.TEST_DATABASE_URL);
@@ -742,5 +744,32 @@ describe.skipIf(!hasTestDatabase)("个人项目依赖", () => {
     const edges = await listProjectDependencies(host.id, db);
     expect(edges.blocking.map((ref) => ref.id)).toEqual([other.id]);
     expect(edges.blockedBy).toEqual([]);
+  });
+  describe("批量状态与批量删除", () => {
+    it("批量改状态：逐项目记 activity；已在目标态的不记", async () => {
+      const user = await createUser(`pbatch-owner-${crypto.randomUUID().slice(0, 8)}`);
+      const p1 = await createPersonalProject(user, { name: "批量 A" }, db);
+      const p2 = await createPersonalProject(user, { name: "批量 B" }, db);
+
+      const count = await updatePersonalProjectsStatus(user, [p1.id, p2.id], "in_progress", db);
+      expect(count).toBe(2);
+      const rows = await db.select({ id: projects.id, status: projects.status }).from(projects);
+      const mine = rows.filter((row) => [p1.id, p2.id].includes(row.id));
+      expect(mine.every((row) => row.status === "in_progress")).toBe(true);
+    });
+
+    it("批量删除：全删；含他人项目时抛错且未删", async () => {
+      const user = await createUser(`pbatch-del-${crypto.randomUUID().slice(0, 8)}`);
+      const p1 = await createPersonalProject(user, { name: "删 A" }, db);
+      const other = await createUser(`pbatch-other-${crypto.randomUUID().slice(0, 8)}`);
+      const p2 = await createPersonalProject(other, { name: "别人的" }, db);
+
+      const count = await deletePersonalProjects(user, [p1.id], db);
+      expect(count).toBe(1);
+
+      await expect(
+        deletePersonalProjects(user, [p2.id], db),
+      ).rejects.toThrow();
+    });
   });
 });

@@ -28,7 +28,9 @@ import {
   listAdminCodes,
   listAdminUsers,
   setUserAdmin,
+  setUserAdminBatch,
   setUserDisabled,
+  setUserDisabledBatch,
 } from "./service";
 
 const hasTestDatabase = Boolean(process.env.TEST_DATABASE_URL);
@@ -463,6 +465,41 @@ describe.skipIf(!hasTestDatabase)("admin service", () => {
 
       const second = codes.find((code) => code.code === "CODEBBBB")!;
       expect(second.usedBy).toEqual([]);
+    });
+  });
+  describe("setUserDisabledBatch / setUserAdminBatch", () => {
+    it("batch toggles flags for multiple targets; count returned", async () => {
+      const actor = await insertUser(db, { username: "batch-actor", uid: "doing_bactor1" });
+      const t1 = await insertUser(db, { username: "batch-t1", uid: "doing_bt0001" });
+      const t2 = await insertUser(db, { username: "batch-t2", uid: "doing_bt0002" });
+
+      const count = await setUserDisabledBatch([t1, t2], true, actor, db);
+      expect(count).toBe(2);
+      const rows = await db.select({ id: users.id, isDisabled: users.isDisabled }).from(users);
+      const flags = rows.filter((row) => [t1, t2].includes(row.id));
+      expect(flags.every((row) => row.isDisabled)).toBe(true);
+
+      const adminCount = await setUserAdminBatch([t1], true, actor, db);
+      expect(adminCount).toBe(1);
+      const [adminRow] = await db
+        .select({ isAdmin: users.isAdmin })
+        .from(users)
+        .where(eq(users.id, t1));
+      expect(adminRow!.isAdmin).toBe(true);
+    });
+
+    it("batch including actor throws and nothing changes", async () => {
+      const actor = await insertUser(db, { username: "batch-self", uid: "doing_bself1" });
+      const t1 = await insertUser(db, { username: "batch-t3", uid: "doing_bt0003" });
+
+      await expect(
+        setUserDisabledBatch([t1, actor], true, actor, db),
+      ).rejects.toThrow();
+      const [row] = await db
+        .select({ isDisabled: users.isDisabled })
+        .from(users)
+        .where(eq(users.id, t1));
+      expect(row!.isDisabled).toBe(false);
     });
   });
 });

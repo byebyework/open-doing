@@ -840,3 +840,65 @@ export async function listPersonalProjectMilestonesWithProgress(
           ),
   }));
 }
+
+
+/** 批量更新个人项目状态（owner-only；事务内逐项目记 activity）。 */
+export async function updatePersonalProjectsStatus(
+  userId: string,
+  ids: string[],
+  status: ProjectStatus,
+  client: DbClient = db,
+): Promise<number> {
+  if (ids.length === 0) return 0;
+  const normalized = normalizeProjectStatus(status);
+
+  return await client.transaction(async (tx) => {
+    const rows = await tx
+      .select({ id: projects.id, status: projects.status })
+      .from(projects)
+      .where(and(inArray(projects.id, ids), eq(projects.ownerId, userId)));
+
+    if (rows.length !== ids.length) {
+      throw new DomainError("项目不存在或无权访问", undefined, { key: "projectNotFound" });
+    }
+
+    for (const row of rows) {
+      await tx.update(projects).set({ status: normalized }).where(eq(projects.id, row.id));
+      if (row.status !== normalized) {
+        await recordProjectActivity(
+          {
+            projectId: row.id,
+            actorId: userId,
+            type: "status",
+            payload: { kind: "scalar", from: row.status, to: normalized },
+          },
+          tx,
+        );
+      }
+    }
+
+    return rows.length;
+  });
+}
+
+/** 批量删除个人项目（owner-only；级联任务/里程碑由 FK 承担）。 */
+export async function deletePersonalProjects(
+  userId: string,
+  ids: string[],
+  client: DbClient = db,
+): Promise<number> {
+  if (ids.length === 0) return 0;
+
+  return await client.transaction(async (tx) => {
+    const rows = await tx
+      .delete(projects)
+      .where(and(inArray(projects.id, ids), eq(projects.ownerId, userId)))
+      .returning({ id: projects.id });
+
+    if (rows.length !== ids.length) {
+      throw new DomainError("项目不存在或无权访问", undefined, { key: "projectNotFound" });
+    }
+
+    return rows.length;
+  });
+}

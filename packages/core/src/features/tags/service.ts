@@ -469,3 +469,38 @@ export async function tagsByProjectId(
   }
   return map;
 }
+
+
+/** 批量删除标签（作用域内 all-or-nothing；被删标签从关联任务上移除）。 */
+export async function deleteTags(
+  input: {
+    ids: string[];
+    teamId?: string;
+    ownerId?: string;
+    actorId?: string;
+  },
+  client: DbClient = db,
+): Promise<number> {
+  const space = resolveSpace(input);
+  if (space.teamId != null) {
+    await requireManageRole(space.teamId, space.actorId!, client);
+  }
+
+  return await client.transaction(async (tx) => {
+    const scopePredicates =
+      space.teamId != null
+        ? eq(tags.teamId, space.teamId)
+        : eq(tags.ownerId, space.ownerId!);
+
+    const rows = await tx
+      .delete(tags)
+      .where(and(inArray(tags.id, input.ids), scopePredicates))
+      .returning({ id: tags.id });
+
+    if (rows.length !== input.ids.length) {
+      throw new DomainError("标签不存在或无权访问", undefined, { key: "tagNotFound" });
+    }
+
+    return rows.length;
+  });
+}

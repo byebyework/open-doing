@@ -16,6 +16,12 @@ import {
 import { useState, type ReactNode } from "react";
 
 import { EmptyState } from "@/components/ui/EmptyState";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/shadcn/dropdown-menu";
 import { cn } from "@/lib/utils";
 
 import { BatchActionBar } from "./BatchActionBar";
@@ -58,7 +64,15 @@ export interface DataTableProps<TData extends RowData> {
   getRowId: (row: TData) => string;
   canSelectRow?: (row: TData) => boolean;
   stickyHeader?: boolean;
-  pagination?: { pageSizes?: number[] };
+  pagination?: {
+    pageSizes?: number[];
+    /** 受控页码（1-based）。传入后分页完全由外部 state 驱动（URL 写回用）。 */
+    page?: number;
+    /** 受控页大小。 */
+    size?: number;
+    /** 受控模式下分页变化回调。 */
+    onPageChange?: (next: { page: number; size: number }) => void;
+  };
   empty: { title: string; description?: string; action?: ReactNode };
   batch?: { actions: BatchActionDef[] };
   /** 批量条文案由调用方传译文（组件保持 i18n 无关）。 */
@@ -68,7 +82,7 @@ export interface DataTableProps<TData extends RowData> {
     prev: string;
     next: string;
     info: (page: number, pageCount: number, total: number) => string;
-    sizeUnit: string;
+    pageSizeLabel: (size: number) => string;
     selectAll: string;
   };
   /** 分页变化回调（SpaceTaskTable 的 ?page/?size 写回用）。 */
@@ -95,12 +109,19 @@ export function DataTable<TData extends RowData>({
   className,
 }: DataTableProps<TData>) {
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
-  const [paginationState, setPaginationState] = useState({
+  const [internalPagination, setInternalPagination] = useState({
     pageIndex: 0,
     pageSize: pagination?.pageSizes?.[0] ?? 10,
   });
 
   const paged = pagination !== undefined;
+  // 受控模式：页码/页大小来自 props；非受控：内部 state。
+  const paginationState = pagination?.page !== undefined
+    ? {
+        pageIndex: Math.max(0, pagination.page - 1),
+        pageSize: pagination.size ?? pagination.pageSizes?.[0] ?? 10,
+      }
+    : internalPagination;
 
   const table = useTable(
     {
@@ -113,12 +134,14 @@ export function DataTable<TData extends RowData>({
       autoResetPageIndex: true,
       state: {
         rowSelection,
-        pagination: paged ? paginationState : { pageIndex: 0, pageSize: Infinity },
+        pagination: paged
+          ? paginationState
+          : { pageIndex: 0, pageSize: Infinity },
       },
       onRowSelectionChange: setRowSelection,
-      ...(paged
+      ...(paged && pagination?.page === undefined
         ? {
-            onPaginationChange: setPaginationState as never,
+            onPaginationChange: setInternalPagination as never,
           }
         : {}),
     },
@@ -127,18 +150,20 @@ export function DataTable<TData extends RowData>({
 
   function changePage(nextIndex: number) {
     setRowSelection({});
-    setPaginationState((current) => ({ ...current, pageIndex: nextIndex }));
-    if (onPageChange) {
-      onPageChange({ page: nextIndex + 1, size: paginationState.pageSize });
+    if (pagination?.page !== undefined) {
+      pagination.onPageChange?.({ page: nextIndex + 1, size: paginationState.pageSize });
+      return;
     }
+    setInternalPagination((current) => ({ ...current, pageIndex: nextIndex }));
   }
 
   function changePageSize(size: number) {
     setRowSelection({});
-    setPaginationState((current) => ({ pageIndex: 0, pageSize: size }));
-    if (onPageChange) {
-      onPageChange({ page: 1, size });
+    if (pagination?.page !== undefined) {
+      pagination.onPageChange?.({ page: 1, size });
+      return;
     }
+    setInternalPagination({ pageIndex: 0, pageSize: size });
   }
 
   const dataIds = new Set(data.map(getRowId));
@@ -158,6 +183,7 @@ export function DataTable<TData extends RowData>({
 
   const pageCount = paged ? Math.max(1, Math.ceil(data.length / paginationState.pageSize)) : 1;
   const pageSizes = pagination?.pageSizes ?? DEFAULT_PAGE_SIZES;
+  const showPager = paged && data.length > Math.min(...pageSizes);
 
   return (
     <div className={cn("flex flex-col", className)}>
@@ -222,7 +248,7 @@ export function DataTable<TData extends RowData>({
         </table>
       </div>
 
-      {paged ? (
+      {showPager ? (
         <div
           data-testid={`${testIdPrefix}-pager`}
           className="mt-3 flex items-center justify-end gap-3 text-[13px] text-[var(--color-text-muted)]"
@@ -230,18 +256,28 @@ export function DataTable<TData extends RowData>({
           <span data-testid={`${testIdPrefix}-page-info`}>
             {pagerLabels.info(paginationState.pageIndex + 1, pageCount, data.length)}
           </span>
-          <select
-            data-testid={`${testIdPrefix}-page-size`}
-            value={paginationState.pageSize}
-            onChange={(event) => changePageSize(Number(event.target.value))}
-            className="cursor-pointer rounded-[var(--radius-xs)] border border-[var(--border)] bg-[var(--card)] px-2 py-1"
-          >
-            {pageSizes.map((size) => (
-              <option key={size} value={size}>
-                {size} {pagerLabels.sizeUnit}
-              </option>
-            ))}
-          </select>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                data-testid={`${testIdPrefix}-page-size`}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-[var(--radius-sm)] px-1.5 py-0.5 transition-colors hover:text-[var(--ink-900)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--primary)]"
+              >
+                {pagerLabels.pageSizeLabel(paginationState.pageSize)}
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {pageSizes.map((size) => (
+                <DropdownMenuItem
+                  key={size}
+                  data-testid={`${testIdPrefix}-page-size-${size}`}
+                  onSelect={() => changePageSize(size)}
+                >
+                  {pagerLabels.pageSizeLabel(size)}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
           <button
             type="button"
             data-testid={`${testIdPrefix}-page-prev`}
