@@ -90,8 +90,11 @@ the scale and are legal aliases. Buttons and tags are pill
 
 **Button** — every clickable button goes through `Button` (client) or
 `buttonVariants()` (importable from `shadcn/button-variants.ts`, no `"use client"`,
-for RSC `<Link className={…}>`). All shapes are pill; the `gradient` variant is the
-only hand-scrollable CTA gradient — never hand-write `bg-gradient-to-r` or inline
+for RSC `<Link className={…}>`). All shapes are pill. **Primary actions are solid
+purple (`default` variant)**; the `gradient` variant is confined to brand-entry
+surfaces only (login/register, landing, 404) — enforced by
+`apps/web/src/design/brand-gradient-guard.test.ts` (new brand-entry files must be
+registered in its `BRAND_ENTRY` list). Never hand-write `bg-gradient-to-r` or inline
 brand-gradient styles. Decorative (non-clickable) gradient surfaces may use
 `var(--brand-gradient)` directly.
 

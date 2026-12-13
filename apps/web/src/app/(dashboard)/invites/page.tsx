@@ -93,7 +93,7 @@ export default async function InvitesPage() {
           action={
             <Link
               href={joinTeamHref()}
-              className={buttonVariants({ variant: "gradient" }) + " no-underline"}
+              className={buttonVariants() + " no-underline"}
             >
               {t("joinPageTitle")}
             </Link>

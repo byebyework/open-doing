@@ -485,7 +485,6 @@ export function MomentFormModal({
             </Button>
             <Button
               type="submit"
-              variant="gradient"
               data-testid="moment-form-submit"
               disabled={submitting}
             >

@@ -118,7 +118,7 @@ export async function MomentsWidget({
           title={t("widget.emptyTitle")}
           description={t("widget.emptyBody")}
           action={
-            <Link href={href} className={buttonVariants({ variant: "gradient" }) + " no-underline"}>
+            <Link href={href} className={buttonVariants() + " no-underline"}>
               {t("widget.emptyAction")}
             </Link>
           }
