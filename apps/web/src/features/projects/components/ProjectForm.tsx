@@ -16,7 +16,10 @@ import { CharCounter } from "@/components/ui/CharCounter";
 import { Calendar } from "@/components/ui/shadcn/calendar";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { TaskTagPicker, TagOptionList } from "@/features/tags/components/TaskTagPicker";
+import { DropdownMenuCheckboxItem, DropdownMenuItem } from "@/components/ui/shadcn/dropdown-menu";
+
 import { AttrPill } from "./AttrPill";
+import { AttrPillMenu } from "./AttrPillMenu";
 import { DependencyMenu } from "./DependencyMenu";
 import {
   CalendarPlusIcon,
@@ -477,7 +480,7 @@ export function ProjectForm({
         />
 
         {showMembership ? (
-          <AttrPill
+          <AttrPillMenu
             testid={`${testIdPrefix}-lead-pill`}
             icon={<UserIcon className="size-3.5" aria-hidden="true" />}
             label={t("leadLabel")}
@@ -485,65 +488,51 @@ export function ProjectForm({
             valueActive
             disabled={submitting}
           >
-            {(close) => (
-              <div className="flex flex-col">
-                {memberPool.map((member) => (
-                  <button
-                    key={member.id}
-                    type="button"
-                    data-testid={`${testIdPrefix}-lead-option-${member.id}`}
-                    className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] transition-colors hover:bg-[var(--color-surface-hover)]"
-                    onClick={() => {
-                      setLeadId(member.id);
-                      close();
-                    }}
-                  >
-                    <UserAvatar userId={member.id} name={member.name} size={22} />
-                    <span className="flex-1">{member.name}</span>
-                    {leadId === member.id ? (
-                      <CheckIcon className="size-3.5 text-[var(--color-text)]" aria-hidden="true" />
-                    ) : null}
-                  </button>
-                ))}
-              </div>
-            )}
-          </AttrPill>
+            {memberPool.map((member) => (
+              <DropdownMenuItem
+                key={member.id}
+                data-testid={`${testIdPrefix}-lead-option-${member.id}`}
+                onSelect={() => {
+                  setLeadId(member.id);
+                }}
+              >
+                <UserAvatar userId={member.id} name={member.name} size={22} />
+                <span className="flex-1">{member.name}</span>
+                {leadId === member.id ? (
+                  <CheckIcon className="size-3.5 text-[var(--color-text)]" aria-hidden="true" />
+                ) : null}
+              </DropdownMenuItem>
+            ))}
+          </AttrPillMenu>
         ) : null}
 
         {showMembership ? (
-          <AttrPill
+          <AttrPillMenu
             testid={`${testIdPrefix}-members-pill`}
             icon={<UsersIcon className="size-3.5" aria-hidden="true" />}
             label={t("membersLabel")}
             value={memberIds.length > 0 ? String(memberIds.length) : undefined}
             disabled={submitting}
           >
-            {(close) => (
-              <div className="flex flex-col">
-                {memberPool.map((member) => (
-                  <button
-                    key={member.id}
-                    type="button"
-                    data-testid={`${testIdPrefix}-member-option-${member.id}`}
-                    className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] transition-colors hover:bg-[var(--color-surface-hover)]"
-                    onClick={() => {
-                      setMemberIds((current) =>
-                        current.includes(member.id)
-                          ? current.filter((id) => id !== member.id)
-                          : [...current, member.id],
-                      );
-                    }}
-                  >
-                    <UserAvatar userId={member.id} name={member.name} size={22} />
-                    <span className="flex-1">{member.name}</span>
-                    {memberIds.includes(member.id) ? (
-                      <CheckIcon className="size-3.5 text-[var(--color-text)]" aria-hidden="true" />
-                    ) : null}
-                  </button>
-                ))}
-              </div>
-            )}
-          </AttrPill>
+            {memberPool.map((member) => (
+              <DropdownMenuCheckboxItem
+                key={member.id}
+                data-testid={`${testIdPrefix}-member-option-${member.id}`}
+                checked={memberIds.includes(member.id)}
+                onCheckedChange={() => {
+                  setMemberIds((current) =>
+                    current.includes(member.id)
+                      ? current.filter((id) => id !== member.id)
+                      : [...current, member.id],
+                  );
+                }}
+                onSelect={(event) => event.preventDefault()}
+              >
+                <UserAvatar userId={member.id} name={member.name} size={22} />
+                <span className="flex-1">{member.name}</span>
+              </DropdownMenuCheckboxItem>
+            ))}
+          </AttrPillMenu>
         ) : null}
 
         <Controller

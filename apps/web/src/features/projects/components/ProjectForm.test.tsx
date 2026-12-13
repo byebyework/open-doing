@@ -183,9 +183,9 @@ describe("ProjectForm", () => {
     });
 
     setInput("test-project-name-input", "Staffed Project");
-    click("test-project-lead-pill");
+    openMenu("test-project-lead-pill");
     click("test-project-lead-option-m1");
-    click("test-project-members-pill");
+    openMenu("test-project-members-pill");
     click("test-project-member-option-m2");
     submit();
     await act(async () => {});

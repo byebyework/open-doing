@@ -154,6 +154,17 @@ describe("ProjectOverviewPanel", () => {
     });
   }
 
+  /** Radix DropdownMenuTrigger 由 pointerdown 打开（同 ProjectForm 探针）。 */
+  function openMenu(selector: string) {
+    const trigger = document.body.querySelector(selector);
+    if (!trigger) throw new Error(`missing trigger ${selector}`);
+    act(() => {
+      trigger.dispatchEvent(
+        new MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0 }),
+      );
+    });
+  }
+
   function setInput(selector: string, value: string) {
     const input = document.body.querySelector<HTMLInputElement>(selector);
     if (!input) throw new Error(`missing input ${selector}`);
@@ -257,7 +268,7 @@ describe("ProjectOverviewPanel", () => {
     );
     expect(document.body.querySelector('[data-testid="overview-labels-add"]')).not.toBeNull();
 
-    click('[data-testid="overview-labels-add"]');
+    openMenu('[data-testid="overview-labels-add"]');
     click('[data-testid="overview-labels-option-t2"]');
     // 勾选即保存（逐次持久化），无需关闭
     await act(async () => {});
@@ -383,7 +394,7 @@ describe("ProjectOverviewPanel", () => {
       targetId: "d1",
     });
 
-    click('[data-testid="overview-dependency-add-blockedBy"]');
+    openMenu('[data-testid="overview-dependency-add-blockedBy"]');
     click('[data-testid="overview-dependencies-option-blockedBy-c2"]');
     await act(async () => {});
     await act(async () => {});

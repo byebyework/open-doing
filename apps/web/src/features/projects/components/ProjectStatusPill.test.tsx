@@ -57,9 +57,20 @@ describe("ProjectStatusPill", () => {
     });
   }
 
+  /** Radix DropdownMenuTrigger 由 pointerdown 打开（同 ProjectForm 探针）。 */
+  function openMenu(testid: string) {
+    const trigger = document.body.querySelector(`[data-testid="${testid}"]`);
+    if (!trigger) throw new Error(`missing trigger ${testid}`);
+    act(() => {
+      trigger.dispatchEvent(
+        new MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0 }),
+      );
+    });
+  }
+
   it("点击 pill 展开五个选项（图标+名称），当前项打勾", () => {
     render("in_progress");
-    click("project-status-pill");
+    openMenu("project-status-pill");
 
     const options = document.body.querySelectorAll('[data-testid^="project-status-option-"]');
     expect(options).toHaveLength(5);
@@ -74,7 +85,7 @@ describe("ProjectStatusPill", () => {
   it("onChange：选项点击即回调新状态", () => {
     const onChange = vi.fn();
     render("backlog", onChange);
-    click("project-status-pill");
+    openMenu("project-status-pill");
     click("project-status-option-canceled");
     expect(onChange).toHaveBeenCalledWith("canceled");
   });
@@ -83,7 +94,7 @@ describe("ProjectStatusPill", () => {
     render("completed");
     const pill = document.body.querySelector<HTMLButtonElement>('[data-testid="project-status-pill"]')!;
     expect(pill.textContent).toContain("已完成");
-    click("project-status-pill");
+    openMenu("project-status-pill");
     click("project-status-option-planned");
   });
 });

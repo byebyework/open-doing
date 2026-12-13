@@ -28,7 +28,7 @@ export interface DependencyPickerListProps {
 }
 
 const ROW_CLASS =
-  "flex w-full cursor-pointer items-center gap-2 rounded-[var(--radius-6)] px-2 py-1.5 text-left text-[13px] text-[var(--color-text)] transition-colors hover:bg-[var(--color-surface-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus-ring)]";
+  "flex w-full cursor-pointer items-center gap-2 rounded-[var(--radius-6)] px-2 py-1.5 text-left text-[13px] text-[var(--color-text)] transition-colors hover:bg-accent focus:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus-ring)]";
 
 const GROUP_HEADER_CLASS =
   "py-1.5 pr-2 pl-8 text-[12px] text-[var(--color-text-muted)]";

@@ -174,6 +174,17 @@ describe("ProjectListTable（DOM 探针）", () => {
     });
   }
 
+  /** Radix DropdownMenuTrigger 由 pointerdown 打开（同 ProjectForm 探针）。 */
+  function openMenu(testid: string) {
+    const trigger = document.body.querySelector(`[data-testid="${testid}"]`);
+    if (!trigger) throw new Error(`missing trigger ${testid}`);
+    act(() => {
+      trigger.dispatchEvent(
+        new MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0 }),
+      );
+    });
+  }
+
   function renderTable(inputRows: ProjectListRow[], canManage = true) {
     act(() => {
       root.render(
@@ -231,7 +242,7 @@ describe("ProjectListTable（DOM 探针）", () => {
       data: { ...rows[0]!, tags: undefined, lead: null, members: [] } as never,
     });
     renderTable(rows);
-    click(`project-status-pill-a`);
+    openMenu(`project-status-pill-a`);
     click("project-status-option-canceled");
     await act(async () => {});
     await act(async () => {});

@@ -18,6 +18,7 @@ import { toast } from "sonner";
 
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
@@ -46,7 +47,9 @@ import type { MilestoneProgress } from "@open-doing/core/features/projects/servi
 import { MilestoneDatePopover } from "./MilestoneDatePopover";
 import { ProjectStatusPill } from "./ProjectStatusPill";
 import { TagPill } from "@/features/tags/components/TagPill";
+
 import { AttrPill } from "./AttrPill";
+import { AttrPillMenu } from "./AttrPillMenu";
 import { DependencyRows, type DependencyRowsProps } from "./DependencyRows";
 import { type ProjectFormSpace } from "./ProjectForm";
 
@@ -414,7 +417,7 @@ export function ProjectOverviewPanel({
           testid="overview-status-pill"
           quiet
         />
-        <AttrPill
+        <AttrPillMenu
           testid="overview-priority-pill"
           icon={null}
           quiet
@@ -422,25 +425,18 @@ export function ProjectOverviewPanel({
           valueActive
           disabled={!canManage || saving}
         >
-          {(close) => (
-            <div className="flex flex-col">
-              {(["high", "medium", "low"] as const).map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  data-testid={`overview-priority-option-${value}`}
-                  className="flex cursor-pointer items-center rounded-md px-2 py-1.5 text-left text-[13px] transition-colors hover:bg-[var(--color-surface-hover)]"
-                  onClick={() => {
-                    void saveField({ priority: value });
-                    close();
-                  }}
-                >
-                  {priorityLabel(value)}
-                </button>
-              ))}
-            </div>
-          )}
-        </AttrPill>
+          {(["high", "medium", "low"] as const).map((value) => (
+            <DropdownMenuItem
+              key={value}
+              data-testid={`overview-priority-option-${value}`}
+              onSelect={() => {
+                void saveField({ priority: value });
+              }}
+            >
+              {priorityLabel(value)}
+            </DropdownMenuItem>
+          ))}
+        </AttrPillMenu>
         <AttrPill
           testid="overview-target-pill"
           icon={<CalendarPlusIcon className="size-3.5" aria-hidden="true" />}
@@ -478,42 +474,34 @@ export function ProjectOverviewPanel({
             const tag = projectTagPool.find((item) => item.id === id);
             return tag ? <TagPill key={tag.id} name={tag.name} color={tag.color} /> : null;
           })}
-          <AttrPill
+          <AttrPillMenu
             testid="overview-labels-add"
             icon={<PlusIcon className="size-3.5" aria-hidden="true" />}
             label=""
             disabled={!canManage || saving}
             quiet
           >
-            {() => (
-              <div className="flex max-h-56 w-[220px] flex-col overflow-y-auto">
-                {projectTagPool.map((tag) => {
-                  const checked = tagIds.includes(tag.id);
-                  return (
-                    <button
-                      key={tag.id}
-                      type="button"
-                      data-testid={`overview-labels-option-${tag.id}`}
-                      className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] transition-colors hover:bg-[var(--color-surface-hover)]"
-                      onClick={() => {
-                        const next = checked
-                          ? tagIds.filter((id) => id !== tag.id)
-                          : [...tagIds, tag.id];
-                        setTagIds(next);
-                        void saveField({ tagIds: next });
-                      }}
-                    >
-                      <CheckIcon
-                        className={`size-3.5 ${checked ? "text-[var(--color-primary)]" : "text-transparent"}`}
-                        aria-hidden="true"
-                      />
-                      <TagPill name={tag.name} color={tag.color} />
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </AttrPill>
+            {projectTagPool.map((tag) => {
+              const checked = tagIds.includes(tag.id);
+              return (
+                <DropdownMenuCheckboxItem
+                  key={tag.id}
+                  data-testid={`overview-labels-option-${tag.id}`}
+                  checked={checked}
+                  onCheckedChange={() => {
+                    const next = checked
+                      ? tagIds.filter((id) => id !== tag.id)
+                      : [...tagIds, tag.id];
+                    setTagIds(next);
+                    void saveField({ tagIds: next });
+                  }}
+                  onSelect={(event) => event.preventDefault()}
+                >
+                  <TagPill name={tag.name} color={tag.color} />
+                </DropdownMenuCheckboxItem>
+              );
+            })}
+          </AttrPillMenu>
         </div>
       ) : null}
 

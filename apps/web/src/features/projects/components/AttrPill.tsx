@@ -22,6 +22,11 @@ export interface AttrPillProps {
   className?: string;
 }
 
+/** pill 触发器统一外壳（AttrPill 与 AttrPillMenu 共用；规格：docs/design-system.md）。 */
+export function attrPillTriggerClass(quiet: boolean, className?: string) {
+  return `inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] leading-none text-[var(--color-text)] transition-colors hover:bg-[var(--color-surface-hover)] disabled:opacity-50 ${quiet ? "" : "border border-[var(--border)] bg-[var(--card)]"} ${className ?? ""}`;
+}
+
 export function AttrPill({
   testid,
   icon,
@@ -41,7 +46,7 @@ export function AttrPill({
           type="button"
           data-testid={testid}
           disabled={disabled}
-          className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] leading-none text-[var(--color-text)] transition-colors hover:bg-[var(--color-surface-hover)] disabled:opacity-50 ${quiet ? "" : "border border-[var(--border)] bg-[var(--card)]"} ${className ?? ""}`}
+          className={attrPillTriggerClass(quiet, className)}
         >
           <span className="text-[var(--color-text-muted)]">{icon}</span>
           <span>{label}</span>
