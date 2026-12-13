@@ -3,6 +3,8 @@
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
+
 import type { AnalysisRange } from "@open-doing/core/features/analysis/buckets";
 
 /** 分析页时间范围切换器入参。 */
@@ -34,32 +36,15 @@ export function AnalysisRangeSelector({
   ];
 
   return (
-    <div
-      role="group"
-      aria-label={t("rangeGroupAria")}
-      className="inline-flex items-center gap-[2px] rounded-lg p-[3px]"
-      style={{ background: "var(--surface-inset)" }}
-    >
-      {rangeOptions.map((option) => {
-        const active = option.value === range;
-
-        return (
-          <button
-            key={option.value}
-            type="button"
-            data-testid={`analysis-range-${option.value}`}
-            aria-pressed={active}
-            onClick={() => router.push(`${basePath}?range=${option.value}`)}
-            className={`cursor-pointer rounded-md px-3.5 py-[5px] text-[13px] font-semibold transition-colors ${
-              active
-                ? "bg-white text-[var(--ink-900)] shadow-[var(--shadow-rest)]"
-                : "text-[var(--ink-500)] hover:text-[var(--ink-900)]"
-            }`}
-          >
-            {option.label}
-          </button>
-        );
-      })}
-    </div>
+    <SegmentedControl
+      ariaLabel={t("rangeGroupAria")}
+      options={rangeOptions.map((option) => ({
+        value: String(option.value),
+        label: option.label,
+        testId: `analysis-range-${option.value}`,
+      }))}
+      value={String(range)}
+      onValueChange={(next) => router.push(`${basePath}?range=${next}`)}
+    />
   );
 }

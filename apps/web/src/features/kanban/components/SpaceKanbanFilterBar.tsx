@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useRouter, useSearchParams } from "next/navigation";
 
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/shadcn/tabs";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
 
 /** 团队空间看板指派筛选条入参。 */
 export interface SpaceKanbanFilterBarProps {
@@ -56,20 +56,18 @@ export function SpaceKanbanFilterBar({
 
   return (
     <div className="mt-6 flex min-w-0 flex-wrap items-center gap-2.5">
-      <Tabs
+      <SegmentedControl
+        semantics="tab"
+        testId="kanban-assignee-filter"
+        options={[
+          { value: "all", label: t("allTasks"), testId: "kanban-assignee-filter-all" },
+          { value: "unassigned", label: tTasks("unassigned"), testId: "kanban-assignee-filter-unassigned" },
+        ]}
         value={unassignedOnly ? "unassigned" : "all"}
         onValueChange={(value) => {
           pushFilter(value === "unassigned");
         }}
-      >
-        <TabsList
-          data-testid="kanban-assignee-filter"
-          aria-label={t("filterByAssignee")}
-        >
-          <TabsTrigger value="all">{t("allTasks")}</TabsTrigger>
-          <TabsTrigger value="unassigned">{tTasks("unassigned")}</TabsTrigger>
-        </TabsList>
-      </Tabs>
+      />
     </div>
   );
 }

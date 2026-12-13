@@ -25,6 +25,7 @@ import {
   SelectValue,
 } from "@/components/ui/shadcn/select";
 import { cn } from "@/lib/utils";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { todayInShanghai, WEEKDAY_KEYS } from "@open-doing/core/lib/today";
 
 import { createMomentAction, updateMomentAction } from "../actions";
@@ -323,38 +324,24 @@ export function MomentFormModal({
           {form.mode === "periodic" ? (
             <div className="mt-4 rounded-xl border border-[var(--border-default)] bg-[var(--surface-subtle)] p-4">
               <Label className="mb-3 block">{t("form.cycleLabel")}</Label>
-              <div
-                className="flex items-center gap-2"
-                role="group"
-                aria-label={t("form.cycleLabel")}
-              >
-                {(
+              <SegmentedControl
+                size="sm"
+                ariaLabel={t("form.cycleLabel")}
+                options={(
                   [
                     ["daily", "moment-form-cycle-daily", "form.cycleDaily"],
                     ["weekly", "moment-form-cycle-weekly", "form.cycleWeekly"],
                     ["monthly", "moment-form-cycle-monthly", "form.cycleMonthly"],
                     ["yearly", "moment-form-cycle-yearly", "form.cycleYearly"],
                   ] as const
-                ).map(([cycle, testId, labelKey]) => (
-                  <Button
-                    key={cycle}
-                    type="button"
-                    variant="ghost"
-                    data-testid={testId}
-                    aria-pressed={form.cycle === cycle}
-                    disabled={submitting}
-                    className={cn(
-                      "h-[34px] flex-1 border text-[13px] font-semibold",
-                      form.cycle === cycle
-                        ? "border-[var(--purple-600)] bg-white text-[var(--purple-700)] hover:bg-white"
-                        : "border-transparent text-[var(--ink-500)]",
-                    )}
-                    onClick={() => patchForm({ cycle })}
-                  >
-                    {t(labelKey)}
-                  </Button>
-                ))}
-              </div>
+                ).map(([cycle, testId, labelKey]) => ({
+                  value: cycle,
+                  label: t(labelKey),
+                  testId,
+                }))}
+                value={form.cycle}
+                onValueChange={(next) => patchForm({ cycle: next as Cycle })}
+              />
 
               {form.cycle === "daily" ? (
                 <p className="mt-4 text-[13px] text-[var(--ink-500)]">

@@ -50,20 +50,18 @@ describe("ProjectDetailTabs", () => {
   }
 
   function trigger(value: string): HTMLButtonElement {
-    const el = container.querySelector(
-      `[role="tab"][data-value="${value}"], button[data-value="${value}"]`,
-    );
+    const el = container.querySelector(`[data-testid="project-detail-tab-${value}"]`);
     if (!el) {
       throw new Error(`trigger ${value} not found: ${container.innerHTML}`);
     }
     return el as HTMLButtonElement;
   }
 
-  /** Radix Tabs 在 mousedown（button 0）激活，click 不触发 onValueChange。 */
+  /** SegmentedControl 由 click 触发 onValueChange（Radix Tabs 才需要 mousedown）。 */
   function activate(value: string) {
     act(() => {
       trigger(value).dispatchEvent(
-        new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }),
+        new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }),
       );
     });
   }
@@ -75,8 +73,8 @@ describe("ProjectDetailTabs", () => {
     expect(trigger("overview")).toBeTruthy();
     expect(trigger("tasks")).toBeTruthy();
     expect(trigger("activity")).toBeTruthy();
-    expect(trigger("tasks").getAttribute("data-state")).toBe("active");
-    expect(trigger("overview").getAttribute("data-state")).not.toBe("active");
+    expect(trigger("tasks").getAttribute("aria-selected")).toBe("true");
+    expect(trigger("overview").getAttribute("aria-selected")).not.toBe("true");
   });
 
   it("切到 tasks 保留 view/page 并写入 tab=tasks", () => {

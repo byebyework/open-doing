@@ -3,9 +3,10 @@
 import { CheckIcon, ChevronDownIcon, TargetIcon } from "lucide-react";
 import { motion, type Variants } from "motion/react";
 import { useTranslations } from "next-intl";
-import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 
 import { OD_EASE, OD_MS } from "@/components/ui/overlay-motion";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -176,43 +177,17 @@ function GanttTabToolbar({ projectFilter }: { projectFilter?: ReactNode }) {
         {tDate("today")}
       </button>
 
-      <div
-        role="group"
-        aria-label={t("tabGantt")}
-        className="inline-flex items-center gap-0.5 rounded-[var(--radius-pill)] bg-(--ink-900)/[0.04] p-[3px]"
-      >
-        {SCALES.map((key) => {
-          const active = scale === key;
-          return (
-            <button
-              key={key}
-              type="button"
-              aria-pressed={active}
-              data-testid={`gantt-scale-${key}`}
-              onClick={() => setScale(key)}
-              className={cn(
-                "relative inline-flex h-7 cursor-pointer items-center justify-center rounded-[var(--radius-pill)] px-3 text-[13px] leading-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--primary)]",
-                active
-                  ? "font-semibold text-primary"
-                  : "text-[var(--ink-500)] hover:text-[var(--ink-900)]",
-              )}
-            >
-              {active ? (
-                <motion.span
-                  layoutId={GANTT_SCALE_PILL_LAYOUT_ID}
-                  aria-hidden="true"
-                  className="absolute inset-0 rounded-[var(--radius-pill)] bg-(--surface-white) shadow-[var(--shadow-rest)]"
-                  transition={{
-                    duration: OD_MS.popIn / 1000,
-                    ease: OD_EASE.springIn,
-                  }}
-                />
-              ) : null}
-              <span className="relative z-10">{t(SCALE_LABEL_KEYS[key])}</span>
-            </button>
-          );
-        })}
-      </div>
+      <SegmentedControl
+        ariaLabel={t("tabGantt")}
+        layoutId={GANTT_SCALE_PILL_LAYOUT_ID}
+        options={SCALES.map((key) => ({
+          value: key,
+          label: t(SCALE_LABEL_KEYS[key]),
+          testId: `gantt-scale-${key}`,
+        }))}
+        value={scale}
+        onValueChange={(next) => setScale(next as GanttScale)}
+      />
     </>
   );
 }
@@ -244,9 +219,6 @@ export function TasksViewTabs({
   const [ganttScale, setGanttScale] = useState<GanttScale>("month");
   const [ganttStatus, setGanttStatus] = useState<GanttStatusFilter>("all");
   const todayScrollRef = useRef<(() => void) | null>(null);
-  const boardTabRef = useRef<HTMLButtonElement>(null);
-  const listTabRef = useRef<HTMLButtonElement>(null);
-  const ganttTabRef = useRef<HTMLButtonElement>(null);
 
   // WHY: 里程碑选项是项目级的，而筛选 state 跨 ?project= 切换不重置——
   // 选项集合变了、旧 id 失效时必须回 all，否则行被幽灵 id 滤空且下拉
@@ -294,25 +266,8 @@ export function TasksViewTabs({
       url.searchParams.delete("size");
     }
     window.history.replaceState(null, "", url);
-    // 焦点随迁（键盘方向键切换时落到新激活 tab；点击本就聚焦，等价幂等）。
-    tabRefs[next].current?.focus();
   }
 
-  function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
-    const index = VIEW_ORDER.indexOf(view);
-    const next =
-      event.key === "ArrowRight"
-        ? VIEW_ORDER[Math.min(index + 1, VIEW_ORDER.length - 1)]
-        : VIEW_ORDER[Math.max(index - 1, 0)];
-    switchTo(next);
-  }
-
-  const tabRefs: Record<TasksView, React.RefObject<HTMLButtonElement | null>> = {
-    board: boardTabRef,
-    list: listTabRef,
-    gantt: ganttTabRef,
-  };
   const labels: Record<TasksView, string> = {
     board: t("tabBoard"),
     list: t("tabList"),
@@ -325,45 +280,19 @@ export function TasksViewTabs({
       <GanttControlsProvider value={ganttControls}>
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <div
-              role="tablist"
-              onKeyDown={handleKeyDown}
-              className="inline-flex items-center gap-0.5 rounded-[var(--radius-pill)] bg-(--ink-900)/[0.04] p-[3px]"
-            >
-              {(Object.keys(TAB_META) as TasksView[]).map((key) => {
-                const active = view === key;
-                return (
-                  <button
-                    key={key}
-                    ref={tabRefs[key]}
-                    type="button"
-                    role="tab"
-                    id={TAB_META[key].testid}
-                    aria-selected={active}
-                    aria-controls={TAB_META[key].panelId}
-                    tabIndex={active ? 0 : -1}
-                    data-testid={TAB_META[key].testid}
-                    onClick={() => switchTo(key)}
-                    className={cn(
-                      "relative inline-flex h-7 cursor-pointer items-center justify-center rounded-[var(--radius-pill)] px-3 text-[13px] leading-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--primary)]",
-                      active
-                        ? "font-semibold text-primary"
-                        : "text-[var(--ink-500)] hover:text-[var(--ink-900)]",
-                    )}
-                  >
-                    {active && (
-                      <motion.span
-                        layoutId={ACTIVE_PILL_LAYOUT_ID}
-                        aria-hidden="true"
-                        className="absolute inset-0 rounded-[var(--radius-pill)] bg-(--surface-white) shadow-[var(--shadow-rest)]"
-                        transition={{ duration: OD_MS.popIn / 1000, ease: OD_EASE.springIn }}
-                      />
-                    )}
-                    <span className="relative z-10">{labels[key]}</span>
-                  </button>
-                );
-              })}
-            </div>
+            <SegmentedControl
+              semantics="tab"
+              layoutId={ACTIVE_PILL_LAYOUT_ID}
+              options={(Object.keys(TAB_META) as TasksView[]).map((key) => ({
+                value: key,
+                label: labels[key],
+                testId: TAB_META[key].testid,
+                id: TAB_META[key].testid,
+                panelId: TAB_META[key].panelId,
+              }))}
+              value={view}
+              onValueChange={(next) => switchTo(next as TasksView)}
+            />
             {/* 右侧筛选组：项目筛选（URL 驱动）三视图常驻；列表视图追加
                 状态 / 优先级本地筛选，甘特视图追加状态 / 今天 / 刻度控件
                 （项目筛选插在状态与今天之间）。每个视图恰好渲染一个
