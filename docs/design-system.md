@@ -142,3 +142,15 @@ landing keeps its own 1120px width (out of scope, not a token tier).
 whitelisted literal, extend `WHITELIST` with a `why`; to retire one, delete the entry.
 Adding a third-party runtime-injected variable namespace → extend the exemptions in
 the var-existence test with a justification.
+
+**Dead-token guard** — `apps/web/src/design/dead-token-guard.test.ts` parses the
+"3. COMPONENT" section of tokens.css automatically: every component-tier token must
+have a `var()` consumer in `apps/web/src`, or be deleted, or be whitelisted with a
+reason (currently only `--card-padding`, a documentation anchor). New component-tier
+tokens are picked up without touching the guard. Font/spacing tiers are exempt by
+design (consumed via numeric equivalence, not `var()`).
+
+**Overlay shadow guard** — `apps/web/src/design/overlay-shadow-guard.test.ts` bans
+Tailwind built-in `shadow-md/lg/xl/2xl` in the overlay family (vendored popovers/
+dropdowns/selects/tooltips/dialogs/alert-dialogs/sheets + the kept self-drawn panels)
+and pins each vendored file to `--shadow-popover` / `--shadow-modal`.

@@ -100,8 +100,6 @@
   /* 阴影 */
   --shadow-rest: 0 1px 3px rgba(14, 19, 24, 0.04);
   --shadow-card-hover: 0 8px 24px rgba(14, 19, 24, 0.08);
-  --shadow-btn: 0 2px 8px rgba(125, 42, 232, 0.2);
-  --shadow-btn-hover: 0 4px 14px rgba(125, 42, 232, 0.3);
   --shadow-popover: 0 12px 32px rgba(14, 19, 24, 0.12);
   --shadow-modal: 0 24px 64px rgba(14, 19, 24, 0.18);
 
@@ -168,28 +166,16 @@
      ------------------------------------------------------------------------ */
 
   /* 按钮 */
-  --button-padding: 8px 16px;
-  --button-radius: var(--radius-pill);
-  --button-font-size: var(--text-base);
-  --button-shadow: var(--shadow-btn);
-  --button-shadow-hover: var(--shadow-btn-hover);
 
   /* 卡片 */
-  --card-bg: var(--color-surface);
-  --card-radius: var(--radius-card);
-  --card-border: 1px solid var(--color-border);
-  --card-padding: var(--space-4);
-  --card-shadow: var(--shadow-rest);
-  --card-shadow-hover: var(--shadow-card-hover);
+  --card-padding: var(--space-4); /* 16px 默认档；CARD_SHELL 为类常量，本行作文档锚点（dead-token-guard 白名单） */
 
   /* 输入 */
   --input-height: 36px;
 
   /* 布局 */
   --sidebar-width: 232px;
-  --topbar-height: 60px;
   --content-max-width: 1320px;
-  --content-gutter: var(--space-6);
 
   /* 标签（padding 由 badge 基座 px-2.5 py-0.5 承载；--tag-padding 双值无法单引用已删） */
   --tag-radius: var(--radius-pill);
