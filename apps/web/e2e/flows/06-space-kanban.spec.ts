@@ -4,6 +4,7 @@ import postgres from "postgres";
 import { E2E_DATABASE_URL, assertE2EDatabaseUrl } from "../utils/env";
 import { TEST_IDS } from "../utils/testids";
 import {
+  openDropdownMenu,
   createPersonalProject,
   createPersonalTask,
   openPersonalProject,
@@ -140,7 +141,7 @@ test.describe("flow 6: 空间级 Kanban", () => {
       await dialog.getByTestId(TEST_IDS.tasks.titleInput).fill(title);
       if (assignee) {
         // 胶囊 popover：trigger 走 testid，选项为 plain button + testid。
-        await dialog.getByTestId("task-assignee-select").click();
+        await openDropdownMenu(dialog, "task-assignee-select");
         await page
           .locator('[data-testid^="task-assignee-option-"]')
           .filter({ hasText: assignee })

@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { TEST_IDS } from "../utils/testids";
 import {
+  openDropdownMenu,
   createPersonalProject,
   createPersonalTask,
   openPersonalProject,
@@ -463,7 +464,7 @@ async function createTeamTask(
 
   if (input.assignee) {
     // 胶囊 popover：trigger 走 testid，选项为 plain button + testid。
-    await dialog.getByTestId("task-assignee-select").click();
+    await openDropdownMenu(dialog, "task-assignee-select");
     await page
       .locator('[data-testid^="task-assignee-option-"]')
       .filter({ hasText: input.assignee })

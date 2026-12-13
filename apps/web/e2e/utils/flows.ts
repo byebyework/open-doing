@@ -1,11 +1,27 @@
 import { randomUUID } from "node:crypto";
 
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 import { TEST_IDS } from "./testids";
 
 /** 五条流共用的测试密码（满足 8 位下限）。 */
 export const E2E_PASSWORD = "e2e-password-123";
+/**
+ * Radix DropdownMenuTrigger 的 e2e 统一开启方式：键盘 focus + Enter。
+ * 真实合成 click 会在 pointerdown 开菜单后被 dismissable 层关闭（pointerup/click
+ * 落在 body 的 pointer-events:none 上），Playwright 的 .click() 因此超时；
+ * 键盘开启让 Radix 自动聚焦首项，随后的选项 click 落在 content（pointer-events:auto）内。
+ */
+export async function openDropdownMenu(
+  scope: Page | Locator,
+  testId: string,
+): Promise<void> {
+  const trigger = scope.getByTestId(testId);
+  await trigger.focus();
+  const keyboard = "keyboard" in scope ? scope.keyboard : scope.page().keyboard;
+  await keyboard.press("Enter");
+}
+
 
 /**
  * e2e 注册码（封测注册必须凭码）：由 global-setup 在每次运行开始时
@@ -145,8 +161,7 @@ export async function createPersonalTask(
   await page.waitForTimeout(500);
   await dialog.getByTestId(TEST_IDS.tasks.titleInput).fill(input.title);
   if (input.priority) {
-    // 胶囊 popover 选项为 plain button + testid（ProjectForm 同款，无 role=option）。
-    await dialog.getByTestId(TEST_IDS.tasks.prioritySelect).click();
+    await openDropdownMenu(dialog, TEST_IDS.tasks.prioritySelect);
     await page.getByTestId(`task-priority-option-${input.priority}`).click();
   }
   if (input.dueDate) {

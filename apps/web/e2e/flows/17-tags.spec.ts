@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { TEST_IDS } from "../utils/testids";
 import {
+  openDropdownMenu,
   registerUser,
   uniqueLabel,
   uniqueUsername,
@@ -72,8 +73,12 @@ test.describe("flow 17: 任务标签", () => {
     const taskDialog = page.getByRole("dialog");
     await expect(taskDialog).toBeVisible();
     await taskDialog.getByTestId("task-title-input").fill(taskTitle);
-    await taskDialog.getByTestId("task-tag-picker-trigger").click();
-    await taskDialog.getByRole("checkbox", { name: tagName }).click();
+    await openDropdownMenu(taskDialog, "task-tag-picker-trigger");
+    // 菜单 content 由 Radix portal 到 body，不在 dialog 作用域内——查询走 page。
+    await page.getByRole("menuitemcheckbox", { name: tagName }).click();
+    // CheckboxItem 为连续多选保留菜单（onSelect preventDefault）——modal 层会挡
+    // dialog 内的点击，提交前先 Esc 关菜单。
+    await page.keyboard.press("Escape");
     await taskDialog.getByTestId("task-create-submit-button").click();
     await expect(page.getByText("任务已创建")).toBeVisible();
 
