@@ -13,7 +13,7 @@ import {
   type RowSelectionState,
   type TableFeatures,
 } from "@tanstack/react-table";
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import { EmptyState } from "@/components/ui/EmptyState";
 import { cn } from "@/lib/utils";
@@ -102,11 +102,6 @@ export function DataTable<TData extends RowData>({
 
   const paged = pagination !== undefined;
 
-  // 页内作用域选择：翻页/改页大小/数据更新即清空选择。
-  useEffect(() => {
-    setRowSelection({});
-  }, [paginationState.pageIndex, paginationState.pageSize, data]);
-
   const table = useTable(
     {
       features: dataTableFeatures,
@@ -115,6 +110,7 @@ export function DataTable<TData extends RowData>({
       getRowId,
       enableRowSelection: canSelectRow ? (row) => canSelectRow(row.original) : true,
       // pagination 未启用时 pageSize=Infinity（v9 语义：全部行单页呈现）。
+      autoResetPageIndex: true,
       state: {
         rowSelection,
         pagination: paged ? paginationState : { pageIndex: 0, pageSize: Infinity },
@@ -130,6 +126,7 @@ export function DataTable<TData extends RowData>({
   );
 
   function changePage(nextIndex: number) {
+    setRowSelection({});
     setPaginationState((current) => ({ ...current, pageIndex: nextIndex }));
     if (onPageChange) {
       onPageChange({ page: nextIndex + 1, size: paginationState.pageSize });
@@ -137,13 +134,15 @@ export function DataTable<TData extends RowData>({
   }
 
   function changePageSize(size: number) {
+    setRowSelection({});
     setPaginationState((current) => ({ pageIndex: 0, pageSize: size }));
     if (onPageChange) {
       onPageChange({ page: 1, size });
     }
   }
 
-  const selectedIds = Object.keys(rowSelection);
+  const dataIds = new Set(data.map(getRowId));
+  const selectedIds = Object.keys(rowSelection).filter((id) => dataIds.has(id));
   const showBatchBar = batch !== undefined && batchUiLabels !== undefined && selectedIds.length > 0;
   const thClass = cn(
     "text-left text-[12px] font-semibold uppercase tracking-[0.04em] text-[var(--ink-400)] px-3 py-3",

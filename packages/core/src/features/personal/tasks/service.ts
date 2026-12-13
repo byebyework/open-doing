@@ -891,3 +891,97 @@ async function applyOwnedTaskTags(
     }
   });
 }
+
+
+/**
+ * 批量更新个人任务的状态/优先级（数据表批量操作）。
+ * 归属条件（spaceType+assigneeId）内 all-or-nothing；状态翻转沿用单条路径的
+ * completed_at 语义。
+ */
+export async function updatePersonalTasks(
+  userId: string,
+  ids: string[],
+  patch: { status?: TaskStatus; priority?: TaskPriority },
+  client: DbClient = db,
+): Promise<number> {
+  if (ids.length === 0) return 0;
+
+  return await client.transaction(async (tx) => {
+    const rows = await tx
+      .select({ id: tasks.id, status: tasks.status })
+      .from(tasks)
+      .where(
+        and(
+          inArray(tasks.id, ids),
+          eq(tasks.spaceType, "personal"),
+          eq(tasks.assigneeId, userId),
+        ),
+      );
+
+    if (rows.length !== ids.length) {
+      throw new DomainError("任务不存在或无权访问", undefined, { key: "taskNotFound" });
+    }
+
+    for (const row of rows) {
+      const changes: {
+        status?: TaskStatus;
+        priority?: TaskPriority;
+        completedAt?: Date | null;
+        updatedAt: Date;
+      } = { updatedAt: new Date() };
+      if (patch.status !== undefined && row.status !== patch.status) {
+        const status = validateStatus(patch.status);
+        changes.status = status;
+        if (status === "done") {
+          changes.completedAt = new Date();
+        } else if (row.status === "done") {
+          changes.completedAt = null;
+        }
+      }
+      if (patch.priority !== undefined) {
+        changes.priority = validatePriority(patch.priority);
+      }
+      await tx.update(tasks).set(changes).where(eq(tasks.id, row.id));
+    }
+
+    return rows.length;
+  });
+}
+
+/** 批量删除个人任务（归属条件内 all-or-nothing）。 */
+export async function deletePersonalTasks(
+  userId: string,
+  ids: string[],
+  client: DbClient = db,
+): Promise<number> {
+  if (ids.length === 0) return 0;
+
+  return await client.transaction(async (tx) => {
+    const rows = await tx
+      .select({ id: tasks.id })
+      .from(tasks)
+      .where(
+        and(
+          inArray(tasks.id, ids),
+          eq(tasks.spaceType, "personal"),
+          eq(tasks.assigneeId, userId),
+        ),
+      );
+
+    if (rows.length !== ids.length) {
+      throw new DomainError("任务不存在或无权访问", undefined, { key: "taskNotFound" });
+    }
+
+    await tx
+      .delete(tasks)
+      .where(
+        and(
+          inArray(tasks.id, ids),
+          eq(tasks.spaceType, "personal"),
+          eq(tasks.assigneeId, userId),
+        ),
+      );
+
+    return rows.length;
+  });
+}

@@ -18,10 +18,12 @@ import {
   createPersonalTask,
   deletePersonalComment,
   deletePersonalTask,
+  deletePersonalTasks,
   removePersonalSubtask,
   setPersonalTaskTags,
   togglePersonalSubtask,
   updatePersonalTask,
+  updatePersonalTasks,
   type PersonalTaskInput,
 } from "@open-doing/core/features/personal/tasks/service";
 import { standardFailuresForRequest } from "@/lib/action-failure";
