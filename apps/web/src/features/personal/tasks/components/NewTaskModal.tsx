@@ -25,7 +25,8 @@ import { applyActionErrors } from "@/lib/action-form";
 import { TASK_PRIORITIES, type Tag, type TaskPriority } from "@open-doing/types";
 import { priorityLabelKey } from "@/components/ui/PriorityChip";
 
-import { AttrPill } from "@/features/projects/components/AttrPill";
+import { DropdownMenuItem } from "@/components/ui/shadcn/dropdown-menu";
+import { AttrPillMenu } from "@/features/projects/components/AttrPillMenu";
 import { listPersonalProjectMilestonesAction } from "@/features/personal/projects/actions";
 import { createPersonalTaskAction } from "../actions";
 import { TaskTagPicker } from "@/features/tags/components/TaskTagPicker";
@@ -249,7 +250,7 @@ export function NewTaskModal({
           ) : null}
 
           <div className="my-3 flex flex-wrap items-center gap-2">
-            <AttrPill
+            <AttrPillMenu
               testid="task-project-select"
               icon={<FolderIcon className="size-3.5" aria-hidden="true" />}
               label={t("spaceProjectLabel")}
@@ -262,48 +263,38 @@ export function NewTaskModal({
               }
               disabled={submitting}
             >
-              {(close) => (
-                <div className="flex flex-col">
-                  {projects.map((project) => (
-                    <button
-                      key={project.id}
-                      type="button"
-                      data-testid={`task-project-option-${project.id}`}
-                      className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] transition-colors hover:bg-[var(--color-surface-hover)]"
-                      onClick={() => {
-                        setValue("projectId", project.id);
-                        close();
-                      }}
-                    >
-                      <FolderIcon className="size-3.5 text-[var(--color-text-muted)]" aria-hidden="true" />
-                      <span className="flex-1">
-                        {t("personalProjectOption", { name: project.name })}
-                      </span>
-                      {watch("projectId") === project.id ? (
-                        <CheckIcon className="size-3.5 text-[var(--color-text)]" aria-hidden="true" />
-                      ) : null}
-                    </button>
-                  ))}
-                  <button
-                    type="button"
-                    data-testid={`task-project-option-${NO_PROJECT}`}
-                    className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] transition-colors hover:bg-[var(--color-surface-hover)]"
-                    onClick={() => {
-                      setValue("projectId", NO_PROJECT);
-                      close();
-                    }}
-                  >
-                    <FolderIcon className="size-3.5 text-[var(--color-text-muted)]" aria-hidden="true" />
-                    <span className="flex-1">{t("personalLooseOption")}</span>
-                    {watch("projectId") === NO_PROJECT ? (
-                      <CheckIcon className="size-3.5 text-[var(--color-text)]" aria-hidden="true" />
-                    ) : null}
-                  </button>
-                </div>
-              )}
-            </AttrPill>
+              {projects.map((project) => (
+                <DropdownMenuItem
+                  key={project.id}
+                  data-testid={`task-project-option-${project.id}`}
+                  onSelect={() => {
+                    setValue("projectId", project.id);
+                  }}
+                >
+                  <FolderIcon className="size-3.5 text-[var(--color-text-muted)]" aria-hidden="true" />
+                  <span className="flex-1">
+                    {t("personalProjectOption", { name: project.name })}
+                  </span>
+                  {watch("projectId") === project.id ? (
+                    <CheckIcon className="size-3.5 text-[var(--color-text)]" aria-hidden="true" />
+                  ) : null}
+                </DropdownMenuItem>
+              ))}
+              <DropdownMenuItem
+                data-testid={`task-project-option-${NO_PROJECT}`}
+                onSelect={() => {
+                  setValue("projectId", NO_PROJECT);
+                }}
+              >
+                <FolderIcon className="size-3.5 text-[var(--color-text-muted)]" aria-hidden="true" />
+                <span className="flex-1">{t("personalLooseOption")}</span>
+                {watch("projectId") === NO_PROJECT ? (
+                  <CheckIcon className="size-3.5 text-[var(--color-text)]" aria-hidden="true" />
+                ) : null}
+              </DropdownMenuItem>
+            </AttrPillMenu>
 
-            <AttrPill
+            <AttrPillMenu
               testid="task-priority-select"
               icon={<FlagIcon className="size-3.5" aria-hidden="true" />}
               label={t("priority")}
@@ -311,28 +302,21 @@ export function NewTaskModal({
               valueActive
               disabled={submitting}
             >
-              {(close) => (
-                <div className="flex flex-col">
-                  {TASK_PRIORITIES.map((candidate) => (
-                    <button
-                      key={candidate}
-                      type="button"
-                      data-testid={`task-priority-option-${candidate}`}
-                      className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] transition-colors hover:bg-[var(--color-surface-hover)]"
-                      onClick={() => {
-                        setValue("priority", candidate);
-                        close();
-                      }}
-                    >
-                      <FlagIcon className="size-3.5 text-[var(--color-text-muted)]" aria-hidden="true" />
-                      {t(priorityLabelKey(candidate))}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </AttrPill>
+              {TASK_PRIORITIES.map((candidate) => (
+                <DropdownMenuItem
+                  key={candidate}
+                  data-testid={`task-priority-option-${candidate}`}
+                  onSelect={() => {
+                    setValue("priority", candidate);
+                  }}
+                >
+                  <FlagIcon className="size-3.5 text-[var(--color-text-muted)]" aria-hidden="true" />
+                  {t(priorityLabelKey(candidate))}
+                </DropdownMenuItem>
+              ))}
+            </AttrPillMenu>
 
-            <AttrPill
+            <AttrPillMenu
               testid="task-milestone-select"
               icon={<DiamondIcon className="size-3.5" aria-hidden="true" />}
               label={tTasks("milestoneLabel")}
@@ -342,41 +326,31 @@ export function NewTaskModal({
               }
               disabled={submitting}
             >
-              {(close) => (
-                <div className="flex flex-col">
-                  <button
-                    type="button"
-                    data-testid="task-milestone-option-none"
-                    className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] transition-colors hover:bg-[var(--color-surface-hover)]"
-                    onClick={() => {
-                      setValue("milestoneId", "");
-                      close();
-                    }}
-                  >
-                    <DiamondIcon className="size-3.5 text-[var(--color-text-muted)]" aria-hidden="true" />
-                    {tTasks("milestoneNone")}
-                  </button>
-                  {milestoneOptions.map((milestone) => (
-                    <button
-                      key={milestone.id}
-                      type="button"
-                      data-testid={`task-milestone-option-${milestone.id}`}
-                      className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] transition-colors hover:bg-[var(--color-surface-hover)]"
-                      onClick={() => {
-                        setValue("milestoneId", milestone.id);
-                        close();
-                      }}
-                    >
-                      <DiamondIcon className="size-3.5 text-[var(--color-text-muted)]" aria-hidden="true" />
-                      <span className="flex-1">{milestone.name}</span>
-                      {watchMilestoneId === milestone.id ? (
-                        <CheckIcon className="size-3.5 text-[var(--color-text)]" aria-hidden="true" />
-                      ) : null}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </AttrPill>
+              <DropdownMenuItem
+                data-testid="task-milestone-option-none"
+                onSelect={() => {
+                  setValue("milestoneId", "");
+                }}
+              >
+                <DiamondIcon className="size-3.5 text-[var(--color-text-muted)]" aria-hidden="true" />
+                {tTasks("milestoneNone")}
+              </DropdownMenuItem>
+              {milestoneOptions.map((milestone) => (
+                <DropdownMenuItem
+                  key={milestone.id}
+                  data-testid={`task-milestone-option-${milestone.id}`}
+                  onSelect={() => {
+                    setValue("milestoneId", milestone.id);
+                  }}
+                >
+                  <DiamondIcon className="size-3.5 text-[var(--color-text-muted)]" aria-hidden="true" />
+                  <span className="flex-1">{milestone.name}</span>
+                  {watchMilestoneId === milestone.id ? (
+                    <CheckIcon className="size-3.5 text-[var(--color-text)]" aria-hidden="true" />
+                  ) : null}
+                </DropdownMenuItem>
+              ))}
+            </AttrPillMenu>
 
             {/* 空池也渲染：TaskTagPicker 自带 tags.emptyPool 空态（入口常显）。 */}
             <TaskTagPicker

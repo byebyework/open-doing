@@ -83,7 +83,7 @@ describe("NewTaskModal（个人）空标签池", () => {
 
     act(() => {
       select!.dispatchEvent(
-        new MouseEvent("click", { bubbles: true, cancelable: true }),
+        new MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0 }),
       );
     });
     const items = document.body.querySelectorAll(
