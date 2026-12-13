@@ -118,6 +118,30 @@ per-content with three named tiers: 440px (confirm dialogs), 520px (form modals)
 are a named exception (Linear-style inline titles, the in-dialog counterpart of the
 page-H1 tier); compact task forms may use `flex-col gap-3` as a documented variant.
 
+**Segmented control** — one spec only: `components/ui/SegmentedControl.tsx`
+(pill track `bg-(--ink-900)/[0.04] p-[3px]`, sliding white active pill via Motion
+`layoutId`, default h-7/13px and sm h-6/12px). `semantics="tab"` gives roving-tabindex
+arrow-key navigation; `semantics="group"` gives `aria-pressed` buttons. Every
+view/range/cycle switcher uses it — no third segmented style. The vendored `tabs.tsx`
+has no consumers left and stays as vendored library code.
+
+**Inputs** — default height is `--input-height` (36px) via `h-[var(--input-height)]`;
+`select`'s `data-[size=sm]:h-8` is the named **compact input tier (32px)** for filter
+bars. Focus ring is uniform family-wide:
+`focus-visible:border-ring focus-visible:ring-ring/40 focus-visible:ring-[3px]`, with
+`aria-invalid` using the `--error` ring.
+
+**Tables** — one header spec (12px, semibold, uppercase, `tracking-[0.04em]`,
+`--ink-400`, `pb-3`), row separators on `--border-subtle` (headers keep
+`--border-default`), row hover `hover:bg-[var(--color-surface-hover)]`, cell padding
+`px-3 py-3`. Card wrappers use `CARD_SHELL`; the codes-table progress bar consumes
+`--progress-height/--progress-radius`.
+
+**Badges** — the vendored badge base IS the spec: pill (`--tag-radius`), tag font
+size (`--tag-font-size`), `px-2.5 py-0.5`; variants only override colors. Do not
+override radius/padding per call site. `TagPill`'s 13px md tier is a named exception
+(it is a physical tag, not a status badge).
+
 **Attribute pills** — the Linear-style form attribute rows use a **compact pill tier
 (~30px, `attrPillTriggerClass`)**, deliberately smaller than the 36px input tier;
 `DatePill`/`TaskTagPicker`/`AttrPillMenu` share that one shell constant. Invalid state

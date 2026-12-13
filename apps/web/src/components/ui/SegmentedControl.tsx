@@ -89,7 +89,6 @@ export function SegmentedControl({
       {options.map((option) => {
         const active = option.value === value;
         const common = {
-          key: option.value,
           "data-testid": option.testId,
           className: cn(
             segment,
@@ -117,6 +116,7 @@ export function SegmentedControl({
         if (semantics === "tab") {
           return (
             <button
+              key={option.value}
               {...common}
               type="button"
               role="tab"
@@ -134,6 +134,7 @@ export function SegmentedControl({
         }
         return (
           <button
+            key={option.value}
             {...common}
             type="button"
             aria-pressed={active}
