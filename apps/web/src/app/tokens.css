@@ -191,9 +191,8 @@
   --content-max-width: 1320px;
   --content-gutter: var(--space-6);
 
-  /* 标签 */
+  /* 标签（padding 由 badge 基座 px-2.5 py-0.5 承载；--tag-padding 双值无法单引用已删） */
   --tag-radius: var(--radius-pill);
-  --tag-padding: 2px 10px;
   --tag-font-size: var(--text-caption);
 
   /* 进度条 */

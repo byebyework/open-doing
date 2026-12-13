@@ -12,6 +12,8 @@ import {
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+
+import { Badge } from "@/components/ui/shadcn/badge";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -367,11 +369,12 @@ export function ProjectListTable({
                     </span>
                   </td>
                   <td className="px-3 py-3">
-                    <span
-                      className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${priorityPillClass(row.priority)}`}
+                    <Badge
+                      variant="neutral"
+                      className={`font-medium ${priorityPillClass(row.priority)}`}
                     >
                       {priorityLabel(row.priority)}
-                    </span>
+                    </Badge>
                   </td>
                   {showLeadColumn ? (
                     <td className="px-3 py-3">

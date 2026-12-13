@@ -19,7 +19,7 @@ const TD_CLASS =
   "border-b border-[var(--border-subtle)] px-3 py-3 align-middle";
 
 /** 状态 / 身份徽标样式（原型 .badge-done / .badge-disabled / .badge-admin）。 */
-const BADGE_CLASS = "px-2 py-0 text-[12px] font-semibold";
+const BADGE_CLASS = "font-semibold";
 const BADGE_DISABLED = "bg-[var(--error-bg)] text-[var(--error)]";
 const BADGE_ADMIN = "bg-[var(--primary-bg)] text-[var(--purple-600)]";
 
