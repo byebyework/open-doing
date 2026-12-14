@@ -471,8 +471,18 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
       "w-[100px]",
       "w-[120px]",
       "w-[140px]",
-      "w-[110px]",
+      "w-[116px]",
     ]);
+  });
+
+  it("任务模块截止列保持全文可见：非紧凑列宽 180（全文 nowrap ~150px + padding）", () => {
+    renderTeam();
+
+    const table = document.querySelector('[data-testid="space-task-table"]')!;
+    const dueTh = table.querySelector("th:last-child")!;
+    expect(dueTh.className).toContain("w-[180px]");
+    // 全文仍在 DOM（紧凑只属于项目上下文）。
+    expect(dueTh.textContent).toBe(zh.tasks.dueDateLabel);
   });
 
   it("里程碑列：关联显示名称，未关联显示 —", () => {

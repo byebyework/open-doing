@@ -374,7 +374,12 @@ export function SpaceTaskTable({
       ? [{ label: t("assigneeLabel"), className: "w-[120px]" }]
       : []),
     { label: t("colProgress"), className: "w-[140px]" },
-    { label: t("dueDateLabel"), className: "w-[110px]" },
+    // 项目上下文渲染紧凑日期（86px + padding 贴 110 会裁字，留 6px 余量）；
+    // 任务模块保持非紧凑全文，nowrap 全文 ~150px 需要 180。
+    {
+      label: t("dueDateLabel"),
+      className: taskOrigin === "project" ? "w-[116px]" : "w-[180px]",
+    },
   ];
 
   // WHY: 容器查询按所在列的实际宽度决定是否放开裁剪——列 ≥ 表格最小宽时
