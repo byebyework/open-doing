@@ -46,7 +46,6 @@ test.describe("flow 22: MCP 集成", () => {
     await generateDialog.getByTestId("generate-token-name-input").fill(tokenName);
     await openDropdownMenu(generateDialog, "generate-team-select");
     await page.getByRole("option", { name: teamName, exact: true }).click();
-    // 默认只读预填：读工具勾选、写工具不勾。
     await expect(
       generateDialog.getByTestId("generate-tool-get_task"),
     ).toBeChecked();
