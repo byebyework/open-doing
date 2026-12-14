@@ -29,8 +29,10 @@ import {
   SelectValue,
 } from "@/components/ui/shadcn/select";
 import {
-  SCOPE_VALUES,
-  type McpScope,
+  MCP_TOOL_NAMES,
+  READ_TOOLS,
+  WRITE_TOOLS,
+  type McpToolName,
 } from "@open-doing/core/features/mcp/tool-scope";
 
 import { generateApiKeyAction, listTeamProjectOptionsAction } from "../actions";
@@ -43,10 +45,10 @@ export interface GenerateTokenDialogProps {
   onGenerated: (sessionKey: { id: string; key: string }) => void;
 }
 
-type Preset = "readonly" | "collab" | "custom";
+type Preset = "readonly" | "collab" | null;
 type ProjectScope = "all" | "selected";
 type ExpiryValue = "30" | "90" | "180" | "permanent";
-type FieldName = "team" | "scopes" | "projects";
+type FieldName = "team" | "tools" | "projects";
 type FieldError = { field: FieldName; message: string };
 
 // WHY: 校验失败把焦点送到首个无效控件（模态内键盘/读屏用户的通行做法），
@@ -55,8 +57,8 @@ function focusInvalidField(field: FieldName): void {
   const id =
     field === "team"
       ? "generate-team"
-      : field === "scopes"
-        ? `generate-scope-${SCOPE_VALUES[0]}`
+      : field === "tools"
+        ? `generate-tool-${MCP_TOOL_NAMES[0]}`
         : "generate-project-scope-all";
   document.getElementById(id)?.focus();
 }
@@ -64,28 +66,7 @@ function focusInvalidField(field: FieldName): void {
 const PRESETS = [
   { value: "readonly", labelKey: "presetReadOnly" },
   { value: "collab", labelKey: "presetTaskCollab" },
-  { value: "custom", labelKey: "presetCustom" },
-] as const satisfies readonly { value: Preset; labelKey: string }[];
-
-const SCOPE_LABEL_KEYS = {
-  read: "customScopeReadOnly",
-  task_write: "customScopeTaskWrite",
-  project_admin: "customScopeProjectAdmin",
-} as const satisfies Record<McpScope, string>;
-
-// WHY: 遍历 SCOPE_VALUES 而非手写 scope 字面量——新增 scope 时勾选列表自动
-// 跟随（Record 穷举同时强制补齐文案键）；「暂无工具使用」备注按 project_admin
-// 的值挂载而非列表位置。labelKey 保持字面量联合以通过 next-intl 消息键检查，
-// noteKey 显式可选以保证解构时每个元素都有该属性。
-const CUSTOM_SCOPES: readonly {
-  scope: McpScope;
-  labelKey: (typeof SCOPE_LABEL_KEYS)[McpScope];
-  noteKey?: "customScopeProjectAdminNote";
-}[] = SCOPE_VALUES.map((scope) => ({
-  scope,
-  labelKey: SCOPE_LABEL_KEYS[scope],
-  noteKey: scope === "project_admin" ? "customScopeProjectAdminNote" : undefined,
-}));
+] as const satisfies readonly { value: Exclude<Preset, null>; labelKey: string }[];
 
 const EXPIRY_OPTIONS = [
   { value: "30", labelKey: "expiry30" },
@@ -95,10 +76,12 @@ const EXPIRY_OPTIONS = [
 ] as const satisfies readonly { value: ExpiryValue; labelKey: string }[];
 
 /**
- * 生成 Token 弹窗：手选团队 → 权限预设（自定义展开三选）+ 项目范围多选 + 有效期。
+ * 生成 Token 弹窗：手选团队 → 权限预设（只读/任务协作）+ 工具勾选清单 +
+ * 项目范围多选 + 有效期。
  *
  * 团队由用户显式选择（页面是账号级的，不随侧栏空间上下文变动）；项目选项
- * 在团队切换时经 `listTeamProjectOptionsAction` 按需拉取并清空已选。提交走
+ * 在团队切换时经 `listTeamProjectOptionsAction` 按需拉取并清空已选。预设只
+ * 预填工具勾选，手动增删即视为自定义（radio 回到未选中）。提交走
  * `generateApiKeyAction`（服务端独立重校验），成功后明文交回面板内存态。
  * 幂等约定同 create-code-dialog：`!open || pending` 防退出保持双发。
  */
@@ -117,8 +100,10 @@ export function GenerateTokenDialog({
   const [teamProjects, setTeamProjects] = useState<
     { id: string; name: string }[]
   >([]);
-  const [preset, setPreset] = useState<Preset>("collab");
-  const [customScopes, setCustomScopes] = useState<McpScope[]>([]);
+  const [preset, setPreset] = useState<Preset>("readonly");
+  const [selectedTools, setSelectedTools] = useState<McpToolName[]>([
+    ...READ_TOOLS,
+  ]);
   const [projectScope, setProjectScope] = useState<ProjectScope>("all");
   const [selectedProjectIds, setSelectedProjectIds] = useState<string[]>([]);
   const [expiry, setExpiry] = useState<ExpiryValue>("90");
@@ -134,21 +119,14 @@ export function GenerateTokenDialog({
       setName("");
       setTeamId("");
       setTeamProjects([]);
-      setPreset("collab");
-      setCustomScopes([]);
+      setPreset("readonly");
+      setSelectedTools([...READ_TOOLS]);
       setProjectScope("all");
       setSelectedProjectIds([]);
       setExpiry("90");
       setFieldError(null);
     }
   }
-
-  const scopes: McpScope[] =
-    preset === "readonly"
-      ? ["read"]
-      : preset === "collab"
-        ? ["read", "task_write"]
-        : customScopes;
 
   function closeDialog(): void {
     if (pending) return;
@@ -187,9 +165,9 @@ export function GenerateTokenDialog({
       focusInvalidField("team");
       return;
     }
-    if (preset === "custom" && customScopes.length === 0) {
-      setFieldError({ field: "scopes", message: t("scopeRequired") });
-      focusInvalidField("scopes");
+    if (selectedTools.length === 0) {
+      setFieldError({ field: "tools", message: t("toolRequired") });
+      focusInvalidField("tools");
       return;
     }
     if (projectScope === "selected" && selectedProjectIds.length === 0) {
@@ -204,7 +182,7 @@ export function GenerateTokenDialog({
       const result = await generateApiKeyAction({
         name: name.trim() || undefined,
         teamId,
-        scopes,
+        tools: selectedTools,
         projectIds: projectScope === "all" ? null : selectedProjectIds,
         expiresDays:
           expiry === "permanent" ? null : (Number(expiry) as 30 | 90 | 180),
@@ -292,10 +270,15 @@ export function GenerateTokenDialog({
         <div className="flex flex-col gap-2">
           <Label id="generate-preset-label">{t("presetLabel")}</Label>
           <RadioGroup
-            value={preset}
+            value={preset ?? ""}
             onValueChange={(value) => {
-              setPreset(value as Preset);
-              clearFieldErrorOnEdit("scopes");
+              setPreset(value as Exclude<Preset, null>);
+              setSelectedTools(
+                value === "readonly"
+                  ? [...READ_TOOLS]
+                  : [...READ_TOOLS, ...WRITE_TOOLS],
+              );
+              clearFieldErrorOnEdit("tools");
             }}
             disabled={pending}
             aria-labelledby="generate-preset-label"
@@ -318,61 +301,53 @@ export function GenerateTokenDialog({
             ))}
           </RadioGroup>
 
-          {preset === "custom" ? (
-            <div
-              role="group"
-              aria-label={t("presetLabel")}
-              aria-describedby={
-                fieldError?.field === "scopes"
-                  ? "generate-error-scopes"
-                  : undefined
-              }
-              className="flex flex-col gap-2 pl-6"
-              data-testid="generate-custom-scopes"
-            >
-              {CUSTOM_SCOPES.map(({ scope, labelKey, noteKey }) => (
-                <div key={scope} className="flex flex-col gap-0.5">
-                  <div className="flex items-center gap-2">
-                    <Checkbox
-                      id={`generate-scope-${scope}`}
-                      checked={customScopes.includes(scope)}
-                      disabled={pending}
-                      onCheckedChange={(checked) => {
-                        setCustomScopes((prev) =>
-                          checked === true
-                            ? [...prev, scope]
-                            : prev.filter((item) => item !== scope),
-                        );
-                        clearFieldErrorOnEdit("scopes");
-                      }}
-                      data-testid={`generate-scope-${scope}`}
-                    />
-                    <Label
-                      htmlFor={`generate-scope-${scope}`}
-                      className="text-[13px] font-normal text-[var(--ink-700)]"
-                    >
-                      {t(labelKey)}
-                    </Label>
-                  </div>
-                  {noteKey ? (
-                    <p className="pl-6 text-[12px] text-[color:var(--color-text-muted)]">
-                      {t(noteKey)}
-                    </p>
-                  ) : null}
-                </div>
-              ))}
-              {fieldError?.field === "scopes" ? (
-                <p
-                  id="generate-error-scopes"
-                  className="text-[12px] text-[var(--error)]"
-                  role="alert"
-                  data-testid="generate-error"
+          <div
+            role="group"
+            aria-label={t("presetLabel")}
+            aria-describedby={
+              fieldError?.field === "tools" ? "generate-error-tools" : undefined
+            }
+            className="flex flex-col gap-2 pl-6"
+            data-testid="generate-tool-list"
+          >
+            {MCP_TOOL_NAMES.map((name) => (
+              <div key={name} className="flex items-center gap-2">
+                <Checkbox
+                  id={`generate-tool-${name}`}
+                  checked={selectedTools.includes(name)}
+                  disabled={pending}
+                  onCheckedChange={(checked) => {
+                    setSelectedTools((prev) =>
+                      checked === true
+                        ? prev.includes(name)
+                          ? prev
+                          : [...prev, name]
+                        : prev.filter((item) => item !== name),
+                    );
+                    setPreset(null);
+                    clearFieldErrorOnEdit("tools");
+                  }}
+                  data-testid={`generate-tool-${name}`}
+                />
+                <Label
+                  htmlFor={`generate-tool-${name}`}
+                  className="text-[13px] font-normal text-[var(--ink-700)]"
                 >
-                  {fieldError.message}
-                </p>
-              ) : null}
-            </div>
-          ) : null}
+                  {t(`toolDesc_${name}`)}
+                </Label>
+              </div>
+            ))}
+            {fieldError?.field === "tools" ? (
+              <p
+                id="generate-error-tools"
+                className="text-[12px] text-[var(--error)]"
+                role="alert"
+                data-testid="generate-error"
+              >
+                {fieldError.message}
+              </p>
+            ) : null}
+          </div>
         </div>
 
         <div className="flex flex-col gap-2">

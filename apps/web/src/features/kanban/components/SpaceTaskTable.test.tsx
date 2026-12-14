@@ -238,6 +238,26 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
     );
   }
 
+  function renderTeamProject(
+    rows: TeamKanbanCardItem[] = [
+      { ...rowA, assigneeId: "user-1", assigneeName: "王工" },
+    ],
+  ): void {
+    renderTable(
+      <SpaceTaskTable
+        variant="team"
+        rows={rows}
+        today={TODAY}
+        taskHrefs={{ [rowA.id]: `/team/projects/site/tasks/${rowA.id}` }}
+        teamId="team-1"
+        teamSlug="site"
+        role="owner"
+        actorId="user-1"
+        taskOrigin="project"
+      />,
+    );
+  }
+
   function headers(): (string | null)[] {
     return Array.from(document.querySelectorAll("th")).map((th) => th.textContent);
   }
@@ -362,6 +382,107 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
     ]);
     expect(document.body.textContent).toContain("王工");
     expect(document.body.textContent).toContain(zh.tasks.unassigned);
+  });
+
+  it("项目上下文（taskOrigin=project）：去掉所属项目列，表头少一列", () => {
+    renderTeamProject();
+
+    expect(headers()).toEqual([
+      zh.tasks.colTask,
+      zh.tasks.colMilestone,
+      zh.tags.tagNameLabel,
+      zh.tasks.priority,
+      zh.tasks.statusLabel,
+      zh.tasks.assigneeLabel,
+      zh.tasks.colProgress,
+      zh.tasks.dueDateLabel,
+    ]);
+  });
+
+  it("项目上下文：标题列后紧邻里程碑列（行单元格同步少一列）", () => {
+    renderTeamProject();
+
+    const secondCell = document.querySelector(
+      "tbody tr:first-child td:nth-child(2)",
+    );
+    expect(secondCell?.textContent).not.toContain("官网改版");
+  });
+
+  it("项目上下文：截止列只显示日期，完整文案进 title", () => {
+    renderTeamProject();
+
+    const lastCells = Array.from(
+      document.querySelectorAll("tbody tr td:last-child span[title]"),
+    ) as HTMLSpanElement[];
+    expect(lastCells.length).toBeGreaterThan(0);
+    for (const span of lastCells) {
+      expect(span.textContent).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(span.getAttribute("title")).not.toBe("");
+    }
+    // rowA 逾期：完整「已逾期」文案保留在 title 里，色调照旧。
+    expect(
+      lastCells.some((span) => span.getAttribute("title")!.includes("已逾期")),
+    ).toBe(true);
+  });
+
+  it("overflow 门控：团队任务模块用 1160 阈值（含项目列与负责人列）", () => {
+    renderTeam();
+
+    const table = document.querySelector('[data-testid="space-task-table"]')!;
+    expect(table.parentElement!.className).toContain(
+      "@min-[1160px]:overflow-visible",
+    );
+    expect(table.parentElement!.parentElement!.className).toContain(
+      "@container",
+    );
+    // 吸顶与门控同源：门关（内滚）时 th 必须 static，避免被滚动容器钳位盖住首行。
+    expect(table.querySelector("th")!.className).toContain(
+      "@min-[1160px]:sticky",
+    );
+    expect(table.querySelector("th")!.className).not.toContain("sticky top");
+  });
+
+  it("overflow 门控：项目上下文用 976 阈值", () => {
+    renderTeamProject();
+
+    const table = document.querySelector('[data-testid="space-task-table"]')!;
+    expect(table.parentElement!.className).toContain(
+      "@min-[976px]:overflow-visible",
+    );
+    expect(table.querySelector("th")!.className).toContain(
+      "@min-[976px]:sticky",
+    );
+  });
+
+  it("列宽定界：table-fixed + 各列定宽，内容不再撑宽表格（门控健全的前提）", () => {
+    renderTeamProject();
+
+    const table = document.querySelector('[data-testid="space-task-table"]')!;
+    expect(table.className).toContain("table-fixed");
+    expect(table.className).toContain("[&_td]:overflow-hidden");
+    const widths = Array.from(table.querySelectorAll("th")).map(
+      (th) => /w-\[\d+px\]/.exec(th.className)?.[0] ?? "auto",
+    );
+    expect(widths).toEqual([
+      "auto",
+      "w-[90px]",
+      "w-[100px]",
+      "w-[72px]",
+      "w-[100px]",
+      "w-[120px]",
+      "w-[140px]",
+      "w-[116px]",
+    ]);
+  });
+
+  it("任务模块截止列保持全文可见：非紧凑列宽 180（全文 nowrap ~150px + padding）", () => {
+    renderTeam();
+
+    const table = document.querySelector('[data-testid="space-task-table"]')!;
+    const dueTh = table.querySelector("th:last-child")!;
+    expect(dueTh.className).toContain("w-[180px]");
+    // 全文仍在 DOM（紧凑只属于项目上下文）。
+    expect(dueTh.textContent).toBe(zh.tasks.dueDateLabel);
   });
 
   it("里程碑列：关联显示名称，未关联显示 —", () => {

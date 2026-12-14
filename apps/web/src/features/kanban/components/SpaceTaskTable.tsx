@@ -171,7 +171,8 @@ function TaskRowStatusPill({
  * 空间级任务列表（个人 / 团队共用，任务页「列表」视图）。
  *
  * - 7 列：标题 / 项目 / 标签 / 优先级 / 状态 / 进度 / 截止；团队在状态后
- *   插入负责人列（8 列）；标题链接 + 行内状态切换即 v1 全部行内能力，无操作列；
+ *   插入负责人列（8 列）；项目上下文（`taskOrigin="project"`）同表仅一个
+ *   项目，所属项目列不渲染；标题链接 + 行内状态切换即 v1 全部行内能力，无操作列；
  * - 默认排序 `sortTaskRows`（截止升序 null 最后，同日优先级高在前）；
  * - 状态切换乐观更新（sync props → state during render），失败回滚并 toast，
  *   action 分支与错误口径照抄 `SpaceKanban`（个人 / 团队 / 缺 teamId 三分支）；
@@ -358,38 +359,54 @@ export function SpaceTaskTable({
     );
   }
 
-  // 列序按任务页列表原型（无操作列）。
+  // 列序按任务页列表原型（无操作列）。项目上下文同表仅一个项目，所属项目列不渲染。
+  // 表格 table-fixed：各列定宽 px，标题列吃余量——表格宽恒等于容器宽，
+  // 长数据（用户名 / 标签名 / 里程碑名）不再撑破列宽与溢出门控。
+  const showProjectColumn = taskOrigin !== "project";
   const columns: { label: string; className: string }[] = [
     { label: t("colTask"), className: "" },
-    { label: t("projectLabel"), className: "min-w-[110px]" },
-    { label: t("colMilestone"), className: "min-w-[90px]" },
-    { label: tTags("tagNameLabel"), className: "min-w-[130px]" },
-    { label: t("priority"), className: "min-w-[72px]" },
-    { label: t("statusLabel"), className: "min-w-24" },
+    ...(showProjectColumn ? [{ label: t("projectLabel"), className: "w-[110px]" }] : []),
+    { label: t("colMilestone"), className: "w-[90px]" },
+    { label: tTags("tagNameLabel"), className: "w-[100px]" },
+    { label: t("priority"), className: "w-[72px]" },
+    { label: t("statusLabel"), className: "w-[100px]" },
     ...(variant === "team"
-      ? [{ label: t("assigneeLabel"), className: "min-w-[120px]" }]
+      ? [{ label: t("assigneeLabel"), className: "w-[120px]" }]
       : []),
-    { label: t("colProgress"), className: "min-w-[170px]" },
-    { label: t("dueDateLabel"), className: "min-w-[130px]" },
+    { label: t("colProgress"), className: "w-[140px]" },
+    // 项目上下文渲染紧凑日期（86px + padding 贴 110 会裁字，留 6px 余量）；
+    // 任务模块保持非紧凑全文，nowrap 全文 ~150px 需要 180。
+    {
+      label: t("dueDateLabel"),
+      className: taskOrigin === "project" ? "w-[116px]" : "w-[180px]",
+    },
   ];
+
+  // WHY: 容器查询按所在列的实际宽度决定是否放开裁剪——列 ≥ 表格最小宽时
+  // 吸顶相对页面滚动生效；不足时保留内滚，页面不产生横向溢出。旧视口断点
+  // `xl:` 感知不到所在列宽（项目详情主列 976px 也是"桌面端"），是详情页
+  // 表格右溢的根因。阈值 = 该上下文列最小宽加总留余量（976 / 1160）。
+  // 吸顶与门控必须同源：门关时 th 在 overflow-x-auto 滚动容器内，sticky
+  // 会被容器的约束矩形钳到容器顶 +60px、盖住首行——所以门关时 th 必须 static。
+  const gate =
+    taskOrigin === "project" || variant === "personal"
+      ? "@min-[976px]"
+      : "@min-[1160px]";
 
   return (
     <>
-      {/* 窄屏：表格横向滚动，页面本身不横向溢出。 */}
-      {/* WHY: overflow-x-auto 会创建滚动容器，吞掉 th 的页面级 sticky（垂直参照系
-          变成这个从不纵向滚动的 div）；桌面端内容宽于表 min-w，放开裁剪让吸顶
-          相对页面滚动生效；窄屏保留横向滚动（吸顶在窄屏不可用，可接受）。 */}
-      <div className="overflow-x-auto xl:overflow-visible">
+      <div className="@container">
+        <div className={`overflow-x-auto ${gate}:overflow-visible`}>
         <table
           data-testid="space-task-table"
-          className="w-full min-w-[920px] border-collapse text-left text-[13px]"
+          className="[&_td]:overflow-hidden w-full min-w-[920px] table-fixed border-collapse text-left text-[13px]"
         >
           <thead>
             <tr>
               {columns.map(({ label, className }) => (
                 <th
                   key={label}
-                  className={`sticky top-[60px] z-10 whitespace-nowrap border-b border-[var(--border-default)] bg-[var(--card)] px-3 pb-3 pt-3 text-[12px] font-semibold uppercase tracking-[0.04em] text-[var(--ink-400)] ${className}`}
+                  className={`${gate}:sticky ${gate}:top-[60px] z-10 whitespace-nowrap border-b border-[var(--border-default)] bg-[var(--card)] px-3 pb-3 pt-3 text-[12px] font-semibold uppercase tracking-[0.04em] text-[var(--ink-400)] ${className}`}
                 >
                   {label}
                 </th>
@@ -416,9 +433,7 @@ export function SpaceTaskTable({
                     done ? "opacity-[0.62]" : ""
                   }`}
                 >
-                  {/* WHY: max-w-0 让无空格长串不撑宽表格；min-w 兜底——表溢出时
-                      max-w-0 会把标题列挤到只剩 padding，标题必须始终可读。 */}
-                  <td className="w-[40%] max-w-0 min-w-[240px] border-b border-[var(--border-subtle)] px-3 py-3 align-middle">
+                  <td className="border-b border-[var(--border-subtle)] px-3 py-3 align-middle">
                     {detailHref(row.id) ? (
                       <Link
                         href={detailHref(row.id)!}
@@ -443,13 +458,15 @@ export function SpaceTaskTable({
                     )}
                   </td>
 
-                  <td className="border-b border-[var(--border-subtle)] px-3 py-3 align-middle">
-                    <ProjectTag variant={variant} projectName={row.projectName} />
-                  </td>
+                  {showProjectColumn ? (
+                    <td className="border-b border-[var(--border-subtle)] px-3 py-3 align-middle">
+                      <ProjectTag variant={variant} projectName={row.projectName} />
+                    </td>
+                  ) : null}
 
                   <td className="border-b border-[var(--border-subtle)] px-3 py-3 align-middle">
                     {row.milestoneName ? (
-                      <span className="whitespace-nowrap text-[13px] text-[var(--color-text-secondary)]">
+                      <span className="block truncate text-[13px] text-[var(--color-text-secondary)]">
                         {row.milestoneName}
                       </span>
                     ) : (
@@ -490,7 +507,7 @@ export function SpaceTaskTable({
                             name={row.assigneeName}
                             size={26}
                           />
-                          {row.assigneeName}
+                          <span className="min-w-0 truncate">{row.assigneeName}</span>
                         </span>
                       ) : (
                         <span className="text-[13px] text-[var(--ink-400)]">
@@ -508,7 +525,7 @@ export function SpaceTaskTable({
                         <div className="mb-1 w-[110px]">
                           <ProgressBar value={progress} />
                         </div>
-                        <span className="text-[12px] text-[var(--ink-400)]">
+                        <span className="whitespace-normal text-[12px] text-[var(--ink-400)]">
                           {t("tableSubtasksProgress", {
                             completed: row.subtaskDone,
                             total: row.subtaskTotal,
@@ -517,7 +534,7 @@ export function SpaceTaskTable({
                         </span>
                       </div>
                     ) : (
-                      <span className="text-[12px] text-[var(--ink-400)]">
+                      <span className="whitespace-normal text-[12px] text-[var(--ink-400)]">
                         {t("noSubtasksProgress", {
                           percent: Math.round(progress * 100),
                         })}
@@ -526,13 +543,14 @@ export function SpaceTaskTable({
                   </td>
 
                   <td className="whitespace-nowrap border-b border-[var(--border-subtle)] px-3 py-3 align-middle">
-                    <DueLabel card={row} today={today} />
+                    <DueLabel card={row} today={today} compact={taskOrigin === "project"} />
                   </td>
                 </tr>
               );
             })}
           </tbody>
         </table>
+        </div>
       </div>
 
       {/* 客户端分页：条数超过最小页容量才出现（每页条数 / 页码 / 上下一页）。 */}

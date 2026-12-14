@@ -17,7 +17,7 @@ import {
   createApiKey,
   listApiKeys,
 } from "@open-doing/core/features/mcp/api-keys";
-import type { McpScope } from "@open-doing/core/features/mcp/tool-scope";
+import type { McpToolName } from "@open-doing/core/features/mcp/tool-scope";
 import { generateJoinCode } from "@open-doing/core/lib/join-code";
 import { generateUid } from "@open-doing/core/lib/uid";
 import type { DbClient } from "@open-doing/core/server/db/client";
@@ -134,7 +134,7 @@ describe.skipIf(!hasTestDatabase)("mcp api key actions", () => {
       expect(
         await generateApiKeyAction({
           teamId: crypto.randomUUID(),
-          scopes: ["read"],
+          tools: ["get_task"],
           expiresDays: null,
         }),
       ).toEqual({
@@ -153,7 +153,7 @@ describe.skipIf(!hasTestDatabase)("mcp api key actions", () => {
       const result = await generateApiKeyAction({
         teamId: team.id,
         name: "work",
-        scopes: ["read"],
+        tools: ["get_task"],
         expiresDays: null,
       });
       expect(result.ok).toBe(true);
@@ -182,14 +182,14 @@ describe.skipIf(!hasTestDatabase)("mcp api key actions", () => {
       expect(
         await generateApiKeyAction({
           teamId: strangerTeam.id,
-          scopes: ["read"],
+          tools: ["get_task"],
           expiresDays: null,
         }),
       ).toEqual({ ok: false, errors: { form: zh.mcpPage.createFailed } });
       expect(
         await generateApiKeyAction({
           teamId: crypto.randomUUID(),
-          scopes: ["read"],
+          tools: ["get_task"],
           expiresDays: null,
         }),
       ).toEqual({ ok: false, errors: { form: zh.mcpPage.createFailed } });
@@ -201,14 +201,14 @@ describe.skipIf(!hasTestDatabase)("mcp api key actions", () => {
         (
           await generateApiKeyAction({
             teamId: ownerTeam.id,
-            scopes: ["read"],
+            tools: ["get_task"],
             expiresDays: null,
           })
         ).ok,
       ).toBe(true);
     });
 
-    it("generate：scopes 含未知值 → { ok:false }", async () => {
+    it("generate：tools 含未知值 → { ok:false }", async () => {
       const db = await setupTestDb();
       const owner = await createUser(db, "owner");
       const team = await createTeam(db, owner.id);
@@ -217,18 +217,18 @@ describe.skipIf(!hasTestDatabase)("mcp api key actions", () => {
       expect(
         await generateApiKeyAction({
           teamId: team.id,
-          scopes: ["read", "bogus"] as McpScope[],
+          tools: ["get_task", "bogus"] as McpToolName[],
           expiresDays: null,
         }),
       ).toEqual({ ok: false, errors: { form: zh.mcpPage.createFailed } });
       expect(await listApiKeys(owner.id)).toEqual([]);
 
-      // WHY: 合法 scopes 对照通过——隔离拒绝原因为未知 scope 位。
+      // WHY: 合法 tools 对照通过——隔离拒绝原因为未知工具位。
       expect(
         (
           await generateApiKeyAction({
             teamId: team.id,
-            scopes: ["read"],
+            tools: ["get_task"],
             expiresDays: null,
           })
         ).ok,
@@ -247,7 +247,7 @@ describe.skipIf(!hasTestDatabase)("mcp api key actions", () => {
       expect(
         await generateApiKeyAction({
           teamId: teamA.id,
-          scopes: ["read"],
+          tools: ["get_task"],
           projectIds: [foreignProject.id],
           expiresDays: null,
         }),
@@ -259,7 +259,7 @@ describe.skipIf(!hasTestDatabase)("mcp api key actions", () => {
         (
           await generateApiKeyAction({
             teamId: teamA.id,
-            scopes: ["read"],
+            tools: ["get_task"],
             projectIds: [ownProject.id],
             expiresDays: null,
           })
@@ -276,7 +276,7 @@ describe.skipIf(!hasTestDatabase)("mcp api key actions", () => {
       const before = Date.now();
       const ninety = await generateApiKeyAction({
         teamId: team.id,
-        scopes: ["read"],
+        tools: ["get_task"],
         expiresDays: 90,
       });
       const after = Date.now();
@@ -298,7 +298,7 @@ describe.skipIf(!hasTestDatabase)("mcp api key actions", () => {
 
       const permanent = await generateApiKeyAction({
         teamId: team.id,
-        scopes: ["read"],
+        tools: ["get_task"],
         expiresDays: null,
       });
       expect(permanent.ok).toBe(true);
@@ -320,7 +320,7 @@ describe.skipIf(!hasTestDatabase)("mcp api key actions", () => {
       const result = await generateApiKeyAction({
         teamId: team.id,
         name: "claude-desktop",
-        scopes: ["read", "task_write"],
+        tools: ["get_task", "update_task"],
         projectIds: null,
         expiresDays: 30,
       });
@@ -335,7 +335,7 @@ describe.skipIf(!hasTestDatabase)("mcp api key actions", () => {
         id: result.data.id,
         keyPrefix: result.data.keyPrefix,
         name: "claude-desktop",
-        scopes: ["read", "task_write"],
+        tools: ["get_task", "update_task"],
       });
       expect(JSON.stringify(list)).not.toContain(result.data.key);
     });
@@ -347,7 +347,7 @@ describe.skipIf(!hasTestDatabase)("mcp api key actions", () => {
       const owner = await createUser(db, "owner");
       const attacker = await createUser(db, "attacker");
       const team = await createTeam(db, owner.id);
-      const key = await createApiKey(owner.id, { teamId: team.id, name: "owner-key" });
+      const key = await createApiKey(owner.id, { teamId: team.id, name: "owner-key", tools: ["get_task"] });
       mockGetCurrentUser.mockResolvedValue(attacker);
 
       expect(await revokeApiKeyAction(key.id)).toEqual({
@@ -361,7 +361,7 @@ describe.skipIf(!hasTestDatabase)("mcp api key actions", () => {
       const db = await setupTestDb();
       const owner = await createUser(db, "owner");
       const team = await createTeam(db, owner.id);
-      const key = await createApiKey(owner.id, { teamId: team.id, name: "owner-key" });
+      const key = await createApiKey(owner.id, { teamId: team.id, name: "owner-key", tools: ["get_task"] });
       mockGetCurrentUser.mockResolvedValue(owner);
 
       expect(await revokeApiKeyAction(key.id)).toEqual({

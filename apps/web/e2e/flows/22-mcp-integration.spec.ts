@@ -6,7 +6,7 @@ import { openDropdownMenu,  registerUser, uniqueLabel, uniqueUsername  } from ".
 /**
  * 关键流 22：`/mcp-integration` 页的 token 生命周期。
  *
- * 覆盖（spec §9 e2e 行）：登录 → 团队空间 → 生成（任务协作 / 90 天默认）
+ * 覆盖（spec §9 e2e 行）：登录 → 团队空间 → 生成（默认只读 → 切协作预填 / 90 天默认）
  * → 列表出现团队/权限/状态徽章 → 删除后行消失。
  */
 test.describe.configure({ timeout: 120_000 });
@@ -46,7 +46,16 @@ test.describe("flow 22: MCP 集成", () => {
     await generateDialog.getByTestId("generate-token-name-input").fill(tokenName);
     await openDropdownMenu(generateDialog, "generate-team-select");
     await page.getByRole("option", { name: teamName, exact: true }).click();
+    await expect(
+      generateDialog.getByTestId("generate-tool-get_task"),
+    ).toBeChecked();
+    await expect(
+      generateDialog.getByTestId("generate-tool-update_task"),
+    ).not.toBeChecked();
     await generateDialog.getByTestId("generate-preset-collab").click();
+    await expect(
+      generateDialog.getByTestId("generate-tool-update_task"),
+    ).toBeChecked();
     await generateDialog.getByTestId("generate-submit").click();
     // WHY: 提交后揭示弹窗立即可见，getByRole("dialog") 会同时命中两个弹窗
     // （生成弹窗还有退出保持期）——按 testid 精确等待生成弹窗离场。
@@ -63,7 +72,7 @@ test.describe("flow 22: MCP 集成", () => {
     const row = page.locator("li").filter({ hasText: tokenName });
     await expect(row).toBeVisible();
     await expect(row).toContainText(teamName);
-    await expect(row).toContainText("只读 · 可写");
+    await expect(row).toContainText("7 个方法");
     await expect(row).toContainText("全部项目");
     await expect(row).toContainText("正常");
     const configBlock = page.getByTestId("mcp-config-block");

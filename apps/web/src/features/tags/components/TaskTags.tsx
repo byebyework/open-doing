@@ -20,7 +20,7 @@ export function TaskTags({ tags, max = 3 }: TaskTagsProps) {
   const overflow = tags.length - visible.length;
 
   return (
-    <span className="inline-flex items-center gap-1" data-testid="task-tags">
+    <span className="inline-flex flex-wrap items-center gap-1" data-testid="task-tags">
       {visible.map((tag) => (
         <TagPill key={tag.id} name={tag.name} color={tag.color} />
       ))}

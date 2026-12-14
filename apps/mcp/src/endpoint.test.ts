@@ -10,6 +10,7 @@ vi.hoisted(() => {
 });
 
 import { createApiKey, resolveApiKey, revokeApiKey } from "@open-doing/core/features/mcp/api-keys";
+import { MCP_TOOL_NAMES } from "@open-doing/core/features/mcp/tool-scope";
 import { DomainError } from "@open-doing/core/lib/domain-error";
 import { generateJoinCode } from "@open-doing/core/lib/join-code";
 import { generateUid } from "@open-doing/core/lib/uid";
@@ -131,11 +132,11 @@ describe.skipIf(!hasTestDatabase)("POST /mcp api key auth + stateless handshake"
     const { url } = await listen();
     const owner = await createUser(db, "mcp-401-owner");
     const team = await createTeam(db, owner.id);
-    const { id, key } = await createApiKey(owner.id, { teamId: team.id }, db);
+    const { id, key } = await createApiKey(owner.id, { teamId: team.id, tools: [...MCP_TOOL_NAMES] }, db);
     await revokeApiKey(owner.id, id, db);
     const { key: expiredKey } = await createApiKey(
       owner.id,
-      { teamId: team.id, expiresAt: new Date(Date.now() - 60_000) },
+      { teamId: team.id, tools: [...MCP_TOOL_NAMES], expiresAt: new Date(Date.now() - 60_000) },
       db,
     );
 
@@ -161,10 +162,10 @@ describe.skipIf(!hasTestDatabase)("POST /mcp api key auth + stateless handshake"
     const { url } = await listen();
     const owner = await createUser(db, "mcp-403-owner");
     const team = await createTeam(db, owner.id);
-    const { key } = await createApiKey(owner.id, { teamId: team.id }, db);
+    const { key } = await createApiKey(owner.id, { teamId: team.id, tools: [...MCP_TOOL_NAMES] }, db);
     const other = await createUser(db, "mcp-403-other");
     const otherTeam = await createTeam(db, other.id);
-    const { key: otherKey } = await createApiKey(other.id, { teamId: otherTeam.id }, db);
+    const { key: otherKey } = await createApiKey(other.id, { teamId: otherTeam.id, tools: [...MCP_TOOL_NAMES] }, db);
     await setUserMcpEnabled(db, owner.id, false);
     await setUserMcpEnabled(db, other.id, false);
 
@@ -188,7 +189,7 @@ describe.skipIf(!hasTestDatabase)("POST /mcp api key auth + stateless handshake"
     const { url } = await listen();
     const owner = await createUser(db, "mcp-403-restore");
     const team = await createTeam(db, owner.id);
-    const { key } = await createApiKey(owner.id, { teamId: team.id }, db);
+    const { key } = await createApiKey(owner.id, { teamId: team.id, tools: [...MCP_TOOL_NAMES] }, db);
 
     await setUserMcpEnabled(db, owner.id, false);
     const forbidden = await postInitialize(url, `Bearer ${key}`);
@@ -211,7 +212,7 @@ describe.skipIf(!hasTestDatabase)("POST /mcp api key auth + stateless handshake"
     const team = await createTeam(db, owner.id);
     const { key } = await createApiKey(
       owner.id,
-      { teamId: team.id, expiresAt: new Date(Date.now() - 60_000) },
+      { teamId: team.id, tools: [...MCP_TOOL_NAMES], expiresAt: new Date(Date.now() - 60_000) },
       db,
     );
     await setUserMcpEnabled(db, owner.id, false);
@@ -229,7 +230,7 @@ describe.skipIf(!hasTestDatabase)("POST /mcp api key auth + stateless handshake"
     const { url } = await listen();
     const owner = await createUser(db, "mcp-init-owner");
     const team = await createTeam(db, owner.id);
-    const { key } = await createApiKey(owner.id, { teamId: team.id }, db);
+    const { key } = await createApiKey(owner.id, { teamId: team.id, tools: [...MCP_TOOL_NAMES] }, db);
 
     const response = await postInitialize(url, `Bearer ${key}`);
     expect(response.status).toBe(200);
@@ -245,7 +246,7 @@ describe.skipIf(!hasTestDatabase)("POST /mcp api key auth + stateless handshake"
   it("assembly fetches the key owner's users.language and feeds the translator", async () => {
     const owner = await createUser(db, "mcp-lang-owner", "en");
     const team = await createTeam(db, owner.id);
-    const { key } = await createApiKey(owner.id, { teamId: team.id }, db);
+    const { key } = await createApiKey(owner.id, { teamId: team.id, tools: [...MCP_TOOL_NAMES] }, db);
 
     const resolved = await resolveApiKey(key);
     expect(resolved.status).toBe("ok");

@@ -68,7 +68,7 @@ export async function loadRequestUser(user: User): Promise<LocalizedUser> {
 }
 
 // WHY: per-request assembly — the localized key owner (users.language) and the
-// resolved key's scope/team/project bounds are threaded into tool registration
+// resolved key's tool/team/project bounds are threaded into tool registration
 // so every handler translates via translatorForUser and filters via the guard.
 export function createMcpServer(user: LocalizedUser, apiKey: ResolvedApiKey): McpServer {
   const server = new McpServer(SERVER_INFO);

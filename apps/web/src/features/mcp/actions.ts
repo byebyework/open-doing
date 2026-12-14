@@ -8,8 +8,8 @@ import {
   revokeApiKey,
 } from "@open-doing/core/features/mcp/api-keys";
 import {
-  SCOPE_VALUES,
-  type McpScope,
+  MCP_TOOL_NAMES,
+  type McpToolName,
 } from "@open-doing/core/features/mcp/tool-scope";
 import { listTeamProjects } from "@open-doing/core/features/projects/service";
 import { listTeamsForUser } from "@open-doing/core/features/teams/service";
@@ -24,7 +24,7 @@ const EXPIRES_DAY_OPTIONS = [30, 90, 180] as const;
 export async function generateApiKeyAction(input: {
   name?: string;
   teamId: string;
-  scopes: McpScope[];
+  tools: McpToolName[];
   projectIds?: string[] | null;
   expiresDays: 30 | 90 | 180 | null;
 }): Promise<ActionResult<{ id: string; key: string; keyPrefix: string }>> {
@@ -40,7 +40,7 @@ export async function generateApiKeyAction(input: {
     if (!input || typeof input !== "object") {
       return failures.custom("mcpPage.createFailed");
     }
-    const { teamId, name, scopes, projectIds, expiresDays } = input;
+    const { teamId, name, tools, projectIds, expiresDays } = input;
     if (typeof teamId !== "string" || teamId.length === 0) {
       return failures.custom("mcpPage.createFailed");
     }
@@ -48,11 +48,9 @@ export async function generateApiKeyAction(input: {
       return failures.custom("mcpPage.createFailed");
     }
     if (
-      !Array.isArray(scopes) ||
-      scopes.length === 0 ||
-      !scopes.every((scope) =>
-        (SCOPE_VALUES as readonly string[]).includes(scope),
-      )
+      !Array.isArray(tools) ||
+      tools.length === 0 ||
+      !tools.every((tool) => (MCP_TOOL_NAMES as readonly string[]).includes(tool))
     ) {
       return failures.custom("mcpPage.createFailed");
     }
@@ -91,7 +89,7 @@ export async function generateApiKeyAction(input: {
     const created = await createApiKey(user.id, {
       teamId,
       name: typeof name === "string" ? name.trim() || null : null,
-      scopes,
+      tools: [...new Set(tools)] as McpToolName[],
       projectIds: projectIds ?? null,
       expiresAt,
     });

@@ -16,7 +16,6 @@ import { Button } from "@/components/ui/shadcn/button";
 import { Switch } from "@/components/ui/shadcn/switch";
 import { formatTaskTimestamp } from "@/lib/date-display";
 import type { ApiKeyView } from "@open-doing/core/features/mcp/api-keys";
-import type { McpScope } from "@open-doing/core/features/mcp/tool-scope";
 
 import { revokeApiKeyAction, toggleMcpEnabledAction } from "../actions";
 import { MCP_TOOL_MANIFEST } from "../tools-manifest";
@@ -31,12 +30,6 @@ export interface McpIntegrationPanelProps {
   mcpOrigin: string;
   mcpEnabled: boolean;
 }
-
-const SCOPE_LABEL_KEYS = {
-  read: "scopeRead",
-  task_write: "scopeTaskWrite",
-  project_admin: "scopeProjectAdmin",
-} as const satisfies Record<McpScope, string>;
 
 const CLIENT_TABS: readonly {
   value: ClientTab;
@@ -220,9 +213,6 @@ export function McpIntegrationPanel({
             {keys.map((key) => {
               const expired =
                 key.expiresAt !== null && key.expiresAt.getTime() <= now;
-              const scopeLabels = key.scopes
-                .map((scope) => t(SCOPE_LABEL_KEYS[scope]))
-                .join(" · ");
 
               return (
                 <li
@@ -240,9 +230,9 @@ export function McpIntegrationPanel({
                         {key.keyPrefix}****
                       </span>
                       <Badge variant="outline">{key.teamName}</Badge>
-                      {scopeLabels ? (
-                        <Badge variant="info">{scopeLabels}</Badge>
-                      ) : null}
+                      <Badge variant="info">
+                        {t("toolsCount", { count: key.tools.length })}
+                      </Badge>
                       <Badge variant="neutral">
                         {key.projectIds === null
                           ? t("projectsAll")

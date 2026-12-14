@@ -27,7 +27,7 @@ import { DomainError } from "@open-doing/core/lib/domain-error";
 import { todayInShanghai } from "@open-doing/core/lib/today";
 
 import { toToolError } from "./errors";
-import { assertProjectInScope, requireScope } from "./guard";
+import { assertProjectInScope, requireTool } from "./guard";
 import { translatorForUser, type LocalizedUser } from "./i18n";
 
 type VisibleProjectListRow = ProjectListItem & {
@@ -259,11 +259,11 @@ export function registerTools(
 ): void {
   const t = translatorForUser(user);
 
-  // WHY: scope 校验必须发生在 respond 的 try 内才能落成 keyed tool error；
+  // WHY: tool 授权必须发生在 respond 的 try 内才能落成 keyed tool error；
   // 单一入口让 7 个 handler 共用同一份 guard，而不是各抄一行。
   const handle = (tool: McpToolName, run: () => Promise<unknown>): Promise<CallToolResult> =>
     respond(t, async () => {
-      requireScope(apiKey, tool);
+      requireTool(apiKey, tool);
       return run();
     });
 
