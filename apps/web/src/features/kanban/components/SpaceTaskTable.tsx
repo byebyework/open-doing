@@ -365,23 +365,29 @@ export function SpaceTaskTable({
     { label: t("colTask"), className: "" },
     ...(showProjectColumn ? [{ label: t("projectLabel"), className: "min-w-[110px]" }] : []),
     { label: t("colMilestone"), className: "min-w-[90px]" },
-    { label: tTags("tagNameLabel"), className: "min-w-[130px]" },
+    { label: tTags("tagNameLabel"), className: "min-w-[100px]" },
     { label: t("priority"), className: "min-w-[72px]" },
     { label: t("statusLabel"), className: "min-w-24" },
     ...(variant === "team"
       ? [{ label: t("assigneeLabel"), className: "min-w-[120px]" }]
       : []),
-    { label: t("colProgress"), className: "min-w-[170px]" },
-    { label: t("dueDateLabel"), className: "min-w-[130px]" },
+    { label: t("colProgress"), className: "min-w-[140px]" },
+    { label: t("dueDateLabel"), className: "min-w-[110px]" },
   ];
+
+  // WHY: 容器查询按所在列的实际宽度决定是否放开裁剪——列 ≥ 表格最小宽时
+  // 吸顶相对页面滚动生效；不足时保留内滚，页面不产生横向溢出。旧视口断点
+  // `xl:` 感知不到所在列宽（项目详情主列 976px 也是"桌面端"），是详情页
+  // 表格右溢的根因。阈值 = 该上下文列最小宽加总留余量（976 / 1160）。
+  const releaseClass =
+    taskOrigin === "project" || variant === "personal"
+      ? "@min-[976px]:overflow-visible"
+      : "@min-[1160px]:overflow-visible";
 
   return (
     <>
-      {/* 窄屏：表格横向滚动，页面本身不横向溢出。 */}
-      {/* WHY: overflow-x-auto 会创建滚动容器，吞掉 th 的页面级 sticky（垂直参照系
-          变成这个从不纵向滚动的 div）；桌面端内容宽于表 min-w，放开裁剪让吸顶
-          相对页面滚动生效；窄屏保留横向滚动（吸顶在窄屏不可用，可接受）。 */}
-      <div className="overflow-x-auto xl:overflow-visible">
+      <div className="@container">
+        <div className={`overflow-x-auto ${releaseClass}`}>
         <table
           data-testid="space-task-table"
           className="w-full min-w-[920px] border-collapse text-left text-[13px]"
@@ -537,6 +543,7 @@ export function SpaceTaskTable({
             })}
           </tbody>
         </table>
+        </div>
       </div>
 
       {/* 客户端分页：条数超过最小页容量才出现（每页条数 / 页码 / 上下一页）。 */}

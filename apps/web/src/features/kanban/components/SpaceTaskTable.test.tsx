@@ -425,6 +425,27 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
     ).toBe(true);
   });
 
+  it("overflow 门控：团队任务模块用 1160 阈值（含项目列与负责人列）", () => {
+    renderTeam();
+
+    const table = document.querySelector('[data-testid="space-task-table"]')!;
+    expect(table.parentElement!.className).toContain(
+      "@min-[1160px]:overflow-visible",
+    );
+    expect(table.parentElement!.parentElement!.className).toContain(
+      "@container",
+    );
+  });
+
+  it("overflow 门控：项目上下文用 976 阈值", () => {
+    renderTeamProject();
+
+    const table = document.querySelector('[data-testid="space-task-table"]')!;
+    expect(table.parentElement!.className).toContain(
+      "@min-[976px]:overflow-visible",
+    );
+  });
+
   it("里程碑列：关联显示名称，未关联显示 —", () => {
     const rows = [
       personalRow({ id: "m-1", title: "有里程碑", milestoneName: "上线" }),
