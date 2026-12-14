@@ -73,6 +73,18 @@ describe("ProjectDetailLayout", () => {
     expect(shownWrapper.className).toContain("grid");
   });
 
+  it("侧栏列容器带 relative z-20：吸顶表头（z-10）从卡片下方滑过", () => {
+    window.localStorage.setItem("project-detail-sidebar-hidden", "0");
+    render();
+
+    // side 的父级是 per-card motion.div（无类名），侧栏列容器是祖父级。
+    const sideColumn = container.querySelector(
+      '[data-testid="side"]',
+    )!.parentElement!.parentElement!;
+    expect(sideColumn.className).toContain("z-20");
+    expect(sideColumn.className).toContain("relative");
+  });
+
   it("mainKey 变化：主列重挂做入场，侧栏 DOM 节点不重挂", () => {
     window.localStorage.setItem("project-detail-sidebar-hidden", "0");
     render("overview");
