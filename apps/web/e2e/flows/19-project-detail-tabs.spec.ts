@@ -44,13 +44,13 @@ test.describe("flow 19: 项目详情 tabs", () => {
     await expect(page).toHaveURL(/\/space\/personal\/projects\/[^/]+$/);
 
     // 三 tab 可见，概览缺省激活。
-    const overviewTab = page.locator('[role="tab"][data-value="overview"]');
-    const tasksTab = page.locator('[role="tab"][data-value="tasks"]');
-    const activityTab = page.locator('[role="tab"][data-value="activity"]');
+    const overviewTab = page.locator('[data-testid="project-detail-tab-overview"]');
+    const tasksTab = page.locator('[data-testid="project-detail-tab-tasks"]');
+    const activityTab = page.locator('[data-testid="project-detail-tab-activity"]');
     await expect(overviewTab).toBeVisible();
     await expect(tasksTab).toBeVisible();
     await expect(activityTab).toBeVisible();
-    await expect(overviewTab).toHaveAttribute("data-state", "active");
+    await expect(overviewTab).toHaveAttribute("aria-selected", "true");
 
     // 任务 tab：纯列表——只有状态/优先级筛选，没有看板切换与统计 chip。
     await tasksTab.click();
@@ -148,7 +148,7 @@ test.describe("flow 19: 项目详情 tabs", () => {
     });
 
     // 切任务 tab，新建 11 个任务（超过单页容量才出分页行）。
-    await page.locator('[role="tab"][data-value="tasks"]').click();
+    await page.locator('[data-testid="project-detail-tab-tasks"]').click();
     await expect(page).toHaveURL(/tab=tasks/);
     for (let i = 0; i < 11; i += 1) {
       await page.getByTestId(TEST_IDS.tasks.newTaskButton).click();
@@ -163,6 +163,26 @@ test.describe("flow 19: 项目详情 tabs", () => {
     await expect(page.getByText(`${taskTitle} 10`)).toBeVisible({
       timeout: 30_000,
     });
+
+    // 自适应：侧栏展开与收起两态都无页面级横向溢出（表格完全位于主列）。
+    await expect(page.getByTestId("space-task-table")).toBeVisible();
+    expect(
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth <=
+          document.documentElement.clientWidth,
+      ),
+    ).toBe(true);
+    await page.getByTestId("sidebar-toggle").click();
+    await expect(page.getByTestId("space-task-table")).toBeVisible();
+    expect(
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth <=
+          document.documentElement.clientWidth,
+      ),
+    ).toBe(true);
+    await page.getByTestId("sidebar-toggle").click();
 
     // 状态筛选写进 URL（全部任务都是待办，行数不变）。
     await page.getByTestId("task-filter-status").click();

@@ -435,6 +435,11 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
     expect(table.parentElement!.parentElement!.className).toContain(
       "@container",
     );
+    // 吸顶与门控同源：门关（内滚）时 th 必须 static，避免被滚动容器钳位盖住首行。
+    expect(table.querySelector("th")!.className).toContain(
+      "@min-[1160px]:sticky",
+    );
+    expect(table.querySelector("th")!.className).not.toContain("sticky top");
   });
 
   it("overflow 门控：项目上下文用 976 阈值", () => {
@@ -444,6 +449,30 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
     expect(table.parentElement!.className).toContain(
       "@min-[976px]:overflow-visible",
     );
+    expect(table.querySelector("th")!.className).toContain(
+      "@min-[976px]:sticky",
+    );
+  });
+
+  it("列宽定界：table-fixed + 各列定宽，内容不再撑宽表格（门控健全的前提）", () => {
+    renderTeamProject();
+
+    const table = document.querySelector('[data-testid="space-task-table"]')!;
+    expect(table.className).toContain("table-fixed");
+    expect(table.className).toContain("[&_td]:overflow-hidden");
+    const widths = Array.from(table.querySelectorAll("th")).map(
+      (th) => /w-\[\d+px\]/.exec(th.className)?.[0] ?? "auto",
+    );
+    expect(widths).toEqual([
+      "auto",
+      "w-[90px]",
+      "w-[100px]",
+      "w-[72px]",
+      "w-[100px]",
+      "w-[120px]",
+      "w-[140px]",
+      "w-[110px]",
+    ]);
   });
 
   it("里程碑列：关联显示名称，未关联显示 —", () => {

@@ -67,7 +67,7 @@ test.describe("flow 21: 任务换项目", () => {
     const teamSlug = await createTeam(page, teamName);
     const slugA = await createTeamProject(page, teamSlug, projectA);
 
-    await page.locator('[role="tab"][data-value="tasks"]').click();
+    await page.locator('[data-testid="project-detail-tab-tasks"]').click();
     await expect(page).toHaveURL(/tab=tasks/);
     await page.getByTestId(TEST_IDS.tasks.newTaskButton).click();
     const createDialog = page.getByRole("dialog");

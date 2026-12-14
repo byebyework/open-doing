@@ -168,7 +168,7 @@ export function ProjectTag({
 
   return (
     <span
-      className="inline-flex max-w-[180px] items-center truncate rounded-full px-2 py-0.5 text-[11px] font-semibold"
+      className="inline-flex max-w-full items-center truncate rounded-full px-2 py-0.5 text-[11px] font-semibold"
       style={
         isTeam
           ? { background: "var(--accent-lavender-bg)", color: "var(--accent-lavender-text)" }
