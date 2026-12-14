@@ -408,6 +408,23 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
     expect(secondCell?.textContent).not.toContain("官网改版");
   });
 
+  it("项目上下文：截止列只显示日期，完整文案进 title", () => {
+    renderTeamProject();
+
+    const lastCells = Array.from(
+      document.querySelectorAll("tbody tr td:last-child span[title]"),
+    ) as HTMLSpanElement[];
+    expect(lastCells.length).toBeGreaterThan(0);
+    for (const span of lastCells) {
+      expect(span.textContent).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(span.getAttribute("title")).not.toBe("");
+    }
+    // rowA 逾期：完整「已逾期」文案保留在 title 里，色调照旧。
+    expect(
+      lastCells.some((span) => span.getAttribute("title")!.includes("已逾期")),
+    ).toBe(true);
+  });
+
   it("里程碑列：关联显示名称，未关联显示 —", () => {
     const rows = [
       personalRow({ id: "m-1", title: "有里程碑", milestoneName: "上线" }),

@@ -530,7 +530,7 @@ export function SpaceTaskTable({
                   </td>
 
                   <td className="whitespace-nowrap border-b border-[var(--border-subtle)] px-3 py-3 align-middle">
-                    <DueLabel card={row} today={today} />
+                    <DueLabel card={row} today={today} compact={taskOrigin === "project"} />
                   </td>
                 </tr>
               );

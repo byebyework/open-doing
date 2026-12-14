@@ -185,19 +185,35 @@ export function ProjectTag({
  * 逾期红「YYYY-MM-DD · 已逾期 N 天」/ 临期琥珀色「YYYY-MM-DD」/
  * 未来灰「YYYY-MM-DD」/ 无「—」；done 卡显示完成日期「YYYY-MM-DD 完成」。
  */
-/** 导出给列表视图（SpaceTaskTable）的截止列复用同一口径。 */
-export function DueLabel({ card, today }: { card: BoardCard; today: string }) {
+/** 导出给列表视图（SpaceTaskTable）的截止列复用同一口径。
+ *
+ * `compact` 渲染纯日期（宽度有界，列表窄列防溢出），完整文案进 `title`；
+ * 缺省 false，看板卡与任务模块维持全文。
+ */
+export function DueLabel({
+  card,
+  today,
+  compact = false,
+}: {
+  card: BoardCard;
+  today: string;
+  compact?: boolean;
+}) {
   const t = useTranslations("kanban");
   if (card.status === "done") {
-    return card.completedAt ? (
+    if (!card.completedAt) {
+      return <span className="text-[13px] text-[var(--ink-400)]">—</span>;
+    }
+    const full = t("completedOn", {
+      date: completedCalendarDate(card.completedAt),
+    });
+    return (
       <span
         className="whitespace-nowrap text-[13px] text-[var(--ink-400)]"
-        title={card.completedAt}
+        title={compact ? full : card.completedAt}
       >
-        {t("completedOn", { date: completedCalendarDate(card.completedAt) })}
+        {compact ? completedCalendarDate(card.completedAt) : full}
       </span>
-    ) : (
-      <span className="text-[13px] text-[var(--ink-400)]">—</span>
     );
   }
 
@@ -206,15 +222,16 @@ export function DueLabel({ card, today }: { card: BoardCard; today: string }) {
   }
 
   if (card.dueDate < today) {
+    const full = t("overdueShort", {
+      date: formatTaskDate(card.dueDate),
+      days: daysBetween(today, card.dueDate),
+    });
     return (
       <span
         className="whitespace-nowrap text-[13px] font-semibold text-[var(--status-overdue)]"
-        title={card.dueDate}
+        title={compact ? full : card.dueDate}
       >
-        {t("overdueShort", {
-          date: formatTaskDate(card.dueDate),
-          days: daysBetween(today, card.dueDate),
-        })}
+        {compact ? formatTaskDate(card.dueDate) : full}
       </span>
     );
   }
