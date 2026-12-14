@@ -6,7 +6,7 @@ import { DomainError } from "../../lib/domain-error";
 import { db, type DbClient } from "../../server/db/client";
 import { apiKeys, teams, users } from "../../server/db/schema";
 import { toUser } from "../users/service";
-import { SCOPE_VALUES, type McpScope } from "./tool-scope";
+import { MCP_TOOL_NAMES, type McpToolName } from "./tool-scope";
 
 export interface ApiKeyView {
   id: string;
@@ -14,7 +14,7 @@ export interface ApiKeyView {
   keyPrefix: string;
   teamId: string;
   teamName: string;
-  scopes: McpScope[];
+  tools: McpToolName[];
   expiresAt: Date | null;
   projectIds: string[] | null;
   createdAt: Date;
@@ -24,7 +24,7 @@ export interface ApiKeyView {
 export interface ResolvedApiKey {
   id: string;
   teamId: string;
-  scopes: McpScope[];
+  tools: McpToolName[];
   projectIds: string[] | null;
 }
 
@@ -33,10 +33,10 @@ export type ResolveApiKeyResult =
   | { status: "disabled" }
   | { status: "invalid" };
 
-/** WHY: persisted scopes are free-form text — unknown bits are ignored on read so stale values cannot leak past the whitelist. */
-function sanitizeScopes(values: readonly string[]): McpScope[] {
-  return values.filter((value): value is McpScope =>
-    (SCOPE_VALUES as readonly string[]).includes(value),
+/** WHY: persisted tools are free-form text — unknown bits are ignored on read so stale values cannot leak past the whitelist. */
+function sanitizeTools(values: readonly string[]): McpToolName[] {
+  return values.filter((value): value is McpToolName =>
+    (MCP_TOOL_NAMES as readonly string[]).includes(value),
   );
 }
 
@@ -71,12 +71,21 @@ export async function createApiKey(
   input: {
     teamId: string;
     name?: string | null;
-    scopes?: McpScope[];
+    tools: McpToolName[];
     projectIds?: string[] | null;
     expiresAt?: Date | null;
   },
   client: DbClient = db,
 ): Promise<{ id: string; key: string; keyPrefix: string }> {
+  const tools = [...new Set(input.tools)];
+  if (
+    tools.length === 0 ||
+    !tools.every((tool) => (MCP_TOOL_NAMES as readonly string[]).includes(tool))
+  ) {
+    throw new DomainError("Token 的方法列表无效", undefined, {
+      key: "errors.mcpInvalidTools",
+    });
+  }
   const key = generateApiKeyRaw();
   const keyPrefix = key.slice(0, KEY_PREFIX_LENGTH);
   const [row] = await client
@@ -87,7 +96,7 @@ export async function createApiKey(
       name: input.name ?? null,
       keyPrefix,
       keyHash: hmacHex(key),
-      scopes: input.scopes ?? ["read"],
+      tools,
       projectIds: input.projectIds,
       expiresAt: input.expiresAt,
     })
@@ -106,7 +115,7 @@ export async function listApiKeys(
       keyPrefix: apiKeys.keyPrefix,
       teamId: apiKeys.teamId,
       teamName: teams.name,
-      scopes: apiKeys.scopes,
+      tools: apiKeys.tools,
       expiresAt: apiKeys.expiresAt,
       projectIds: apiKeys.projectIds,
       createdAt: apiKeys.createdAt,
@@ -116,7 +125,7 @@ export async function listApiKeys(
     .innerJoin(teams, eq(apiKeys.teamId, teams.id))
     .where(eq(apiKeys.userId, userId))
     .orderBy(desc(apiKeys.createdAt));
-  return rows.map((row) => ({ ...row, scopes: sanitizeScopes(row.scopes) }));
+  return rows.map((row) => ({ ...row, tools: sanitizeTools(row.tools) }));
 }
 
 /** 吊销 = 硬 DELETE；非本人 / 不存在抛同一 DomainError，不泄露 key 是否存在。 */
@@ -151,7 +160,7 @@ export async function resolveApiKey(
       id: apiKeys.id,
       userId: apiKeys.userId,
       teamId: apiKeys.teamId,
-      scopes: apiKeys.scopes,
+      tools: apiKeys.tools,
       expiresAt: apiKeys.expiresAt,
       projectIds: apiKeys.projectIds,
       lastUsedAt: apiKeys.lastUsedAt,
@@ -186,7 +195,7 @@ export async function resolveApiKey(
     apiKey: {
       id: row.id,
       teamId: row.teamId,
-      scopes: sanitizeScopes(row.scopes),
+      tools: sanitizeTools(row.tools),
       projectIds: row.projectIds,
     },
   };

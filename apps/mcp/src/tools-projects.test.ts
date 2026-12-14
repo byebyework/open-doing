@@ -12,6 +12,7 @@ vi.hoisted(() => {
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { ResolvedApiKey } from "@open-doing/core/features/mcp/api-keys";
+import { MCP_TOOL_NAMES } from "@open-doing/core/features/mcp/tool-scope";
 import { createPersonalProject } from "@open-doing/core/features/personal/projects/service";
 import { createTeamProject } from "@open-doing/core/features/projects/service";
 import { createTeam } from "@open-doing/core/features/teams/service";
@@ -45,7 +46,7 @@ function apiKeyFor(teamId: string): ResolvedApiKey {
   return {
     id: crypto.randomUUID(),
     teamId,
-    scopes: ["read", "task_write", "project_admin"],
+    tools: [...MCP_TOOL_NAMES],
     projectIds: null,
   };
 }

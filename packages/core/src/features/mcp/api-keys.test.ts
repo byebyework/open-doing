@@ -15,6 +15,7 @@ import {
   resolveApiKey,
   revokeApiKey,
 } from "./api-keys";
+import { READ_TOOLS, type McpToolName } from "./tool-scope";
 
 const hasTestDatabase = Boolean(process.env.TEST_DATABASE_URL);
 
@@ -101,7 +102,7 @@ describe.skipIf(!hasTestDatabase)("api_keys service", () => {
   it("生成返回 od_ 前缀明文，库内存 key_hash 与 key_prefix，明文不在任何查询结果中", async () => {
     const owner = await createUser(db, "key-owner");
     const team = await createTeam(db, owner.id);
-    const created = await createApiKey(owner.id, { teamId: team.id, name: "work-laptop" }, db);
+    const created = await createApiKey(owner.id, { teamId: team.id, name: "work-laptop", tools: [...READ_TOOLS] }, db);
 
     expect(created.key.startsWith("od_")).toBe(true);
     expect(created.key).toHaveLength(46);
@@ -131,7 +132,7 @@ describe.skipIf(!hasTestDatabase)("api_keys service", () => {
   it("resolve：正确 key → 用户；改一位 → invalid", async () => {
     const owner = await createUser(db, "key-resolver");
     const team = await createTeam(db, owner.id);
-    const { key } = await createApiKey(owner.id, { teamId: team.id }, db);
+    const { key } = await createApiKey(owner.id, { teamId: team.id, tools: [...READ_TOOLS] }, db);
 
     const resolved = await resolveApiKey(key, db);
     expect(resolved).toMatchObject({
@@ -149,7 +150,7 @@ describe.skipIf(!hasTestDatabase)("api_keys service", () => {
     const owner = await createUser(db, "key-revoke-owner");
     const stranger = await createUser(db, "key-revoke-stranger");
     const team = await createTeam(db, owner.id);
-    const { id, key } = await createApiKey(owner.id, { teamId: team.id }, db);
+    const { id, key } = await createApiKey(owner.id, { teamId: team.id, tools: [...READ_TOOLS] }, db);
 
     const strangerError = await revokeApiKey(stranger.id, id, db).catch((error) => error);
     const missingError = await revokeApiKey(owner.id, crypto.randomUUID(), db).catch((error) => error);
@@ -168,7 +169,7 @@ describe.skipIf(!hasTestDatabase)("api_keys service", () => {
   it("禁用用户（isDisabled）的 key resolve → invalid", async () => {
     const owner = await createUser(db, "key-disabled-owner");
     const team = await createTeam(db, owner.id);
-    const { key } = await createApiKey(owner.id, { teamId: team.id }, db);
+    const { key } = await createApiKey(owner.id, { teamId: team.id, tools: [...READ_TOOLS] }, db);
     expect(await resolveApiKey(key, db)).toMatchObject({ status: "ok" });
 
     await db.update(users).set({ isDisabled: true }).where(eq(users.id, owner.id));
@@ -180,7 +181,7 @@ describe.skipIf(!hasTestDatabase)("api_keys service", () => {
 
     vi.stubEnv("BETTER_AUTH_SECRET", "test-secret-one");
     const team = await createTeam(db, owner.id);
-    const { key } = await createApiKey(owner.id, { teamId: team.id }, db);
+    const { key } = await createApiKey(owner.id, { teamId: team.id, tools: [...READ_TOOLS] }, db);
     expect(await resolveApiKey(key, db)).toMatchObject({ status: "ok" });
 
     vi.stubEnv("BETTER_AUTH_SECRET", "test-secret-two");
@@ -193,7 +194,7 @@ describe.skipIf(!hasTestDatabase)("api_keys service", () => {
   it("resolve 成功后节流刷新 last_used_at：NULL/过期才写，60s 内不重写", async () => {
     const owner = await createUser(db, "key-throttle");
     const team = await createTeam(db, owner.id);
-    const { id, key } = await createApiKey(owner.id, { teamId: team.id }, db);
+    const { id, key } = await createApiKey(owner.id, { teamId: team.id, tools: [...READ_TOOLS] }, db);
 
     expect(await readLastUsed(db, id)).toBeNull();
     expect(await resolveApiKey(key, db)).toMatchObject({ status: "ok" });
@@ -214,8 +215,8 @@ describe.skipIf(!hasTestDatabase)("api_keys service", () => {
     expect(Date.now() - afterStale.getTime()).toBeLessThan(5000);
   });
 
-  it("create 带 team/scopes/expiry 落库；list 返回 teamName 与过滤后的 scopes", async () => {
-    const owner = await createUser(db, "key-scope-list");
+  it("create 带 team/tools/expiry 落库；list 返回 teamName 与过滤后的 tools", async () => {
+    const owner = await createUser(db, "key-tools-list");
     const team = await createTeam(db, owner.id);
     const projectId = crypto.randomUUID();
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
@@ -223,8 +224,8 @@ describe.skipIf(!hasTestDatabase)("api_keys service", () => {
       owner.id,
       {
         teamId: team.id,
-        name: "scoped-key",
-        scopes: ["read", "task_write"],
+        name: "tooled-key",
+        tools: [...READ_TOOLS],
         projectIds: [projectId],
         expiresAt,
       },
@@ -232,23 +233,23 @@ describe.skipIf(!hasTestDatabase)("api_keys service", () => {
     );
 
     const [row] = await db.select().from(apiKeys).where(eq(apiKeys.id, created.id));
-    expect(row.scopes).toEqual(["read", "task_write"]);
+    expect(row.tools).toEqual([...READ_TOOLS]);
     expect(row.expiresAt?.getTime()).toBe(expiresAt.getTime());
     expect(row.projectIds).toEqual([projectId]);
 
     await db
       .update(apiKeys)
-      .set({ scopes: ["read", "task_write", "unknown_scope"] })
+      .set({ tools: [...READ_TOOLS, "update_task", "unknown_tool"] })
       .where(eq(apiKeys.id, created.id));
 
     const listed = await listApiKeys(owner.id, db);
     expect(listed).toHaveLength(1);
     expect(listed[0]).toMatchObject({
       id: created.id,
-      name: "scoped-key",
+      name: "tooled-key",
       teamId: team.id,
       teamName: `team-${owner.id.slice(0, 8)}`,
-      scopes: ["read", "task_write"],
+      tools: [...READ_TOOLS, "update_task"],
       projectIds: [projectId],
     });
     expect(listed[0]!.expiresAt?.getTime()).toBe(expiresAt.getTime());
@@ -259,7 +260,7 @@ describe.skipIf(!hasTestDatabase)("api_keys service", () => {
     const team = await createTeam(db, owner.id);
     const { key } = await createApiKey(
       owner.id,
-      { teamId: team.id, expiresAt: new Date(Date.now() - 60_000) },
+      { teamId: team.id, tools: [...READ_TOOLS], expiresAt: new Date(Date.now() - 60_000) },
       db,
     );
     await db.update(users).set({ mcpEnabled: false }).where(eq(users.id, owner.id));
@@ -272,7 +273,7 @@ describe.skipIf(!hasTestDatabase)("api_keys service", () => {
     const team = await createTeam(db, owner.id);
     const { key } = await createApiKey(
       owner.id,
-      { teamId: team.id, expiresAt: new Date(Date.now() + 60 * 60 * 1000) },
+      { teamId: team.id, tools: [...READ_TOOLS], expiresAt: new Date(Date.now() + 60 * 60 * 1000) },
       db,
     );
 
@@ -286,18 +287,18 @@ describe.skipIf(!hasTestDatabase)("api_keys service", () => {
     });
   });
 
-  it("resolve：ok 携带 teamId/scopes/projectIds；读出侧未知 scope 位被忽略", async () => {
-    const owner = await createUser(db, "key-resolve-scope");
+  it("resolve：ok 携带 teamId/tools/projectIds；读出侧未知工具位被忽略", async () => {
+    const owner = await createUser(db, "key-resolve-tools");
     const team = await createTeam(db, owner.id);
     const projectId = crypto.randomUUID();
     const created = await createApiKey(
       owner.id,
-      { teamId: team.id, scopes: ["read", "task_write"], projectIds: [projectId] },
+      { teamId: team.id, tools: ["get_task", "update_task"], projectIds: [projectId] },
       db,
     );
     await db
       .update(apiKeys)
-      .set({ scopes: ["read", "project_admin", "future_scope"] })
+      .set({ tools: ["get_task", "bogus_tool"] })
       .where(eq(apiKeys.id, created.id));
 
     const resolved = await resolveApiKey(created.key, db);
@@ -307,16 +308,31 @@ describe.skipIf(!hasTestDatabase)("api_keys service", () => {
       apiKey: {
         id: created.id,
         teamId: team.id,
-        scopes: ["read", "project_admin"],
+        tools: ["get_task"],
         projectIds: [projectId],
       },
     });
   });
 
+  it("create 拒绝空 tools 与白名单外工具名", async () => {
+    const owner = await createUser(db, "key-invalid-tools");
+    const team = await createTeam(db, owner.id);
+    await expect(
+      createApiKey(owner.id, { teamId: team.id, tools: [] }, db),
+    ).rejects.toThrow();
+    await expect(
+      createApiKey(
+        owner.id,
+        { teamId: team.id, tools: ["not_a_tool" as McpToolName] },
+        db,
+      ),
+    ).rejects.toThrow();
+  });
+
   it("resolve：改一位 → invalid（既有行为保持）", async () => {
     const owner = await createUser(db, "key-flip");
     const team = await createTeam(db, owner.id);
-    const { key } = await createApiKey(owner.id, { teamId: team.id }, db);
+    const { key } = await createApiKey(owner.id, { teamId: team.id, tools: [...READ_TOOLS] }, db);
 
     const flippedLastChar = key.slice(0, -1) + (key.endsWith("A") ? "B" : "A");
     expect(await resolveApiKey(flippedLastChar, db)).toEqual({ status: "invalid" });

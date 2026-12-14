@@ -1,13 +1,13 @@
 import type { ResolvedApiKey } from "@open-doing/core/features/mcp/api-keys";
-import { TOOL_SCOPES, type McpToolName } from "@open-doing/core/features/mcp/tool-scope";
+import type { McpToolName } from "@open-doing/core/features/mcp/tool-scope";
 import { DomainError } from "@open-doing/core/lib/domain-error";
 
 // WHY: one keyed error for every missing bit — the message must not reveal
-// which scope the token lacks, only that it cannot run this tool.
-export function requireScope(apiKey: ResolvedApiKey, tool: McpToolName): void {
-  if (apiKey.scopes.includes(TOOL_SCOPES[tool])) return;
+// which tool the token lacks, only that it cannot run this one.
+export function requireTool(apiKey: ResolvedApiKey, tool: McpToolName): void {
+  if (apiKey.tools.includes(tool)) return;
   throw new DomainError("API 密钥缺少执行该操作的权限", undefined, {
-    key: "errors.mcpScopeDenied",
+    key: "errors.mcpToolDenied",
   });
 }
 

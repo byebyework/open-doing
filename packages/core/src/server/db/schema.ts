@@ -673,7 +673,7 @@ export const apiKeys = pgTable(
     name: text("name"),
     keyPrefix: text("key_prefix").notNull(),
     keyHash: text("key_hash").notNull(),
-    scopes: text("scopes").array().notNull().default(sql`'{read}'`),
+    tools: text("tools").array().notNull().default(sql`'{}'`),
     expiresAt: timestamp("expires_at", { withTimezone: true }),
     projectIds: uuid("project_ids").array(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

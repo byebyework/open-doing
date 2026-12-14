@@ -13,6 +13,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { addDays } from "@open-doing/types";
 import type { ResolvedApiKey } from "@open-doing/core/features/mcp/api-keys";
+import { MCP_TOOL_NAMES, READ_TOOLS, WRITE_TOOLS } from "@open-doing/core/features/mcp/tool-scope";
 import { createPersonalProject } from "@open-doing/core/features/personal/projects/service";
 import { createPersonalTask } from "@open-doing/core/features/personal/tasks/service";
 import { createTeamProject } from "@open-doing/core/features/projects/service";
@@ -36,7 +37,7 @@ if (!hasTestDatabase) {
   );
 }
 
-const SCOPE_DENIED_KEY = "errors.mcpScopeDenied";
+const TOOLS_DENIED_KEY = "errors.mcpToolDenied";
 const PROJECT_NOT_FOUND_KEY = "projects.projectNotFound";
 
 const ALL_TOOLS = [
@@ -125,7 +126,7 @@ function errorCode(result: ToolCallResult): string | undefined {
   return result.content[1]?.text;
 }
 
-describe.skipIf(!hasTestDatabase)("mcp token scopes and data bounds", () => {
+describe.skipIf(!hasTestDatabase)("mcp token tool grants and data bounds", () => {
   let db: DbClient;
   let actor: { id: string };
   let boundTeam: { id: string; slug: string };
@@ -143,7 +144,7 @@ describe.skipIf(!hasTestDatabase)("mcp token scopes and data bounds", () => {
     return {
       id: crypto.randomUUID(),
       teamId: boundTeam.id,
-      scopes: ["read", "task_write", "project_admin"],
+      tools: [...MCP_TOOL_NAMES],
       projectIds: null,
       ...overrides,
     };
@@ -226,8 +227,8 @@ describe.skipIf(!hasTestDatabase)("mcp token scopes and data bounds", () => {
     await closeTestDb();
   });
 
-  it("read-only token is denied update_task and add_task_comment with the shared scope code", async () => {
-    const { client } = await connectWith(token({ scopes: ["read"] }));
+  it("read-only token is denied update_task and add_task_comment with the shared tool code", async () => {
+    const { client } = await connectWith(token({ tools: [...READ_TOOLS] }));
     const t = translatorForUser({ language: "zh" });
 
     const update = await callTool(client, "update_task", {
@@ -242,27 +243,47 @@ describe.skipIf(!hasTestDatabase)("mcp token scopes and data bounds", () => {
     for (const result of [update, comment]) {
       expect(result.isError).toBe(true);
       expect(result.content).toHaveLength(2);
-      expect(errorCode(result)).toBe(SCOPE_DENIED_KEY);
+      expect(errorCode(result)).toBe(TOOLS_DENIED_KEY);
     }
     // WHY: one catalog value for every missing bit — the message itself cannot
-    // reveal which scope the token lacks.
-    expect(update.content[0]!.text).toBe(t(SCOPE_DENIED_KEY));
+    // reveal which tool the token lacks.
+    expect(update.content[0]!.text).toBe(t(TOOLS_DENIED_KEY));
     expect(comment.content[0]!.text).toBe(update.content[0]!.text);
   });
 
-  it("task_write-only token is denied get_task with the same scope code (read is not implied)", async () => {
-    const { client } = await connectWith(token({ scopes: ["task_write"] }));
+  it("write-only token is denied get_task (read tools are not implied)", async () => {
+    const { client } = await connectWith(token({ tools: [...WRITE_TOOLS] }));
     const t = translatorForUser({ language: "zh" });
 
     const result = await callTool(client, "get_task", { task_id: taskP1.id });
 
     expect(result.isError).toBe(true);
-    expect(errorCode(result)).toBe(SCOPE_DENIED_KEY);
-    expect(result.content[0]!.text).toBe(t(SCOPE_DENIED_KEY));
+    expect(errorCode(result)).toBe(TOOLS_DENIED_KEY);
+    expect(result.content[0]!.text).toBe(t(TOOLS_DENIED_KEY));
+  });
+
+  it("empty tools token is denied every tool with the shared code", async () => {
+    const { client } = await connectWith(token({ tools: [] }));
+
+    for (const name of ALL_TOOLS) {
+      const result = await callTool(client, name, name === "update_task"
+        ? { task_id: taskP1.id, title: "Hijack" }
+        : name === "add_task_comment"
+          ? { task_id: taskP1.id, content: "hi" }
+          : name === "get_project"
+            ? { project_id: p1.id }
+            : name === "get_task"
+              ? { task_id: taskP1.id }
+              : name === "get_progress_summary"
+                ? { from: todayInShanghai(), to: todayInShanghai() }
+                : {});
+      expect(result.isError).toBe(true);
+      expect(errorCode(result)).toBe(TOOLS_DENIED_KEY);
+    }
   });
 
   it("whitelist-out project and task answer with the byte-identical not-found codes", async () => {
-    const readOnly = token({ scopes: ["read"] });
+    const fullAccess = token();
     const scoped = token({ projectIds: [p1.id] });
     const { client } = await connectWith(scoped);
 
@@ -313,7 +334,7 @@ describe.skipIf(!hasTestDatabase)("mcp token scopes and data bounds", () => {
       }
     }
 
-    const { client: reader } = await connectWith(readOnly);
+    const { client: reader } = await connectWith(fullAccess);
     const reread = await callTool(reader, "get_task", { task_id: taskP2.id });
     expect(payload(reread)).toMatchObject({ id: taskP2.id, title: "In Beta" });
   });
@@ -404,8 +425,8 @@ describe.skipIf(!hasTestDatabase)("mcp token scopes and data bounds", () => {
     expect(listed.map((item) => item.id).sort()).toEqual([taskP1.id, taskP2.id].sort());
   });
 
-  it("tools/list still returns exactly seven tools regardless of scopes", async () => {
-    const { client } = await connectWith(token({ scopes: ["read"] }));
+  it("tools/list still returns exactly seven tools regardless of granted tools", async () => {
+    const { client } = await connectWith(token({ tools: [...READ_TOOLS] }));
     const { tools } = await client.listTools();
     const names = tools.map((tool) => tool.name);
 

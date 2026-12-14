@@ -1,18 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { MCP_TOOL_NAMES, READ_TOOLS, SCOPE_VALUES, TOOL_SCOPES, WRITE_TOOLS } from "./tool-scope";
-
-describe("TOOL_SCOPES", () => {
-  it("has exactly the 7 registered MCP tool names as keys", () => {
-    expect(Object.keys(TOOL_SCOPES).sort()).toEqual([...MCP_TOOL_NAMES].sort());
-  });
-
-  it("maps every tool to a declared scope value", () => {
-    for (const scope of Object.values(TOOL_SCOPES)) {
-      expect(SCOPE_VALUES).toContain(scope);
-    }
-  });
-});
+import { MCP_TOOL_NAMES, READ_TOOLS, WRITE_TOOLS } from "./tool-scope";
 
 describe("tool groups", () => {
   it("READ_TOOLS ∪ WRITE_TOOLS 恰好等于全部 7 个工具且不相交", () => {
