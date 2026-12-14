@@ -171,7 +171,8 @@ function TaskRowStatusPill({
  * 空间级任务列表（个人 / 团队共用，任务页「列表」视图）。
  *
  * - 7 列：标题 / 项目 / 标签 / 优先级 / 状态 / 进度 / 截止；团队在状态后
- *   插入负责人列（8 列）；标题链接 + 行内状态切换即 v1 全部行内能力，无操作列；
+ *   插入负责人列（8 列）；项目上下文（`taskOrigin="project"`）同表仅一个
+ *   项目，所属项目列不渲染；标题链接 + 行内状态切换即 v1 全部行内能力，无操作列；
  * - 默认排序 `sortTaskRows`（截止升序 null 最后，同日优先级高在前）；
  * - 状态切换乐观更新（sync props → state during render），失败回滚并 toast，
  *   action 分支与错误口径照抄 `SpaceKanban`（个人 / 团队 / 缺 teamId 三分支）；
@@ -358,10 +359,11 @@ export function SpaceTaskTable({
     );
   }
 
-  // 列序按任务页列表原型（无操作列）。
+  // 列序按任务页列表原型（无操作列）。项目上下文同表仅一个项目，所属项目列不渲染。
+  const showProjectColumn = taskOrigin !== "project";
   const columns: { label: string; className: string }[] = [
     { label: t("colTask"), className: "" },
-    { label: t("projectLabel"), className: "min-w-[110px]" },
+    ...(showProjectColumn ? [{ label: t("projectLabel"), className: "min-w-[110px]" }] : []),
     { label: t("colMilestone"), className: "min-w-[90px]" },
     { label: tTags("tagNameLabel"), className: "min-w-[130px]" },
     { label: t("priority"), className: "min-w-[72px]" },
@@ -443,9 +445,11 @@ export function SpaceTaskTable({
                     )}
                   </td>
 
-                  <td className="border-b border-[var(--border-subtle)] px-3 py-3 align-middle">
-                    <ProjectTag variant={variant} projectName={row.projectName} />
-                  </td>
+                  {showProjectColumn ? (
+                    <td className="border-b border-[var(--border-subtle)] px-3 py-3 align-middle">
+                      <ProjectTag variant={variant} projectName={row.projectName} />
+                    </td>
+                  ) : null}
 
                   <td className="border-b border-[var(--border-subtle)] px-3 py-3 align-middle">
                     {row.milestoneName ? (

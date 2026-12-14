@@ -238,6 +238,26 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
     );
   }
 
+  function renderTeamProject(
+    rows: TeamKanbanCardItem[] = [
+      { ...rowA, assigneeId: "user-1", assigneeName: "王工" },
+    ],
+  ): void {
+    renderTable(
+      <SpaceTaskTable
+        variant="team"
+        rows={rows}
+        today={TODAY}
+        taskHrefs={{ [rowA.id]: `/team/projects/site/tasks/${rowA.id}` }}
+        teamId="team-1"
+        teamSlug="site"
+        role="owner"
+        actorId="user-1"
+        taskOrigin="project"
+      />,
+    );
+  }
+
   function headers(): (string | null)[] {
     return Array.from(document.querySelectorAll("th")).map((th) => th.textContent);
   }
@@ -362,6 +382,30 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
     ]);
     expect(document.body.textContent).toContain("王工");
     expect(document.body.textContent).toContain(zh.tasks.unassigned);
+  });
+
+  it("项目上下文（taskOrigin=project）：去掉所属项目列，表头少一列", () => {
+    renderTeamProject();
+
+    expect(headers()).toEqual([
+      zh.tasks.colTask,
+      zh.tasks.colMilestone,
+      zh.tags.tagNameLabel,
+      zh.tasks.priority,
+      zh.tasks.statusLabel,
+      zh.tasks.assigneeLabel,
+      zh.tasks.colProgress,
+      zh.tasks.dueDateLabel,
+    ]);
+  });
+
+  it("项目上下文：标题列后紧邻里程碑列（行单元格同步少一列）", () => {
+    renderTeamProject();
+
+    const secondCell = document.querySelector(
+      "tbody tr:first-child td:nth-child(2)",
+    );
+    expect(secondCell?.textContent).not.toContain("官网改版");
   });
 
   it("里程碑列：关联显示名称，未关联显示 —", () => {
