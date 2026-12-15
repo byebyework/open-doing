@@ -1171,7 +1171,7 @@
     "heatRangeText": "{start} to {end}",
     "heatCellDone": "{value} done",
     "heatCellDoneRange": "{min}–{max} done",
-    "heatLegendUnused": "Unused in this window",
+    "heatCellDoneMax": "{count}+ done",
     "memberLoadTitle": "Member workload",
     "memberLoadCaption": "Currently in-progress tasks",
     "memberLoadEmpty": "No member workload data yet.",

@@ -29,21 +29,18 @@ function withIntl(ui: React.ReactElement): React.ReactElement {
   );
 }
 
-describe("heatLevel（分段映射：1 项浅紫，≥2 项在 2~6 级展开）", () => {
-  it("0 → 1；1 → 2（单笔完成不再落最深档）；峰值 → 6", () => {
-    expect(heatLevel(0, 5)).toBe(1);
-    expect(heatLevel(1, 5)).toBe(2);
-    expect(heatLevel(2, 5)).toBe(3);
-    expect(heatLevel(3, 5)).toBe(4);
-    expect(heatLevel(4, 5)).toBe(5);
-    expect(heatLevel(5, 5)).toBe(6);
-    // 窗口最大值恰为 1 时，所有非零日都落浅紫第 2 级。
-    expect(heatLevel(1, 1)).toBe(2);
-  });
-
-  it("max ≤ 0 时任意 count 落第 1 级", () => {
-    expect(heatLevel(0, 0)).toBe(1);
-    expect(heatLevel(3, 0)).toBe(1);
+describe("heatLevel（固定阈值：1 / 2–3 / 4–6 / 7–9 / ≥10）", () => {
+  it("0 → 1；阈值边界 1 / 2 / 4 / 7 / 10 逐级进档", () => {
+    expect(heatLevel(0)).toBe(1);
+    expect(heatLevel(1)).toBe(2);
+    expect(heatLevel(2)).toBe(3);
+    expect(heatLevel(3)).toBe(3);
+    expect(heatLevel(4)).toBe(4);
+    expect(heatLevel(6)).toBe(4);
+    expect(heatLevel(7)).toBe(5);
+    expect(heatLevel(9)).toBe(5);
+    expect(heatLevel(10)).toBe(6);
+    expect(heatLevel(15)).toBe(6);
   });
 });
 
@@ -83,49 +80,21 @@ describe("ThroughputHeatmap（吞吐热力图）", () => {
     expect(html).toContain("2026-10-28 至 2026-10-30");
     expect(html).toContain(">少<");
     expect(html).toContain(">多<");
-    // 图例色块悬停：按实际映射反推的计数区间（数据格 title 带日期前缀，不会混淆）。
+    // 图例色块悬停：固定阈值条件（数据格 title 带日期前缀，不会混淆）。
     expect(html).toContain('title="完成 1 项"');
-    expect(html).toContain('title="完成 2 项"');
+    expect(html).toContain('title="完成 2–3 项"');
   });
 
-  it("图例 tooltip 按映射反推区间：max=1 时仅第 2 级有 tooltip；max=6 时中档展开、末档为区间", () => {
-    // max=1：每个非零日都是第 2 级，中/深档色块无对应计数，不显示 tooltip。
-    const single: AnalysisTrendPoint[] = [
-      { label: "2026-10-28", count: 0 },
-      { label: "2026-10-29", count: 1 },
-      { label: "2026-10-30", count: 0 },
-    ];
-    const singleHtml = renderToStaticMarkup(
-      withIntl(<ThroughputHeatmap points={single} today="2026-10-30" />),
-    );
-    // 5 个色块全部有 tooltip：第 2 级显示计数，未出现的档位说明「未出现」。
-    const legendTitles =
-      singleHtml.match(/title="(完成|当前窗口)[^"]*"/g) ?? [];
-    expect(legendTitles).toEqual([
-      'title="完成 1 项"',
-      'title="当前窗口未出现该档位"',
-      'title="当前窗口未出现该档位"',
-      'title="当前窗口未出现该档位"',
-      'title="当前窗口未出现该档位"',
-    ]);
-
-    // max=6：1→2 级…4→5 级各占一档，5 和 6 同落第 6 级 → 末档显示区间。
-    const spread: AnalysisTrendPoint[] = [
-      { label: "2026-10-28", count: 0 },
-      { label: "2026-10-29", count: 1 },
-      { label: "2026-10-30", count: 2 },
-      { label: "2026-10-31", count: 3 },
-      { label: "2026-11-01", count: 4 },
-      { label: "2026-11-02", count: 6 },
-    ];
-    const spreadHtml = renderToStaticMarkup(
-      withIntl(<ThroughputHeatmap points={spread} today="2026-11-02" />),
+  it("图例 tooltip 为固定条件，与窗口数据无关", () => {
+    const html = renderToStaticMarkup(
+      withIntl(<ThroughputHeatmap points={points} today="2026-10-30" />),
     );
 
-    expect(spreadHtml).toContain('title="完成 2 项"');
-    expect(spreadHtml).toContain('title="完成 3 项"');
-    expect(spreadHtml).toContain('title="完成 4 项"');
-    expect(spreadHtml).toContain('title="完成 5–6 项"');
+    expect(html).toContain('title="完成 1 项"');
+    expect(html).toContain('title="完成 2–3 项"');
+    expect(html).toContain('title="完成 4–6 项"');
+    expect(html).toContain('title="完成 7–9 项"');
+    expect(html).toContain('title="完成 10 项以上"');
   });
 
   it("格子形状：基准 30px、8px 圆角、随行高弹性生长；0 计数格仍落在 --heat-1", () => {
@@ -145,9 +114,9 @@ describe("ThroughputHeatmap（吞吐热力图）", () => {
       withIntl(<ThroughputHeatmap points={points} today="2026-10-30" />),
     );
 
-    // max = 2：count 1 → 第 2 级（浅紫）；count 2 → 峰值第 6 级。
+    // count 1 → 第 2 级（浅紫）；count 2 → 第 3 级（固定阈值）。
     expect(html).toContain('background:var(--heat-2)');
-    expect(html).toContain('background:var(--heat-6)');
+    expect(html).toContain('background:var(--heat-3)');
     expect(html).toContain('background:var(--heat-1)');
   });
 

@@ -15,18 +15,18 @@ import { HeatTip, heatTipAlign } from "./heat-tip";
 /**
  * 吞吐热力图（近 30/90 天档）：列 = 自然周（周一始），7 行 × N 列自适应铺满。
  *
- * - 6 级品牌紫阶（--heat-1…6，末档深紫 #4c1d95）分段映射：0 → 灰白、
- *   1 → 浅紫第 2 级（单笔完成不再渲染成最重信号）、≥2 在 2~6 级按
- *   `(count-1)/(max-1)` 展开（峰值恒为最深档），悬停文案兜底精确数值；
+ * - 6 级品牌紫阶（--heat-1…6，末档深紫 #4c1d95）固定阈值映射：
+ *   0 灰白 / 1 浅紫 / 2–3 / 4–6 / 7–9 / ≥10 最深——图例条件恒定可读，
+ *   不随窗口峰值漂移，悬停文案兜底精确数值；
  * - 悬停：样式化深色气泡（CSS group-hover）+ 原生 title（同文案，e2e 依赖
  *   「今天 {date} · 完成 {n} 项」）；
  * - 图表下方：左日期范围、右「少 → 多」图例；
  * - 列级从左向右波浪点亮（Motion stagger）；reduced motion 时静态渲染。
  */
 
-/** 分段 6 级映射：0 落第 1 级、1 落第 2 级，≥2 在 2~6 级间展开，峰值落第 6 级。 */
-export function heatLevel(count: number, max: number): number {
-  if (count === 0 || max <= 0) {
+/** 固定阈值 6 级映射：0 / 1 / 2–3 / 4–6 / 7–9 / ≥10（图例条件与之严格同源）。 */
+export function heatLevel(count: number): number {
+  if (count <= 0) {
     return 1;
   }
 
@@ -34,32 +34,29 @@ export function heatLevel(count: number, max: number): number {
     return 2;
   }
 
-  return Math.min(6, 2 + Math.ceil(((count - 1) / (max - 1)) * 4));
-}
-
-/** 图例档位的计数区间；档位在当前窗口无对应计数时缺省（不显示 tooltip）。 */
-interface LegendRange {
-  min: number;
-  max: number;
-}
-
-/** 按实际映射遍历 1..max 反推各档位的计数区间（与格子着色严格同源）。 */
-function legendRanges(max: number): Map<number, LegendRange> {
-  const ranges = new Map<number, LegendRange>();
-
-  for (let count = 1; count <= max; count++) {
-    const level = heatLevel(count, max);
-    const range = ranges.get(level);
-
-    if (range) {
-      range.max = count;
-    } else {
-      ranges.set(level, { min: count, max: count });
-    }
+  if (count <= 3) {
+    return 3;
   }
 
-  return ranges;
+  if (count <= 6) {
+    return 4;
+  }
+
+  if (count <= 9) {
+    return 5;
+  }
+
+  return 6;
 }
+
+/** 图例色块：档位 + 悬停条件文案（与 heatLevel 阈值严格同源，静态构造）。 */
+const LEGEND_ITEMS = [
+  { level: 2, text: (t: ReturnType<typeof useTranslations>) => t("heatCellDone", { value: 1 }) },
+  { level: 3, text: (t: ReturnType<typeof useTranslations>) => t("heatCellDoneRange", { min: 2, max: 3 }) },
+  { level: 4, text: (t: ReturnType<typeof useTranslations>) => t("heatCellDoneRange", { min: 4, max: 6 }) },
+  { level: 5, text: (t: ReturnType<typeof useTranslations>) => t("heatCellDoneRange", { min: 7, max: 9 }) },
+  { level: 6, text: (t: ReturnType<typeof useTranslations>) => t("heatCellDoneMax", { count: 10 }) },
+];
 
 /** 热力图入参。 */
 export interface ThroughputHeatmapProps {
@@ -85,9 +82,6 @@ const ROW_LABEL_KEYS = [
   "heatRowSun",
 ] as const;
 
-/** 图例色块档位：--heat-2…--heat-6（5 块，0 档灰白不进图例）。 */
-const LEGEND_LEVELS = [2, 3, 4, 5, 6];
-
 /** 悬停文案：今天格加前缀；计数一律「完成 {n} 项」（0 也照常显示）。 */
 export function heatCellTitle(
   label: string,
@@ -104,9 +98,7 @@ export function ThroughputHeatmap({
   const reducedMotion = useReducedMotion();
 
   const columns = throughputHeatColumns(points, today);
-  const max = Math.max(0, ...points.map((point) => point.count));
   const windowStart = points[0]?.label ?? today;
-  const legendLevelRanges = legendRanges(max);
 
   const titleForCell = (cell: HeatCell) => {
     const label = cell.isToday
@@ -140,7 +132,7 @@ export function ThroughputHeatmap({
             width: "100%",
             height: "100%",
             minHeight: HEAT_CELL_BASIS,
-            background: `var(--heat-${heatLevel(slot.count, max)})`,
+            background: `var(--heat-${heatLevel(slot.count)})`,
           }}
         />
         <HeatTip text={titleForCell(slot)} align={align} />
@@ -210,29 +202,19 @@ export function ThroughputHeatmap({
           <span className="text-[12px] text-[var(--ink-500)]">
             {t("heatLegendLess")}
           </span>
-          {LEGEND_LEVELS.map((level, index) => {
-            const range = legendLevelRanges.get(level);
-            const text = range
-              ? range.min === range.max
-                ? t("heatCellDone", { value: range.min })
-                : t("heatCellDoneRange", {
-                    min: range.min,
-                    max: range.max,
-                  })
-              : t("heatLegendUnused");
+          {LEGEND_ITEMS.map((item, index) => {
+            const text = item.text(t);
 
             return (
-              <span key={level} className="group relative">
+              <span key={item.level} className="group relative">
                 <span
                   title={text}
                   className="inline-block h-3 w-3 rounded-[3px]"
-                  style={{ background: `var(--heat-${level})` }}
+                  style={{ background: `var(--heat-${item.level})` }}
                 />
                 <HeatTip
                   text={text}
-                  align={
-                    index === LEGEND_LEVELS.length - 1 ? "end" : "center"
-                  }
+                  align={index === LEGEND_ITEMS.length - 1 ? "end" : "center"}
                 />
               </span>
             );
