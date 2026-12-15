@@ -242,12 +242,14 @@ test.describe("flow 8: 空间级 Analysis", () => {
     await expect(statCard(page, "在册项目")).toContainText("共 1 个项目");
     await expect(statCard(page, "在册项目")).not.toContainText(projectName);
 
-    // 吞吐：今天所在桶非零（柱高 > 0 时才会带「完成 1」的悬停文案）。
+    // 吞吐：今天格非零，悬停 title 为「今天 {date} · 完成 1 项」（0 格也带同款文案）。
     const throughput = sectionByHeading(page, "吞吐");
     await expect(
       throughput.getByText("近 30 天 · 按日 · 共完成 1 项"),
     ).toBeVisible();
-    await expect(throughput.getByTitle(`今天 ${today} · 完成 1`)).toBeVisible();
+    await expect(
+      throughput.getByTitle(`今天 ${today} · 完成 1 项`),
+    ).toBeVisible();
 
     // 项目健康度：该项目行出现，进度条按任务数分母渲染（1/2 完成 + 进行中）。
     const health = sectionByHeading(page, "项目健康度");
