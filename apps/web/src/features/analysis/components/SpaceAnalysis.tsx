@@ -154,11 +154,9 @@ function PaceCard({
       >
         {value}
       </div>
-      {sub ? (
-        <div className="mt-1 text-[13px] font-medium text-[var(--purple-600)]">
-          {sub}
-        </div>
-      ) : null}
+      <div className="mt-1 min-h-[18px] text-[13px] font-medium text-[var(--purple-600)]">
+        {sub ?? ""}
+      </div>
     </div>
   );
 }

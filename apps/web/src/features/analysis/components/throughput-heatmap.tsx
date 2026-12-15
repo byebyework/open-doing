@@ -184,7 +184,7 @@ export function ThroughputHeatmap({
           ))}
         </div>
         <div
-          className="grid min-w-0 gap-[3px]"
+          className="grid min-w-0 flex-1 gap-[3px]"
           style={{
             gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))`,
           }}

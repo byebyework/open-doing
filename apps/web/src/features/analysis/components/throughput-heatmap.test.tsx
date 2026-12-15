@@ -81,6 +81,14 @@ describe("ThroughputHeatmap（吞吐热力图）", () => {
     expect(html).not.toContain(">少<");
   });
 
+  it("格子网格占满剩余宽度（flex-1 缺失时 minmax(0,1fr) 轨道塌成 0，热力图整体不可见）", () => {
+    const html = renderToStaticMarkup(
+      withIntl(<ThroughputHeatmap points={points} today="2026-10-30" />),
+    );
+
+    expect(html).toContain("grid min-w-0 flex-1");
+  });
+
   it("ThroughputLegend：5 档固定条件的悬停文案", () => {
     const html = renderToStaticMarkup(withIntl(<ThroughputLegend />));
 
