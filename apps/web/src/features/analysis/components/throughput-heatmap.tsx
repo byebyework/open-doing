@@ -40,8 +40,10 @@ export interface ThroughputHeatmapProps {
   today: string;
 }
 
-/** 格子高度（px）；宽度随列轨道拉伸。 */
-export const HEAT_CELL_HEIGHT = 30;
+/** 格子基准高度（px）；实际高度随左列剩余空间弹性生长（消除面板侧留白）。 */
+const HEAT_CELL_BASIS = 30;
+/** 格子弹性：basis 30px，剩余空间按行均分。 */
+const CELL_FLEX = "1 1 30px";
 
 /** 行星期标签：仅奇数序行显示（一/三/五/日），与原型一致。 */
 const ROW_LABEL_KEYS = [
@@ -94,19 +96,20 @@ export function ThroughputHeatmap({
         <div
           key={slotIndex}
           aria-hidden="true"
-          style={{ height: HEAT_CELL_HEIGHT }}
+          style={{ flex: CELL_FLEX, minHeight: HEAT_CELL_BASIS }}
         />
       );
     }
 
     return (
-      <div key={slotIndex} className="group relative">
+      <div key={slotIndex} className="group relative" style={{ flex: CELL_FLEX }}>
         <div
           title={titleForCell(slot)}
           className="rounded-[8px]"
           style={{
             width: "100%",
-            height: HEAT_CELL_HEIGHT,
+            height: "100%",
+            minHeight: HEAT_CELL_BASIS,
             background: `var(--heat-${heatLevel(slot.count, max)})`,
           }}
         />
@@ -146,22 +149,23 @@ export function ThroughputHeatmap({
   };
 
   return (
-    <div>
-      <div className="flex gap-2">
+    <div className="flex flex-col" style={{ flex: "1 1 auto" }}>
+      <div className="flex gap-2" style={{ flex: "1 1 auto" }}>
         <div className="flex flex-col gap-[3px]">
           {ROW_LABEL_KEYS.map((key, index) => (
             <div
               key={index}
               className="flex items-center justify-end text-[12px] text-[var(--ink-500)]"
-              style={{ height: HEAT_CELL_HEIGHT }}
+              style={{ flex: CELL_FLEX, minHeight: HEAT_CELL_BASIS }}
             >
               {key === "" ? null : t(key)}
             </div>
           ))}
         </div>
         <div
-          className="grid min-w-0 flex-1 gap-[3px]"
+          className="grid min-w-0 gap-[3px]"
           style={{
+            flex: "1 1 auto",
             gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))`,
           }}
         >

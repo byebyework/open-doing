@@ -14,8 +14,10 @@ import { heatCellTitle } from "./throughput-heatmap";
  * 悬停与热力图同款：深色气泡 + 原生 title（「{date} · 完成 {n} 项」）。
  */
 
-/** 轨道高度（px）。 */
-const TRACK_HEIGHT = 240;
+/** 轨道基准高度（px）；实际高度随卡片行高弹性生长。 */
+const TRACK_BASIS = 240;
+/** 轨道弹性：basis 240px，剩余空间全给轨道。 */
+const TRACK_FLEX = "1 1 240px";
 
 /** 轨道最大宽度（px）；窄屏由网格轨道收缩。 */
 const MAX_TRACK_WIDTH = 64;
@@ -57,6 +59,7 @@ export function ThroughputTrackBars({
     <div
       className="grid gap-3"
       style={{
+        flex: "1 1 auto",
         gridTemplateColumns: `repeat(${points.length}, minmax(0, 1fr))`,
       }}
     >
@@ -81,12 +84,16 @@ export function ThroughputTrackBars({
           <div key={point.label} className="flex flex-col items-center gap-2">
             <div
               className="group relative w-full"
-              style={{ maxWidth: MAX_TRACK_WIDTH }}
+              style={{
+                flex: TRACK_FLEX,
+                minHeight: TRACK_BASIS,
+                maxWidth: MAX_TRACK_WIDTH,
+              }}
             >
               <div
                 title={tip}
-                className="relative w-full overflow-hidden rounded-[10px]"
-                style={{ height: TRACK_HEIGHT, background: "var(--heat-1)" }}
+                className="absolute inset-0 overflow-hidden rounded-[10px]"
+                style={{ background: "var(--heat-1)" }}
               >
                 {reducedMotion ? (
                   fill

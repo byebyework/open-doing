@@ -533,7 +533,7 @@ async function TeamBody({
           }
         />
         <div className="mt-3 grid grid-cols-1 gap-4 min-[861px]:grid-cols-[minmax(0,1fr)_260px]">
-          <div className="min-w-0">
+          <div className="flex min-w-0 flex-col">
             {range === 7 ? (
               <ThroughputTrackBars
                 points={analysis.throughput}

@@ -82,13 +82,16 @@ describe("ThroughputHeatmap（吞吐热力图）", () => {
     expect(html).toContain(">多<");
   });
 
-  it("格子形状：高 30px、8px 圆角；0 计数格仍落在 --heat-1", () => {
+  it("格子形状：基准 30px、8px 圆角、随行高弹性生长；0 计数格仍落在 --heat-1", () => {
     const html = renderToStaticMarkup(
       withIntl(<ThroughputHeatmap points={points} today="2026-10-30" />),
     );
 
-    expect(html).toContain("height:30px");
+    expect(html).toContain("flex:1 1 30px");
+    expect(html).toContain("min-height:30px");
     expect(html).toContain("rounded-[8px]");
+    // 根容器随左列弹性拉伸（面板更高时图表吃掉剩余高度，消除下方留白）。
+    expect(html).toContain("flex:1 1 auto");
   });
 
   it("数据格背景走热力阶 token：count/max 相对映射，0 格落在 --heat-1", () => {

@@ -51,7 +51,9 @@ describe("ThroughputTrackBars（近 7 天轨道柱）", () => {
       withIntl(<ThroughputTrackBars points={points} today="2026-12-14" />),
     );
 
-    expect(html).toContain("height:240px");
+    // 轨道基准 240px、随卡片行高弹性生长。
+    expect(html).toContain("flex:1 1 240px");
+    expect(html).toContain("min-height:240px");
     // 2/5 → 40%；5/5 → 100%。
     expect(html).toContain("height:40%");
     expect(html).toContain("height:100%");
