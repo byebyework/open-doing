@@ -1171,6 +1171,7 @@
     "heatRangeText": "{start} 至 {end}",
     "heatCellDone": "完成 {value} 项",
     "heatCellDoneRange": "完成 {min}–{max} 项",
+    "heatLegendUnused": "当前窗口未出现该档位",
     "memberLoadTitle": "成员负载分布",
     "memberLoadCaption": "当前进行中任务数",
     "memberLoadEmpty": "暂无成员负载数据。",

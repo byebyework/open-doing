@@ -219,23 +219,21 @@ export function ThroughputHeatmap({
                     min: range.min,
                     max: range.max,
                   })
-              : null;
+              : t("heatLegendUnused");
 
             return (
               <span key={level} className="group relative">
                 <span
-                  title={text ?? undefined}
+                  title={text}
                   className="inline-block h-3 w-3 rounded-[3px]"
                   style={{ background: `var(--heat-${level})` }}
                 />
-                {text ? (
-                  <HeatTip
-                    text={text}
-                    align={
-                      index === LEGEND_LEVELS.length - 1 ? "end" : "center"
-                    }
-                  />
-                ) : null}
+                <HeatTip
+                  text={text}
+                  align={
+                    index === LEGEND_LEVELS.length - 1 ? "end" : "center"
+                  }
+                />
               </span>
             );
           })}

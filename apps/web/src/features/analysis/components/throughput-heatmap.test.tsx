@@ -98,8 +98,16 @@ describe("ThroughputHeatmap（吞吐热力图）", () => {
     const singleHtml = renderToStaticMarkup(
       withIntl(<ThroughputHeatmap points={single} today="2026-10-30" />),
     );
-    const legendTitles = singleHtml.match(/title="完成 [^"]+"/g) ?? [];
-    expect(legendTitles).toEqual(['title="完成 1 项"']);
+    // 5 个色块全部有 tooltip：第 2 级显示计数，未出现的档位说明「未出现」。
+    const legendTitles =
+      singleHtml.match(/title="(完成|当前窗口)[^"]*"/g) ?? [];
+    expect(legendTitles).toEqual([
+      'title="完成 1 项"',
+      'title="当前窗口未出现该档位"',
+      'title="当前窗口未出现该档位"',
+      'title="当前窗口未出现该档位"',
+      'title="当前窗口未出现该档位"',
+    ]);
 
     // max=6：1→2 级…4→5 级各占一档，5 和 6 同落第 6 级 → 末档显示区间。
     const spread: AnalysisTrendPoint[] = [
