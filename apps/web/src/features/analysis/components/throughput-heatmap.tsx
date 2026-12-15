@@ -37,17 +37,28 @@ export function heatLevel(count: number, max: number): number {
   return Math.min(6, 2 + Math.ceil(((count - 1) / (max - 1)) * 4));
 }
 
-/** 图例色块的近似档位数值：第 2 级固定 1 项、末级为峰值，中间按四分位取整。 */
-function legendLevelCount(level: number, max: number): number {
-  if (level === 2) {
-    return 1;
+/** 图例档位的计数区间；档位在当前窗口无对应计数时缺省（不显示 tooltip）。 */
+interface LegendRange {
+  min: number;
+  max: number;
+}
+
+/** 按实际映射遍历 1..max 反推各档位的计数区间（与格子着色严格同源）。 */
+function legendRanges(max: number): Map<number, LegendRange> {
+  const ranges = new Map<number, LegendRange>();
+
+  for (let count = 1; count <= max; count++) {
+    const level = heatLevel(count, max);
+    const range = ranges.get(level);
+
+    if (range) {
+      range.max = count;
+    } else {
+      ranges.set(level, { min: count, max: count });
+    }
   }
 
-  if (level === LEGEND_LEVELS[LEGEND_LEVELS.length - 1]) {
-    return Math.max(1, max);
-  }
-
-  return 1 + Math.round(((level - 2) / 4) * Math.max(0, max - 1));
+  return ranges;
 }
 
 /** 热力图入参。 */
@@ -95,6 +106,7 @@ export function ThroughputHeatmap({
   const columns = throughputHeatColumns(points, today);
   const max = Math.max(0, ...points.map((point) => point.count));
   const windowStart = points[0]?.label ?? today;
+  const legendLevelRanges = legendRanges(max);
 
   const titleForCell = (cell: HeatCell) => {
     const label = cell.isToday
@@ -199,23 +211,31 @@ export function ThroughputHeatmap({
             {t("heatLegendLess")}
           </span>
           {LEGEND_LEVELS.map((level, index) => {
-            const text = t("heatCellDone", {
-              value: legendLevelCount(level, max),
-            });
+            const range = legendLevelRanges.get(level);
+            const text = range
+              ? range.min === range.max
+                ? t("heatCellDone", { value: range.min })
+                : t("heatCellDoneRange", {
+                    min: range.min,
+                    max: range.max,
+                  })
+              : null;
 
             return (
               <span key={level} className="group relative">
                 <span
-                  title={text}
+                  title={text ?? undefined}
                   className="inline-block h-3 w-3 rounded-[3px]"
                   style={{ background: `var(--heat-${level})` }}
                 />
-                <HeatTip
-                  text={text}
-                  align={
-                    index === LEGEND_LEVELS.length - 1 ? "end" : "center"
-                  }
-                />
+                {text ? (
+                  <HeatTip
+                    text={text}
+                    align={
+                      index === LEGEND_LEVELS.length - 1 ? "end" : "center"
+                    }
+                  />
+                ) : null}
               </span>
             );
           })}

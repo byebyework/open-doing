@@ -83,9 +83,41 @@ describe("ThroughputHeatmap（吞吐热力图）", () => {
     expect(html).toContain("2026-10-28 至 2026-10-30");
     expect(html).toContain(">少<");
     expect(html).toContain(">多<");
-    // 图例色块悬停：近似档位文案（数据格 title 带日期前缀，不会混淆）。
+    // 图例色块悬停：按实际映射反推的计数区间（数据格 title 带日期前缀，不会混淆）。
     expect(html).toContain('title="完成 1 项"');
     expect(html).toContain('title="完成 2 项"');
+  });
+
+  it("图例 tooltip 按映射反推区间：max=1 时仅第 2 级有 tooltip；max=6 时中档展开、末档为区间", () => {
+    // max=1：每个非零日都是第 2 级，中/深档色块无对应计数，不显示 tooltip。
+    const single: AnalysisTrendPoint[] = [
+      { label: "2026-10-28", count: 0 },
+      { label: "2026-10-29", count: 1 },
+      { label: "2026-10-30", count: 0 },
+    ];
+    const singleHtml = renderToStaticMarkup(
+      withIntl(<ThroughputHeatmap points={single} today="2026-10-30" />),
+    );
+    const legendTitles = singleHtml.match(/title="完成 [^"]+"/g) ?? [];
+    expect(legendTitles).toEqual(['title="完成 1 项"']);
+
+    // max=6：1→2 级…4→5 级各占一档，5 和 6 同落第 6 级 → 末档显示区间。
+    const spread: AnalysisTrendPoint[] = [
+      { label: "2026-10-28", count: 0 },
+      { label: "2026-10-29", count: 1 },
+      { label: "2026-10-30", count: 2 },
+      { label: "2026-10-31", count: 3 },
+      { label: "2026-11-01", count: 4 },
+      { label: "2026-11-02", count: 6 },
+    ];
+    const spreadHtml = renderToStaticMarkup(
+      withIntl(<ThroughputHeatmap points={spread} today="2026-11-02" />),
+    );
+
+    expect(spreadHtml).toContain('title="完成 2 项"');
+    expect(spreadHtml).toContain('title="完成 3 项"');
+    expect(spreadHtml).toContain('title="完成 4 项"');
+    expect(spreadHtml).toContain('title="完成 5–6 项"');
   });
 
   it("格子形状：基准 30px、8px 圆角、随行高弹性生长；0 计数格仍落在 --heat-1", () => {
