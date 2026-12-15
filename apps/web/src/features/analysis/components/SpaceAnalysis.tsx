@@ -545,15 +545,15 @@ async function TeamBody({
             ) : (
               <ThroughputHeatmap points={analysis.throughput} today={today} />
             )}
-          </div>
-          <div className="mt-3 flex items-center justify-between">
-            <span className="text-[12px] text-[var(--ink-500)]">
-              {t("heatRangeText", {
-                start: analysis.throughput[0]?.label ?? today,
-                end: today,
-              })}
-            </span>
-            {range !== 7 ? <ThroughputLegend /> : null}
+            <div className="mt-3 flex items-center justify-between">
+              <span className="text-[12px] text-[var(--ink-500)]">
+                {t("heatRangeText", {
+                  start: analysis.throughput[0]?.label ?? today,
+                  end: today,
+                })}
+              </span>
+              {range !== 7 ? <ThroughputLegend /> : null}
+            </div>
           </div>
           <div className="flex flex-col justify-center gap-3 min-[861px]:border-l min-[861px]:border-[var(--border-default)] min-[861px]:pl-4">
             <PaceCard
