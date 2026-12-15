@@ -29,12 +29,13 @@ function withIntl(ui: React.ReactElement): React.ReactElement {
   );
 }
 
-describe("heatLevel（相对最大值 5 级映射）", () => {
-  it("0 → 1；最大值 → 5；中间值按 ceil(count/max×4) 进阶", () => {
+describe("heatLevel（相对最大值 6 级映射）", () => {
+  it("0 → 1；最大值 → 6；中间值按 ceil(count/max×5) 进阶", () => {
     expect(heatLevel(0, 5)).toBe(1);
     expect(heatLevel(1, 5)).toBe(2);
     expect(heatLevel(3, 5)).toBe(4);
-    expect(heatLevel(5, 5)).toBe(5);
+    expect(heatLevel(4, 5)).toBe(5);
+    expect(heatLevel(5, 5)).toBe(6);
   });
 
   it("max ≤ 0 时任意 count 落第 1 级", () => {
@@ -66,9 +67,9 @@ describe("ThroughputHeatmap（吞吐热力图）", () => {
       withIntl(<ThroughputHeatmap points={points} today="2026-10-30" />),
     );
 
-    // max = 2：count 1 → 1+ceil(2)=3 级；count 2 → 1+ceil(4)=5 级。
-    expect(html).toContain('background:var(--heat-3)');
-    expect(html).toContain('background:var(--heat-5)');
+    // max = 2：count 1 → 1+ceil(2.5)=4 级；count 2 → 第 6 级。
+    expect(html).toContain('background:var(--heat-4)');
+    expect(html).toContain('background:var(--heat-6)');
     expect(html).toContain('background:var(--heat-1)');
   });
 

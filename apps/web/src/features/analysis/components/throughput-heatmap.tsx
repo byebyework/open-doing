@@ -21,13 +21,13 @@ import {
  * - 列级从左向右波浪点亮（Motion stagger）；reduced motion 时静态渲染。
  */
 
-/** 相对最大值 5 级映射：0 落第 1 级，最大值落第 5 级。 */
+/** 相对最大值 6 级映射：0 落第 1 级，最大值落第 6 级（深紫 --heat-6）。 */
 export function heatLevel(count: number, max: number): number {
   if (count === 0 || max <= 0) {
     return 1;
   }
 
-  return Math.min(5, 1 + Math.ceil((count / max) * 4));
+  return Math.min(6, 1 + Math.ceil((count / max) * 5));
 }
 
 /** 热力图入参。 */
