@@ -1,0 +1,97 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { NextIntlClientProvider } from "next-intl";
+import { describe, expect, it, vi } from "vitest";
+
+import zh from "@/i18n/messages/zh.json";
+
+import type { AnalysisTrendPoint } from "@open-doing/core/features/analysis/service";
+
+const reduced = { value: false };
+
+vi.mock("motion/react", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("motion/react")>();
+
+  return {
+    ...actual,
+    useReducedMotion: () => reduced.value,
+  };
+});
+
+const { ThroughputHeatmap, heatLevel } = await import(
+  "./throughput-heatmap"
+);
+
+function withIntl(ui: React.ReactElement): React.ReactElement {
+  return (
+    <NextIntlClientProvider locale="zh" messages={zh}>
+      {ui}
+    </NextIntlClientProvider>
+  );
+}
+
+describe("heatLevel（相对最大值 5 级映射）", () => {
+  it("0 → 1；最大值 → 5；中间值按 ceil(count/max×4) 进阶", () => {
+    expect(heatLevel(0, 5)).toBe(1);
+    expect(heatLevel(1, 5)).toBe(2);
+    expect(heatLevel(3, 5)).toBe(4);
+    expect(heatLevel(5, 5)).toBe(5);
+  });
+
+  it("max ≤ 0 时任意 count 落第 1 级", () => {
+    expect(heatLevel(0, 0)).toBe(1);
+    expect(heatLevel(3, 0)).toBe(1);
+  });
+});
+
+describe("ThroughputHeatmap（吞吐热力图）", () => {
+  /** 2026-10-28 起周三，3 天；today = 10-30。首列 2 leading + 3 数据 + 2 trailing。 */
+  const points: AnalysisTrendPoint[] = [
+    { label: "2026-10-28", count: 1 },
+    { label: "2026-10-29", count: 0 },
+    { label: "2026-10-30", count: 2 },
+  ];
+
+  it("数据格 title：普通格「{date} · 完成 {n}」、0 格「{date} · 无完成」、今天格带前缀", () => {
+    const html = renderToStaticMarkup(
+      withIntl(<ThroughputHeatmap points={points} today="2026-10-30" />),
+    );
+
+    expect(html).toContain('title="2026-10-28 · 完成 1"');
+    expect(html).toContain('title="2026-10-29 · 无完成"');
+    expect(html).toContain('title="今天 2026-10-30 · 完成 2"');
+  });
+
+  it("数据格背景走热力阶 token：count/max 相对映射，0 格落在 --heat-1", () => {
+    const html = renderToStaticMarkup(
+      withIntl(<ThroughputHeatmap points={points} today="2026-10-30" />),
+    );
+
+    // max = 2：count 1 → 1+ceil(2)=3 级；count 2 → 1+ceil(4)=5 级。
+    expect(html).toContain('background:var(--heat-3)');
+    expect(html).toContain('background:var(--heat-5)');
+    expect(html).toContain('background:var(--heat-1)');
+  });
+
+  it("空白占位格：aria-hidden、无 title、无 background", () => {
+    const html = renderToStaticMarkup(
+      withIntl(<ThroughputHeatmap points={points} today="2026-10-30" />),
+    );
+
+    // 2 leading + 2 trailing = 4 个占位格。
+    expect(html.match(/aria-hidden="true"/g)).toHaveLength(4);
+    expect(html).not.toContain('title=""');
+  });
+
+  it("reduced motion：格子照常渲染", () => {
+    reduced.value = true;
+    try {
+      const html = renderToStaticMarkup(
+        withIntl(<ThroughputHeatmap points={points} today="2026-10-30" />),
+      );
+
+      expect(html).toContain('title="今天 2026-10-30 · 完成 2"');
+    } finally {
+      reduced.value = false;
+    }
+  });
+});
