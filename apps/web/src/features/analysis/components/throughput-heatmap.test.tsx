@@ -52,14 +52,36 @@ describe("ThroughputHeatmap（吞吐热力图）", () => {
     { label: "2026-10-30", count: 2 },
   ];
 
-  it("数据格 title：普通格「{date} · 完成 {n}」、0 格「{date} · 无完成」、今天格带前缀", () => {
+  it("数据格 title：普通格「{date} · 完成 {n} 项」、0 格同为「完成 0 项」、今天格带前缀", () => {
     const html = renderToStaticMarkup(
       withIntl(<ThroughputHeatmap points={points} today="2026-10-30" />),
     );
 
-    expect(html).toContain('title="2026-10-28 · 完成 1"');
-    expect(html).toContain('title="2026-10-29 · 无完成"');
-    expect(html).toContain('title="今天 2026-10-30 · 完成 2"');
+    expect(html).toContain('title="2026-10-28 · 完成 1 项"');
+    expect(html).toContain('title="2026-10-29 · 完成 0 项"');
+    expect(html).toContain('title="今天 2026-10-30 · 完成 2 项"');
+  });
+
+  it("原型对齐：行星期标签（一/三/五/日）、左下日期范围、右下少→多图例", () => {
+    const html = renderToStaticMarkup(
+      withIntl(<ThroughputHeatmap points={points} today="2026-10-30" />),
+    );
+
+    for (const label of [">一<", ">三<", ">五<", ">日<"]) {
+      expect(html).toContain(label);
+    }
+    expect(html).toContain("2026-10-28 至 2026-10-30");
+    expect(html).toContain(">少<");
+    expect(html).toContain(">多<");
+  });
+
+  it("格子形状：高 30px、8px 圆角；0 计数格仍落在 --heat-1", () => {
+    const html = renderToStaticMarkup(
+      withIntl(<ThroughputHeatmap points={points} today="2026-10-30" />),
+    );
+
+    expect(html).toContain("height:30px");
+    expect(html).toContain("rounded-[8px]");
   });
 
   it("数据格背景走热力阶 token：count/max 相对映射，0 格落在 --heat-1", () => {
@@ -90,7 +112,7 @@ describe("ThroughputHeatmap（吞吐热力图）", () => {
         withIntl(<ThroughputHeatmap points={points} today="2026-10-30" />),
       );
 
-      expect(html).toContain('title="今天 2026-10-30 · 完成 2"');
+      expect(html).toContain('title="今天 2026-10-30 · 完成 2 项"');
     } finally {
       reduced.value = false;
     }
