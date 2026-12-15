@@ -5,6 +5,7 @@ import { motion, useReducedMotion } from "motion/react";
 
 import type { AnalysisTrendPoint } from "@open-doing/core/features/analysis/service";
 
+import { HeatTip, heatTipAlign } from "./heat-tip";
 import { heatCellTitle } from "./throughput-heatmap";
 
 /**
@@ -39,6 +40,10 @@ export function ThroughputTrackBars({
 
   const max = Math.max(1, ...points.map((point) => point.count));
 
+  if (points.length === 0) {
+    return null;
+  }
+
   const titleFor = (point: AnalysisTrendPoint) => {
     const label =
       point.label === today
@@ -49,10 +54,19 @@ export function ThroughputTrackBars({
   };
 
   return (
-    <div className="grid grid-cols-7 gap-3">
+    <div
+      className="grid gap-3"
+      style={{
+        gridTemplateColumns: `repeat(${points.length}, minmax(0, 1fr))`,
+      }}
+    >
       {points.map((point, index) => {
         const tip = titleFor(point);
         const fillPercent = Math.round((point.count / max) * 100);
+        const align = heatTipAlign(
+          index === 0,
+          index === points.length - 1,
+        );
         const fill = (
           <div
             className="absolute inset-x-0 bottom-0 rounded-[10px]"
@@ -90,12 +104,7 @@ export function ThroughputTrackBars({
                   />
                 )}
               </div>
-              <div
-                className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden -translate-x-1/2 whitespace-nowrap rounded-md px-2 py-1 text-[12px] text-[var(--surface-white)] group-hover:block"
-                style={{ background: "var(--ink-900)" }}
-              >
-                {tip}
-              </div>
+              <HeatTip text={tip} align={align} />
             </div>
             <span className="text-[12px] text-[var(--ink-500)]">
               {point.label.slice(5)}

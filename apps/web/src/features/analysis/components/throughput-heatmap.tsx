@@ -10,6 +10,7 @@ import {
   type HeatCell,
   type HeatCellSlot,
 } from "../heatmap";
+import { HeatTip, heatTipAlign } from "./heat-tip";
 
 /**
  * 吞吐热力图（近 30/90 天档）：列 = 自然周（周一始），7 行 × N 列自适应铺满。
@@ -83,7 +84,11 @@ export function ThroughputHeatmap({
     return heatCellTitle(label, t("heatCellDone", { value: cell.count }));
   };
 
-  const renderSlot = (slot: HeatCellSlot, slotIndex: number) => {
+  const renderSlot = (
+    slot: HeatCellSlot,
+    slotIndex: number,
+    align: "start" | "center" | "end",
+  ) => {
     if (slot === null) {
       return (
         <div
@@ -94,12 +99,10 @@ export function ThroughputHeatmap({
       );
     }
 
-    const tip = titleForCell(slot);
-
     return (
       <div key={slotIndex} className="group relative">
         <div
-          title={tip}
+          title={titleForCell(slot)}
           className="rounded-[8px]"
           style={{
             width: "100%",
@@ -107,18 +110,19 @@ export function ThroughputHeatmap({
             background: `var(--heat-${heatLevel(slot.count, max)})`,
           }}
         />
-        <div
-          className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden -translate-x-1/2 whitespace-nowrap rounded-md px-2 py-1 text-[12px] text-[var(--surface-white)] group-hover:block"
-          style={{ background: "var(--ink-900)" }}
-        >
-          {tip}
-        </div>
+        <HeatTip text={titleForCell(slot)} align={align} />
       </div>
     );
   };
 
   const renderColumn = (column: HeatCellSlot[], columnIndex: number) => {
-    const cells = column.map(renderSlot);
+    const align = heatTipAlign(
+      columnIndex === 0,
+      columnIndex === columns.length - 1,
+    );
+    const cells = column.map((slot, slotIndex) =>
+      renderSlot(slot, slotIndex, align),
+    );
 
     if (reducedMotion) {
       return (

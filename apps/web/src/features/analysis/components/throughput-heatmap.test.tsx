@@ -44,6 +44,13 @@ describe("heatLevel（相对最大值 6 级映射）", () => {
   });
 });
 
+/** 日历日 + N 天（UTC 毫秒算术，测试内本地工具）。 */
+function dayAt(start: string, offset: number): string {
+  const [year, month, day] = start.split("-").map(Number);
+  const date = new Date(Date.UTC(year!, month! - 1, day! + offset));
+  return date.toISOString().slice(0, 10);
+}
+
 describe("ThroughputHeatmap（吞吐热力图）", () => {
   /** 2026-10-28 起周三，3 天；today = 10-30。首列 2 leading + 3 数据 + 2 trailing。 */
   const points: AnalysisTrendPoint[] = [
@@ -103,6 +110,24 @@ describe("ThroughputHeatmap（吞吐热力图）", () => {
     // 2 leading + 2 trailing = 4 个占位格。
     expect(html.match(/aria-hidden="true"/g)).toHaveLength(4);
     expect(html).not.toContain('title=""');
+  });
+
+  it("悬停气泡边缘钳制：首列左对齐、末列右对齐、中列居中", () => {
+    // 起点周二跨 17 天 → 3 列：首列、中列、末列。
+    const threeWeeks: AnalysisTrendPoint[] = Array.from(
+      { length: 17 },
+      (_, index) => ({
+        label: dayAt("2026-10-27", index),
+        count: index % 3,
+      }),
+    );
+    const html = renderToStaticMarkup(
+      withIntl(<ThroughputHeatmap points={threeWeeks} today="2026-11-12" />),
+    );
+
+    expect(html).toContain("group-hover:block left-0");
+    expect(html).toContain("group-hover:block right-0");
+    expect(html).toContain("group-hover:block left-1/2");
   });
 
   it("reduced motion：格子照常渲染", () => {

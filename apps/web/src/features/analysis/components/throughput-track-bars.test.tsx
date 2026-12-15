@@ -59,6 +59,29 @@ describe("ThroughputTrackBars（近 7 天轨道柱）", () => {
     expect(html).toContain('background:var(--heat-1)');
   });
 
+  it("悬停气泡边缘钳制：首列左对齐、末列右对齐；列数跟随 points 长度", () => {
+    const three: AnalysisTrendPoint[] = counts.slice(0, 3).map((count, index) => ({
+      label: `2026-12-${String(index + 8).padStart(2, "0")}`,
+      count,
+    }));
+    const html = renderToStaticMarkup(
+      withIntl(<ThroughputTrackBars points={three} today="2026-12-14" />),
+    );
+
+    expect(html).toContain("repeat(3, minmax(0, 1fr))");
+    expect(html).toContain("group-hover:block left-0");
+    expect(html).toContain("group-hover:block right-0");
+    expect(html).toContain("group-hover:block left-1/2");
+  });
+
+  it("空 points：不渲染", () => {
+    const html = renderToStaticMarkup(
+      withIntl(<ThroughputTrackBars points={[]} today="2026-12-14" />),
+    );
+
+    expect(html).toBe("");
+  });
+
   it("reduced motion：填充照常渲染", () => {
     reduced.value = true;
     try {
