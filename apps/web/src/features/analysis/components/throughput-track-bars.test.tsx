@@ -1,0 +1,74 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { NextIntlClientProvider } from "next-intl";
+import { describe, expect, it, vi } from "vitest";
+
+import zh from "@/i18n/messages/zh.json";
+
+import type { AnalysisTrendPoint } from "@open-doing/core/features/analysis/service";
+
+const reduced = { value: false };
+
+vi.mock("motion/react", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("motion/react")>();
+
+  return {
+    ...actual,
+    useReducedMotion: () => reduced.value,
+  };
+});
+
+const { ThroughputTrackBars } = await import("./throughput-track-bars");
+
+function withIntl(ui: React.ReactElement): React.ReactElement {
+  return (
+    <NextIntlClientProvider locale="zh" messages={zh}>
+      {ui}
+    </NextIntlClientProvider>
+  );
+}
+
+describe("ThroughputTrackBars（近 7 天轨道柱）", () => {
+  const counts = [0, 2, 1, 1, 0, 5, 3];
+  const points: AnalysisTrendPoint[] = counts.map((count, index) => ({
+    label: `2026-12-${String(index + 8).padStart(2, "0")}`,
+    count,
+  }));
+
+  it("7 根轨道 + MM-DD 标签；悬停文案带「项」且 0 也显示", () => {
+    const html = renderToStaticMarkup(
+      withIntl(<ThroughputTrackBars points={points} today="2026-12-14" />),
+    );
+
+    for (const day of ["12-08", "12-10", "12-14"]) {
+      expect(html).toContain(`>${day}<`);
+    }
+    expect(html).toContain('title="2026-12-08 · 完成 0 项"');
+    expect(html).toContain('title="今天 2026-12-14 · 完成 3 项"');
+  });
+
+  it("轨道高 240px；填充高度按 count/max 百分比、紫渐变走热力 token", () => {
+    const html = renderToStaticMarkup(
+      withIntl(<ThroughputTrackBars points={points} today="2026-12-14" />),
+    );
+
+    expect(html).toContain("height:240px");
+    // 2/5 → 40%；5/5 → 100%。
+    expect(html).toContain("height:40%");
+    expect(html).toContain("height:100%");
+    expect(html).toContain("linear-gradient(to top, var(--heat-5), var(--heat-6))");
+    expect(html).toContain('background:var(--heat-1)');
+  });
+
+  it("reduced motion：填充照常渲染", () => {
+    reduced.value = true;
+    try {
+      const html = renderToStaticMarkup(
+        withIntl(<ThroughputTrackBars points={points} today="2026-12-14" />),
+      );
+
+      expect(html).toContain("height:100%");
+    } finally {
+      reduced.value = false;
+    }
+  });
+});

@@ -1,0 +1,108 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import { motion, useReducedMotion } from "motion/react";
+
+import type { AnalysisTrendPoint } from "@open-doing/core/features/analysis/service";
+
+import { heatCellTitle } from "./throughput-heatmap";
+
+/**
+ * 近 7 天吞吐轨道柱（原型样式）：浅灰圆角轨道 + 紫渐变底部填充，
+ * 填充高度 ∝ count / max；无坐标轴与网格，轨道下标 MM-DD。
+ * 悬停与热力图同款：深色气泡 + 原生 title（「{date} · 完成 {n} 项」）。
+ */
+
+/** 轨道高度（px）。 */
+const TRACK_HEIGHT = 240;
+
+/** 轨道最大宽度（px）；窄屏由网格轨道收缩。 */
+const MAX_TRACK_WIDTH = 64;
+
+/** 填充渐变：底部品牌紫 → 顶部深紫（与热力阶末两档同源）。 */
+const FILL_GRADIENT = "linear-gradient(to top, var(--heat-5), var(--heat-6))";
+
+/** 轨道柱入参。 */
+export interface ThroughputTrackBarsProps {
+  /** 逐日吞吐点（近 7 天，`analysis.throughput`）。 */
+  points: AnalysisTrendPoint[];
+  /** 上海日历日「今天」（`YYYY-MM-DD`）。 */
+  today: string;
+}
+
+export function ThroughputTrackBars({
+  points,
+  today,
+}: ThroughputTrackBarsProps): React.ReactNode {
+  const t = useTranslations("analysis");
+  const reducedMotion = useReducedMotion();
+
+  const max = Math.max(1, ...points.map((point) => point.count));
+
+  const titleFor = (point: AnalysisTrendPoint) => {
+    const label =
+      point.label === today
+        ? t("chartToday", { label: point.label })
+        : point.label;
+
+    return heatCellTitle(label, t("heatCellDone", { value: point.count }));
+  };
+
+  return (
+    <div className="grid grid-cols-7 gap-3">
+      {points.map((point, index) => {
+        const tip = titleFor(point);
+        const fillPercent = Math.round((point.count / max) * 100);
+        const fill = (
+          <div
+            className="absolute inset-x-0 bottom-0 rounded-[10px]"
+            style={{
+              height: `${fillPercent}%`,
+              background: FILL_GRADIENT,
+            }}
+          />
+        );
+
+        return (
+          <div key={point.label} className="flex flex-col items-center gap-2">
+            <div
+              className="group relative w-full"
+              style={{ maxWidth: MAX_TRACK_WIDTH }}
+            >
+              <div
+                title={tip}
+                className="relative w-full overflow-hidden rounded-[10px]"
+                style={{ height: TRACK_HEIGHT, background: "var(--heat-1)" }}
+              >
+                {reducedMotion ? (
+                  fill
+                ) : (
+                  <motion.div
+                    className="absolute inset-x-0 bottom-0 rounded-[10px]"
+                    style={{
+                      height: `${fillPercent}%`,
+                      background: FILL_GRADIENT,
+                      transformOrigin: "bottom",
+                    }}
+                    initial={{ scaleY: 0 }}
+                    animate={{ scaleY: 1 }}
+                    transition={{ delay: index * 0.05, duration: 0.3 }}
+                  />
+                )}
+              </div>
+              <div
+                className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden -translate-x-1/2 whitespace-nowrap rounded-md px-2 py-1 text-[12px] text-[var(--surface-white)] group-hover:block"
+                style={{ background: "var(--ink-900)" }}
+              >
+                {tip}
+              </div>
+            </div>
+            <span className="text-[12px] text-[var(--ink-500)]">
+              {point.label.slice(5)}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
