@@ -1064,7 +1064,7 @@ describe.skipIf(!hasTestDatabase)("团队空间 Analysis 聚合", () => {
     expect(data.stats.doneThisWeek).toBe(2);
   });
 
-  it("④ throughput：range 窗口边界归属；range=90 为周桶（桶数按周公式）", async () => {
+  it("④ throughput：range 窗口边界归属；三档均为逐日", async () => {
     const owner = await createUser(db, "林夏");
     const team = await createTeam(db, {
       ownerId: owner.id,
@@ -1129,13 +1129,12 @@ describe.skipIf(!hasTestDatabase)("团队空间 Analysis 聚合", () => {
     const ninetyByLabel = new Map(
       ninety.throughput.map((point) => [point.label, point.count]),
     );
-    // 周桶数 = floor(daysBetween("2026-07-27", "2026-10-30") / 7) + 1
-    //        = floor(95 / 7) + 1 = 14。
-    expect(ninety.throughput).toHaveLength(14);
-    expect(ninety.throughput[0]).toEqual({ label: "2026-07-27", count: 1 });
-    expect(ninety.throughput[13]).toEqual({ label: "2026-10-26", count: 0 });
-    expect(ninetyByLabel.get("2026-09-28")).toBe(1);
-    expect(ninetyByLabel.get("2026-10-19")).toBe(2);
+    expect(ninety.throughput).toHaveLength(90);
+    expect(ninety.throughput[0]).toEqual({ label: "2026-08-02", count: 1 });
+    expect(ninetyByLabel.get("2026-08-01")).toBeUndefined();
+    expect(ninetyByLabel.get("2026-09-30")).toBe(1);
+    expect(ninetyByLabel.get("2026-10-23")).toBe(1);
+    expect(ninetyByLabel.get("2026-10-24")).toBe(1);
     expect(
       ninety.throughput.reduce((sum, point) => sum + point.count, 0),
     ).toBe(4);

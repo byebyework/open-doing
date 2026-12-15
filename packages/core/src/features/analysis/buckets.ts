@@ -57,7 +57,7 @@ export function rangeWindow(
 /**
  * 生成逐日桶：`[start, end]` 每天一桶，`start === end`。
  */
-function dailyBuckets(start: string, end: string): TrendBucket[] {
+export function dailyBuckets(start: string, end: string): TrendBucket[] {
   const buckets: TrendBucket[] = [];
 
   for (let cursor = start; cursor <= end; cursor = addDays(cursor, 1)) {

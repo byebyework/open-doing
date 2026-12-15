@@ -18,6 +18,7 @@ import {
 
 import {
   bucketIndexForDay,
+  dailyBuckets,
   futureDueBuckets,
   rangeWindow,
   recentWeekBuckets,
@@ -627,13 +628,23 @@ function aggregateProjectDone(
   return aggregates;
 }
 
-/** 吞吐趋势：与个人完成趋势同口径，复用同一分桶实现。 */
+/** 吞吐趋势：三档一律逐日（热力图需要日粒度格子），周聚合只在视图层按需进行。 */
 function toThroughput(
   today: string,
   range: AnalysisRange,
   rows: { completedDay: string }[],
 ): AnalysisTrendPoint[] {
-  return toCompletionTrend(today, range, rows);
+  const { start, end } = rangeWindow(today, range);
+  const buckets = dailyBuckets(start, end);
+  const counts = countIntoBuckets(
+    buckets,
+    rows.map((row) => row.completedDay),
+  );
+
+  return buckets.map((bucket, index) => ({
+    label: bucket.label,
+    count: counts[index]!,
+  }));
 }
 
 /**
