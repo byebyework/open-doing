@@ -535,13 +535,19 @@ async function TeamBody({
         />
         <div className="mt-3 grid grid-cols-1 gap-4 min-[861px]:grid-cols-[minmax(0,1fr)_260px]">
           <div className="flex min-w-0 flex-col">
+            {/* key=range：档位切换重挂载，波浪动效随新窗口重放（同组件 reconcile 不触发 initial）。 */}
             {range === 7 ? (
               <ThroughputTrackBars
+                key={range}
                 points={analysis.throughput}
                 today={today}
               />
             ) : (
-              <ThroughputHeatmap points={analysis.throughput} today={today} />
+              <ThroughputHeatmap
+                key={range}
+                points={analysis.throughput}
+                today={today}
+              />
             )}
             <div className="mt-3 flex items-center justify-between">
               <span className="text-[12px] text-[var(--ink-500)]">
