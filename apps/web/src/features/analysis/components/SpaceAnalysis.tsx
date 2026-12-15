@@ -14,6 +14,7 @@ import {
   resolveProjectHealthLevel,
 } from "@/features/dashboard/team-overview/constants";
 import { moduleHref, type SpaceRef } from "@open-doing/core/lib/routes";
+import { computeThroughputPace } from "@open-doing/core/features/analysis/pace";
 import { getWeekStart } from "@open-doing/core/lib/today";
 
 import {
@@ -27,6 +28,7 @@ import { AnalysisRangeSelector } from "./AnalysisRangeSelector";
 import { HBarList, WeekMiniBars } from "./charts";
 import { TagStatsBars } from "./TagStatsBars";
 import { TrendChart } from "./trend-chart";
+import { ThroughputHeatmap } from "./throughput-heatmap";
 
 /** 分析页入参：`variant` 决定消费哪一份 DTO（另一份传 null）。 */
 export interface SpaceAnalysisProps {
@@ -127,6 +129,21 @@ function bucketGrain(buckets: TrendBucket[]): "day" | "week" {
 
 function sum(values: number[]): number {
   return values.reduce((total, value) => total + value, 0);
+}
+
+/** 节奏洞察面板单行：label 灰、值黑加粗（tabular-nums 对齐数字）。 */
+function PaceRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <div className="text-[12px] text-[var(--ink-500)]">{label}</div>
+      <div
+        className="mt-0.5 text-[14px] font-semibold text-[var(--ink-900)]"
+        style={{ fontVariantNumeric: "tabular-nums" }}
+      >
+        {value}
+      </div>
+    </div>
+  );
 }
 
 /** 积压变化：正数带 `+`，负数用原型同款减号 `−`（U+2212）。 */
@@ -414,9 +431,8 @@ async function TeamBody({
   const tDashboard = await getTranslations("dashboard");
   const tTasks = await getTranslations("tasks");
   const buckets = trendBuckets(today, range);
-  const unit = bucketGrain(buckets);
-  // 仅逐日桶的末桶代表「今天」；90 天周桶的末桶代表本周，不能标「今天」。
-  const todayIndex = unit === "day" ? buckets.length - 1 : undefined;
+  // 吞吐卡仅近 7 天沿用逐日柱状块，末桶代表「今天」；30/90 天为热力图，无今日标记。
+  const todayIndex = range === 7 ? buckets.length - 1 : undefined;
   const { stats } = analysis;
   const weekStart = getWeekStart(today);
   const kanbanHref = moduleHref(spaceRef, "tasks");
@@ -427,6 +443,7 @@ async function TeamBody({
 
   const throughputValues = analysis.throughput.map((point) => point.count);
   const throughputTotal = sum(throughputValues);
+  const pace = computeThroughputPace(analysis.throughput);
 
   const maxLoad = Math.max(
     1,
@@ -491,7 +508,7 @@ async function TeamBody({
               ariaLabel={t("captionDoneHintAria")}
               summary={t("captionDone", {
                 range,
-                grain: unit === "day" ? t("grainDay") : t("grainWeek"),
+                grain: t("grainDay"),
                 count: throughputTotal,
               })}
               title={t("captionDoneHintTitle")}
@@ -503,13 +520,40 @@ async function TeamBody({
             />
           }
         />
-        <div className="mt-3">
-          <TrendChart
-            buckets={buckets}
-            series={[{ tone: "primary", values: throughputValues }]}
-            todayIndex={todayIndex}
-            axisDensity="wide"
-          />
+        <div className="mt-3 grid grid-cols-1 gap-4 min-[861px]:grid-cols-[minmax(0,1fr)_220px]">
+          <div className="min-w-0">
+            {range === 7 ? (
+              <TrendChart
+                buckets={buckets}
+                series={[{ tone: "primary", values: throughputValues }]}
+                todayIndex={todayIndex}
+                axisDensity="wide"
+              />
+            ) : (
+              <ThroughputHeatmap points={analysis.throughput} today={today} />
+            )}
+          </div>
+          <div className="flex flex-col justify-center gap-3 min-[861px]:border-l min-[861px]:border-[var(--border-default)] min-[861px]:pl-4">
+            <PaceRow
+              label={t("paceAvgLabel")}
+              value={t("paceAvgValue", { value: pace.averagePerDay })}
+            />
+            <PaceRow
+              label={t("pacePeakLabel")}
+              value={
+                pace.peakDay
+                  ? t("pacePeakValue", {
+                      date: pace.peakDay.date,
+                      count: pace.peakDay.count,
+                    })
+                  : "—"
+              }
+            />
+            <PaceRow
+              label={t("paceStreakLabel")}
+              value={t("paceStreakValue", { count: pace.longestStreakDays })}
+            />
+          </div>
         </div>
       </section>
 
