@@ -50,7 +50,7 @@ export function heatLevel(count: number): number {
 }
 
 /** 图例色块：档位 + 悬停条件文案（与 heatLevel 阈值严格同源，静态构造）。 */
-const LEGEND_ITEMS = [
+export const LEGEND_ITEMS = [
   { level: 2, text: (t: ReturnType<typeof useTranslations>) => t("heatCellDone", { value: 1 }) },
   { level: 3, text: (t: ReturnType<typeof useTranslations>) => t("heatCellDoneRange", { min: 2, max: 3 }) },
   { level: 4, text: (t: ReturnType<typeof useTranslations>) => t("heatCellDoneRange", { min: 4, max: 6 }) },
@@ -98,7 +98,6 @@ export function ThroughputHeatmap({
   const reducedMotion = useReducedMotion();
 
   const columns = throughputHeatColumns(points, today);
-  const windowStart = points[0]?.label ?? today;
 
   const titleForCell = (cell: HeatCell) => {
     const label = cell.isToday
@@ -172,7 +171,7 @@ export function ThroughputHeatmap({
 
   return (
     <div className="flex flex-col" style={{ flex: "1 1 auto" }}>
-      <div className="flex gap-2" style={{ flex: "1 1 auto" }}>
+      <div className="flex flex-1 gap-2">
         <div className="flex flex-col gap-[3px]">
           {ROW_LABEL_KEYS.map((key, index) => (
             <div
@@ -187,43 +186,45 @@ export function ThroughputHeatmap({
         <div
           className="grid min-w-0 gap-[3px]"
           style={{
-            flex: "1 1 auto",
             gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))`,
           }}
         >
           {columns.map(renderColumn)}
         </div>
       </div>
-      <div className="mt-3 flex items-center justify-between">
-        <span className="text-[12px] text-[var(--ink-500)]">
-          {t("heatRangeText", { start: windowStart, end: today })}
-        </span>
-        <div className="flex items-center gap-1.5">
-          <span className="text-[12px] text-[var(--ink-500)]">
-            {t("heatLegendLess")}
-          </span>
-          {LEGEND_ITEMS.map((item, index) => {
-            const text = item.text(t);
+    </div>
+  );
+}
 
-            return (
-              <span key={item.level} className="group relative">
-                <span
-                  title={text}
-                  className="inline-block h-3 w-3 rounded-[3px]"
-                  style={{ background: `var(--heat-${item.level})` }}
-                />
-                <HeatTip
-                  text={text}
-                  align={index === LEGEND_ITEMS.length - 1 ? "end" : "center"}
-                />
-              </span>
-            );
-          })}
-          <span className="text-[12px] text-[var(--ink-500)]">
-            {t("heatLegendMore")}
+/** 少→多色阶图例：5 档色块 + 固定条件悬停（卡片层渲染，三档共用高度基准）。 */
+export function ThroughputLegend(): React.ReactNode {
+  const t = useTranslations("analysis");
+
+  return (
+    <div className="flex items-center gap-1.5">
+      <span className="text-[12px] text-[var(--ink-500)]">
+        {t("heatLegendLess")}
+      </span>
+      {LEGEND_ITEMS.map((item, index) => {
+        const text = item.text(t);
+
+        return (
+          <span key={item.level} className="group relative">
+            <span
+              title={text}
+              className="inline-block h-3 w-3 rounded-[3px]"
+              style={{ background: `var(--heat-${item.level})` }}
+            />
+            <HeatTip
+              text={text}
+              align={index === LEGEND_ITEMS.length - 1 ? "end" : "center"}
+            />
           </span>
-        </div>
-      </div>
+        );
+      })}
+      <span className="text-[12px] text-[var(--ink-500)]">
+        {t("heatLegendMore")}
+      </span>
     </div>
   );
 }

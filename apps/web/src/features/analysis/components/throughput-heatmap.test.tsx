@@ -17,7 +17,7 @@ vi.mock("motion/react", async (importOriginal) => {
   };
 });
 
-const { ThroughputHeatmap, heatLevel } = await import(
+const { ThroughputHeatmap, ThroughputLegend, heatLevel } = await import(
   "./throughput-heatmap"
 );
 
@@ -69,7 +69,7 @@ describe("ThroughputHeatmap（吞吐热力图）", () => {
     expect(html).toContain('title="今天 2026-10-30 · 完成 2 项"');
   });
 
-  it("原型对齐：行星期标签（一/三/五/日）、左下日期范围、右下少→多图例", () => {
+  it("原型对齐：行星期标签（一/三/五/日）；日期范围与图例已上移到卡片层", () => {
     const html = renderToStaticMarkup(
       withIntl(<ThroughputHeatmap points={points} today="2026-10-30" />),
     );
@@ -77,25 +77,22 @@ describe("ThroughputHeatmap（吞吐热力图）", () => {
     for (const label of [">一<", ">三<", ">五<", ">日<"]) {
       expect(html).toContain(label);
     }
-    expect(html).toContain("2026-10-28 至 2026-10-30");
-    expect(html).toContain(">少<");
-    expect(html).toContain(">多<");
-    // 图例色块悬停：固定阈值条件（数据格 title 带日期前缀，不会混淆）。
-    expect(html).toContain('title="完成 1 项"');
-    expect(html).toContain('title="完成 2–3 项"');
+    expect(html).not.toContain("2026-10-28 至");
+    expect(html).not.toContain(">少<");
   });
 
-  it("图例 tooltip 为固定条件，与窗口数据无关", () => {
-    const html = renderToStaticMarkup(
-      withIntl(<ThroughputHeatmap points={points} today="2026-10-30" />),
-    );
+  it("ThroughputLegend：5 档固定条件的悬停文案", () => {
+    const html = renderToStaticMarkup(withIntl(<ThroughputLegend />));
 
+    expect(html).toContain(">少<");
+    expect(html).toContain(">多<");
     expect(html).toContain('title="完成 1 项"');
     expect(html).toContain('title="完成 2–3 项"');
     expect(html).toContain('title="完成 4–6 项"');
     expect(html).toContain('title="完成 7–9 项"');
     expect(html).toContain('title="完成 10 项以上"');
   });
+
 
   it("格子形状：基准 30px、8px 圆角、随行高弹性生长；0 计数格仍落在 --heat-1", () => {
     const html = renderToStaticMarkup(

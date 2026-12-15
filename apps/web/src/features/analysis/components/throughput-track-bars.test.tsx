@@ -51,9 +51,11 @@ describe("ThroughputTrackBars（近 7 天轨道柱）", () => {
       withIntl(<ThroughputTrackBars points={points} today="2026-12-14" />),
     );
 
-    // 轨道基准 240px、随卡片行高弹性生长。
-    expect(html).toContain("flex:1 1 240px");
-    expect(html).toContain("min-height:240px");
+    // 轨道基准 202px（与热力图 7 行基准总高对齐）、随卡片行高弹性生长。
+    expect(html).toContain("flex:1 1 202px");
+    expect(html).toContain("min-height:202px");
+    // 整列 opacity 波浪点亮（Motion 逐列 stagger）。
+    expect(html).toContain("opacity:0");
     // 2/5 → 40%；5/5 → 100%。
     expect(html).toContain("height:40%");
     expect(html).toContain("height:100%");

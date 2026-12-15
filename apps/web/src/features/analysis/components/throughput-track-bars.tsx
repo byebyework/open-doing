@@ -14,10 +14,10 @@ import { heatCellTitle } from "./throughput-heatmap";
  * 悬停与热力图同款：深色气泡 + 原生 title（「{date} · 完成 {n} 项」）。
  */
 
-/** 轨道基准高度（px）；实际高度随卡片行高弹性生长。 */
-const TRACK_BASIS = 240;
-/** 轨道弹性：basis 240px，剩余空间全给轨道。 */
-const TRACK_FLEX = "1 1 240px";
+/** 轨道基准高度（px）：202 + 间距 + 日期行 = 与热力图 7 行基准总高对齐，切换档位时卡片高度恒定。 */
+const TRACK_BASIS = 202;
+/** 轨道弹性：basis 202px，剩余空间全给轨道。 */
+const TRACK_FLEX = "1 1 202px";
 
 /** 轨道最大宽度（px）；窄屏由网格轨道收缩。 */
 const MAX_TRACK_WIDTH = 64;
@@ -80,8 +80,8 @@ export function ThroughputTrackBars({
           />
         );
 
-        return (
-          <div key={point.label} className="flex flex-col items-center gap-2">
+        const column = (
+          <>
             <div
               className="group relative w-full"
               style={{
@@ -116,7 +116,31 @@ export function ThroughputTrackBars({
             <span className="text-[12px] text-[var(--ink-500)]">
               {point.label.slice(5)}
             </span>
-          </div>
+          </>
+        );
+
+        // 整列 opacity 波浪点亮（与热力图同参数）；填充 scaleY 交由 MotionConfig 门控。
+        if (reducedMotion) {
+          return (
+            <div
+              key={point.label}
+              className="flex flex-col items-center gap-2"
+            >
+              {column}
+            </div>
+          );
+        }
+
+        return (
+          <motion.div
+            key={point.label}
+            className="flex flex-col items-center gap-2"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: index * 0.04, duration: 0.25 }}
+          >
+            {column}
+          </motion.div>
         );
       })}
     </div>
