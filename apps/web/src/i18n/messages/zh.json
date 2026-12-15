@@ -1183,6 +1183,7 @@
     "captionDoneHintItemDate": "完成日按任务最近一次状态更新时间近似（与日历、通知同口径）。",
     "captionDoneHintItemRange": "时间范围只影响趋势区块，顶部统计卡恒为当前快照。",
     "captionDoneHintItemWeek": "切换「近 90 天」时柱状图改为按周聚合。",
+    "captionThroughputHintItemHeatmap": "近 30/90 天以逐日热力图展示，颜色越深当日完成越多。",
     "captionFlowHintAria": "新增与完成口径说明",
     "captionFlowHintTitle": "新增 vs 完成口径",
     "captionFlowHintItem": "积压 = 新增数 − 完成数；负数表示积压在缩小。",

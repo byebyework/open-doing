@@ -1183,6 +1183,7 @@
     "captionDoneHintItemDate": "Completion dates approximate the task's last status update (same rule as the calendar and notifications).",
     "captionDoneHintItemRange": "The time range only affects trend sections; the top stat cards always show the current snapshot.",
     "captionDoneHintItemWeek": "Switching to the last 90 days aggregates bars by week.",
+    "captionThroughputHintItemHeatmap": "The last 30/90 days render as a daily heatmap; darker cells mean more completions.",
     "captionFlowHintAria": "Created vs completed scope explanation",
     "captionFlowHintTitle": "Created vs completed scope",
     "captionFlowHintItem": "Backlog = created − completed; a negative value means the backlog is shrinking.",

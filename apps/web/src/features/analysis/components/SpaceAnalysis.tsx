@@ -515,7 +515,7 @@ async function TeamBody({
               items={[
                 t("captionDoneHintItemDate"),
                 t("captionDoneHintItemRange"),
-                t("captionDoneHintItemWeek"),
+                t("captionThroughputHintItemHeatmap"),
               ]}
             />
           }
@@ -795,7 +795,6 @@ async function TeamBody({
             t("memberLoadHintItem"),
             t("zombieHintItem"),
             t("captionDoneHintItemRange"),
-            t("captionDoneHintItemWeek"),
           ]}
         />
       </div>
