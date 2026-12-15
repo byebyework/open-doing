@@ -29,6 +29,7 @@ import { HBarList, WeekMiniBars } from "./charts";
 import { TagStatsBars } from "./TagStatsBars";
 import { TrendChart } from "./trend-chart";
 import { ThroughputHeatmap } from "./throughput-heatmap";
+import { ThroughputTrackBars } from "./throughput-track-bars";
 
 /** 分析页入参：`variant` 决定消费哪一份 DTO（另一份传 null）。 */
 export interface SpaceAnalysisProps {
@@ -131,17 +132,30 @@ function sum(values: number[]): number {
   return values.reduce((total, value) => total + value, 0);
 }
 
-/** 节奏洞察面板单行：label 灰、值黑加粗（tabular-nums 对齐数字）。 */
-function PaceRow({ label, value }: { label: string; value: string }) {
+/** 节奏洞察面板单卡：浅灰圆角卡，label 灰、值黑加粗、辅行紫（对齐原型）。 */
+function PaceCard({
+  label,
+  value,
+  sub,
+}: {
+  label: string;
+  value: string;
+  sub?: string;
+}) {
   return (
-    <div>
-      <div className="text-[12px] text-[var(--ink-500)]">{label}</div>
+    <div className="rounded-[14px] bg-[var(--surface-subtle)] px-4 py-3">
+      <div className="text-[13px] text-[var(--ink-500)]">{label}</div>
       <div
-        className="mt-0.5 text-[14px] font-semibold text-[var(--ink-900)]"
+        className="mt-1 text-[20px] font-bold text-[var(--ink-900)]"
         style={{ fontVariantNumeric: "tabular-nums" }}
       >
         {value}
       </div>
+      {sub ? (
+        <div className="mt-1 text-[13px] font-medium text-[var(--purple-600)]">
+          {sub}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -430,9 +444,6 @@ async function TeamBody({
   const t = await getTranslations("analysis");
   const tDashboard = await getTranslations("dashboard");
   const tTasks = await getTranslations("tasks");
-  const buckets = trendBuckets(today, range);
-  // 吞吐卡仅近 7 天沿用逐日柱状块，末桶代表「今天」；30/90 天为热力图，无今日标记。
-  const todayIndex = range === 7 ? buckets.length - 1 : undefined;
   const { stats } = analysis;
   const weekStart = getWeekStart(today);
   const kanbanHref = moduleHref(spaceRef, "tasks");
@@ -441,8 +452,9 @@ async function TeamBody({
     analysis.projectTagDrillDowns.map((drill) => [drill.projectId, drill]),
   );
 
-  const throughputValues = analysis.throughput.map((point) => point.count);
-  const throughputTotal = sum(throughputValues);
+  const throughputTotal = sum(
+    analysis.throughput.map((point) => point.count),
+  );
   const pace = computeThroughputPace(analysis.throughput);
 
   const maxLoad = Math.max(
@@ -520,38 +532,36 @@ async function TeamBody({
             />
           }
         />
-        <div className="mt-3 grid grid-cols-1 gap-4 min-[861px]:grid-cols-[minmax(0,1fr)_220px]">
+        <div className="mt-3 grid grid-cols-1 gap-4 min-[861px]:grid-cols-[minmax(0,1fr)_260px]">
           <div className="min-w-0">
             {range === 7 ? (
-              <TrendChart
-                buckets={buckets}
-                series={[{ tone: "primary", values: throughputValues }]}
-                todayIndex={todayIndex}
-                axisDensity="wide"
+              <ThroughputTrackBars
+                points={analysis.throughput}
+                today={today}
               />
             ) : (
               <ThroughputHeatmap points={analysis.throughput} today={today} />
             )}
           </div>
           <div className="flex flex-col justify-center gap-3 min-[861px]:border-l min-[861px]:border-[var(--border-default)] min-[861px]:pl-4">
-            <PaceRow
+            <PaceCard
               label={t("paceAvgLabel")}
               value={t("paceAvgValue", { value: pace.averagePerDay })}
+              sub={t("paceTotalSub", { count: throughputTotal })}
             />
-            <PaceRow
+            <PaceCard
               label={t("pacePeakLabel")}
               value={
                 pace.peakDay
-                  ? t("pacePeakValue", {
-                      date: pace.peakDay.date,
-                      count: pace.peakDay.count,
-                    })
+                  ? t("pacePeakValue", { count: pace.peakDay.count })
                   : "—"
               }
+              sub={pace.peakDay?.date}
             />
-            <PaceRow
+            <PaceCard
               label={t("paceStreakLabel")}
               value={t("paceStreakValue", { count: pace.longestStreakDays })}
+              sub={t("paceStreakNote")}
             />
           </div>
         </div>
