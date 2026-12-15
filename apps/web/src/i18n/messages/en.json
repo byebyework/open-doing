@@ -1150,7 +1150,7 @@
     "noOverdue": "Nothing overdue",
     "statDoneThisWeek": "Done this week",
     "enrolledSummary": "{count} projects",
-    "throughputTitle": "Throughput",
+    "throughputTitle": "Delivery pace",
     "paceAvgLabel": "Avg per day",
     "paceAvgValue": "{value}/day",
     "pacePeakLabel": "Best day",

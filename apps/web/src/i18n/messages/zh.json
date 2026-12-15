@@ -1150,7 +1150,7 @@
     "noOverdue": "无逾期",
     "statDoneThisWeek": "本周完成",
     "enrolledSummary": "共 {count} 个项目",
-    "throughputTitle": "吞吐",
+    "throughputTitle": "交付节奏",
     "paceAvgLabel": "日均交付",
     "paceAvgValue": "{value} 项/天",
     "pacePeakLabel": "最高产单日",

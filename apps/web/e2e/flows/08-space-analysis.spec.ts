@@ -51,7 +51,7 @@ const PERSONAL_SECTION_TITLES = [
 
 /** 团队空间四个区块标题（顺序即渲染顺序）。 */
 const TEAM_SECTION_TITLES = [
-  "吞吐",
+  "交付节奏",
   "成员负载分布",
   "项目健康度",
   "僵尸任务",
@@ -242,8 +242,8 @@ test.describe("flow 8: 空间级 Analysis", () => {
     await expect(statCard(page, "在册项目")).toContainText("共 1 个项目");
     await expect(statCard(page, "在册项目")).not.toContainText(projectName);
 
-    // 吞吐：今天格非零，悬停 title 为「今天 {date} · 完成 1 项」（0 格也带同款文案）。
-    const throughput = sectionByHeading(page, "吞吐");
+    // 交付节奏：今天格非零，悬停 title 为「今天 {date} · 完成 1 项」（0 格也带同款文案）。
+    const throughput = sectionByHeading(page, "交付节奏");
     await expect(
       throughput.getByText("近 30 天 · 按日 · 共完成 1 项"),
     ).toBeVisible();

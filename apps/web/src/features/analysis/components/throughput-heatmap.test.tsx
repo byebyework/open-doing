@@ -29,13 +29,16 @@ function withIntl(ui: React.ReactElement): React.ReactElement {
   );
 }
 
-describe("heatLevel（相对最大值 6 级映射）", () => {
-  it("0 → 1；最大值 → 6；中间值按 ceil(count/max×5) 进阶", () => {
+describe("heatLevel（分段映射：1 项浅紫，≥2 项在 2~6 级展开）", () => {
+  it("0 → 1；1 → 2（单笔完成不再落最深档）；峰值 → 6", () => {
     expect(heatLevel(0, 5)).toBe(1);
     expect(heatLevel(1, 5)).toBe(2);
+    expect(heatLevel(2, 5)).toBe(3);
     expect(heatLevel(3, 5)).toBe(4);
     expect(heatLevel(4, 5)).toBe(5);
     expect(heatLevel(5, 5)).toBe(6);
+    // 窗口最大值恰为 1 时，所有非零日都落浅紫第 2 级。
+    expect(heatLevel(1, 1)).toBe(2);
   });
 
   it("max ≤ 0 时任意 count 落第 1 级", () => {
@@ -80,6 +83,9 @@ describe("ThroughputHeatmap（吞吐热力图）", () => {
     expect(html).toContain("2026-10-28 至 2026-10-30");
     expect(html).toContain(">少<");
     expect(html).toContain(">多<");
+    // 图例色块悬停：近似档位文案（数据格 title 带日期前缀，不会混淆）。
+    expect(html).toContain('title="完成 1 项"');
+    expect(html).toContain('title="完成 2 项"');
   });
 
   it("格子形状：基准 30px、8px 圆角、随行高弹性生长；0 计数格仍落在 --heat-1", () => {
@@ -99,8 +105,8 @@ describe("ThroughputHeatmap（吞吐热力图）", () => {
       withIntl(<ThroughputHeatmap points={points} today="2026-10-30" />),
     );
 
-    // max = 2：count 1 → 1+ceil(2.5)=4 级；count 2 → 第 6 级。
-    expect(html).toContain('background:var(--heat-4)');
+    // max = 2：count 1 → 第 2 级（浅紫）；count 2 → 峰值第 6 级。
+    expect(html).toContain('background:var(--heat-2)');
     expect(html).toContain('background:var(--heat-6)');
     expect(html).toContain('background:var(--heat-1)');
   });

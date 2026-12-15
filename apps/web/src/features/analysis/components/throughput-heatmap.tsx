@@ -15,21 +15,39 @@ import { HeatTip, heatTipAlign } from "./heat-tip";
 /**
  * 吞吐热力图（近 30/90 天档）：列 = 自然周（周一始），7 行 × N 列自适应铺满。
  *
- * - 6 级品牌紫阶（--heat-1…6，末档深紫 #4c1d95）按 `count / max` 相对映射
- *   （GitHub contributions 式）——数据稀疏期仍有层次，悬停文案兜底精确数值；
+ * - 6 级品牌紫阶（--heat-1…6，末档深紫 #4c1d95）分段映射：0 → 灰白、
+ *   1 → 浅紫第 2 级（单笔完成不再渲染成最重信号）、≥2 在 2~6 级按
+ *   `(count-1)/(max-1)` 展开（峰值恒为最深档），悬停文案兜底精确数值；
  * - 悬停：样式化深色气泡（CSS group-hover）+ 原生 title（同文案，e2e 依赖
  *   「今天 {date} · 完成 {n} 项」）；
  * - 图表下方：左日期范围、右「少 → 多」图例；
  * - 列级从左向右波浪点亮（Motion stagger）；reduced motion 时静态渲染。
  */
 
-/** 相对最大值 6 级映射：0 落第 1 级，最大值落第 6 级（深紫 --heat-6）。 */
+/** 分段 6 级映射：0 落第 1 级、1 落第 2 级，≥2 在 2~6 级间展开，峰值落第 6 级。 */
 export function heatLevel(count: number, max: number): number {
   if (count === 0 || max <= 0) {
     return 1;
   }
 
-  return Math.min(6, 1 + Math.ceil((count / max) * 5));
+  if (count === 1) {
+    return 2;
+  }
+
+  return Math.min(6, 2 + Math.ceil(((count - 1) / (max - 1)) * 4));
+}
+
+/** 图例色块的近似档位数值：第 2 级固定 1 项、末级为峰值，中间按四分位取整。 */
+function legendLevelCount(level: number, max: number): number {
+  if (level === 2) {
+    return 1;
+  }
+
+  if (level === LEGEND_LEVELS[LEGEND_LEVELS.length - 1]) {
+    return Math.max(1, max);
+  }
+
+  return 1 + Math.round(((level - 2) / 4) * Math.max(0, max - 1));
 }
 
 /** 热力图入参。 */
@@ -180,13 +198,27 @@ export function ThroughputHeatmap({
           <span className="text-[12px] text-[var(--ink-500)]">
             {t("heatLegendLess")}
           </span>
-          {LEGEND_LEVELS.map((level) => (
-            <span
-              key={level}
-              className="inline-block h-3 w-3 rounded-[3px]"
-              style={{ background: `var(--heat-${level})` }}
-            />
-          ))}
+          {LEGEND_LEVELS.map((level, index) => {
+            const text = t("heatCellDone", {
+              value: legendLevelCount(level, max),
+            });
+
+            return (
+              <span key={level} className="group relative">
+                <span
+                  title={text}
+                  className="inline-block h-3 w-3 rounded-[3px]"
+                  style={{ background: `var(--heat-${level})` }}
+                />
+                <HeatTip
+                  text={text}
+                  align={
+                    index === LEGEND_LEVELS.length - 1 ? "end" : "center"
+                  }
+                />
+              </span>
+            );
+          })}
           <span className="text-[12px] text-[var(--ink-500)]">
             {t("heatLegendMore")}
           </span>
