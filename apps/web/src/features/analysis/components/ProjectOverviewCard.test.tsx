@@ -101,6 +101,18 @@ describe("ProjectOverviewCard（项目概览 Bento 卡）", () => {
     expect(text).not.toContain("项目进度");
   });
 
+  it("0% 项目：不渲染进度弧（仅轨道），环心仍显示 0%", () => {
+    const row = makeRow({ progressPercent: 0 });
+    const html = renderCard(row);
+
+    const svg = html.match(/<svg[^>]*role="img"[^>]*>[\s\S]*?<\/svg>/)?.[0] ?? "";
+    expect(svg).toContain("0%");
+    expect([...svg.matchAll(/<circle/g)]).toHaveLength(1);
+    expect(svg).not.toContain(ringDash(0));
+    expect(html).toContain('aria-label="周报自动化 项目进度 0%"');
+    expect(renderCardText(row)).toContain("0%");
+  });
+
   it("KPI 网格：本周期完成/全部任务/未开始·进行中/近6周 本周高亮", () => {
     const row = makeRow({
       doneInRange: 8,

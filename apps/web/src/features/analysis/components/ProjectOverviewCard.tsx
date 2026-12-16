@@ -65,25 +65,28 @@ function ProgressRing({
         strokeWidth={3.6}
       />
       <g transform="rotate(-90 20 20)">
-        <motion.circle
-          cx={20}
-          cy={20}
-          r={RING_RADIUS}
-          fill="none"
-          stroke={color}
-          strokeWidth={3.6}
-          strokeLinecap="round"
-          strokeDasharray={dash}
-          initial={
-            reduceMotion
-              ? false
-              : { strokeDasharray: `0 ${RING_CIRCUMFERENCE.toFixed(2)}` }
-          }
-          animate={{ strokeDasharray: dash }}
-          transition={
-            reduceMotion ? undefined : { duration: 0.8, ease: "easeOut" }
-          }
-        />
+        {/* WHY: round linecap 在 dasharray=0 时仍画出 12 点方向的圆点，0% 会被误读为有进度。 */}
+        {percent > 0 ? (
+          <motion.circle
+            cx={20}
+            cy={20}
+            r={RING_RADIUS}
+            fill="none"
+            stroke={color}
+            strokeWidth={3.6}
+            strokeLinecap="round"
+            strokeDasharray={dash}
+            initial={
+              reduceMotion
+                ? false
+                : { strokeDasharray: `0 ${RING_CIRCUMFERENCE.toFixed(2)}` }
+            }
+            animate={{ strokeDasharray: dash }}
+            transition={
+              reduceMotion ? undefined : { duration: 0.8, ease: "easeOut" }
+            }
+          />
+        ) : null}
       </g>
       <text
         x={20}
