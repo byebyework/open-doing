@@ -1,9 +1,10 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { TEST_IDS } from "../utils/testids";
 import {
   createPersonalProject,
   createPersonalTask,
+  openDropdownMenu,
   openPersonalProject,
   personalProjectSlug,
   registerUser,
@@ -21,10 +22,11 @@ import {
  * 2. 切「近 7 天」写回 URL，趋势区块按新范围渲染，统计行文案不变
  *    （统计卡恒为当前快照，range 只作用于趋势区块）；用一张 10 天前到期
  *    的未完成任务让「当前逾期」= 1，证明统计行没有随 range 重过滤；
- *    个人项目概览行在真实数据上渲染（任务计数 + 本周期完成）；
+ *    个人项目概览卡片在真实数据上渲染（环形进度 + KPI 网格）；
  * 3. 非法 `?range=abc` 宽容回退「近 30 天」（沿 M4 month 同款语义）；
  * 4. 团队成员访问团队分析页：经 UI 建团队 + 项目 + 任务后，统计行
- *    「本周期完成」≥1、吞吐出现非零柱、项目概览与成员负载分布有真实行；
+ *    「本周期完成」≥1、吞吐出现非零柱、项目概览卡片与成员负载分布有真实数据；
+ *    已完成任务打标后悬停色带首段出现 tooltip，图例 chip 为「完成 / 总数」格式；
  * 5. 非成员访问团队分析页 404（不泄露团队存在性）。
  *
  * 僵尸任务只断言区块标题与空态：造一张 `in_progress` 且超过 14 天未更新的
@@ -136,11 +138,24 @@ test.describe("flow 8: 空间级 Analysis", () => {
     await page.goto("/space/personal/analysis");
     await expectStatValue(page, "当前逾期", "1");
 
-    // 个人项目概览行：该项目有我 1 张任务（0 完成），本周期完成 0 项。
+    // 个人项目概览卡片：1 张未完成任务（0 完成）→ 环心 0%、KPI 全部任务 1；
+    // 无标签任务，色带与图例块不渲染。
     const overview = sectionByHeading(page, "项目概览");
-    await expect(overview.getByText(projectName, { exact: true })).toBeVisible();
-    await expect(overview.getByText("1 个任务 · 0 已完成")).toBeVisible();
-    await expect(overview.getByText("本周期完成 0 项")).toBeVisible();
+    const card = projectCard(overview, projectName);
+    await expect(card).toBeVisible();
+    await expect(
+      card.getByRole("img", { name: `${projectName} 项目进度 0%` }),
+    ).toBeVisible();
+    await expect(
+      kpiCell(card, "全部任务").getByText("1", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      kpiCell(card, "本周期完成").getByText("0", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      kpiCell(card, "未开始 / 进行中").getByText("1 · 0", { exact: true }),
+    ).toBeVisible();
+    await expect(card.getByText("本周期标签分布")).toHaveCount(0);
 
     // 切换前抓取统计行整段文案（快照口径下不随 range 变化）。
     const statsRow = statCard(page, "进行中").locator("..");
@@ -198,6 +213,20 @@ test.describe("flow 8: 空间级 Analysis", () => {
     await registerUser(page, ownerName);
     const teamSlug = await createTeam(page, teamName);
 
+    // 任务标签：给已完成任务打标，项目概览卡才有标签色带可断言（seed 无
+    // ≥5 标签的项目，「+N 个标签」截断 chip 由组件测试覆盖，此处不造）。
+    const tagName = uniqueLabel("E2E an tag");
+    await page.goto(`/space/${teamSlug}/tags`);
+    await page.getByTestId("tags-new-button").click();
+    const tagDialog = page.getByTestId("tag-form-dialog");
+    await expect(tagDialog).toBeVisible();
+    await tagDialog.getByTestId("tagform-name-input").fill(tagName);
+    await tagDialog.getByTestId("tagform-type-task").click();
+    await tagDialog.getByTestId("tagform-submit").click();
+    await expect(
+      page.getByTestId("tags-module-row").filter({ hasText: tagName }),
+    ).toBeVisible();
+
     // 团队项目：一张昨天截止的任务稍后置为已完成（计入本周期完成 / 完成
     // 趋势 / 项目概览），一张未来截止的任务置为进行中（计入成员负载）。
     await page.goto(`/space/${teamSlug}/projects/new`);
@@ -212,6 +241,7 @@ test.describe("flow 8: 空间级 Analysis", () => {
       {
         title: doneTaskTitle,
         dueDate: shiftDate(today, -1),
+        tagNames: [tagName],
       },
       { teamSlug, projectName },
     );
@@ -275,18 +305,32 @@ test.describe("flow 8: 空间级 Analysis", () => {
       throughput.getByTitle(`今天 ${today} · 完成 1 项`),
     ).toBeVisible();
 
-    // 项目概览：该项目行出现，进度条按任务数分母渲染（1/2 完成 + 进行中）。
+    // 项目概览卡片：团队口径进度含进行中半张（1 done + 0.5 / 2 → 75%），
+    // KPI 计数来自状态分布；已完成任务带标签 → 色带首段（唯一段）悬停出
+    // tooltip，图例 chip 为「完成 / 总数」格式。
     const overview = sectionByHeading(page, "项目概览");
-    await expect(overview.getByText(projectName, { exact: true })).toBeVisible();
-    await expect(overview.getByText("2 个任务 · 1 已完成")).toBeVisible();
-    await expect(overview.getByText("75%", { exact: true })).toBeVisible();
-    await expect(overview.getByText("本周期完成 1 项")).toBeVisible();
-    // 进度条填充（块级 span）宽度 > 0：证明进度不是空条。
-    const progressFill = overview.locator("span.h-full.rounded-full");
-    await expect(progressFill).toBeVisible();
-    await expect
-      .poll(async () => (await progressFill.boundingBox())?.width ?? 0)
-      .toBeGreaterThan(0);
+    const card = projectCard(overview, projectName);
+    await expect(card).toBeVisible();
+    await expect(
+      card.getByRole("img", { name: `${projectName} 项目进度 75%` }),
+    ).toBeVisible();
+    await expect(card.getByText("75%", { exact: true })).toBeVisible();
+    await expect(
+      kpiCell(card, "本周期完成").getByText("1", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      kpiCell(card, "全部任务").getByText("2", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      kpiCell(card, "未开始 / 进行中").getByText("0 · 1", { exact: true }),
+    ).toBeVisible();
+
+    await expect(card.getByText("本周期标签分布")).toBeVisible();
+    await card.locator("[data-tip]").first().hover();
+    await expect(page.getByRole("tooltip")).toHaveText(
+      `${tagName} — 完成 1 项 · 100%`,
+    );
+    await expect(card.getByText(`${tagName} 完成 1 / 总数 1`)).toBeVisible();
 
     // 成员负载分布：owner 行显示进行中计数（1 张进行中任务）。
     const memberLoad = sectionByHeading(page, "成员负载分布");
@@ -334,20 +378,32 @@ test.describe("flow 8: 空间级 Analysis", () => {
 });
 
 /**
- * 统计卡根节点：以卡内唯一的 label 文本锚定卡片容器。
+ * 统计卡根节点：分析页唯一 `rounded-xl` 容器即 `StatCard` 根。
  *
- * 共用 `StatCard` 的 label 在卡内 flex 行里，需上两层才到卡根（数值 / hint 的容器）。
+ * WHY: 项目概览卡的 KPI label 与统计卡 label 可能同文（如「本周期完成」），
+ * 按 label 文本向上爬层级会同时命中两棵子树，改按卡根类名锚定。
  */
 function statCard(page: Page, label: string) {
   return page
-    .getByText(label, { exact: true })
-    .locator("..")
-    .locator("..");
+    .locator("div.rounded-xl")
+    .filter({ has: page.getByText(label, { exact: true }) });
 }
 
 /** 区块容器：h2 标题的父级卡头再上一级即 `<section>`。 */
 function sectionByHeading(page: Page, title: string) {
   return page.getByRole("heading", { name: title, level: 2 }).locator("../..");
+}
+
+/** 项目概览卡：按 `project-card-{projectId}` testid 前缀 + 项目名过滤。 */
+function projectCard(overview: Locator, projectName: string) {
+  return overview
+    .locator('[data-testid^="project-card-"]')
+    .filter({ hasText: projectName });
+}
+
+/** KPI 单元格：label 文本所在 div 的父级即单元格容器（label + 数值）。 */
+function kpiCell(card: Locator, label: string) {
+  return card.getByText(label, { exact: true }).locator("..");
 }
 
 /**
@@ -369,12 +425,14 @@ function cardStatusButton(
  * 在团队项目页经「新建任务」弹窗创建任务。
  *
  * 沿 flow 6 的团队建任务路径；弹窗的截止日期是原生 date input，可直接
- * `fill("YYYY-MM-DD")`（个人任务 helper 同款）。项目页已收敛为概览（不渲染
- * 任务列表）：创建后到团队任务模块「列表」视图断言任务行出现，再回项目页。
+ * `fill("YYYY-MM-DD")`（个人任务 helper 同款）。`tagNames` 走弹窗内标签
+ * 下拉勾选（flow 17 同款键盘开启 + aria-checked 重试）。项目页已收敛为
+ * 概览（不渲染任务列表）：创建后到团队任务模块「列表」视图断言任务行
+ * 出现，再回项目页。
  */
 async function createTeamTask(
   page: Page,
-  input: { title: string; dueDate?: string },
+  input: { title: string; dueDate?: string; tagNames?: string[] },
   context: { teamSlug: string; projectName: string },
 ): Promise<void> {
   const projectSlug = personalProjectSlug(context.projectName);
@@ -388,6 +446,18 @@ async function createTeamTask(
   await dialog.getByTestId(TEST_IDS.tasks.titleInput).fill(input.title);
   if (input.dueDate) {
     await dialog.getByTestId(TEST_IDS.tasks.dueDateInput).fill(input.dueDate);
+  }
+  for (const tagName of input.tagNames ?? []) {
+    await openDropdownMenu(dialog, "task-tag-picker-trigger");
+    // 菜单 content 由 Radix portal 到 body，不在 dialog 作用域内——查询走 page。
+    const option = page.getByRole("menuitemcheckbox", {
+      name: tagName,
+      exact: true,
+    });
+    await option.click();
+    if ((await option.getAttribute("aria-checked")) !== "true") {
+      await option.click();
+    }
   }
   await dialog.getByTestId(TEST_IDS.tasks.createSubmitButton).click();
 
