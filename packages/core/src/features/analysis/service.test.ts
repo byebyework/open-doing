@@ -1,4 +1,4 @@
-import type { SpaceType, TaskStatus } from "@open-doing/types";
+import type { SpaceType, TagColor, TaskStatus } from "@open-doing/types";
 import { eq, isNotNull } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -59,8 +59,12 @@ if (!hasTestDatabase) {
  * 基准日 2026-10-30（周五）：
  * - range 30 窗口 = 2026-10-01 ~ 2026-10-30，逐日 30 桶；
  * - range 7 窗口 = 2026-10-24 ~ 2026-10-30，逐日 7 桶；
+ * - range 90 窗口 = 2026-08-02 ~ 2026-10-30，逐日 90 桶；
+ * - 本周一（上海）= 2026-10-26；
+ * - 近 6 周桶 = 09-21 / 09-28 / 10-05 / 10-12 / 10-19 / 10-26（末桶下标 5）；
  * - 按时率固定窗口 = 2026-10-01 ~ 2026-10-30；
- * - 未来截止 14 桶 = 2026-10-30 ~ 2026-11-12。
+ * - 未来截止 14 桶 = 2026-10-30 ~ 2026-11-12；
+ * - 僵尸边界 = 2026-10-16 上海零点。
  */
 const TODAY = "2026-10-30";
 
@@ -170,6 +174,31 @@ async function createTask(
   return { id };
 }
 
+/** 直插空间级标签（个人池 / 团队池共用夹具）。 */
+async function createTagRow(
+  db: DbClient,
+  input: {
+    teamId?: string | null;
+    ownerId?: string | null;
+    name: string;
+    color?: TagColor;
+  },
+) {
+  const id = crypto.randomUUID();
+  await db.insert(tags).values({
+    id,
+    teamId: input.teamId ?? null,
+    ownerId: input.ownerId ?? null,
+    name: input.name,
+    color: input.color ?? "purple",
+  });
+  return { id, name: input.name };
+}
+
+async function tagTask(db: DbClient, taskId: string, tagId: string) {
+  await db.insert(taskTags).values({ taskId, tagId });
+}
+
 describe.skipIf(!hasTestDatabase)("个人空间 Analysis 聚合", () => {
   let db: DbClient;
 
@@ -182,14 +211,15 @@ describe.skipIf(!hasTestDatabase)("个人空间 Analysis 聚合", () => {
     await closeTestDb();
   });
 
-  it("① 空库：统计全 0、按时率 null、趋势全 0 桶、项目对比为空", async () => {
+  it("① 空库：统计全 0、按时率 null、趋势全 0 桶、项目概览为空", async () => {
     const member = await createUser(db, "member");
 
     const data = await getPersonalSpaceAnalysis(member.id, 30, TODAY, db);
 
+    expect(data.variant).toBe("personal");
     expect(data.stats).toEqual({
       inProgress: 0,
-      doneThisMonth: 0,
+      doneThisWeek: 0,
       overdue: 0,
       onTime: { denominator: 0, onTime: 0, ratePercent: null },
     });
@@ -213,10 +243,12 @@ describe.skipIf(!hasTestDatabase)("个人空间 Analysis 聚合", () => {
     expect(data.futureDue[13]).toEqual({ label: "2026-11-12", count: 0 });
     expect(data.futureDue.every((point) => point.count === 0)).toBe(true);
 
-    expect(data.projectComparison).toEqual([]);
+    expect(data.projectOverview).toEqual([]);
+    expect(data.zombieTasks).toEqual([]);
+    expect(data.tagStats).toEqual([]);
   });
 
-  it("② 完成趋势按上海完成日落桶；range=7 窗口外不计入", async () => {
+  it("② 完成趋势按上海完成日落桶；三档（7/30/90）均为逐日，窗口外不计入", async () => {
     const member = await createUser(db, "member");
     await createTask(db, {
       title: "十月十五完成",
@@ -236,6 +268,16 @@ describe.skipIf(!hasTestDatabase)("个人空间 Analysis 聚合", () => {
     const narrow = await getPersonalSpaceAnalysis(member.id, 7, TODAY, db);
     expect(narrow.completionTrend).toHaveLength(7);
     expect(narrow.completionTrend.every((point) => point.count === 0)).toBe(true);
+
+    // range 90 也逐日：桶数 = 窗口天数（90），10-15 落自己的日期桶。
+    const quarterly = await getPersonalSpaceAnalysis(member.id, 90, TODAY, db);
+    expect(quarterly.completionTrend).toHaveLength(90);
+    expect(quarterly.completionTrend[0]).toEqual({ label: "2026-08-02", count: 0 });
+    const quarterlyByLabel = new Map(
+      quarterly.completionTrend.map((point) => [point.label, point.count]),
+    );
+    expect(quarterlyByLabel.get("2026-10-15")).toBe(1);
+    expect(quarterly.completionTrend.reduce((sum, point) => sum + point.count, 0)).toBe(1);
   });
 
   it("③ 新增与完成按各自上海日分桶，互不干扰", async () => {
@@ -365,7 +407,7 @@ describe.skipIf(!hasTestDatabase)("个人空间 Analysis 聚合", () => {
     });
   });
 
-  it("⑤ overdue：未完成且 dueDate < today（当天不算），done 不算", async () => {
+  it("⑤ overdue：未完成且 dueDate < today（当天不算），done 不算；doneThisWeek 只看本周", async () => {
     const member = await createUser(db, "member");
 
     await createTask(db, {
@@ -398,23 +440,23 @@ describe.skipIf(!hasTestDatabase)("个人空间 Analysis 聚合", () => {
       createdAt: shanghai("2026-09-01"),
       updatedAt: shanghai("2026-09-30"),
     });
-    // 本月完成（上海 10-05）：`doneThisMonth` 应为非 0。
+    // 本周完成（上海 10-27）：`doneThisWeek` 应为非 0。
     await createTask(db, {
-      title: "本月完成",
+      title: "本周完成",
       createdById: member.id,
       status: "done",
       dueDate: null,
       createdAt: shanghai("2026-10-01"),
-      updatedAt: shanghai("2026-10-05"),
+      updatedAt: shanghai("2026-10-27"),
     });
 
     const data = await getPersonalSpaceAnalysis(member.id, 30, TODAY, db);
 
     // 昨天到期 + 进行中逾期 = 2；今天到期、done 过期任务都不算。
     expect(data.stats.overdue).toBe(2);
-    // 进行中 1 条；本月完成 1 条（09-30 完成的旧任务不算本月）。
+    // 进行中 1 条；本周完成 1 条（09-30 完成的旧任务不算本周）。
     expect(data.stats.inProgress).toBe(1);
-    expect(data.stats.doneThisMonth).toBe(1);
+    expect(data.stats.doneThisWeek).toBe(1);
   });
 
   it("⑥ futureDue：未完成且 dueDate ∈ [today, today+13]，首末桶含端点", async () => {
@@ -468,62 +510,198 @@ describe.skipIf(!hasTestDatabase)("个人空间 Analysis 聚合", () => {
     expect(data.futureDue.reduce((sum, point) => sum + point.count, 0)).toBe(2);
   });
 
-  it("⑦ projectComparison：doneCount 降序、projectName 升序，无项目为空串，他人任务不计入", async () => {
+  it("个人项目概览：任意状态任务的项目成行（快照口径），零完成项目 progress=0", async () => {
     const member = await createUser(db, "member");
-    const other = await createUser(db, "other");
-    const alpha = await createPersonalProject(db, {
+    const onlyOpen = await createPersonalProject(db, {
       ownerId: member.id,
-      name: "Alpha",
-      slug: "alpha",
-    });
-    const beta = await createPersonalProject(db, {
-      ownerId: member.id,
-      name: "Beta",
-      slug: "beta",
+      name: "OnlyOpen",
+      slug: "only-open",
     });
 
-    const seedDone = (input: {
-      title: string;
-      assigneeId: string;
-      projectId?: string | null;
-      updatedAt: Date;
-    }) =>
-      createTask(db, {
-        title: input.title,
-        createdById: member.id,
-        assigneeId: input.assigneeId,
-        status: "done",
-        projectId: input.projectId ?? null,
-        createdAt: shanghai("2026-10-01"),
-        updatedAt: input.updatedAt,
-      });
-
-    // Alpha 2 条、Beta 1 条、无项目 1 条。
-    await seedDone({ title: "Alpha 一", assigneeId: member.id, projectId: alpha.id, updatedAt: shanghai("2026-10-05") });
-    await seedDone({ title: "Alpha 二", assigneeId: member.id, projectId: alpha.id, updatedAt: shanghai("2026-10-06") });
-    await seedDone({ title: "Beta 一", assigneeId: member.id, projectId: beta.id, updatedAt: shanghai("2026-10-07") });
-    await seedDone({ title: "零散完成", assigneeId: member.id, projectId: null, updatedAt: shanghai("2026-10-08") });
-    // 他人任务：即使挂在 Alpha、且完成日在窗口内，也不计入。
-    await seedDone({ title: "他人完成", assigneeId: other.id, projectId: alpha.id, updatedAt: shanghai("2026-10-09") });
-    // 窗口外完成：不计入。
-    await seedDone({ title: "窗口外完成", assigneeId: member.id, projectId: alpha.id, updatedAt: shanghai("2026-09-15") });
+    // 只有 open 任务：旧对比口径（窗口内有完成才成行）不会出现，快照口径必须出现。
+    await createTask(db, {
+      title: "唯一待办",
+      createdById: member.id,
+      projectId: onlyOpen.id,
+      createdAt: shanghai("2026-10-01"),
+      updatedAt: shanghai("2026-10-01"),
+    });
 
     const data = await getPersonalSpaceAnalysis(member.id, 30, TODAY, db);
 
-    expect(data.projectComparison).toEqual([
+    expect(data.projectOverview).toEqual([
+      {
+        projectId: onlyOpen.id,
+        projectName: "OnlyOpen",
+        spaceType: "personal",
+        progressPercent: 0,
+        hasOverdue: false,
+        hasDueSoon: false,
+        doneInRange: 0,
+        weeklyDone: [0, 0, 0, 0, 0, 0],
+        doneTotal: 0,
+        taskCount: 1,
+        drillDown: {
+          projectId: onlyOpen.id,
+          tagStats: [],
+          statusCounts: { todo: 1, inProgress: 0, done: 0 },
+        },
+      },
+    ]);
+  });
+
+  it("个人项目概览「无项目」聚合行：projectId=null，进度/健康/周桶按无项目任务集计算", async () => {
+    const member = await createUser(db, "member");
+    const mate = await createUser(db, "mate");
+    const team = await createTeam(db, { ownerId: mate.id, name: "T", slug: "t" });
+
+    // 个人散任务（done + 逾期待办）与被指派的团队散任务：不按 spaceType 分行，
+    // 个人视角只有一个「无项目」聚合行。
+    await createTask(db, {
+      title: "个人散完成",
+      createdById: member.id,
+      status: "done",
+      createdAt: shanghai("2026-10-01"),
+      updatedAt: shanghai("2026-10-27"),
+    });
+    await createTask(db, {
+      title: "个人散逾期",
+      createdById: member.id,
+      dueDate: "2026-10-29",
+      createdAt: shanghai("2026-10-01"),
+      updatedAt: shanghai("2026-10-01"),
+    });
+    await createTask(db, {
+      title: "团队散进行中",
+      createdById: mate.id,
+      assigneeId: member.id,
+      spaceType: "team",
+      status: "in_progress",
+      dueDate: "2026-10-30",
+      createdAt: shanghai("2026-10-01"),
+      updatedAt: shanghai("2026-10-28"),
+    });
+
+    const data = await getPersonalSpaceAnalysis(member.id, 30, TODAY, db);
+
+    // 手算：1/3 完成 → 33%；逾期 + 临期各 1；完成日 10-27 落末周桶与 range 30 窗口。
+    expect(data.projectOverview).toEqual([
+      {
+        projectId: null,
+        projectName: "",
+        spaceType: "personal",
+        progressPercent: 33,
+        hasOverdue: true,
+        hasDueSoon: true,
+        doneInRange: 1,
+        weeklyDone: [0, 0, 0, 0, 0, 1],
+        doneTotal: 1,
+        taskCount: 3,
+        drillDown: {
+          projectId: null,
+          tagStats: [],
+          statusCounts: { todo: 1, inProgress: 1, done: 1 },
+        },
+      },
+    ]);
+  });
+
+  it("个人项目概览：进度=我的 done/我的全部，hasOverdue/hasDueSoon 用 isDueSoon", async () => {
+    const member = await createUser(db, "member");
+    const mate = await createUser(db, "mate");
+    const team = await createTeam(db, { ownerId: mate.id, name: "T", slug: "t" });
+    const alpha = await createTeamProject(db, {
+      teamId: team.id,
+      name: "Alpha",
+      slug: "alpha",
+      createdAt: shanghai("2026-10-01"),
+    });
+    const beta = await createTeamProject(db, {
+      teamId: team.id,
+      name: "Beta",
+      slug: "beta",
+      createdAt: shanghai("2026-10-02"),
+    });
+
+    // Alpha（指派给我的团队项目）：我的 1 done + 1 逾期未完成 → 进度 50、hasOverdue。
+    await createTask(db, {
+      title: "Alpha 完成",
+      createdById: mate.id,
+      assigneeId: member.id,
+      spaceType: "team",
+      projectId: alpha.id,
+      status: "done",
+      createdAt: shanghai("2026-10-01"),
+      updatedAt: shanghai("2026-10-05"),
+    });
+    await createTask(db, {
+      title: "Alpha 我的逾期",
+      createdById: mate.id,
+      assigneeId: member.id,
+      spaceType: "team",
+      projectId: alpha.id,
+      dueDate: "2026-10-29",
+      createdAt: shanghai("2026-10-01"),
+      updatedAt: shanghai("2026-10-01"),
+    });
+    // Beta：我的临期（今天到期 → isDueSoon）+ mate 自己的逾期（不算我的行）。
+    await createTask(db, {
+      title: "Beta 今天到期",
+      createdById: mate.id,
+      assigneeId: member.id,
+      spaceType: "team",
+      projectId: beta.id,
+      dueDate: "2026-10-30",
+      createdAt: shanghai("2026-10-01"),
+      updatedAt: shanghai("2026-10-01"),
+    });
+    await createTask(db, {
+      title: "Beta 他人的逾期",
+      createdById: mate.id,
+      assigneeId: mate.id,
+      spaceType: "team",
+      projectId: beta.id,
+      dueDate: "2026-10-29",
+      createdAt: shanghai("2026-10-01"),
+      updatedAt: shanghai("2026-10-01"),
+    });
+
+    const data = await getPersonalSpaceAnalysis(member.id, 30, TODAY, db);
+
+    expect(data.projectOverview).toEqual([
       {
         projectId: alpha.id,
         projectName: "Alpha",
-        spaceType: "personal",
-        doneCount: 2,
+        spaceType: "team",
+        progressPercent: 50,
+        hasOverdue: true,
+        hasDueSoon: false,
+        doneInRange: 1,
+        weeklyDone: [0, 0, 1, 0, 0, 0],
+        doneTotal: 1,
+        taskCount: 2,
+        drillDown: {
+          projectId: alpha.id,
+          tagStats: [],
+          statusCounts: { todo: 1, inProgress: 0, done: 1 },
+        },
       },
-      // doneCount 相同（1）时按 projectName 升序：空串在 "Beta" 之前。
-      { projectId: null, projectName: "", spaceType: "personal", doneCount: 1 },
       {
         projectId: beta.id,
         projectName: "Beta",
-        spaceType: "personal",
-        doneCount: 1,
+        spaceType: "team",
+        progressPercent: 0,
+        hasOverdue: false,
+        hasDueSoon: true,
+        doneInRange: 0,
+        weeklyDone: [0, 0, 0, 0, 0, 0],
+        doneTotal: 0,
+        taskCount: 1,
+        drillDown: {
+          projectId: beta.id,
+          tagStats: [],
+          statusCounts: { todo: 1, inProgress: 0, done: 0 },
+        },
       },
     ]);
   });
@@ -565,106 +743,189 @@ describe.skipIf(!hasTestDatabase)("个人空间 Analysis 聚合", () => {
     const data = await getPersonalSpaceAnalysis(member.id, 30, TODAY, db);
 
     expect(data.completionTrend.reduce((sum, point) => sum + point.count, 0)).toBe(1);
-    expect(data.projectComparison).toEqual([
+    expect(data.projectOverview).toEqual([
       {
         projectId: teamProject.id,
         projectName: "团队项目",
         spaceType: "team",
-        doneCount: 1,
+        progressPercent: 100,
+        hasOverdue: false,
+        hasDueSoon: false,
+        doneInRange: 1,
+        weeklyDone: [0, 0, 1, 0, 0, 0],
+        doneTotal: 1,
+        taskCount: 1,
+        drillDown: {
+          projectId: teamProject.id,
+          tagStats: [],
+          statusCounts: { todo: 0, inProgress: 0, done: 1 },
+        },
       },
     ]);
   });
 
-  it("⑪ projectComparison 的 spaceType：个人项目与团队项目在同一对比中分别标记", async () => {
+  it("个人僵尸任务：含无项目个人任务，projectName=null；其余口径与团队一致", async () => {
     const member = await createUser(db, "member");
-    const team = await createTeam(db, {
+    const other = await createUser(db, "other");
+    const solo = await createPersonalProject(db, {
       ownerId: member.id,
-      name: "团队",
-      slug: "space-team",
+      name: "Solo",
+      slug: "solo",
     });
-    const personalProject = await createPersonalProject(db, {
-      ownerId: member.id,
-      name: "Alpha Personal",
-      slug: "alpha-personal",
-    });
+    const mate = await createUser(db, "mate");
+    const team = await createTeam(db, { ownerId: mate.id, name: "T", slug: "t" });
     const teamProject = await createTeamProject(db, {
       teamId: team.id,
-      name: "Beta Team",
-      slug: "beta-team",
+      name: "TeamProj",
+      slug: "tp",
     });
 
-    // 两个项目各 1 条 done；用 ASCII 项目名消除中文 collation 的排序差异。
-    await createTask(db, {
-      title: "个人完成",
-      createdById: member.id,
+    // 插入顺序故意打乱，排序必须由 updatedAt 决定（升序、最久在前）。
+    const teamZombie = await createTask(db, {
+      title: "团队指派僵尸",
+      createdById: mate.id,
       assigneeId: member.id,
-      spaceType: "personal",
-      projectId: personalProject.id,
-      status: "done",
-      createdAt: shanghai("2026-10-01"),
-      updatedAt: shanghai("2026-10-05"),
+      spaceType: "team",
+      projectId: teamProject.id,
+      status: "in_progress",
+      createdAt: shanghai("2026-09-01"),
+      updatedAt: shanghai("2026-10-13"),
+    });
+    const loose = await createTask(db, {
+      title: "无项目僵尸",
+      createdById: member.id,
+      status: "in_progress",
+      createdAt: shanghai("2026-09-01"),
+      updatedAt: shanghai("2026-10-14"),
+    });
+    const inProject = await createTask(db, {
+      title: "项目内僵尸",
+      createdById: member.id,
+      status: "in_progress",
+      projectId: solo.id,
+      createdAt: shanghai("2026-09-01"),
+      updatedAt: shanghai("2026-10-15"),
+    });
+    // 边界：today-14 当天凌晨不算僵尸（同团队口径）。
+    const boundary = await createTask(db, {
+      title: "边界当日凌晨",
+      createdById: member.id,
+      status: "in_progress",
+      createdAt: shanghai("2026-09-01"),
+      updatedAt: shanghai("2026-10-16", "00:05"),
+    });
+    // 非进行中 / 他人任务不算。
+    await createTask(db, {
+      title: "陈年待办",
+      createdById: member.id,
+      status: "todo",
+      createdAt: shanghai("2026-09-01"),
+      updatedAt: shanghai("2026-10-01"),
     });
     await createTask(db, {
-      title: "团队完成",
-      createdById: member.id,
-      assigneeId: member.id,
+      title: "他人僵尸",
+      createdById: other.id,
+      status: "in_progress",
+      createdAt: shanghai("2026-09-01"),
+      updatedAt: shanghai("2026-10-01"),
+    });
+
+    const data = await getPersonalSpaceAnalysis(member.id, 30, TODAY, db);
+
+    expect(data.zombieTasks).toEqual([
+      {
+        id: teamZombie.id,
+        title: "团队指派僵尸",
+        projectName: "TeamProj",
+        assigneeName: "nick-member",
+        stalledDays: 17,
+      },
+      {
+        id: loose.id,
+        title: "无项目僵尸",
+        projectName: null,
+        assigneeName: "nick-member",
+        stalledDays: 16,
+      },
+      {
+        id: inProject.id,
+        title: "项目内僵尸",
+        projectName: "Solo",
+        assigneeName: "nick-member",
+        stalledDays: 15,
+      },
+    ]);
+    expect(data.zombieTasks.some((task) => task.id === boundary.id)).toBe(false);
+  });
+
+  it("个人下钻：团队项目行走团队标签池（我任务上的标签）；个人池规则只约束顶层 tagStats", async () => {
+    const me = await createUser(db, "me");
+    const mate = await createUser(db, "mate");
+    const team = await createTeam(db, { ownerId: mate.id, name: "T", slug: "t" });
+    const teamProject = await createTeamProject(db, {
+      teamId: team.id,
+      name: "TeamProj",
+      slug: "tp",
+    });
+    const personalProject = await createPersonalProject(db, {
+      ownerId: me.id,
+      name: "MineProj",
+      slug: "mp",
+    });
+    const teamTag = await createTagRow(db, { teamId: team.id, name: "TTag" });
+    const personalTag = await createTagRow(db, { ownerId: me.id, name: "MTag", color: "mint" });
+
+    // 我在团队项目上的 done，挂团队池标签 → 进该团队行的下钻。
+    const mineTeamTask = await createTask(db, {
+      title: "我的团队完成",
+      createdById: mate.id,
+      assigneeId: me.id,
       spaceType: "team",
       projectId: teamProject.id,
       status: "done",
       createdAt: shanghai("2026-10-01"),
-      updatedAt: shanghai("2026-10-06"),
+      updatedAt: shanghai("2026-10-20"),
     });
+    await tagTask(db, mineTeamTask.id, teamTag.id);
+    // mate 自己的团队任务：即使挂同一团队标签，也不进「我的」下钻。
+    const mateTeamTask = await createTask(db, {
+      title: "他人的团队待办",
+      createdById: mate.id,
+      assigneeId: mate.id,
+      spaceType: "team",
+      projectId: teamProject.id,
+      status: "todo",
+      createdAt: shanghai("2026-10-01"),
+      updatedAt: shanghai("2026-10-01"),
+    });
+    await tagTask(db, mateTeamTask.id, teamTag.id);
+    // 我的个人任务挂个人池标签 → 进个人行下钻与顶层 tagStats。
+    const personalTask = await createTask(db, {
+      title: "个人待办",
+      createdById: me.id,
+      projectId: personalProject.id,
+      status: "todo",
+      createdAt: shanghai("2026-10-01"),
+      updatedAt: shanghai("2026-10-01"),
+    });
+    await tagTask(db, personalTask.id, personalTag.id);
 
-    const data = await getPersonalSpaceAnalysis(member.id, 30, TODAY, db);
+    const data = await getPersonalSpaceAnalysis(me.id, 30, TODAY, db);
 
-    // 手算：doneCount 均为 1，按项目名 "Alpha Personal" < "Beta Team" 排序。
-    expect(data.projectComparison).toEqual([
-      {
-        projectId: personalProject.id,
-        projectName: "Alpha Personal",
-        spaceType: "personal",
-        doneCount: 1,
-      },
-      {
-        projectId: teamProject.id,
-        projectName: "Beta Team",
-        spaceType: "team",
-        doneCount: 1,
-      },
+    const teamRow = data.projectOverview.find((row) => row.projectId === teamProject.id);
+    expect(teamRow?.drillDown.tagStats).toEqual([
+      { tagId: teamTag.id, tagName: "TTag", color: "purple", doneCount: 1, openCount: 0 },
     ]);
-  });
-
-  it("⑫ projectComparison 的无项目行按 spaceType 区分，不会合并成一行", async () => {
-    const member = await createUser(db, "member");
-
-    const seedDone = (
-      title: string,
-      spaceType: SpaceType,
-      updatedAt: Date,
-    ) =>
-      createTask(db, {
-        title,
-        createdById: member.id,
-        assigneeId: member.id,
-        spaceType,
-        projectId: null,
-        status: "done",
-        createdAt: shanghai("2026-10-01"),
-        updatedAt,
-      });
-
-    // 个人 2 条、团队 1 条，且都没有项目：分组键为 projectId + name + spaceType，
-    // 因此必须是两行（不是一行「无项目」）；doneCount 差保证排序稳定。
-    await seedDone("个人无项目一", "personal", shanghai("2026-10-05"));
-    await seedDone("个人无项目二", "personal", shanghai("2026-10-06"));
-    await seedDone("团队无项目", "team", shanghai("2026-10-07"));
-
-    const data = await getPersonalSpaceAnalysis(member.id, 30, TODAY, db);
-
-    expect(data.projectComparison).toEqual([
-      { projectId: null, projectName: "", spaceType: "personal", doneCount: 2 },
-      { projectId: null, projectName: "", spaceType: "team", doneCount: 1 },
+    const personalRow = data.projectOverview.find(
+      (row) => row.projectId === personalProject.id,
+    );
+    expect(personalRow?.drillDown.tagStats).toEqual([
+      { tagId: personalTag.id, tagName: "MTag", color: "mint", doneCount: 0, openCount: 1 },
     ]);
+
+    // 顶层 tagStats 维持个人池 × 个人任务：团队池标签不入。
+    expect(data.tagStats).toHaveLength(1);
+    expect(data.tagStats[0]).toMatchObject({ tagName: "MTag", openCount: 1 });
   });
 
   it("⑨ 范围谓词覆盖 stats / createdVsCompleted / futureDue：他人任务不进任何聚合", async () => {
@@ -753,13 +1014,6 @@ describe.skipIf(!hasTestDatabase)("个人空间 Analysis 聚合", () => {
   });
 });
 
-/**
- * 团队空间基准日同个人空间：2026-10-30（周五）。
- * - 本周一（上海）= 2026-10-26；
- * - 近 6 周桶 = 09-21 / 09-28 / 10-05 / 10-12 / 10-19 / 10-26（末桶下标 5）；
- * - range 90 窗口起点 = 08-02（周日），首周桶从所在周周一 07-27 起，共 14 桶；
- * - 僵尸边界 = 2026-10-16 上海零点。
- */
 describe.skipIf(!hasTestDatabase)("团队空间 Analysis 聚合", () => {
   let db: DbClient;
 
@@ -772,7 +1026,7 @@ describe.skipIf(!hasTestDatabase)("团队空间 Analysis 聚合", () => {
     await closeTestDb();
   });
 
-  it("① 空团队：统计全 0、吞吐全 0 桶、成员负载全 0、无项目 / 僵尸", async () => {
+  it("① 空团队：统计全 0、完成趋势全 0 桶、成员负载全 0、无项目 / 僵尸", async () => {
     const owner = await createUser(db, "林夏");
     const team = await createTeam(db, {
       ownerId: owner.id,
@@ -791,31 +1045,37 @@ describe.skipIf(!hasTestDatabase)("团队空间 Analysis 聚合", () => {
       db,
     );
 
+    expect(data.variant).toBe("team");
     expect(data.stats).toEqual({
-      projectCount: 0,
-      avgProgressPercent: 0,
-      overdue: 0,
+      inProgress: 0,
       doneThisWeek: 0,
+      overdue: 0,
+      onTime: { denominator: 0, onTime: 0, ratePercent: null },
     });
-    expect(data.throughput).toHaveLength(30);
-    expect(data.throughput[0]).toEqual({ label: "2026-10-01", count: 0 });
-    expect(data.throughput[29]).toEqual({ label: "2026-10-30", count: 0 });
-    expect(data.throughput.every((point) => point.count === 0)).toBe(true);
-    expect(data.members).toEqual([
-      {
-        userId: owner.id,
-        username: "林夏",
-        nickname: "nick-林夏",
-        inProgress: 0,
-        dueSoon: 0,
-        overdue: 0,
-      },
-    ]);
-    expect(data.projectHealth).toEqual([]);
+    expect(data.completionTrend).toHaveLength(30);
+    expect(data.completionTrend[0]).toEqual({ label: "2026-10-01", count: 0 });
+    expect(data.completionTrend[29]).toEqual({ label: "2026-10-30", count: 0 });
+    expect(data.completionTrend.every((point) => point.count === 0)).toBe(true);
+    expect(data.createdVsCompleted.every((point) => point.created === 0 && point.completed === 0)).toBe(true);
+    expect(data.futureDue.every((point) => point.count === 0)).toBe(true);
+    expect(data.memberLoad).toEqual({
+      rows: [
+        {
+          userId: owner.id,
+          username: "林夏",
+          nickname: "nick-林夏",
+          inProgress: 0,
+          dueSoon: 0,
+          overdue: 0,
+        },
+      ],
+      unassignedCount: 0,
+    });
+    expect(data.projectOverview).toEqual([]);
     expect(data.zombieTasks).toEqual([]);
   });
 
-  it("② 快照映射：手算 avgProgressPercent、成员负载与项目健康度透传", async () => {
+  it("② 快照映射：成员负载与项目概览透传，健康徽标 / 状态计数随行", async () => {
     const owner = await createUser(db, "林夏");
     const member = await createUser(db, "阿泽");
     const team = await createTeam(db, {
@@ -907,16 +1167,16 @@ describe.skipIf(!hasTestDatabase)("团队空间 Analysis 聚合", () => {
       db,
     );
 
-    // 四条任务进度 1 + 0.5 + 0 + 0.5 = 2 → 平均 0.5 → 50%（手算，不引用 overview 输出）。
+    // 手算：inProgress = 2；本周完成 1（10-27）；逾期 1；done 任务无截止 → 按时率分母 0。
     expect(data.stats).toEqual({
-      projectCount: 3,
-      avgProgressPercent: 50,
-      overdue: 1,
+      inProgress: 2,
       doneThisWeek: 1,
+      overdue: 1,
+      onTime: { denominator: 0, onTime: 0, ratePercent: null },
     });
 
-    // 成员负载逐行裁成 DTO（丢弃 tasks / href）。
-    expect(data.members).toEqual([
+    // 成员负载逐行裁成 DTO（丢弃 tasks / href / email）。
+    expect(data.memberLoad.rows).toEqual([
       {
         userId: owner.id,
         username: "林夏",
@@ -934,46 +1194,65 @@ describe.skipIf(!hasTestDatabase)("团队空间 Analysis 聚合", () => {
         overdue: 0,
       },
     ]);
+    expect(data.memberLoad.unassignedCount).toBe(0);
 
-    expect(data.projectHealth).toEqual([
+    expect(data.projectOverview).toEqual([
       {
         projectId: product.id,
         projectName: "产品迭代",
+        spaceType: "team",
         progressPercent: 50,
         hasOverdue: true,
         hasDueSoon: false,
-        taskCount: 3,
-        doneTotal: 1,
-        doneCount: 1,
+        doneInRange: 1,
         weeklyDone: [0, 0, 0, 0, 0, 1],
+        doneTotal: 1,
+        taskCount: 3,
+        drillDown: {
+          projectId: product.id,
+          tagStats: [],
+          statusCounts: { todo: 1, inProgress: 1, done: 1 },
+        },
       },
       {
         projectId: growth.id,
         projectName: "增长实验",
+        spaceType: "team",
         progressPercent: 50,
         hasOverdue: false,
         hasDueSoon: true,
-        taskCount: 1,
-        doneTotal: 0,
-        doneCount: 0,
+        doneInRange: 0,
         weeklyDone: [0, 0, 0, 0, 0, 0],
+        doneTotal: 0,
+        taskCount: 1,
+        drillDown: {
+          projectId: growth.id,
+          tagStats: [],
+          statusCounts: { todo: 0, inProgress: 1, done: 0 },
+        },
       },
       {
         projectId: empty.id,
         projectName: "空项目",
+        spaceType: "team",
         progressPercent: 0,
         hasOverdue: false,
         hasDueSoon: false,
-        taskCount: 0,
-        doneTotal: 0,
-        doneCount: 0,
+        doneInRange: 0,
         weeklyDone: [0, 0, 0, 0, 0, 0],
+        doneTotal: 0,
+        taskCount: 0,
+        drillDown: {
+          projectId: empty.id,
+          tagStats: [],
+          statusCounts: { todo: 0, inProgress: 0, done: 0 },
+        },
       },
     ]);
 
-    // 吞吐与完成趋势同法：10-27 完成 1 条。
+    // 完成趋势：10-27 完成 1 条。
     expect(
-      data.throughput.reduce((sum, point) => sum + point.count, 0),
+      data.completionTrend.reduce((sum, point) => sum + point.count, 0),
     ).toBe(1);
   });
 
@@ -1064,7 +1343,7 @@ describe.skipIf(!hasTestDatabase)("团队空间 Analysis 聚合", () => {
     expect(data.stats.doneThisWeek).toBe(2);
   });
 
-  it("④ throughput：range 窗口边界归属；三档均为逐日", async () => {
+  it("④ completionTrend：range 窗口边界归属；三档均为逐日", async () => {
     const owner = await createUser(db, "林夏");
     const team = await createTeam(db, {
       ownerId: owner.id,
@@ -1102,24 +1381,24 @@ describe.skipIf(!hasTestDatabase)("团队空间 Analysis 聚合", () => {
       { teamId: team.id, teamSlug: team.slug, range: 7, today: TODAY },
       db,
     );
-    expect(seven.throughput).toHaveLength(7);
-    expect(seven.throughput[0]).toEqual({ label: "2026-10-24", count: 1 });
-    expect(seven.throughput.every((point, index) => point.count === (index === 0 ? 1 : 0))).toBe(true);
+    expect(seven.completionTrend).toHaveLength(7);
+    expect(seven.completionTrend[0]).toEqual({ label: "2026-10-24", count: 1 });
+    expect(seven.completionTrend.every((point, index) => point.count === (index === 0 ? 1 : 0))).toBe(true);
 
     const thirty = await getTeamSpaceAnalysis(
       { teamId: team.id, teamSlug: team.slug, range: 30, today: TODAY },
       db,
     );
     const thirtyByLabel = new Map(
-      thirty.throughput.map((point) => [point.label, point.count]),
+      thirty.completionTrend.map((point) => [point.label, point.count]),
     );
-    expect(thirty.throughput).toHaveLength(30);
+    expect(thirty.completionTrend).toHaveLength(30);
     expect(thirtyByLabel.get("2026-10-24")).toBe(1);
     expect(thirtyByLabel.get("2026-10-23")).toBe(1);
     // 09-30 是 30 天窗口起点（10-01）前一天，只能落在 90 天窗口。
     expect(thirtyByLabel.has("2026-09-30")).toBe(false);
     expect(
-      thirty.throughput.reduce((sum, point) => sum + point.count, 0),
+      thirty.completionTrend.reduce((sum, point) => sum + point.count, 0),
     ).toBe(2);
 
     const ninety = await getTeamSpaceAnalysis(
@@ -1127,20 +1406,20 @@ describe.skipIf(!hasTestDatabase)("团队空间 Analysis 聚合", () => {
       db,
     );
     const ninetyByLabel = new Map(
-      ninety.throughput.map((point) => [point.label, point.count]),
+      ninety.completionTrend.map((point) => [point.label, point.count]),
     );
-    expect(ninety.throughput).toHaveLength(90);
-    expect(ninety.throughput[0]).toEqual({ label: "2026-08-02", count: 1 });
+    expect(ninety.completionTrend).toHaveLength(90);
+    expect(ninety.completionTrend[0]).toEqual({ label: "2026-08-02", count: 1 });
     expect(ninetyByLabel.get("2026-08-01")).toBeUndefined();
     expect(ninetyByLabel.get("2026-09-30")).toBe(1);
     expect(ninetyByLabel.get("2026-10-23")).toBe(1);
     expect(ninetyByLabel.get("2026-10-24")).toBe(1);
     expect(
-      ninety.throughput.reduce((sum, point) => sum + point.count, 0),
+      ninety.completionTrend.reduce((sum, point) => sum + point.count, 0),
     ).toBe(4);
   });
 
-  it("⑤ weeklyDone：末桶为本周、上周落前桶；窗口外不计入 doneCount 但计入 doneTotal", async () => {
+  it("⑤ weeklyDone：末桶为本周、上周落前桶；窗口外不计入分桶但计入 doneTotal", async () => {
     const owner = await createUser(db, "林夏");
     const team = await createTeam(db, {
       ownerId: owner.id,
@@ -1177,7 +1456,7 @@ describe.skipIf(!hasTestDatabase)("团队空间 Analysis 聚合", () => {
     await seedDone("本周四完成", alpha.id, shanghai("2026-10-29", "10:00:00"));
     await seedDone("上周完成", alpha.id, shanghai("2026-10-20", "10:00:00"));
     await seedDone("更早一周完成", alpha.id, shanghai("2026-10-07", "10:00:00"));
-    // 六周窗口起点（09-21）前一天：不计入 doneCount / weeklyDone，但计入 doneTotal。
+    // 六周窗口起点（09-21）前一天：不计入分桶，但计入 doneTotal。
     await seedDone("窗口外完成", alpha.id, shanghai("2026-09-20", "10:00:00"));
 
     const data = await getTeamSpaceAnalysis(
@@ -1185,29 +1464,42 @@ describe.skipIf(!hasTestDatabase)("团队空间 Analysis 聚合", () => {
       db,
     );
 
-    expect(data.projectHealth).toEqual([
+    expect(data.projectOverview).toEqual([
       {
         projectId: alpha.id,
         projectName: "项目甲",
+        spaceType: "team",
         progressPercent: 100,
         hasOverdue: false,
         hasDueSoon: false,
-        taskCount: 5,
+        // range 30 窗口 = 10-01 ~ 10-30：4 条完成全在窗口内。
+        doneInRange: 4,
+        weeklyDone: [0, 0, 1, 0, 1, 2],
         // 手算：5 条 done（4 条窗口内 + 1 条 09-20 窗口外）。
         doneTotal: 5,
-        doneCount: 4,
-        weeklyDone: [0, 0, 1, 0, 1, 2],
+        taskCount: 5,
+        drillDown: {
+          projectId: alpha.id,
+          tagStats: [],
+          statusCounts: { todo: 0, inProgress: 0, done: 5 },
+        },
       },
       {
         projectId: beta.id,
         projectName: "项目乙",
+        spaceType: "team",
         progressPercent: 0,
         hasOverdue: false,
         hasDueSoon: false,
-        taskCount: 0,
-        doneTotal: 0,
-        doneCount: 0,
+        doneInRange: 0,
         weeklyDone: [0, 0, 0, 0, 0, 0],
+        doneTotal: 0,
+        taskCount: 0,
+        drillDown: {
+          projectId: beta.id,
+          tagStats: [],
+          statusCounts: { todo: 0, inProgress: 0, done: 0 },
+        },
       },
     ]);
   });
@@ -1365,7 +1657,7 @@ describe.skipIf(!hasTestDatabase)("团队空间 Analysis 聚合", () => {
     expect(data.zombieTasks.every((task) => task.stalledDays === 15)).toBe(true);
   });
 
-  it("⑧ 吞吐口径：未指派的团队 done 计入，个人 / 他队 done 不计入", async () => {
+  it("⑧ 完成口径：未指派的团队 done 计入，个人 / 他队 done 不计入", async () => {
     const owner = await createUser(db, "林夏");
     const team = await createTeam(db, {
       ownerId: owner.id,
@@ -1426,31 +1718,37 @@ describe.skipIf(!hasTestDatabase)("团队空间 Analysis 聚合", () => {
       db,
     );
 
-    const throughputByLabel = new Map(
-      data.throughput.map((point) => [point.label, point.count]),
+    const trendByLabel = new Map(
+      data.completionTrend.map((point) => [point.label, point.count]),
     );
-    expect(throughputByLabel.get("2026-10-27")).toBe(1);
+    expect(trendByLabel.get("2026-10-27")).toBe(1);
     expect(
-      data.throughput.reduce((sum, point) => sum + point.count, 0),
+      data.completionTrend.reduce((sum, point) => sum + point.count, 0),
     ).toBe(1);
     expect(data.stats.doneThisWeek).toBe(1);
-    expect(data.projectHealth).toEqual([
+    expect(data.projectOverview).toEqual([
       {
         projectId: project.id,
         projectName: "主项目",
+        spaceType: "team",
         progressPercent: 100,
         hasOverdue: false,
         hasDueSoon: false,
-        taskCount: 1,
-        doneTotal: 1,
-        doneCount: 1,
+        doneInRange: 1,
         weeklyDone: [0, 0, 0, 0, 0, 1],
+        doneTotal: 1,
+        taskCount: 1,
+        drillDown: {
+          projectId: project.id,
+          tagStats: [],
+          statusCounts: { todo: 0, inProgress: 0, done: 1 },
+        },
       },
     ]);
     expect(data.zombieTasks).toEqual([]);
   });
 
-  it("⑨ unassignedCount：只计未指派且未完成的团队任务，done / 已指派 / 个人空间不计", async () => {
+  it("⑨ memberLoad.unassignedCount：只计未指派且未完成的团队任务，done / 已指派 / 个人空间不计", async () => {
     const owner = await createUser(db, "林夏");
     const team = await createTeam(db, {
       ownerId: owner.id,
@@ -1524,7 +1822,328 @@ describe.skipIf(!hasTestDatabase)("团队空间 Analysis 聚合", () => {
     );
 
     // 手算：只有「未指派待办」与「未指派进行中」两条。
-    expect(data.unassignedCount).toBe(2);
+    expect(data.memberLoad.unassignedCount).toBe(2);
+  });
+
+  it("团队 onTime：分母只含本团队有截止的 done；个人空间 / 他团队任务不计入", async () => {
+    const owner = await createUser(db, "林夏");
+    const team = await createTeam(db, {
+      ownerId: owner.id,
+      name: "分析小队",
+      slug: "analysis-squad",
+    });
+    const project = await createTeamProject(db, {
+      teamId: team.id,
+      name: "主项目",
+      slug: "main",
+    });
+
+    // 本团队按时 done：完成日 ≤ 截止日。
+    await createTask(db, {
+      title: "团队按时完成",
+      createdById: owner.id,
+      assigneeId: owner.id,
+      spaceType: "team",
+      projectId: project.id,
+      status: "done",
+      dueDate: "2026-10-20",
+      createdAt: shanghai("2026-10-01"),
+      updatedAt: shanghai("2026-10-19"),
+    });
+    // 本团队逾期 done（有截止）：进分母不进分子。
+    await createTask(db, {
+      title: "团队逾期完成",
+      createdById: owner.id,
+      assigneeId: owner.id,
+      spaceType: "team",
+      projectId: project.id,
+      status: "done",
+      dueDate: "2026-10-10",
+      createdAt: shanghai("2026-10-01"),
+      updatedAt: shanghai("2026-10-11"),
+    });
+    // 本团队 done 但无截止：不进分母。
+    await createTask(db, {
+      title: "团队无截止完成",
+      createdById: owner.id,
+      assigneeId: owner.id,
+      spaceType: "team",
+      projectId: project.id,
+      status: "done",
+      dueDate: null,
+      createdAt: shanghai("2026-10-01"),
+      updatedAt: shanghai("2026-10-15"),
+    });
+    // 个人空间 done（有截止）：不属于 teamScope。
+    await createTask(db, {
+      title: "个人按时完成",
+      createdById: owner.id,
+      assigneeId: owner.id,
+      spaceType: "personal",
+      status: "done",
+      dueDate: "2026-10-15",
+      createdAt: shanghai("2026-10-01"),
+      updatedAt: shanghai("2026-10-15"),
+    });
+    // 他团队 done（有截止）：不属于本团队。
+    const otherTeam = await createTeam(db, {
+      ownerId: owner.id,
+      name: "别的团队",
+      slug: "other-team",
+    });
+    const otherProject = await createTeamProject(db, {
+      teamId: otherTeam.id,
+      name: "别队项目",
+      slug: "other",
+    });
+    await createTask(db, {
+      title: "他队按时完成",
+      createdById: owner.id,
+      assigneeId: owner.id,
+      spaceType: "team",
+      projectId: otherProject.id,
+      status: "done",
+      dueDate: "2026-10-18",
+      createdAt: shanghai("2026-10-01"),
+      updatedAt: shanghai("2026-10-18"),
+    });
+
+    // 用 range=7 调用：按时率固定近 30 天，不随 range 缩小。
+    const data = await getTeamSpaceAnalysis(
+      { teamId: team.id, teamSlug: team.slug, range: 7, today: TODAY },
+      db,
+    );
+
+    expect(data.stats.onTime).toEqual({ denominator: 2, onTime: 1, ratePercent: 50 });
+  });
+
+  it("团队 hasDueSoon：仅今天或明天到期且未完成（isDueSoon 同口径）", async () => {
+    const owner = await createUser(db, "林夏");
+    const team = await createTeam(db, {
+      ownerId: owner.id,
+      name: "分析小队",
+      slug: "analysis-squad",
+    });
+    const todayProject = await createTeamProject(db, {
+      teamId: team.id,
+      name: "今天到期项目",
+      slug: "due-today",
+    });
+    const tomorrowProject = await createTeamProject(db, {
+      teamId: team.id,
+      name: "明天到期项目",
+      slug: "due-tomorrow",
+    });
+    const laterProject = await createTeamProject(db, {
+      teamId: team.id,
+      name: "后天生效项目",
+      slug: "due-later",
+    });
+    const doneProject = await createTeamProject(db, {
+      teamId: team.id,
+      name: "当天完成项目",
+      slug: "done-today",
+    });
+
+    const seed = (input: { projectId: string; status?: TaskStatus; dueDate: string; updatedAt: Date }) =>
+      createTask(db, {
+        title: "到期任务",
+        createdById: owner.id,
+        assigneeId: owner.id,
+        spaceType: "team",
+        projectId: input.projectId,
+        status: input.status ?? "todo",
+        dueDate: input.dueDate,
+        createdAt: shanghai("2026-10-01"),
+        updatedAt: input.updatedAt,
+      });
+
+    // due = today（10-30）未完成 → true。
+    await seed({ projectId: todayProject.id, dueDate: TODAY, updatedAt: shanghai("2026-10-01") });
+    // due = today+1（10-31）未完成 → true。
+    await seed({ projectId: tomorrowProject.id, dueDate: "2026-10-31", updatedAt: shanghai("2026-10-01") });
+    // due = today+2（11-01）未完成 → false。
+    await seed({ projectId: laterProject.id, dueDate: "2026-11-01", updatedAt: shanghai("2026-10-01") });
+    // done 且 due = today → false。
+    await seed({ projectId: doneProject.id, status: "done", dueDate: TODAY, updatedAt: shanghai("2026-10-30") });
+
+    const data = await getTeamSpaceAnalysis(
+      { teamId: team.id, teamSlug: team.slug, range: 7, today: TODAY },
+      db,
+    );
+
+    const hasDueSoonByProject = new Map(
+      data.projectOverview.map((row) => [row.projectId, row.hasDueSoon]),
+    );
+    expect(hasDueSoonByProject.get(todayProject.id)).toBe(true);
+    expect(hasDueSoonByProject.get(tomorrowProject.id)).toBe(true);
+    expect(hasDueSoonByProject.get(laterProject.id)).toBe(false);
+    expect(hasDueSoonByProject.get(doneProject.id)).toBe(false);
+  });
+
+  it("团队 createdVsCompleted / futureDue：teamScope 过滤，桶与个人同法", async () => {
+    const owner = await createUser(db, "林夏");
+    const team = await createTeam(db, {
+      ownerId: owner.id,
+      name: "分析小队",
+      slug: "analysis-squad",
+    });
+    const project = await createTeamProject(db, {
+      teamId: team.id,
+      name: "主项目",
+      slug: "main",
+    });
+    const otherTeam = await createTeam(db, {
+      ownerId: owner.id,
+      name: "别的团队",
+      slug: "other-team",
+    });
+    const otherProject = await createTeamProject(db, {
+      teamId: otherTeam.id,
+      name: "别队项目",
+      slug: "other",
+    });
+
+    // 本团队：窗口内创建并完成 → created 与 completed 各落一天的桶。
+    await createTask(db, {
+      title: "团队创建并完成",
+      createdById: owner.id,
+      assigneeId: owner.id,
+      spaceType: "team",
+      projectId: project.id,
+      status: "done",
+      createdAt: shanghai("2026-10-05"),
+      updatedAt: shanghai("2026-10-20"),
+    });
+    // 本团队：只创建未完成。
+    await createTask(db, {
+      title: "团队只创建",
+      createdById: owner.id,
+      assigneeId: owner.id,
+      spaceType: "team",
+      projectId: project.id,
+      status: "todo",
+      createdAt: shanghai("2026-10-10"),
+      updatedAt: shanghai("2026-10-10"),
+    });
+    // 个人空间：窗口内创建 → 不进 createdVsCompleted。
+    await createTask(db, {
+      title: "个人创建",
+      createdById: owner.id,
+      assigneeId: owner.id,
+      spaceType: "personal",
+      createdAt: shanghai("2026-10-10"),
+      updatedAt: shanghai("2026-10-10"),
+    });
+    // 他团队：窗口内创建 → 不进 createdVsCompleted。
+    await createTask(db, {
+      title: "他队创建",
+      createdById: owner.id,
+      assigneeId: owner.id,
+      spaceType: "team",
+      projectId: otherProject.id,
+      createdAt: shanghai("2026-10-10"),
+      updatedAt: shanghai("2026-10-10"),
+    });
+    // 本团队：未来 14 天内到期未完成 → 进 futureDue（createdAt 在 range 窗口外，
+    // 不污染 createdVsCompleted）。
+    await createTask(db, {
+      title: "团队未来到期",
+      createdById: owner.id,
+      assigneeId: owner.id,
+      spaceType: "team",
+      projectId: project.id,
+      status: "todo",
+      dueDate: "2026-11-02",
+      createdAt: shanghai("2026-09-10"),
+      updatedAt: shanghai("2026-09-10"),
+    });
+    // 个人空间：同样到期 → 不进 futureDue。
+    await createTask(db, {
+      title: "个人未来到期",
+      createdById: owner.id,
+      assigneeId: owner.id,
+      spaceType: "personal",
+      status: "todo",
+      dueDate: "2026-11-02",
+      createdAt: shanghai("2026-09-10"),
+      updatedAt: shanghai("2026-09-10"),
+    });
+
+    const data = await getTeamSpaceAnalysis(
+      { teamId: team.id, teamSlug: team.slug, range: 30, today: TODAY },
+      db,
+    );
+
+    const byLabel = new Map(
+      data.createdVsCompleted.map((point) => [point.label, point]),
+    );
+    expect(byLabel.get("2026-10-05")).toEqual({ label: "2026-10-05", created: 1, completed: 0 });
+    expect(byLabel.get("2026-10-10")).toEqual({ label: "2026-10-10", created: 1, completed: 0 });
+    expect(byLabel.get("2026-10-20")).toEqual({ label: "2026-10-20", created: 0, completed: 1 });
+    expect(data.createdVsCompleted.reduce((sum, point) => sum + point.created, 0)).toBe(2);
+    expect(data.createdVsCompleted.reduce((sum, point) => sum + point.completed, 0)).toBe(1);
+
+    expect(data.futureDue).toHaveLength(14);
+    expect(data.futureDue[3]).toEqual({ label: "2026-11-02", count: 1 });
+    expect(data.futureDue.reduce((sum, point) => sum + point.count, 0)).toBe(1);
+  });
+
+  it("doneInRange 只看 range 窗口，weeklyDone 恒为近 6 周；range=7 与 range=30 的 weeklyDone 相同", async () => {
+    const owner = await createUser(db, "林夏");
+    const team = await createTeam(db, {
+      ownerId: owner.id,
+      name: "分析小队",
+      slug: "analysis-squad",
+    });
+    const project = await createTeamProject(db, {
+      teamId: team.id,
+      name: "主项目",
+      slug: "main",
+    });
+
+    const seedDone = (title: string, updatedAt: Date) =>
+      createTask(db, {
+        title,
+        createdById: owner.id,
+        assigneeId: owner.id,
+        spaceType: "team",
+        projectId: project.id,
+        status: "done",
+        createdAt: shanghai("2026-09-01"),
+        updatedAt,
+      });
+
+    // 本周 1 条、三周前 1 条、六周窗口外 1 条。
+    await seedDone("本周完成", shanghai("2026-10-27", "10:00:00"));
+    await seedDone("三周前完成", shanghai("2026-10-07", "10:00:00"));
+    await seedDone("窗口外完成", shanghai("2026-09-20", "10:00:00"));
+
+    const narrow = await getTeamSpaceAnalysis(
+      { teamId: team.id, teamSlug: team.slug, range: 7, today: TODAY },
+      db,
+    );
+    const wide = await getTeamSpaceAnalysis(
+      { teamId: team.id, teamSlug: team.slug, range: 30, today: TODAY },
+      db,
+    );
+
+    const narrowRow = narrow.projectOverview.find(
+      (row) => row.projectId === project.id,
+    )!;
+    const wideRow = wide.projectOverview.find(
+      (row) => row.projectId === project.id,
+    )!;
+
+    // range 7 窗口 = 10-24 ~ 10-30：只有本周完成；range 30 再加三周前完成。
+    expect(narrowRow.doneInRange).toBe(1);
+    expect(wideRow.doneInRange).toBe(2);
+    // weeklyDone 恒为近 6 周，与 range 无关。
+    expect(narrowRow.weeklyDone).toEqual([0, 0, 1, 0, 0, 1]);
+    expect(wideRow.weeklyDone).toEqual([0, 0, 1, 0, 0, 1]);
+    // doneTotal 不限窗口。
+    expect(narrowRow.doneTotal).toBe(3);
+    expect(wideRow.doneTotal).toBe(3);
   });
 });
 
@@ -1541,27 +2160,7 @@ describe.skipIf(!hasTestDatabase)("分析标签维度统计", () => {
     await closeTestDb();
   });
 
-  /** 直插空间级标签。 */
-  async function createTagRow(
-    db: DbClient,
-    input: { teamId?: string | null; ownerId?: string | null; name: string; color?: "purple" | "coral" | "mint" | "sky" | "tangerine" | "lavender" },
-  ) {
-    const id = crypto.randomUUID();
-    await db.insert(tags).values({
-      id,
-      teamId: input.teamId ?? null,
-      ownerId: input.ownerId ?? null,
-      name: input.name,
-      color: input.color ?? "purple",
-    });
-    return { id, name: input.name };
-  }
-
-  async function tagTask(db: DbClient, taskId: string, tagId: string) {
-    await db.insert(taskTags).values({ taskId, tagId });
-  }
-
-  it("多标签任务在每个标签下各计一次；窗口与快照口径分开", async () => {
+  it("多标签任务在每个标签下各计一次；窗口与快照口径分开（团队下钻）", async () => {
     seq += 1;
     const user = await createUser(db, `tagme-${seq}`);
     const team = await createTeam(db, { ownerId: user.id, name: "TagTeam", slug: `tag-team-${seq}` });
@@ -1582,7 +2181,7 @@ describe.skipIf(!hasTestDatabase)("分析标签维度统计", () => {
     await tagTask(db, both.id, tagA.id);
     await tagTask(db, both.id, tagB.id);
 
-    // 窗口外完成 → 不进 doneCount，但进 openCount 不对——已完成，openCount 也不含
+    // 窗口外完成 → 不进 doneCount；已完成，openCount 也不含。
     const outside = await createTask(db, {
       title: "Outside",
       createdById: user.id,
@@ -1594,7 +2193,7 @@ describe.skipIf(!hasTestDatabase)("分析标签维度统计", () => {
     });
     await tagTask(db, outside.id, tagA.id);
 
-    // 未完成 → openCount
+    // 未完成 → openCount。
     const open = await createTask(db, {
       title: "Open",
       createdById: user.id,
@@ -1611,8 +2210,11 @@ describe.skipIf(!hasTestDatabase)("分析标签维度统计", () => {
       db,
     );
 
-    const statsA = result.tagStats.find((row) => row.tagName === "A");
-    const statsB = result.tagStats.find((row) => row.tagName === "B");
+    const drill = result.projectOverview.find(
+      (row) => row.projectId === project.id,
+    )?.drillDown;
+    const statsA = drill?.tagStats.find((row) => row.tagName === "A");
+    const statsB = drill?.tagStats.find((row) => row.tagName === "B");
     expect(statsA).toMatchObject({ doneCount: 1, openCount: 1, color: "purple" });
     expect(statsB).toMatchObject({ doneCount: 1, openCount: 0, color: "coral" });
   });
@@ -1662,7 +2264,7 @@ describe.skipIf(!hasTestDatabase)("分析标签维度统计", () => {
     expect(result.tagStats).toEqual([]);
   });
 
-  it("团队下钻：按项目分组的标签统计与状态计数", async () => {
+  it("团队下钻：按项目分组的标签统计与状态计数内嵌在项目概览行", async () => {
     seq += 1;
     const user = await createUser(db, `drill-${seq}`);
     const team = await createTeam(db, { ownerId: user.id, name: "Drill", slug: `drill-${seq}` });
@@ -1695,11 +2297,12 @@ describe.skipIf(!hasTestDatabase)("分析标签维度统计", () => {
       db,
     );
 
-    const drill = result.projectTagDrillDowns.find((row) => row.projectId === projectA.id);
-    expect(drill).toMatchObject({
+    const row = result.projectOverview.find((item) => item.projectId === projectA.id);
+    expect(row?.drillDown).toMatchObject({
+      projectId: projectA.id,
       statusCounts: { todo: 1, inProgress: 0, done: 1 },
     });
-    expect(drill?.tagStats[0]).toMatchObject({ tagName: "DrillTag", doneCount: 1, openCount: 1 });
+    expect(row?.drillDown.tagStats[0]).toMatchObject({ tagName: "DrillTag", doneCount: 1, openCount: 1 });
   });
 });
 
