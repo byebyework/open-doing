@@ -16,13 +16,15 @@ import {
  * 关键流 8：空间级 Analysis（v1.1 M5，`/space/{spaceRef}/analysis`）。
  *
  * 覆盖（对照实现计划的 Task 5）：
- * 1. 个人分析页统计行四个 label + 四个区块标题，默认「近 30 天」高亮；
+ * 1. 个人分析页统计行四个 label + 六个区块标题，默认「近 30 天」高亮；
+ *    新账号无数据：按标签统计 / 项目概览 / 僵尸任务断言各自空态文案；
  * 2. 切「近 7 天」写回 URL，趋势区块按新范围渲染，统计行文案不变
  *    （统计卡恒为当前快照，range 只作用于趋势区块）；用一张 10 天前到期
  *    的未完成任务让「当前逾期」= 1，证明统计行没有随 range 重过滤；
+ *    个人项目概览行在真实数据上渲染（任务计数 + 本周期完成）；
  * 3. 非法 `?range=abc` 宽容回退「近 30 天」（沿 M4 month 同款语义）；
  * 4. 团队成员访问团队分析页：经 UI 建团队 + 项目 + 任务后，统计行
- *    「本周完成」≥1、吞吐出现非零柱、项目健康度与成员负载分布有真实行；
+ *    「本周期完成」≥1、吞吐出现非零柱、项目概览与成员负载分布有真实行；
  * 5. 非成员访问团队分析页 404（不泄露团队存在性）。
  *
  * 僵尸任务只断言区块标题与空态：造一张 `in_progress` 且超过 14 天未更新的
@@ -36,29 +38,33 @@ test.describe.configure({ timeout: 120_000 });
 /** 个人空间统计卡的四个 label（顺序即渲染顺序）。 */
 const PERSONAL_STAT_LABELS = [
   "进行中",
-  "本月完成",
+  "本周期完成",
   "当前逾期",
   "按时率",
 ] as const;
 
-/** 个人空间四个区块标题（顺序即渲染顺序）。 */
+/** 个人空间六个区块标题（顺序即渲染顺序）。 */
 const PERSONAL_SECTION_TITLES = [
   "完成趋势",
   "新增 vs 完成",
   "未来截止分布",
-  "项目对比",
+  "按标签统计",
+  "项目概览",
+  "僵尸任务",
 ] as const;
 
-/** 团队空间四个区块标题（顺序即渲染顺序）。 */
+/** 团队空间六个区块标题（顺序即渲染顺序）。 */
 const TEAM_SECTION_TITLES = [
-  "交付节奏",
+  "完成趋势",
+  "新增 vs 完成",
+  "未来截止分布",
   "成员负载分布",
-  "项目健康度",
+  "项目概览",
   "僵尸任务",
 ] as const;
 
 test.describe("flow 8: 空间级 Analysis", () => {
-  test("个人分析页渲染统计行与四个区块，默认近 30 天", async ({ page }) => {
+  test("个人分析页渲染统计行与六个区块，默认近 30 天", async ({ page }) => {
     await registerUser(page, uniqueUsername("e2e_an1"));
 
     await page.goto("/space/personal/analysis");
@@ -72,7 +78,7 @@ test.describe("flow 8: 空间级 Analysis", () => {
       await expect(statCard(page, label)).toBeVisible();
     }
     await expectStatValue(page, "进行中", "0");
-    await expectStatValue(page, "本月完成", "0");
+    await expectStatValue(page, "本周期完成", "0");
     await expectStatValue(page, "当前逾期", "0");
     await expectStatValue(page, "按时率", "—");
     // 按时率口径恒为近 30 天（与 range 无关）。
@@ -80,12 +86,22 @@ test.describe("flow 8: 空间级 Analysis", () => {
       "近 30 天 · 暂无有截止日期的已完成",
     );
 
-    // 四个区块标题都是真实 h2。
+    // 六个区块标题都是真实 h2。
     for (const title of PERSONAL_SECTION_TITLES) {
       await expect(
         page.getByRole("heading", { name: title, level: 2 }),
       ).toBeVisible();
     }
+
+    // 新账号无任务 / 无标签：三个差异槽位各自空态。
+    await expect(sectionByHeading(page, "按标签统计")).toContainText(
+      "暂无带标签的任务",
+    );
+    await expect(sectionByHeading(page, "项目概览")).toContainText("暂无项目。");
+    await expect(page.getByText("暂无僵尸任务。")).toBeVisible();
+
+    // 统一页脚口径说明徽章在个人侧同样渲染。
+    await expect(page.getByText("口径说明", { exact: true })).toBeVisible();
 
     // 默认「近 30 天」高亮，另两个不高亮；趋势说明同步为 30 天 / 按日。
     await expect(
@@ -119,6 +135,12 @@ test.describe("flow 8: 空间级 Analysis", () => {
 
     await page.goto("/space/personal/analysis");
     await expectStatValue(page, "当前逾期", "1");
+
+    // 个人项目概览行：该项目有我 1 张任务（0 完成），本周期完成 0 项。
+    const overview = sectionByHeading(page, "项目概览");
+    await expect(overview.getByText(projectName, { exact: true })).toBeVisible();
+    await expect(overview.getByText("1 个任务 · 0 已完成")).toBeVisible();
+    await expect(overview.getByText("本周期完成 0 项")).toBeVisible();
 
     // 切换前抓取统计行整段文案（快照口径下不随 range 变化）。
     const statsRow = statCard(page, "进行中").locator("..");
@@ -165,7 +187,7 @@ test.describe("flow 8: 空间级 Analysis", () => {
     ).toBeVisible();
   });
 
-  test("团队成员访问团队分析页，四区块在真实数据上渲染", async ({ page }) => {
+  test("团队成员访问团队分析页，六区块在真实数据上渲染", async ({ page }) => {
     const ownerName = uniqueUsername("e2e_an4");
     const teamName = uniqueLabel("E2E an team");
     const projectName = uniqueLabel("E2E an project");
@@ -176,8 +198,8 @@ test.describe("flow 8: 空间级 Analysis", () => {
     await registerUser(page, ownerName);
     const teamSlug = await createTeam(page, teamName);
 
-    // 团队项目：一张昨天截止的任务稍后置为已完成（计入本周完成 / 吞吐 /
-    // 项目健康度），一张未来截止的任务置为进行中（计入成员负载）。
+    // 团队项目：一张昨天截止的任务稍后置为已完成（计入本周期完成 / 完成
+    // 趋势 / 项目概览），一张未来截止的任务置为进行中（计入成员负载）。
     await page.goto(`/space/${teamSlug}/projects/new`);
     await page.getByTestId(TEST_IDS.projects.teamProjectNameInput).fill(projectName);
     await page.getByTestId(TEST_IDS.projects.teamProjectSubmitButton).click();
@@ -234,16 +256,18 @@ test.describe("flow 8: 空间级 Analysis", () => {
       ).toBeVisible();
     }
 
-    // 统计行：「本周完成」计数来自今天完成的那张任务。
-    await expectStatValue(page, "本周完成", "1");
+    // 统计行：「本周期完成」计数来自今天完成的那张任务。
+    await expectStatValue(page, "本周期完成", "1");
     // 昨天截止的任务已完成，未来截止的任务未到期：没有逾期。
     await expectStatValue(page, "当前逾期", "0");
-    // 「在册项目」副标题收敛为短计数行，不再罗列项目名（避免长列表溢出）。
-    await expect(statCard(page, "在册项目")).toContainText("共 1 个项目");
-    await expect(statCard(page, "在册项目")).not.toContainText(projectName);
+    // 按时率卡在团队侧同样渲染：昨天截止今天完成 = 迟交（分母 1、按时 0）。
+    await expectStatValue(page, "按时率", "0%");
+    await expect(statCard(page, "按时率")).toContainText(
+      "近 30 天 · 1 项有截止的已完成中 0 项按时",
+    );
 
-    // 交付节奏：今天格非零，悬停 title 为「今天 {date} · 完成 1 项」（0 格也带同款文案）。
-    const throughput = sectionByHeading(page, "交付节奏");
+    // 完成趋势：今天格非零，悬停 title 为「今天 {date} · 完成 1 项」（0 格也带同款文案）。
+    const throughput = sectionByHeading(page, "完成趋势");
     await expect(
       throughput.getByText("近 30 天 · 按日 · 共完成 1 项"),
     ).toBeVisible();
@@ -251,13 +275,14 @@ test.describe("flow 8: 空间级 Analysis", () => {
       throughput.getByTitle(`今天 ${today} · 完成 1 项`),
     ).toBeVisible();
 
-    // 项目健康度：该项目行出现，进度条按任务数分母渲染（1/2 完成 + 进行中）。
-    const health = sectionByHeading(page, "项目健康度");
-    await expect(health.getByText(projectName, { exact: true })).toBeVisible();
-    await expect(health.getByText("2 个任务 · 1 已完成")).toBeVisible();
-    await expect(health.getByText("75%", { exact: true })).toBeVisible();
+    // 项目概览：该项目行出现，进度条按任务数分母渲染（1/2 完成 + 进行中）。
+    const overview = sectionByHeading(page, "项目概览");
+    await expect(overview.getByText(projectName, { exact: true })).toBeVisible();
+    await expect(overview.getByText("2 个任务 · 1 已完成")).toBeVisible();
+    await expect(overview.getByText("75%", { exact: true })).toBeVisible();
+    await expect(overview.getByText("本周期完成 1 项")).toBeVisible();
     // 进度条填充（块级 span）宽度 > 0：证明进度不是空条。
-    const progressFill = health.locator("span.h-full.rounded-full");
+    const progressFill = overview.locator("span.h-full.rounded-full");
     await expect(progressFill).toBeVisible();
     await expect
       .poll(async () => (await progressFill.boundingBox())?.width ?? 0)
@@ -272,6 +297,9 @@ test.describe("flow 8: 空间级 Analysis", () => {
     // 没有进行中且 14 天未更新的任务：僵尸任务区块为空态。
     // （老 `updated_at` 无法经 UI 低成本构造，不为其造专用 fixture。）
     await expect(page.getByText("暂无僵尸任务。")).toBeVisible();
+
+    // 统一页脚口径说明徽章在团队侧同样渲染。
+    await expect(page.getByText("口径说明", { exact: true })).toBeVisible();
   });
 
   test("非成员访问团队分析页返回 404", async ({ page, browser }) => {
@@ -305,9 +333,16 @@ test.describe("flow 8: 空间级 Analysis", () => {
   });
 });
 
-/** 统计卡根节点：以卡内唯一的 label 文本锚定卡片容器。 */
+/**
+ * 统计卡根节点：以卡内唯一的 label 文本锚定卡片容器。
+ *
+ * 共用 `StatCard` 的 label 在卡内 flex 行里，需上两层才到卡根（数值 / hint 的容器）。
+ */
 function statCard(page: Page, label: string) {
-  return page.getByText(label, { exact: true }).locator("..");
+  return page
+    .getByText(label, { exact: true })
+    .locator("..")
+    .locator("..");
 }
 
 /** 区块容器：h2 标题的父级卡头再上一级即 `<section>`。 */
