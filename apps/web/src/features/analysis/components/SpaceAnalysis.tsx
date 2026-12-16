@@ -416,6 +416,34 @@ async function AnalysisBody({
         </div>
       </section>
 
+      <section className={`${CARD_CLASS} mt-4`}>
+        <CardHeader
+          title={t("projectOverviewTitle")}
+          caption={
+            analysis.variant === "personal"
+              ? t("projectOverviewCaptionPersonal")
+              : t("projectOverviewCaptionTeam")
+          }
+        />
+        {analysis.projectOverview.length === 0 ? (
+          <p className="mt-3 py-3 text-[13px] text-[var(--ink-500)]">
+            {t("noProjects")}
+          </p>
+        ) : (
+          <div className="mt-3 grid grid-cols-1 gap-[18px] min-[861px]:grid-cols-2 min-[861px]:auto-rows-fr">
+            {analysis.projectOverview.map((row) => (
+              <ProjectOverviewCard
+                key={row.projectId ?? "none"}
+                row={row}
+                showSourceTeam={
+                  analysis.variant === "personal" && row.spaceType === "team"
+                }
+              />
+            ))}
+          </div>
+        )}
+      </section>
+
       <div className="mt-4 grid grid-cols-1 gap-4 min-[861px]:grid-cols-2">
         <section className={CARD_CLASS}>
           <CardHeader
@@ -495,34 +523,6 @@ async function AnalysisBody({
       ) : (
         <TagStatsSection analysis={analysis} range={range} />
       )}
-
-      <section className={`${CARD_CLASS} mt-4`}>
-        <CardHeader
-          title={t("projectOverviewTitle")}
-          caption={
-            analysis.variant === "personal"
-              ? t("projectOverviewCaptionPersonal")
-              : t("projectOverviewCaptionTeam")
-          }
-        />
-        {analysis.projectOverview.length === 0 ? (
-          <p className="mt-3 py-3 text-[13px] text-[var(--ink-500)]">
-            {t("noProjects")}
-          </p>
-        ) : (
-          <div className="mt-3 grid grid-cols-1 gap-[18px] min-[861px]:grid-cols-2 min-[861px]:auto-rows-fr">
-            {analysis.projectOverview.map((row) => (
-              <ProjectOverviewCard
-                key={row.projectId ?? "none"}
-                row={row}
-                showSourceTeam={
-                  analysis.variant === "personal" && row.spaceType === "team"
-                }
-              />
-            ))}
-          </div>
-        )}
-      </section>
 
       <section className={`${CARD_CLASS} mt-4`}>
         <CardHeader

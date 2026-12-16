@@ -48,20 +48,20 @@ const PERSONAL_STAT_LABELS = [
 /** 个人空间六个区块标题（顺序即渲染顺序）。 */
 const PERSONAL_SECTION_TITLES = [
   "完成趋势",
+  "项目概览",
   "新增 vs 完成",
   "未来截止分布",
   "按标签统计",
-  "项目概览",
   "僵尸任务",
 ] as const;
 
 /** 团队空间六个区块标题（顺序即渲染顺序）。 */
 const TEAM_SECTION_TITLES = [
   "完成趋势",
+  "项目概览",
   "新增 vs 完成",
   "未来截止分布",
   "成员负载分布",
-  "项目概览",
   "僵尸任务",
 ] as const;
 
