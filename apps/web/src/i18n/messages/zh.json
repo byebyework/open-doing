@@ -1198,6 +1198,7 @@
     "captionFutureHintAria": "未来截止分布说明",
     "captionFutureHintTitle": "未来截止分布",
     "captionFutureHintItem": "含个人与指派给你的团队任务。",
+    "captionFutureHintItemTeam": "含本团队全部未完成任务。",
     "captionFutureHintItemRange": "逾期任务不计入未来分布，看上方「当前逾期」。",
     "onTimeHintItem": "「按时率」只统计有截止日期的已完成任务，无截止日期不进分母。",
     "zombieHintItem": "僵尸任务 = 进行中且超过 14 天未更新。",

@@ -1198,6 +1198,7 @@
     "captionFutureHintAria": "Future due distribution explanation",
     "captionFutureHintTitle": "Future due distribution",
     "captionFutureHintItem": "Includes personal tasks and team tasks assigned to you.",
+    "captionFutureHintItemTeam": "Includes all unfinished tasks in this team.",
     "captionFutureHintItemRange": "Overdue tasks are excluded; see the Current overdue stat above.",
     "onTimeHintItem": "On-time rate counts only completed tasks with a due date; tasks without one are not in the denominator.",
     "zombieHintItem": "Stale tasks are in progress and untouched for more than 14 days.",

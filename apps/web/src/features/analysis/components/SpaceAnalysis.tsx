@@ -601,7 +601,9 @@ async function AnalysisBody({
                 summary={t("captionFuture", { count: futureDueTotal })}
                 title={t("captionFutureHintTitle")}
                 items={[
-                  t("captionFutureHintItem"),
+                  analysis.variant === "personal"
+                    ? t("captionFutureHintItem")
+                    : t("captionFutureHintItemTeam"),
                   t("captionFutureHintItemRange"),
                 ]}
               />
