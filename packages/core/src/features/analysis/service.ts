@@ -428,7 +428,6 @@ export async function getPersonalSpaceAnalysis(
         .from(taskTags)
         .innerJoin(tags, eq(taskTags.tagId, tags.id))
         .innerJoin(tasks, eq(taskTags.taskId, tasks.id))
-        .leftJoin(projects, eq(tasks.projectId, projects.id))
         .where(eq(tasks.assigneeId, userId))
         .groupBy(tasks.projectId, tags.id, tags.name, tags.color),
     ]);

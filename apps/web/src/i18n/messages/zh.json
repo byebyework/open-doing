@@ -1117,7 +1117,7 @@
   "analysis": {
     "analysis": "分析",
     "personalSubtitle": "完成节奏、积压涨消与截止分布——回顾你这段时间的推进；今天的待办看仪表盘。",
-    "teamSubtitle": "吞吐、成员负载与项目健康度——看清团队的推进节奏；今天的风险看仪表盘。",
+    "teamSubtitle": "完成趋势、项目概览与成员负载——看清团队的推进节奏；今天的风险看仪表盘。",
     "rangeGroupAria": "时间范围",
     "rangeDays": "近 {range} 天",
     "grainDay": "日",

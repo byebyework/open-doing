@@ -1117,7 +1117,7 @@
   "analysis": {
     "analysis": "Analysis",
     "personalSubtitle": "Completion pace, backlog drift, and due-date spread — review how you've been moving; today's todos live in Dashboard.",
-    "teamSubtitle": "Throughput, member workload, and project health — see the team's pace; today's risks live in Dashboard.",
+    "teamSubtitle": "Completion trend, project overview and member load — see the team's rhythm at a glance; today's risks live on the dashboard.",
     "rangeGroupAria": "Time range",
     "rangeDays": "Last {range} days",
     "grainDay": "day",
