@@ -546,6 +546,7 @@ describe.skipIf(!hasTestDatabase)("个人空间 Analysis 聚合", () => {
           tagStats: [],
           statusCounts: { todo: 1, inProgress: 0, done: 0 },
         },
+        tagTotals: [],
       },
     ]);
   });
@@ -602,6 +603,7 @@ describe.skipIf(!hasTestDatabase)("个人空间 Analysis 聚合", () => {
           tagStats: [],
           statusCounts: { todo: 1, inProgress: 1, done: 1 },
         },
+        tagTotals: [],
       },
     ]);
   });
@@ -685,6 +687,7 @@ describe.skipIf(!hasTestDatabase)("个人空间 Analysis 聚合", () => {
           tagStats: [],
           statusCounts: { todo: 1, inProgress: 0, done: 1 },
         },
+        tagTotals: [],
       },
       {
         projectId: beta.id,
@@ -702,6 +705,7 @@ describe.skipIf(!hasTestDatabase)("个人空间 Analysis 聚合", () => {
           tagStats: [],
           statusCounts: { todo: 1, inProgress: 0, done: 0 },
         },
+        tagTotals: [],
       },
     ]);
   });
@@ -760,6 +764,7 @@ describe.skipIf(!hasTestDatabase)("个人空间 Analysis 聚合", () => {
           tagStats: [],
           statusCounts: { todo: 0, inProgress: 0, done: 1 },
         },
+        tagTotals: [],
       },
     ]);
   });
@@ -1213,6 +1218,7 @@ describe.skipIf(!hasTestDatabase)("团队空间 Analysis 聚合", () => {
           tagStats: [],
           statusCounts: { todo: 1, inProgress: 1, done: 1 },
         },
+        tagTotals: [],
       },
       {
         projectId: growth.id,
@@ -1230,6 +1236,7 @@ describe.skipIf(!hasTestDatabase)("团队空间 Analysis 聚合", () => {
           tagStats: [],
           statusCounts: { todo: 0, inProgress: 1, done: 0 },
         },
+        tagTotals: [],
       },
       {
         projectId: empty.id,
@@ -1247,6 +1254,7 @@ describe.skipIf(!hasTestDatabase)("团队空间 Analysis 聚合", () => {
           tagStats: [],
           statusCounts: { todo: 0, inProgress: 0, done: 0 },
         },
+        tagTotals: [],
       },
     ]);
 
@@ -1483,6 +1491,7 @@ describe.skipIf(!hasTestDatabase)("团队空间 Analysis 聚合", () => {
           tagStats: [],
           statusCounts: { todo: 0, inProgress: 0, done: 5 },
         },
+        tagTotals: [],
       },
       {
         projectId: beta.id,
@@ -1500,6 +1509,7 @@ describe.skipIf(!hasTestDatabase)("团队空间 Analysis 聚合", () => {
           tagStats: [],
           statusCounts: { todo: 0, inProgress: 0, done: 0 },
         },
+        tagTotals: [],
       },
     ]);
   });
@@ -1743,6 +1753,7 @@ describe.skipIf(!hasTestDatabase)("团队空间 Analysis 聚合", () => {
           tagStats: [],
           statusCounts: { todo: 0, inProgress: 0, done: 1 },
         },
+        tagTotals: [],
       },
     ]);
     expect(data.zombieTasks).toEqual([]);
@@ -2303,6 +2314,222 @@ describe.skipIf(!hasTestDatabase)("分析标签维度统计", () => {
       statusCounts: { todo: 1, inProgress: 0, done: 1 },
     });
     expect(row?.drillDown.tagStats[0]).toMatchObject({ tagName: "DrillTag", doneCount: 1, openCount: 1 });
+  });
+
+  it("tagTotals：团队项目行按标签聚合全时段任务数，未完成任务计入、range 切换不改变结果", async () => {
+    seq += 1;
+    const user = await createUser(db, `total-${seq}`);
+    const team = await createTeam(db, { ownerId: user.id, name: "TotalTeam", slug: `total-team-${seq}` });
+    const project = await createTeamProject(db, { teamId: team.id, name: "TP", slug: "tp" });
+    const tagA = await createTagRow(db, { teamId: team.id, name: "A" });
+    const tagB = await createTagRow(db, { teamId: team.id, name: "B", color: "coral" });
+    await createTagRow(db, { teamId: team.id, name: "Unused", color: "mint" });
+
+    // A：窗口内 done + 窗口外 done + todo → 全时段 3（未完成、窗口外都计入）。
+    const aInRange = await createTask(db, {
+      title: "A 窗口内完成",
+      createdById: user.id,
+      status: "done",
+      spaceType: "team",
+      projectId: project.id,
+      createdAt: shanghai("2026-10-10"),
+      updatedAt: shanghai("2026-10-20"),
+    });
+    await tagTask(db, aInRange.id, tagA.id);
+    const aOutside = await createTask(db, {
+      title: "A 窗口外完成",
+      createdById: user.id,
+      status: "done",
+      spaceType: "team",
+      projectId: project.id,
+      createdAt: shanghai("2026-09-01"),
+      updatedAt: shanghai("2026-09-05"),
+    });
+    await tagTask(db, aOutside.id, tagA.id);
+    const aOpen = await createTask(db, {
+      title: "A 未完成",
+      createdById: user.id,
+      status: "in_progress",
+      spaceType: "team",
+      projectId: project.id,
+      createdAt: shanghai("2026-10-01"),
+      updatedAt: shanghai("2026-10-01"),
+    });
+    await tagTask(db, aOpen.id, tagA.id);
+
+    // B：仅 1 条未完成 → 全时段 1。
+    const bOpen = await createTask(db, {
+      title: "B 未完成",
+      createdById: user.id,
+      status: "todo",
+      spaceType: "team",
+      projectId: project.id,
+      createdAt: shanghai("2026-10-01"),
+      updatedAt: shanghai("2026-10-01"),
+    });
+    await tagTask(db, bOpen.id, tagB.id);
+
+    const narrow = await getTeamSpaceAnalysis(
+      { teamId: team.id, teamSlug: team.slug, range: 7, today: TODAY },
+      db,
+    );
+    const wide = await getTeamSpaceAnalysis(
+      { teamId: team.id, teamSlug: team.slug, range: 30, today: TODAY },
+      db,
+    );
+
+    const narrowRow = narrow.projectOverview.find((row) => row.projectId === project.id);
+    const wideRow = wide.projectOverview.find((row) => row.projectId === project.id);
+    // 按总数降序；无任务的标签不产生条目。
+    expect(narrowRow?.tagTotals).toEqual([
+      { tagId: tagA.id, tagName: "A", color: "purple", totalCount: 3 },
+      { tagId: tagB.id, tagName: "B", color: "coral", totalCount: 1 },
+    ]);
+    expect(wideRow?.tagTotals).toEqual(narrowRow?.tagTotals);
+  });
+
+  it("tagTotals：个人行与无项目行——我的散任务按标签聚合进 projectId=null 行", async () => {
+    seq += 1;
+    const me = await createUser(db, `ptotal-${seq}`);
+    const mate = await createUser(db, `pmate-${seq}`);
+    const team = await createTeam(db, { ownerId: mate.id, name: "PTeam", slug: `p-team-${seq}` });
+    const personalProject = await createPersonalProject(db, {
+      ownerId: me.id,
+      name: "MineProj",
+      slug: "mp",
+    });
+    const tagOne = await createTagRow(db, { ownerId: me.id, name: "T1" });
+    const tagTwo = await createTagRow(db, { ownerId: me.id, name: "T2", color: "coral" });
+    const teamTag = await createTagRow(db, { teamId: team.id, name: "TeamTag", color: "mint" });
+    const projectTag = await createTagRow(db, { ownerId: me.id, name: "ProjTag" });
+
+    // 我的个人散任务挂 2 标签（一条 todo + 一条窗口外 done）→ 无项目行。
+    const looseTodo = await createTask(db, {
+      title: "散待办",
+      createdById: me.id,
+      status: "todo",
+      createdAt: shanghai("2026-10-02"),
+      updatedAt: shanghai("2026-10-02"),
+    });
+    await tagTask(db, looseTodo.id, tagOne.id);
+    const looseDone = await createTask(db, {
+      title: "散完成",
+      createdById: me.id,
+      status: "done",
+      createdAt: shanghai("2026-09-01"),
+      updatedAt: shanghai("2026-09-05"),
+    });
+    await tagTask(db, looseDone.id, tagTwo.id);
+
+    // 被指派给我的团队散任务挂团队池标签 → 同进无项目行（不按 spaceType 分行）。
+    const assigned = await createTask(db, {
+      title: "指派散任务",
+      createdById: mate.id,
+      assigneeId: me.id,
+      status: "todo",
+      spaceType: "team",
+      createdAt: shanghai("2026-10-02"),
+      updatedAt: shanghai("2026-10-02"),
+    });
+    await tagTask(db, assigned.id, teamTag.id);
+
+    // 项目内任务挂项目标签 → 进个人项目行，不混入无项目行。
+    const projectTask = await createTask(db, {
+      title: "项目内待办",
+      createdById: me.id,
+      projectId: personalProject.id,
+      status: "todo",
+      createdAt: shanghai("2026-10-02"),
+      updatedAt: shanghai("2026-10-02"),
+    });
+    await tagTask(db, projectTask.id, projectTag.id);
+
+    // 他人散任务即使挂我的标签，也不计入（assigneeId 谓词）。
+    const mateLoose = await createTask(db, {
+      title: "他人散待办",
+      createdById: mate.id,
+      assigneeId: mate.id,
+      status: "todo",
+      createdAt: shanghai("2026-10-02"),
+      updatedAt: shanghai("2026-10-02"),
+    });
+    await tagTask(db, mateLoose.id, tagOne.id);
+
+    const result = await getPersonalSpaceAnalysis(me.id, 7, TODAY, db);
+
+    const nullRow = result.projectOverview.find((row) => row.projectId === null);
+    expect(nullRow?.tagTotals).toEqual([
+      { tagId: tagOne.id, tagName: "T1", color: "purple", totalCount: 1 },
+      { tagId: tagTwo.id, tagName: "T2", color: "coral", totalCount: 1 },
+      { tagId: teamTag.id, tagName: "TeamTag", color: "mint", totalCount: 1 },
+    ]);
+    const personalRow = result.projectOverview.find(
+      (row) => row.projectId === personalProject.id,
+    );
+    expect(personalRow?.tagTotals).toEqual([
+      { tagId: projectTag.id, tagName: "ProjTag", color: "purple", totalCount: 1 },
+    ]);
+  });
+
+  it("tagTotals：未挂标签的任务不产生条目；空标签项目返回空数组", async () => {
+    seq += 1;
+    const user = await createUser(db, `notag-${seq}`);
+    const team = await createTeam(db, { ownerId: user.id, name: "NoTagTeam", slug: `notag-team-${seq}` });
+    const untagged = await createTeamProject(db, { teamId: team.id, name: "Untagged", slug: "untagged" });
+    const tagged = await createTeamProject(db, { teamId: team.id, name: "Tagged", slug: "tagged" });
+    const tag = await createTagRow(db, { teamId: team.id, name: "Only" });
+
+    // Untagged：两条任务全无标签。
+    await createTask(db, {
+      title: "无标签一",
+      createdById: user.id,
+      status: "todo",
+      spaceType: "team",
+      projectId: untagged.id,
+      createdAt: shanghai("2026-10-01"),
+      updatedAt: shanghai("2026-10-01"),
+    });
+    await createTask(db, {
+      title: "无标签二",
+      createdById: user.id,
+      status: "done",
+      spaceType: "team",
+      projectId: untagged.id,
+      createdAt: shanghai("2026-10-01"),
+      updatedAt: shanghai("2026-10-02"),
+    });
+    // Tagged：一条无标签 + 一条挂标签，只有挂标签的进 tagTotals。
+    await createTask(db, {
+      title: "无标签三",
+      createdById: user.id,
+      status: "todo",
+      spaceType: "team",
+      projectId: tagged.id,
+      createdAt: shanghai("2026-10-01"),
+      updatedAt: shanghai("2026-10-01"),
+    });
+    const taggedTask = await createTask(db, {
+      title: "挂标签",
+      createdById: user.id,
+      status: "todo",
+      spaceType: "team",
+      projectId: tagged.id,
+      createdAt: shanghai("2026-10-01"),
+      updatedAt: shanghai("2026-10-01"),
+    });
+    await tagTask(db, taggedTask.id, tag.id);
+
+    const result = await getTeamSpaceAnalysis(
+      { teamId: team.id, teamSlug: team.slug, range: 30, today: TODAY },
+      db,
+    );
+
+    const untaggedRow = result.projectOverview.find((row) => row.projectId === untagged.id);
+    expect(untaggedRow?.tagTotals).toEqual([]);
+    const taggedRow = result.projectOverview.find((row) => row.projectId === tagged.id);
+    expect(taggedRow?.tagTotals).toEqual([
+      { tagId: tag.id, tagName: "Only", color: "purple", totalCount: 1 },
+    ]);
   });
 });
 

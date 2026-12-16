@@ -86,6 +86,14 @@ export interface ProjectTagDrillDown {
   statusCounts: { todo: number; inProgress: number; done: number };
 }
 
+/** 卡片图例「总数」数据源：该标签在项目内全时段任务数（含未完成、不受 range 影响）。 */
+export interface ProjectTagTotal {
+  tagId: string;
+  tagName: string;
+  color: TagColor;
+  totalCount: number;
+}
+
 /**
  * 项目概览行（个人 / 团队同构）：
  * - 团队视角 = 全团队口径（`getTeamOverview` 快照 + 完成分桶），行集合为
@@ -114,6 +122,8 @@ export interface ProjectOverviewRow {
   taskCount: number;
   /** 标签下钻（双端必填，内嵌在行上）。 */
   drillDown: ProjectTagDrillDown;
+  /** 按标签的全时段任务数（图例「总数」），空项目 / 空标签为空数组。 */
+  tagTotals: ProjectTagTotal[];
 }
 
 /** 僵尸任务行：长时间停留在 `in_progress` 的任务（团队 = 全团队；个人 = 指派给我的）。 */
@@ -303,6 +313,15 @@ interface DrillTagRow {
   openCount: number;
 }
 
+/** 项目标签全量计数聚合行（按 project × tag，无 status / 窗口过滤）。 */
+interface TagTotalRow {
+  projectId: string | null;
+  tagId: string;
+  tagName: string;
+  color: TagColor;
+  totalCount: number;
+}
+
 /**
  * 个人空间 Analysis 聚合。
  *
@@ -337,7 +356,7 @@ export async function getPersonalSpaceAnalysis(
   const weekBuckets = recentWeekBuckets(today, 6);
   const rangeBuckets = dailyBuckets(window.start, window.end);
 
-  const [statsRow, createdRows, completedRows, futureRows, snapshotRows, zombieRows, tagStats, drillTagRows] =
+  const [statsRow, createdRows, completedRows, futureRows, snapshotRows, zombieRows, tagStats, drillTagRows, tagTotalRows] =
     await Promise.all([
       selectStats(client, userId, today, weekStart, onTimeStart),
       client
@@ -430,6 +449,21 @@ export async function getPersonalSpaceAnalysis(
         .innerJoin(tasks, eq(taskTags.taskId, tasks.id))
         .where(eq(tasks.assigneeId, userId))
         .groupBy(tasks.projectId, tags.id, tags.name, tags.color),
+      // 全时段标签计数：与下钻同范围谓词，但不带 status / 窗口过滤（图例「总数」）。
+      client
+        .select({
+          projectId: tasks.projectId,
+          tagId: tags.id,
+          tagName: tags.name,
+          color: tags.color,
+          totalCount: sql<number>`count(*)::int`,
+        })
+        .from(taskTags)
+        .innerJoin(tags, eq(taskTags.tagId, tags.id))
+        .innerJoin(tasks, eq(taskTags.taskId, tasks.id))
+        .where(eq(tasks.assigneeId, userId))
+        .groupBy(tasks.projectId, tags.id, tags.name, tags.color)
+        .orderBy(desc(sql`count(*)`), asc(tags.name)),
     ]);
 
   return {
@@ -446,6 +480,7 @@ export async function getPersonalSpaceAnalysis(
     projectOverview: toPersonalProjectOverview(
       snapshotRows,
       drillTagRows,
+      tagTotalRows,
       weekBuckets,
       rangeBuckets,
       today,
@@ -491,7 +526,7 @@ export async function getPersonalSpaceAnalysis(
  * 失真——本函数不回填已删除任务。
  *
  * 查询并行执行：快照 + 统计卡 + 本周完成计数 + 完成明细 + 新建明细 +
- * 未来到期明细 + 僵尸任务 + 下钻聚合。
+ * 未来到期明细 + 僵尸任务 + 下钻聚合 + 标签全量计数。
  */
 export async function getTeamSpaceAnalysis(
   input: {
@@ -523,6 +558,7 @@ export async function getTeamSpaceAnalysis(
     zombieRows,
     drillTagRows,
     drillStatusRows,
+    tagTotalRows,
   ] = await Promise.all([
     getTeamOverview({ teamId, teamSlug, today }, client),
     // 统计卡：teamScope 谓词引用 projects.team_id，必须 join。
@@ -637,6 +673,22 @@ export async function getTeamSpaceAnalysis(
       .leftJoin(projects, eq(tasks.projectId, projects.id))
       .where(and(scope))
       .groupBy(tasks.projectId),
+    // 全时段标签计数：与下钻同范围谓词，但不带 status / 窗口过滤（图例「总数」）。
+    client
+      .select({
+        projectId: tasks.projectId,
+        tagId: tags.id,
+        tagName: tags.name,
+        color: tags.color,
+        totalCount: sql<number>`count(*)::int`,
+      })
+      .from(taskTags)
+      .innerJoin(tags, eq(taskTags.tagId, tags.id))
+      .innerJoin(tasks, eq(taskTags.taskId, tasks.id))
+      .leftJoin(projects, eq(tasks.projectId, projects.id))
+      .where(and(scope, eq(tags.teamId, teamId)))
+      .groupBy(tasks.projectId, tags.id, tags.name, tags.color)
+      .orderBy(desc(sql`count(*)`), asc(tags.name)),
   ]);
 
   const statsRow = statsRows[0];
@@ -648,12 +700,14 @@ export async function getTeamSpaceAnalysis(
 
   // 下钻按项目概览已知项目组装（未挂项目的散任务不进任何项目行）。
   const drillByProject = new Map<string, ProjectTagDrillDown>();
+  const tagTotalsByProject = new Map<string, ProjectTagTotal[]>();
   for (const project of overview.projects) {
     drillByProject.set(project.projectId, {
       projectId: project.projectId,
       tagStats: [],
       statusCounts: { todo: 0, inProgress: 0, done: 0 },
     });
+    tagTotalsByProject.set(project.projectId, []);
   }
   for (const row of drillTagRows) {
     const drill = row.projectId ? drillByProject.get(row.projectId) : undefined;
@@ -670,6 +724,16 @@ export async function getTeamSpaceAnalysis(
     const drill = row.projectId ? drillByProject.get(row.projectId) : undefined;
     if (!drill) continue;
     drill.statusCounts = { todo: row.todo, inProgress: row.inProgress, done: row.done };
+  }
+  for (const row of tagTotalRows) {
+    const target = row.projectId ? tagTotalsByProject.get(row.projectId) : undefined;
+    if (!target) continue;
+    target.push({
+      tagId: row.tagId,
+      tagName: row.tagName,
+      color: row.color,
+      totalCount: row.totalCount,
+    });
   }
 
   return {
@@ -710,6 +774,7 @@ export async function getTeamSpaceAnalysis(
           tagStats: drill.tagStats,
           statusCounts: drill.statusCounts,
         },
+        tagTotals: tagTotalsByProject.get(project.projectId) ?? [],
       };
     }),
     zombieTasks: zombieRows.map((row) => ({
@@ -794,6 +859,7 @@ function aggregateProjectDone(
 function toPersonalProjectOverview(
   snapshotRows: PersonalSnapshotRow[],
   drillTagRows: DrillTagRow[],
+  tagTotalRows: TagTotalRow[],
   weekBuckets: TrendBucket[],
   rangeBuckets: TrendBucket[],
   today: string,
@@ -872,6 +938,21 @@ function toPersonalProjectOverview(
     });
   }
 
+  const tagTotalsByProject = new Map<string | null, ProjectTagTotal[]>();
+  for (const row of tagTotalRows) {
+    let totals = tagTotalsByProject.get(row.projectId);
+    if (!totals) {
+      totals = [];
+      tagTotalsByProject.set(row.projectId, totals);
+    }
+    totals.push({
+      tagId: row.tagId,
+      tagName: row.tagName,
+      color: row.color,
+      totalCount: row.totalCount,
+    });
+  }
+
   const rows: ProjectOverviewRow[] = [];
   for (const [projectId, group] of groups) {
     rows.push({
@@ -893,6 +974,7 @@ function toPersonalProjectOverview(
         tagStats: drillByProject.get(projectId) ?? [],
         statusCounts: group.statusCounts,
       },
+      tagTotals: tagTotalsByProject.get(projectId) ?? [],
     });
   }
 
