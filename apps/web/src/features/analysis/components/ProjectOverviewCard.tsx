@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useTranslations } from "next-intl";
 
@@ -34,14 +34,14 @@ interface RibbonSegment {
 
 function ProgressRing({
   percent,
-  color,
   ariaLabel,
 }: {
   percent: number;
-  color: string;
   ariaLabel: string;
 }) {
   const reduceMotion = useReducedMotion();
+  // WHY: 同屏多卡各持一份 <defs>，渐变 id 必须逐卡唯一；useId 的冒号在 url(#…) 片段里不合法，剥掉。
+  const gradientId = `ring-gradient-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const dash = `${((RING_CIRCUMFERENCE * percent) / 100).toFixed(2)} ${(
     (RING_CIRCUMFERENCE * (100 - percent)) /
     100
@@ -56,6 +56,12 @@ function ProgressRing({
       aria-label={ariaLabel}
       className="flex-none"
     >
+      <defs>
+        <linearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" style={{ stopColor: "var(--purple-600)" }} />
+          <stop offset="1" style={{ stopColor: "var(--cyan-500)" }} />
+        </linearGradient>
+      </defs>
       <circle
         cx={20}
         cy={20}
@@ -72,7 +78,7 @@ function ProgressRing({
             cy={20}
             r={RING_RADIUS}
             fill="none"
-            stroke={color}
+            stroke={`url(#${gradientId})`}
             strokeWidth={3.6}
             strokeLinecap="round"
             strokeDasharray={dash}
@@ -445,7 +451,6 @@ export function ProjectOverviewCard({
       <div className="flex items-center gap-6 px-[22px] pb-4 pt-[14px]">
         <ProgressRing
           percent={row.progressPercent}
-          color={rule.color}
           ariaLabel={t("progressRingAria", {
             name,
             percent: row.progressPercent,

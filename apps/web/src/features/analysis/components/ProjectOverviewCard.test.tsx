@@ -101,6 +101,17 @@ describe("ProjectOverviewCard（项目概览 Bento 卡）", () => {
     expect(text).not.toContain("项目进度");
   });
 
+  it("描边用品牌紫→青渐变（linearGradient 令牌色），健康语义只在徽标", () => {
+    const row = makeRow({ progressPercent: 52 });
+    const html = renderCard(row);
+
+    expect(html).toContain("linearGradient");
+    expect(html).toContain('style="stop-color:var(--purple-600)"');
+    expect(html).toContain('style="stop-color:var(--cyan-500)"');
+    expect(html).toMatch(/stroke="url\(#[^"]+\)"/);
+    expect(html).not.toContain("var(--success-500)\" stroke");
+  });
+
   it("0% 项目：不渲染进度弧（仅轨道），环心仍显示 0%", () => {
     const row = makeRow({ progressPercent: 0 });
     const html = renderCard(row);
