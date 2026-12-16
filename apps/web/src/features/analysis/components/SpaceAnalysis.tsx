@@ -148,10 +148,7 @@ function PaceCard({
   return (
     <div className="rounded-[14px] bg-[var(--surface-subtle)] px-4 py-3">
       <div className="text-[13px] text-[var(--ink-500)]">{label}</div>
-      <div
-        className="mt-1 text-[20px] font-bold text-[var(--ink-900)]"
-        style={{ fontVariantNumeric: "tabular-nums" }}
-      >
+      <div className="mt-1 text-[20px] font-bold tabular-nums text-[var(--ink-900)]">
         {value}
       </div>
       <div className="mt-1 min-h-[18px] text-[13px] font-medium text-[var(--purple-600)]">

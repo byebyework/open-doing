@@ -73,9 +73,23 @@ describe("ThroughputTrackBars（近 7 天轨道柱）", () => {
     );
 
     expect(html).toContain("repeat(3, minmax(0, 1fr))");
-    expect(html).toContain("group-hover:block left-0");
-    expect(html).toContain("group-hover:block right-0");
-    expect(html).toContain("group-hover:block left-1/2");
+    expect(html).toContain("group-focus:block left-0");
+    expect(html).toContain("group-focus:block right-0");
+    expect(html).toContain("group-focus:block left-1/2");
+  });
+
+  it("全 0 窗口：填充 height:0%、悬停照常，不出现 NaN", () => {
+    const zeros: AnalysisTrendPoint[] = points.map((point) => ({
+      ...point,
+      count: 0,
+    }));
+    const html = renderToStaticMarkup(
+      withIntl(<ThroughputTrackBars points={zeros} today="2026-12-14" />),
+    );
+
+    expect(html).toContain('title="今天 2026-12-14 · 完成 0 项"');
+    expect(html).toContain("height:0%");
+    expect(html).not.toContain("NaN");
   });
 
   it("空 points：不渲染", () => {

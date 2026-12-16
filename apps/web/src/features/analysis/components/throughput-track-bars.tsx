@@ -6,7 +6,7 @@ import { motion, useReducedMotion } from "motion/react";
 import type { AnalysisTrendPoint } from "@open-doing/core/features/analysis/service";
 
 import { HeatTip, heatTipAlign } from "./heat-tip";
-import { heatCellTitle } from "./throughput-heatmap";
+import { heatCellTitle } from "../heatmap";
 
 /**
  * 近 7 天吞吐轨道柱（原型样式）：浅灰圆角轨道 + 紫渐变底部填充，
@@ -92,7 +92,9 @@ export function ThroughputTrackBars({
             >
               <div
                 title={tip}
-                className="absolute inset-0 overflow-hidden rounded-[10px]"
+                aria-label={tip}
+                tabIndex={0}
+                className="absolute inset-0 overflow-hidden rounded-[10px] focus:outline-none"
                 style={{ background: "var(--heat-1)" }}
               >
                 {reducedMotion ? (

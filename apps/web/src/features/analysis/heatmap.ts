@@ -11,6 +11,11 @@ export interface HeatCell {
 /** null = 不满周的空白占位格（无底色、无悬停）。 */
 export type HeatCellSlot = HeatCell | null;
 
+/** 悬停与 aria 共用文案：日期（今天格加前缀）与计数以「 · 」拼接。 */
+export function heatCellTitle(label: string, value: string): string {
+  return `${label} · ${value}`;
+}
+
 /**
  * 逐日吞吐点 → 热力图列：列 = 自然周（周一始），行序周一…周日。
  * 窗口起点非周一 → 首列顶部补 null；末列不足 7 格 → 尾部补 null。

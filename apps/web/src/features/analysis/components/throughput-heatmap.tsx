@@ -6,6 +6,7 @@ import { motion, useReducedMotion } from "motion/react";
 import type { AnalysisTrendPoint } from "@open-doing/core/features/analysis/service";
 
 import {
+  heatCellTitle,
   throughputHeatColumns,
   type HeatCell,
   type HeatCellSlot,
@@ -82,14 +83,6 @@ const ROW_LABEL_KEYS = [
   "heatRowSun",
 ] as const;
 
-/** 悬停文案：今天格加前缀；计数一律「完成 {n} 项」（0 也照常显示）。 */
-export function heatCellTitle(
-  label: string,
-  value: string,
-): string {
-  return `${label} · ${value}`;
-}
-
 export function ThroughputHeatmap({
   points,
   today,
@@ -126,7 +119,9 @@ export function ThroughputHeatmap({
       <div key={slotIndex} className="group relative" style={{ flex: CELL_FLEX }}>
         <div
           title={titleForCell(slot)}
-          className="rounded-[8px]"
+          aria-label={titleForCell(slot)}
+          tabIndex={0}
+          className="rounded-[8px] focus:outline-none"
           style={{
             width: "100%",
             height: "100%",

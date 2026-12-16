@@ -114,6 +114,28 @@ describe("ThroughputHeatmap（吞吐热力图）", () => {
     expect(html).toContain("flex:1 1 auto");
   });
 
+  it("数据格可聚焦且带 aria-label（触屏与读屏可达）；气泡响应 focus", () => {
+    const html = renderToStaticMarkup(
+      withIntl(<ThroughputHeatmap points={points} today="2026-10-30" />),
+    );
+
+    expect(html).toContain('aria-label="2026-10-28 · 完成 1 项"');
+    expect(html).toContain("tabindex=\"0\"");
+    expect(html).toContain("group-focus:block");
+  });
+
+  it("格子形状断言锁定数据格特征（背景与尺寸同块），而非占位格", () => {
+    const html = renderToStaticMarkup(
+      withIntl(<ThroughputHeatmap points={points} today="2026-10-30" />),
+    );
+
+    expect(html).toMatch(
+      /width:100%;height:100%;min-height:30px;background:var\(--heat-3\)/,
+    );
+    // 行标签列恒为 7 槽（奇数行显字、偶数行占位）。
+    expect(html.match(/justify-end/g)).toHaveLength(7);
+  });
+
   it("数据格背景走热力阶 token：count/max 相对映射，0 格落在 --heat-1", () => {
     const html = renderToStaticMarkup(
       withIntl(<ThroughputHeatmap points={points} today="2026-10-30" />),
@@ -148,9 +170,9 @@ describe("ThroughputHeatmap（吞吐热力图）", () => {
       withIntl(<ThroughputHeatmap points={threeWeeks} today="2026-11-12" />),
     );
 
-    expect(html).toContain("group-hover:block left-0");
-    expect(html).toContain("group-hover:block right-0");
-    expect(html).toContain("group-hover:block left-1/2");
+    expect(html).toContain("group-focus:block left-0");
+    expect(html).toContain("group-focus:block right-0");
+    expect(html).toContain("group-focus:block left-1/2");
   });
 
   it("reduced motion：格子照常渲染", () => {

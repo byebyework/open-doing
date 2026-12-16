@@ -23,7 +23,7 @@ export function HeatTip({
 
   return (
     <div
-      className={`pointer-events-none absolute bottom-full z-10 mb-1 hidden whitespace-nowrap rounded-md px-2 py-1 text-[12px] text-[var(--surface-white)] group-hover:block ${alignClass}`}
+      className={`pointer-events-none absolute bottom-full z-10 mb-1 hidden whitespace-nowrap rounded-md px-2 py-1 text-[12px] text-[var(--surface-white)] group-hover:block group-focus:block ${alignClass}`}
       style={{ background: "var(--ink-900)" }}
     >
       {text}
