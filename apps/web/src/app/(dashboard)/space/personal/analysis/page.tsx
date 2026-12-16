@@ -29,17 +29,15 @@ export default async function PersonalAnalysisPage(
   const { range: rangeParam } = await props.searchParams;
   const range = parseAnalysisRange(rangeParam);
 
-  const personal = await getPersonalSpaceAnalysis(user.id, range, today);
+  const analysis = await getPersonalSpaceAnalysis(user.id, range, today);
 
   return (
     <SpaceAnalysis
-      variant="personal"
+      analysis={analysis}
       range={range}
       today={today}
       basePath={moduleHref("personal", "analysis")}
       spaceRef="personal"
-      personal={personal}
-      team={null}
     />
   );
 }
