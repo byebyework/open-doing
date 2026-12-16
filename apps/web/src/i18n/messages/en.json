@@ -1177,6 +1177,7 @@
     "kpiOpenStates": "To do / In progress",
     "kpiWeeklyCurrent": "Last 6 weeks · {count} this week",
     "tagRibbonLabel": "Tag distribution this period",
+    "tagRibbonEmpty": "No tagged tasks in this project",
     "tagLegendRatio": "{done} done / {total} total",
     "tagLegendNone": "—",
     "tagLegendMore": "+{count} tags",

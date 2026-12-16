@@ -197,7 +197,7 @@ describe("ProjectOverviewCard（项目概览 Bento 卡）", () => {
     expect(tipsOf(html)[4]).toContain("其他 1 个标签");
   });
 
-  it("零标签项目：色带 + 图例整块不渲染", () => {
+  it("零标签项目：显示占位文案，色带与图例数据不渲染", () => {
     const row = makeRow({
       drillDown: {
         projectId: "p1",
@@ -208,6 +208,7 @@ describe("ProjectOverviewCard（项目概览 Bento 卡）", () => {
     });
     const html = renderCard(row);
 
+    expect(renderCardText(row)).toContain("该项目暂无标签任务");
     expect(renderCardText(row)).not.toContain("本周期标签分布");
     expect(html).not.toContain("data-tip");
   });

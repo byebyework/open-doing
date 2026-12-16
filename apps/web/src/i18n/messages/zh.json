@@ -1177,6 +1177,7 @@
     "kpiOpenStates": "未开始 / 进行中",
     "kpiWeeklyCurrent": "近 6 周 · 本周 {count}",
     "tagRibbonLabel": "本周期标签分布",
+    "tagRibbonEmpty": "该项目暂无标签任务",
     "tagLegendRatio": "完成 {done} / 总数 {total}",
     "tagLegendNone": "—",
     "tagLegendMore": "+{count} 个标签",

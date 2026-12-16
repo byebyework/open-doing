@@ -475,7 +475,12 @@ export function ProjectOverviewCard({
             <TagLegend totals={row.tagTotals} doneByTag={doneByTag} />
           </div>
         </div>
-      ) : null}
+      ) : (
+        // WHY: 等高网格下零标签卡若整块留空，底部会积出一大片空白；占位行把空间锚住，同时传达"未使用标签"这一真实状态。
+        <div className="mx-[22px] mb-[18px] mt-auto border-t border-[var(--border-subtle)] py-3 text-[12px] text-[var(--ink-500)]">
+          {t("tagRibbonEmpty")}
+        </div>
+      )}
     </motion.article>
   );
 }
