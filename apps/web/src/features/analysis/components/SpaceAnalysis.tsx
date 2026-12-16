@@ -8,11 +8,6 @@ import { CARD_SHELL } from "@/components/ui/card";
 import { HintBadge } from "@/components/ui/HintBadge";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatCard } from "@/components/ui/StatCard";
-import {
-  HEALTH_COLOR_RULES,
-  HEALTH_LABEL_KEYS,
-  resolveProjectHealthLevel,
-} from "@/features/dashboard/team-overview/constants";
 import { moduleHref, type SpaceRef } from "@open-doing/core/lib/routes";
 import { computeThroughputPace } from "@open-doing/core/features/analysis/pace";
 import { getWeekStart } from "@open-doing/core/lib/today";
@@ -24,11 +19,11 @@ import {
 } from "@open-doing/core/features/analysis/buckets";
 import type {
   PersonalSpaceAnalysis,
-  ProjectOverviewRow,
   TeamSpaceAnalysis,
 } from "@open-doing/core/features/analysis/service";
 import { AnalysisRangeSelector } from "./AnalysisRangeSelector";
-import { HBarList, WeekMiniBars } from "./charts";
+import { HBarList } from "./charts";
+import { ProjectOverviewCard } from "./ProjectOverviewCard";
 import { TagStatsBars } from "./TagStatsBars";
 import { TrendChart } from "./trend-chart";
 import { ThroughputHeatmap, ThroughputLegend } from "./throughput-heatmap";
@@ -262,133 +257,6 @@ async function TagStatsSection({
         openLabel={t("tagStatsOpen")}
       />
     </section>
-  );
-}
-
-/** 项目概览行：健康度徽标 + 进度条 + 本周期完成 + 近 6 周 mini 柱 + 下钻。 */
-async function ProjectOverviewRowCard({
-  row,
-  showSourceTeam,
-}: {
-  row: ProjectOverviewRow;
-  showSourceTeam: boolean;
-}) {
-  const t = await getTranslations("analysis");
-  const tDashboard = await getTranslations("dashboard");
-  const level = resolveProjectHealthLevel(row.hasOverdue, row.hasDueSoon);
-  const rule = HEALTH_COLOR_RULES[level];
-  const drill = row.drillDown;
-  // WHY: 下钻数据恒内嵌在行上，团队空项目行（0 任务）仍会拿到全零下钻；
-  // 展开只见空态，不如不渲染入口。
-  const hasDrill =
-    drill.tagStats.length > 0 ||
-    drill.statusCounts.todo + drill.statusCounts.inProgress + drill.statusCounts.done > 0;
-
-  return (
-    <div className="border-t border-[var(--border-default)] py-[14px] first:border-t-0">
-      <div className="flex min-w-0 items-center gap-3">
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-[14px] font-semibold text-[var(--ink-900)]">
-            {row.projectName === "" ? t("noProject") : row.projectName}
-            {showSourceTeam ? (
-              <span
-                className="ml-1.5 inline-flex items-center rounded-full px-2.5 py-0.5 align-middle text-[12px] font-medium"
-                style={{
-                  background: "var(--accent-lavender-bg)",
-                  color: "var(--accent-lavender-text)",
-                }}
-              >
-                {tDashboard("sourceTeam")}
-              </span>
-            ) : null}
-          </div>
-          <div className="mt-0.5 text-[12px] text-[var(--ink-500)]">
-            {t("projectLine", {
-              count: row.taskCount,
-              done: row.doneTotal,
-            })}
-          </div>
-        </div>
-        <span
-          className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[12px] font-semibold"
-          style={{
-            background: rule.background,
-            color: rule.color,
-          }}
-        >
-          <span
-            className="inline-block h-1.5 w-1.5 rounded-full"
-            style={{ background: "currentColor" }}
-            aria-hidden="true"
-          />
-          {tDashboard(HEALTH_LABEL_KEYS[level])}
-        </span>
-        <span
-          className="w-10 shrink-0 text-right text-[13px] font-bold"
-          style={{
-            color: rule.color,
-            fontVariantNumeric: "tabular-nums",
-          }}
-        >
-          {row.progressPercent}%
-        </span>
-      </div>
-
-      <div
-        className="mt-2.5 h-1.5 overflow-hidden rounded-full"
-        style={{ background: "var(--surface-inset)" }}
-      >
-        <span
-          className="block h-full rounded-full"
-          style={{
-            width: `${row.progressPercent}%`,
-            background: rule.color,
-          }}
-        />
-      </div>
-
-      <div className="mt-2 text-[12px] text-[var(--ink-500)]">
-        {t("doneInRangeLabel", { count: row.doneInRange })}
-      </div>
-
-      <div className="mt-1.5 flex items-center gap-2.5">
-        <span className="text-[12px] text-[var(--ink-500)]">
-          {t("weeklyDoneLabel")}
-        </span>
-        <WeekMiniBars
-          values={row.weeklyDone}
-          title={t("weeklyDoneTitle", {
-            list: row.weeklyDone.join(" / "),
-          })}
-        />
-      </div>
-
-      {hasDrill ? (
-        <details
-          className="mt-2"
-          data-testid={`project-drill-${row.projectId ?? "none"}`}
-        >
-          <summary className="cursor-pointer text-[12px] font-medium text-[var(--purple-600)] hover:underline">
-            {t("drillSummary")}
-          </summary>
-          <div className="mt-2 rounded-lg bg-[var(--purple-08)] p-3">
-            <p className="text-[12px] text-[var(--muted-foreground)]">
-              {t("drillStatusLine", {
-                todo: drill.statusCounts.todo,
-                inProgress: drill.statusCounts.inProgress,
-                done: drill.statusCounts.done,
-              })}
-            </p>
-            <TagStatsBars
-              rows={drill.tagStats}
-              emptyText={t("tagStatsEmpty")}
-              doneLabel={t("tagStatsDone")}
-              openLabel={t("tagStatsOpen")}
-            />
-          </div>
-        </details>
-      ) : null}
-    </div>
   );
 }
 
@@ -637,23 +505,23 @@ async function AnalysisBody({
               : t("projectOverviewCaptionTeam")
           }
         />
-        <div className="mt-3">
-          {analysis.projectOverview.length === 0 ? (
-            <p className="py-3 text-[13px] text-[var(--ink-500)]">
-              {t("noProjects")}
-            </p>
-          ) : (
-            analysis.projectOverview.map((row) => (
-              <ProjectOverviewRowCard
+        {analysis.projectOverview.length === 0 ? (
+          <p className="mt-3 py-3 text-[13px] text-[var(--ink-500)]">
+            {t("noProjects")}
+          </p>
+        ) : (
+          <div className="mt-3 grid grid-cols-1 gap-[18px] min-[861px]:grid-cols-2 min-[861px]:auto-rows-fr">
+            {analysis.projectOverview.map((row) => (
+              <ProjectOverviewCard
                 key={row.projectId ?? "none"}
                 row={row}
                 showSourceTeam={
                   analysis.variant === "personal" && row.spaceType === "team"
                 }
               />
-            ))
-          )}
-        </div>
+            ))}
+          </div>
+        )}
       </section>
 
       <section className={`${CARD_CLASS} mt-4`}>
