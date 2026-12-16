@@ -105,7 +105,7 @@ features/                       # domain directory, present in both packages as 
 ├── tasks/      Tasks, subtasks, comments, kanban status transitions
 ├── kanban/     Tasks module's board/list/gantt view implementation: cross-project aggregation, filters, done convergence
 ├── calendar/   Space-level Calendar: month grid aggregated by due date, this-week / this-month due-soon lists
-├── analysis/   Space-level Analysis: completion trends / throughput / member load / project health
+├── analysis/   Space-level Analysis: one unified panel for both spaces (stat cards / completion trend / project overview / backlog flow / due distribution / zombie tasks); team-only member load, personal-only tag stats
 ├── personal/   Personal space: personal tasks (kanban/detail) and personal projects
 ├── dashboard/  Personal Dashboard (personal-dashboard / my-tasks) and team Dashboard (team-dashboard / team-overview)
 ├── landing/    Anonymous landing page at `/`: nav/hero/features/audiences/faq/cta/footer, anonymous locale action (cookie only)
@@ -150,7 +150,7 @@ app/
 │       │   ├── dashboard/page.tsx   # personal Dashboard: stat cards + "today" list (≤20)
 │       │   ├── tasks/page.tsx       # personal tasks module (board / list / gantt views, ?view/?project): cross-project aggregation + filters
 │       │   ├── calendar/page.tsx    # personal Calendar: month view + this-week / this-month lists (?month)
-│       │   ├── analysis/page.tsx    # personal Analysis: trends / backlog / on-time rate / project comparison (?range)
+│       │   ├── analysis/page.tsx    # personal Analysis: unified panel (?range); tag-stats slot
 │       │   ├── projects/[projectSlug]/
 │       │   │   └── page.tsx         # personal project page (?tab=overview|tasks|activity, owner only; tasks tab = list-only + status/tag/priority filters in URL, activity = timeline with comment replies; dependency rows on overview + properties panel)
 │       │   └── tasks/[taskId]/page.tsx # personal task detail (incl. tasks in personal projects)
@@ -158,7 +158,7 @@ app/
 │       │   ├── dashboard/page.tsx   # team Dashboard: health + key milestones + member load
 │       │   ├── tasks/page.tsx       # team tasks module (board / list / gantt views, ?view/?project/?assignee): cross-project aggregation + filters
 │       │   ├── calendar/page.tsx    # team Calendar: all team tasks (incl. unassigned) + ?month
-│       │   ├── analysis/page.tsx    # team Analysis: throughput / member load / health / zombie tasks (?range)
+│       │   ├── analysis/page.tsx    # team Analysis: same unified panel (?range); member-load slot
 │       │   ├── settings/page.tsx    # team management (团队管理): team info/rename, invites, join-by-code and request approval, members, danger zone
 │       │   └── projects/
 │       │       ├── new/page.tsx      # create team project (edit/delete in project page header)
@@ -246,16 +246,17 @@ URL query contract (month lives in the URL; the RSC fetches by query):
 
 ### 5.5 Space-level Analysis
 
-One set of components for both spaces (`features/analysis/`; `SpaceAnalysis` distinguishes via `variant`), read-only self-drawn charts (no chart library):
+One unified panel for both spaces (`features/analysis/`; `SpaceAnalysis` consumes a variant-discriminated DTO — `PersonalSpaceAnalysis | TeamSpaceAnalysis` — and renders one `AnalysisBody` with variant slots), read-only self-drawn charts (no chart library):
 
 | Route | Content |
 |---|---|
-| `/space/personal/analysis` | Stat cards (in progress / completed this month / currently overdue / on-time rate) + completion trend, created vs completed, upcoming due distribution, project comparison |
-| `/space/{teamSlug}/analysis` | Stat cards + throughput, member load distribution, project health, zombie tasks (`in_progress` and untouched for 14 days, max 10), non-members 404 |
+| `/space/personal/analysis` | Unified panel; slot = tag stats (personal tag pool × personal tasks); project overview cards are "my" view (my-task progress/health per project, incl. assigned team projects + a merged 无项目 card) |
+| `/space/{teamSlug}/analysis` | Same unified panel; slot = member load distribution (+ unassigned callout); project overview cards are team-wide `getTeamOverview` health; non-members 404 |
 
-- `?range=7|30|90` determines the trend window; missing / invalid / array params **silently fall back to 30** (same lenient semantics as the calendar's `month`); 7/30 days bucket by day, 90 days by calendar week. Switching is written back to the URL by a client component and the RSC refetches; stat cards are a current snapshot and do not change with range.
-- On-time rate uses a fixed 30-day window (decoupled from the header range); completion day = `completed_at` (real completion instant, Shanghai calendar day), creation day = `created_at` (no historical snapshot table — trends cannot be rebuilt after a task is deleted, a known boundary); member load is a current snapshot with no historical lookback.
-- The personal scope predicate is always "tasks assigned to me" (personal tasks + team tasks assigned to me), consistent with the Dashboard; the team view reuses `getTeamOverview` for load and health.
+- Shared sections on both variants (render order): 4 snapshot stat cards (in progress / completed this week / currently overdue / on-time rate), completion trend (daily heatmap for 30/90, bars for 7, + pace panel), project overview (bento equal-height card grid, 2 columns ≥861px — per-project card = progress ring hero with brand purple→cyan gradient stroke and center percent (health semantics live in the badge) + a 2×2 KPI grid (done this period / all tasks / to-do · in-progress / last-6-weeks mini bars) + in-period tag ribbon (top-4 segments + gray other, hover tooltip; zero-tag cards show an empty placeholder line) + legend "done/total" chips with +N truncation, all-time per-tag totals via `ProjectOverviewRow.tagTotals`; `drillDown` stays in the DTO for ribbon/statusCounts data — the drill-down UI was retired), created vs completed, upcoming 14-day due distribution, zombie tasks (`in_progress` and untouched for 14 days, max 10), one shared 口径说明 footer.
+- `?range=7|30|90` determines the trend windows; missing / invalid / array params **silently fall back to 30** (same lenient semantics as the calendar's `month`). Completion trend buckets by day on all ranges (heatmap needs daily cells); created-vs-completed keeps day buckets for 7/30 and calendar-week buckets for 90. Switching is written back to the URL by a client component and the RSC refetches; stat cards are a current snapshot and do not change with range.
+- On-time rate uses a fixed 30-day window (decoupled from the header range) with identical filters on both scopes; completion day = `completed_at` (real completion instant, Shanghai calendar day), creation day = `created_at` (no historical snapshot table — trends cannot be rebuilt after a task is deleted, a known boundary); "completed this week" counts from `getWeekStart(today)` (Monday, Shanghai); member load is a current snapshot with no historical lookback.
+- The personal scope predicate is always "tasks assigned to me" (personal tasks + team tasks assigned to me), consistent with the Dashboard; the team scope is always `teamScope(teamId)` (all team tasks incl. unassigned).
 
 ## 6. Data Model
 

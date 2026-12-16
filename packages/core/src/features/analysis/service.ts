@@ -1,4 +1,11 @@
-import { addDays, type SpaceType, type TagColor } from "@open-doing/types";
+import {
+  addDays,
+  isDueSoon,
+  isOverdue,
+  type SpaceType,
+  type TagColor,
+  type TaskStatus,
+} from "@open-doing/types";
 import { and, asc, desc, eq, gte, inArray, lte, ne, sql, type SQL } from "drizzle-orm";
 
 import { getTeamOverview } from "../dashboard/team-overview/service";
@@ -18,6 +25,7 @@ import {
 
 import {
   bucketIndexForDay,
+  dailyBuckets,
   futureDueBuckets,
   rangeWindow,
   recentWeekBuckets,
@@ -37,11 +45,14 @@ export interface OnTimeStats {
   ratePercent: number | null;
 }
 
-/** 个人空间统计卡（当前快照，不随 `range` 变化）。 */
-export interface PersonalAnalysisStats {
+/** 统一统计卡（当前快照，不随 `range` 变化；个人 / 团队同口径）。 */
+export interface SpaceAnalysisStats {
   inProgress: number;
-  doneThisMonth: number;
+  /** done 且上海完成日 ≥ 本周一（`getWeekStart(today)`）。 */
+  doneThisWeek: number;
+  /** 未完成且截止日早于今天（当天不算逾期）。 */
   overdue: number;
+  /** 固定近 30 天 `[today - 29, today]`，分母只含有截止日期的 done 任务。 */
   onTime: OnTimeStats;
 }
 
@@ -58,16 +69,6 @@ export interface CreatedCompletedPoint {
   completed: number;
 }
 
-/** 项目对比行：范围内完成的任务按项目聚合。 */
-export interface ProjectComparisonRow {
-  projectId: string | null;
-  /** 无项目任务为空字符串。 */
-  projectName: string;
-  /** 任务所属空间：个人项目为 personal，团队项目（含无项目的团队任务）为 team。 */
-  spaceType: SpaceType;
-  doneCount: number;
-}
-
 /** 标签统计行：doneCount 为 range 窗口内完成且挂该标签的任务数，openCount 为当前未完成快照。 */
 export interface TagStatsRow {
   tagId: string;
@@ -79,60 +80,62 @@ export interface TagStatsRow {
 
 /** 单项目标签下钻：项目自身的标签统计 + 任务状态计数（全部不计窗口）。 */
 export interface ProjectTagDrillDown {
-  projectId: string;
+  /** 所属项目；个人视角「无项目」聚合行的下钻为 null。 */
+  projectId: string | null;
   tagStats: TagStatsRow[];
   statusCounts: { todo: number; inProgress: number; done: number };
 }
 
-/** 个人空间 Analysis 一次取数的全部数据（DTO 可序列化）。 */
-export interface PersonalSpaceAnalysis {
-  stats: PersonalAnalysisStats;
-  completionTrend: AnalysisTrendPoint[];
-  createdVsCompleted: CreatedCompletedPoint[];
-  futureDue: AnalysisTrendPoint[];
-  projectComparison: ProjectComparisonRow[];
-  /**
-   * 按标签统计（个人口径）：本人个人标签池 × 个人空间任务
-   * （`spaceType='personal' AND assigneeId=userId`），不含被指派的团队
-   * 任务——其标签属各团队池，混入会跨池串味（spec §6.4）。
-   */
-  tagStats: TagStatsRow[];
+/** 卡片图例「总数」数据源：该标签在项目内全时段任务数（含未完成、不受 range 影响）。 */
+export interface ProjectTagTotal {
+  tagId: string;
+  tagName: string;
+  color: TagColor;
+  totalCount: number;
 }
 
-/** 僵尸任务行：长时间停留在 `in_progress` 的团队任务。 */
+/**
+ * 项目概览行（个人 / 团队同构）：
+ * - 团队视角 = 全团队口径（`getTeamOverview` 快照 + 完成分桶），行集合为
+ *   团队全部项目（含空项目），`projectId` 恒非空；
+ * - 个人视角 =「我的视角」快照（有我任意状态任务的项目），进度 / 健康 /
+ *   周桶 / 下钻只算我的任务；没挂项目的散任务合并为一行
+ *   `projectId: null`、`projectName: ""`（个人视角一个「无项目」）。
+ */
+export interface ProjectOverviewRow {
+  projectId: string | null;
+  /** 无项目聚合行为空字符串。 */
+  projectName: string;
+  /** 行所属空间：团队视角恒 "team"；个人视角标记来源（无项目行为 personal）。 */
+  spaceType: SpaceType;
+  /** 团队 = 全项目进度；个人 = 我的 done / 我的全部（0 任务为 0）。 */
+  progressPercent: number;
+  hasOverdue: boolean;
+  /** 未完成且 `dueDate ∈ {today, today+1}`（`isDueSoon` 同口径）。 */
+  hasDueSoon: boolean;
+  /** range 窗口内完成数（逐日落桶）。 */
+  doneInRange: number;
+  /** 恒长 6，对应 `recentWeekBuckets(today, 6)`，末桶为本自然周。 */
+  weeklyDone: number[];
+  /** 全部已完成任务数（不限窗口）。 */
+  doneTotal: number;
+  taskCount: number;
+  /** 标签下钻（双端必填，内嵌在行上）。 */
+  drillDown: ProjectTagDrillDown;
+  /** 按标签的全时段任务数（图例「总数」），空项目 / 空标签为空数组。 */
+  tagTotals: ProjectTagTotal[];
+}
+
+/** 僵尸任务行：长时间停留在 `in_progress` 的任务（团队 = 全团队；个人 = 指派给我的）。 */
 export interface ZombieTaskItem {
   id: string;
   title: string;
-  projectName: string;
+  /** 个人范围含无项目任务，未挂项目的行为 null。 */
+  projectName: string | null;
   /** 责任人用户名；未指派时为 null。 */
   assigneeName: string | null;
   /** 距最后更新（上海日）的天数，僵尸至少 15 天。 */
   stalledDays: number;
-}
-
-/** 团队空间统计卡（当前快照，不随 `range` 变化）。 */
-export interface TeamAnalysisStats {
-  projectCount: number;
-  /** `Math.round(avgProgress * 100)`，即团队整体进度百分比。 */
-  avgProgressPercent: number;
-  overdue: number;
-  doneThisWeek: number;
-}
-
-/** 项目健康度行：快照 + 近 6 周完成分桶。 */
-export interface ProjectHealthRow {
-  projectId: string;
-  projectName: string;
-  progressPercent: number;
-  hasOverdue: boolean;
-  hasDueSoon: boolean;
-  taskCount: number;
-  /** 该项目全部已完成任务数（不限 6 周窗口）。 */
-  doneTotal: number;
-  /** 近 6 周内完成的团队任务数（与 `weeklyDone` 同窗口）。 */
-  doneCount: number;
-  /** 恒长 6，对应 `recentWeekBuckets(today, 6)`，末桶为本自然周。 */
-  weeklyDone: number[];
 }
 
 /** 团队成员负载行（从团队概览快照裁剪，丢弃任务列表）。 */
@@ -146,19 +149,41 @@ export interface TeamMemberLoadRow {
   overdue: number;
 }
 
+/** 个人空间 Analysis 一次取数的全部数据（DTO 可序列化）。 */
+export interface PersonalSpaceAnalysis {
+  variant: "personal";
+  stats: SpaceAnalysisStats;
+  /** 完成趋势：三档一律逐日（热力图口径）。 */
+  completionTrend: AnalysisTrendPoint[];
+  /** 沿用周桶（90 天按周聚合），供「新增 vs 完成」折线图。 */
+  createdVsCompleted: CreatedCompletedPoint[];
+  /** 未来 14 天到期分布。 */
+  futureDue: AnalysisTrendPoint[];
+  /** 项目概览（我的视角，见 `ProjectOverviewRow`）。 */
+  projectOverview: ProjectOverviewRow[];
+  /** 僵尸任务：指派给我的任务（个人 + 被指派的团队任务），口径同团队。 */
+  zombieTasks: ZombieTaskItem[];
+  /**
+   * 按标签统计（个人口径）：本人个人标签池 × 个人空间任务
+   * （`spaceType='personal' AND assigneeId=userId`），不含被指派的团队
+   * 任务——其标签属各团队池，混入会跨池串味（spec §6.4）。
+   */
+  tagStats: TagStatsRow[];
+}
+
 /** 团队空间 Analysis 一次取数的全部数据（DTO 可序列化）。 */
 export interface TeamSpaceAnalysis {
-  stats: TeamAnalysisStats;
-  throughput: AnalysisTrendPoint[];
-  members: TeamMemberLoadRow[];
-  /** 未指派且未完成的团队任务数（`getTeamOverview.unassigned` 同口径）。 */
-  unassignedCount: number;
-  projectHealth: ProjectHealthRow[];
+  variant: "team";
+  stats: SpaceAnalysisStats;
+  /** 完成趋势：三档一律逐日（热力图口径）。 */
+  completionTrend: AnalysisTrendPoint[];
+  createdVsCompleted: CreatedCompletedPoint[];
+  futureDue: AnalysisTrendPoint[];
+  /** 项目概览（全团队口径，见 `ProjectOverviewRow`）。 */
+  projectOverview: ProjectOverviewRow[];
   zombieTasks: ZombieTaskItem[];
-  /** 按标签统计（团队口径：`teamScope(teamId)` × 该团队标签池）。 */
-  tagStats: TagStatsRow[];
-  /** 单项目下钻（`projectHealth` 行展开用；一次 GROUP BY 聚合，无 N+1）。 */
-  projectTagDrillDowns: ProjectTagDrillDown[];
+  /** 成员负载 + 未指派计数（团队差异槽位）。 */
+  memberLoad: { rows: TeamMemberLoadRow[]; unassignedCount: number };
 }
 
 /**
@@ -207,11 +232,11 @@ const createdDay = sql<string>`(${tasks.createdAt} AT TIME ZONE 'Asia/Shanghai')
 /**
  * 标签统计聚合（口径见 `TagStatsRow`）：
  * 多标签任务在每个标签下各计一次；`doneCount` 看 range 窗口、`openCount` 看当前快照。
- * `scope` 必须限定任务范围（个人 / 团队口径由调用方给定），`pool` 限定标签池归属。
+ * `scope` 必须限定任务范围，`pool` 限定标签池归属。
  */
 async function selectTagStats(
   client: DbClient,
-  scope: ReturnType<typeof teamScope>,
+  scope: SQL,
   pool: SQL,
   window: { start: string; end: string },
 ): Promise<TagStatsRow[]> {
@@ -227,8 +252,6 @@ async function selectTagStats(
     .from(taskTags)
     .innerJoin(tags, eq(taskTags.tagId, tags.id))
     .innerJoin(tasks, eq(taskTags.taskId, tasks.id))
-    // teamScope 谓词引用 projects.team_id，需带出 projects。
-    .leftJoin(projects, eq(tasks.projectId, projects.id))
     .where(and(scope, pool))
     .groupBy(tags.id, tags.name, tags.color)
     .orderBy(
@@ -239,13 +262,64 @@ async function selectTagStats(
   return rows;
 }
 
-/** 单条 `count(*) FILTER` 聚合的原始行。 */
-interface StatsRow {
+/** 统计卡共用 FILTER 聚合的原始行（`doneThisWeek` 由个人查询附加）。 */
+interface SnapshotCountRow {
   inProgress: number;
-  doneThisMonth: number;
   overdue: number;
   onTimeDenominator: number;
   onTimeCount: number;
+}
+
+/** 聚合原始行 → 按时率 DTO；分母 0 时 `ratePercent` 为 null（渲染「—」）。 */
+function toOnTime(row: SnapshotCountRow | undefined): OnTimeStats {
+  const denominator = row?.onTimeDenominator ?? 0;
+  const onTime = row?.onTimeCount ?? 0;
+
+  return {
+    denominator,
+    onTime,
+    ratePercent:
+      denominator === 0 ? null : Math.round((onTime / denominator) * 100),
+  };
+}
+
+/** 统计卡共用 `count(*) FILTER` 片段（按时率固定近 30 天，双端同一条 SQL 形状）。 */
+function snapshotCountFilters(today: string, onTimeStart: string) {
+  return {
+    inProgress: sql<number>`(count(*) filter (where ${tasks.status} = 'in_progress'))::int`,
+    overdue: sql<number>`(count(*) filter (where ${tasks.status} <> 'done' and ${tasks.dueDate} < ${today}::date))::int`,
+    onTimeDenominator: sql<number>`(count(*) filter (where ${tasks.status} = 'done' and ${tasks.dueDate} is not null and ${completedDay} >= ${onTimeStart} and ${completedDay} <= ${today}))::int`,
+    onTimeCount: sql<number>`(count(*) filter (where ${tasks.status} = 'done' and ${tasks.dueDate} is not null and ${completedDay} >= ${onTimeStart} and ${completedDay} <= ${today} and ${completedDay} <= ${tasks.dueDate}::text))::int`,
+  };
+}
+
+/** 项目概览快照明细行（个人视角：我的任务逐条带项目 / 截止 / 完成日）。 */
+interface PersonalSnapshotRow {
+  projectId: string | null;
+  projectName: string | null;
+  spaceType: SpaceType;
+  status: TaskStatus;
+  dueDate: string | null;
+  completedDay: string | null;
+}
+
+/** 项目概览下钻聚合行（按 project × tag）。 */
+interface DrillTagRow {
+  projectId: string | null;
+  tagId: string;
+  tagName: string;
+  color: TagColor;
+  doneCount: number;
+  openCount: number;
+}
+
+/** 项目标签全量计数聚合行（按 project × tag，无 status / 窗口过滤）。 */
+interface TagTotalRow {
+  projectId: string | null;
+  tagId: string;
+  tagName: string;
+  color: TagColor;
+  totalCount: number;
 }
 
 /**
@@ -256,13 +330,17 @@ interface StatsRow {
  * `userId` 由调用方从会话取得，本函数不做权限判断。
  *
  * 口径固定如下：
- * - `stats` 为当前快照，不随 `range` 变化；按时率用**固定近 30 天**窗口
+ * - `stats` 为当前快照，不随 `range` 变化；`doneThisWeek` 以 `completed_at`
+ *   的上海日归入本周（周一为起点）；按时率用**固定近 30 天**窗口
  *   `[today - 29, today]`，分母只含有截止日期的 done 任务。
- * - `completionTrend` / `createdVsCompleted` / `projectComparison` 只看
- *   `rangeWindow(range)` 窗口；`futureDue` 固定 14 天。
+ * - `completionTrend` / `createdVsCompleted` / `doneInRange` 只看
+ *   `rangeWindow(range)` 窗口且一律逐日；`futureDue` 固定 14 天；
+ *   `weeklyDone` 恒为近 6 个自然周（与 `range` 无关）。
  * - 完成日 / 创建日均为上海日历日（`completed_at` / `created_at`）。
+ * - `projectOverview` 行集合 = 有我任意状态任务的项目（快照口径）+ 无项目
+ *   聚合行；进度 / 健康 / 下钻只算我的任务。
  *
- * 五组查询并行执行；趋势桶由 TS 侧按 `bucketIndexForDay` 落桶，桶序天然固定。
+ * 查询并行执行；趋势桶由 TS 侧按 `bucketIndexForDay` 落桶，桶序天然固定。
  */
 export async function getPersonalSpaceAnalysis(
   userId: string,
@@ -272,12 +350,15 @@ export async function getPersonalSpaceAnalysis(
 ): Promise<PersonalSpaceAnalysis> {
   const window = rangeWindow(today, range);
   const onTimeStart = addDays(today, -29);
-  const monthStart = `${today.slice(0, 7)}-01`;
+  const weekStart = getWeekStart(today);
   const futureEnd = addDays(today, 13);
+  const zombieCutoff = addDays(today, -14);
+  const weekBuckets = recentWeekBuckets(today, 6);
+  const rangeBuckets = dailyBuckets(window.start, window.end);
 
-  const [statsRow, createdRows, completedRows, futureRows, projectRows, tagStats] =
+  const [statsRow, createdRows, completedRows, futureRows, snapshotRows, zombieRows, tagStats, drillTagRows, tagTotalRows] =
     await Promise.all([
-      selectStats(client, userId, today, monthStart, onTimeStart),
+      selectStats(client, userId, today, weekStart, onTimeStart),
       client
         .select({ createdDay })
         .from(tasks)
@@ -310,38 +391,83 @@ export async function getPersonalSpaceAnalysis(
             lte(tasks.dueDate, futureEnd),
           ),
         ),
+      // 项目概览快照明细：我的全部任务（任意状态）带项目与截止信息，TS 侧聚合。
       client
         .select({
           projectId: tasks.projectId,
           projectName: projects.name,
           spaceType: tasks.spaceType,
-          doneCount: sql<number>`count(*)::int`,
+          status: tasks.status,
+          dueDate: tasks.dueDate,
+          completedDay,
         })
         .from(tasks)
         .leftJoin(projects, eq(tasks.projectId, projects.id))
+        .where(eq(tasks.assigneeId, userId)),
+      // 僵尸：同团队查询换个人范围；leftJoin 保留无项目任务。
+      client
+        .select({
+          id: tasks.id,
+          title: tasks.title,
+          projectName: projects.name,
+          assigneeUsername: users.username,
+          assigneeNickname: users.name,
+          updatedAt: tasks.updatedAt,
+        })
+        .from(tasks)
+        .leftJoin(projects, eq(tasks.projectId, projects.id))
+        .leftJoin(users, eq(tasks.assigneeId, users.id))
         .where(
           and(
             eq(tasks.assigneeId, userId),
-            eq(tasks.status, "done"),
-            sql`${completedDay} >= ${window.start}`,
-            sql`${completedDay} <= ${window.end}`,
+            eq(tasks.status, "in_progress"),
+            sql`${tasks.updatedAt} < (${zombieCutoff}::timestamp AT TIME ZONE 'Asia/Shanghai')`,
           ),
         )
-        .groupBy(tasks.projectId, projects.name, tasks.spaceType)
-        .orderBy(
-          desc(sql`count(*)`),
-          // doneCount 平局时按项目名升序；无项目任务用空串参与排序。
-          asc(sql`coalesce(${projects.name}, '')`),
-        ),
+        .orderBy(asc(tasks.updatedAt))
+        .limit(10),
       selectTagStats(
         client,
         and(eq(tasks.spaceType, "personal"), eq(tasks.assigneeId, userId))!,
         eq(tags.ownerId, userId),
         window,
       ),
+      // 下钻：按 (project, tag) 聚合「我的任务」上的标签，不限标签池——
+      // 团队项目行走该团队标签池，个人项目行走个人池（顶层 tagStats 才有池规则）。
+      client
+        .select({
+          projectId: tasks.projectId,
+          tagId: tags.id,
+          tagName: tags.name,
+          color: tags.color,
+          doneCount:
+            sql<number>`(count(*) filter (where ${tasks.status} = 'done' and ${completedDay} >= ${window.start} and ${completedDay} <= ${window.end}))::int`,
+          openCount: sql<number>`(count(*) filter (where ${tasks.status} <> 'done'))::int`,
+        })
+        .from(taskTags)
+        .innerJoin(tags, eq(taskTags.tagId, tags.id))
+        .innerJoin(tasks, eq(taskTags.taskId, tasks.id))
+        .where(eq(tasks.assigneeId, userId))
+        .groupBy(tasks.projectId, tags.id, tags.name, tags.color),
+      // 全时段标签计数：与下钻同范围谓词，但不带 status / 窗口过滤（图例「总数」）。
+      client
+        .select({
+          projectId: tasks.projectId,
+          tagId: tags.id,
+          tagName: tags.name,
+          color: tags.color,
+          totalCount: sql<number>`count(*)::int`,
+        })
+        .from(taskTags)
+        .innerJoin(tags, eq(taskTags.tagId, tags.id))
+        .innerJoin(tasks, eq(taskTags.taskId, tasks.id))
+        .where(eq(tasks.assigneeId, userId))
+        .groupBy(tasks.projectId, tags.id, tags.name, tags.color)
+        .orderBy(desc(sql`count(*)`), asc(tags.name)),
     ]);
 
   return {
+    variant: "personal",
     stats: toStats(statsRow),
     completionTrend: toCompletionTrend(today, range, completedRows),
     createdVsCompleted: toCreatedVsCompleted(
@@ -351,13 +477,24 @@ export async function getPersonalSpaceAnalysis(
       completedRows,
     ),
     futureDue: toFutureDue(today, futureRows),
-    tagStats,
-    projectComparison: projectRows.map((row) => ({
-      projectId: row.projectId ?? null,
-      projectName: row.projectName ?? "",
-      spaceType: row.spaceType,
-      doneCount: row.doneCount,
+    projectOverview: toPersonalProjectOverview(
+      snapshotRows,
+      drillTagRows,
+      tagTotalRows,
+      weekBuckets,
+      rangeBuckets,
+      today,
+    ),
+    zombieTasks: zombieRows.map((row) => ({
+      id: row.id,
+      title: row.title,
+      projectName: row.projectName ?? null,
+      // 展示名：昵称优先，未填写回退到用户名。
+      assigneeName: row.assigneeNickname ?? row.assigneeUsername ?? null,
+      // 按上海日历日计算停留天数：跨 UTC 日边界的更新不会多算一天。
+      stalledDays: daysBetween(shanghaiDay(row.updatedAt), today),
     })),
+    tagStats,
   };
 }
 
@@ -371,13 +508,13 @@ export async function getPersonalSpaceAnalysis(
  * 口径如下：
  * - 范围恒为 `teamScope(teamId)`（`space_type = 'team'` + 任务所属项目属于该
  *   团队），未指派任务天然纳入；与 Kanban / Calendar 团队口径一致。
- * - `stats` / `members` / `projectHealth` 的基础字段来自 `getTeamOverview`
- *   的当前快照（不随 `range` 变化）；`doneThisWeek` 以 `completed_at` 的
- *   上海日归入今天所在自然周（周一为起点）。
- * - `throughput` 只统计 `rangeWindow(range)` 内完成的团队任务，完成日为
- *   `completed_at` 的上海日历日；分桶与个人完成趋势同法。
- * - `projectHealth.weeklyDone` / `doneCount` 固定近 6 个自然周，末桶为本
- *   周；`doneTotal` 为项目全部已完成数（不限窗口）；不足 6 项补 0。
+ * - `stats` / `memberLoad` / `projectOverview` 的基础字段来自
+ *   `getTeamOverview` 的当前快照（不随 `range` 变化）；按时率与个人同一条
+ *   固定近 30 天口径；`doneThisWeek` 以 `completed_at` 的上海日归入本周。
+ * - `completionTrend` / `createdVsCompleted` 只统计 `rangeWindow(range)` 内
+ *   的上海完成 / 创建日，三档一律逐日；`futureDue` 固定 14 天。
+ * - `projectOverview.weeklyDone` 固定近 6 个自然周，末桶为本周；
+ *   `doneTotal` 为项目全部已完成数（不限窗口）；不足 6 项补 0。
  * - `unassignedCount` 直接取 `getTeamOverview.unassigned.length`（未指派且
  *   未完成），不新增查询。
  * - `zombieTasks`：`in_progress` 且 `updated_at` 早于 **today-14 上海零点**
@@ -388,7 +525,8 @@ export async function getPersonalSpaceAnalysis(
  * 已知边界（§M5 数据口径）：删除任务后无法重建其历史完成记录，趋势会随之
  * 失真——本函数不回填已删除任务。
  *
- * 五组查询并行执行：快照 + 本周完成计数 + 吞吐 + 近 6 周完成明细 + 僵尸任务。
+ * 查询并行执行：快照 + 统计卡 + 本周完成计数 + 完成明细 + 新建明细 +
+ * 未来到期明细 + 僵尸任务 + 下钻聚合 + 标签全量计数。
  */
 export async function getTeamSpaceAnalysis(
   input: {
@@ -401,22 +539,34 @@ export async function getTeamSpaceAnalysis(
 ): Promise<TeamSpaceAnalysis> {
   const { teamId, teamSlug, range, today } = input;
   const window = rangeWindow(today, range);
+  const onTimeStart = addDays(today, -29);
   const weekStart = getWeekStart(today);
   const weekBuckets = recentWeekBuckets(today, 6);
+  const rangeBuckets = dailyBuckets(window.start, window.end);
+  const futureEnd = addDays(today, 13);
   const zombieCutoff = addDays(today, -14);
   const scope = teamScope(teamId);
 
   const [
     overview,
+    statsRows,
     doneThisWeekRows,
-    throughputRows,
+    completionTrendRows,
+    createdRows,
+    futureRows,
     projectDoneRows,
     zombieRows,
-    tagStats,
     drillTagRows,
     drillStatusRows,
+    tagTotalRows,
   ] = await Promise.all([
     getTeamOverview({ teamId, teamSlug, today }, client),
+    // 统计卡：teamScope 谓词引用 projects.team_id，必须 join。
+    client
+      .select(snapshotCountFilters(today, onTimeStart))
+      .from(tasks)
+      .innerJoin(projects, eq(tasks.projectId, projects.id))
+      .where(scope),
     client
       .select({ count: sql<number>`count(*)::int` })
       .from(tasks)
@@ -440,6 +590,29 @@ export async function getTeamSpaceAnalysis(
           eq(tasks.status, "done"),
           sql`${completedDay} >= ${window.start}`,
           sql`${completedDay} <= ${window.end}`,
+        ),
+      ),
+    client
+      .select({ createdDay })
+      .from(tasks)
+      .innerJoin(projects, eq(tasks.projectId, projects.id))
+      .where(
+        and(
+          scope,
+          sql`${createdDay} >= ${window.start}`,
+          sql`${createdDay} <= ${window.end}`,
+        ),
+      ),
+    client
+      .select({ dueDate: tasks.dueDate })
+      .from(tasks)
+      .innerJoin(projects, eq(tasks.projectId, projects.id))
+      .where(
+        and(
+          scope,
+          ne(tasks.status, "done"),
+          gte(tasks.dueDate, today),
+          lte(tasks.dueDate, futureEnd),
         ),
       ),
     client
@@ -468,56 +641,73 @@ export async function getTeamSpaceAnalysis(
       )
       .orderBy(asc(tasks.updatedAt))
       .limit(10),
-      selectTagStats(
-        client,
-        scope,
-        eq(tags.teamId, teamId),
-        window,
-      ),
-      // 下钻：按 (project, tag) 聚合，一次查询防 N+1。
-      client
-        .select({
-          projectId: tasks.projectId,
-          tagId: tags.id,
-          tagName: tags.name,
-          color: tags.color,
-          doneCount:
-            sql<number>`(count(*) filter (where ${tasks.status} = 'done' and ${completedDay} >= ${window.start} and ${completedDay} <= ${window.end}))::int`,
-          openCount: sql<number>`(count(*) filter (where ${tasks.status} <> 'done'))::int`,
-        })
-        .from(taskTags)
-        .innerJoin(tags, eq(taskTags.tagId, tags.id))
-        .innerJoin(tasks, eq(taskTags.taskId, tasks.id))
-        .leftJoin(projects, eq(tasks.projectId, projects.id))
-        .where(and(scope, eq(tags.teamId, teamId)))
-        .groupBy(tasks.projectId, tags.id, tags.name, tags.color),
-      // 下钻状态计数：按项目聚合全部状态（快照口径）。
-      client
-        .select({
-          projectId: tasks.projectId,
-          todo:
-            sql<number>`(count(*) filter (where ${tasks.status} = 'todo'))::int`,
-          inProgress:
-            sql<number>`(count(*) filter (where ${tasks.status} = 'in_progress'))::int`,
-          done:
-            sql<number>`(count(*) filter (where ${tasks.status} = 'done'))::int`,
-        })
-        .from(tasks)
-        .leftJoin(projects, eq(tasks.projectId, projects.id))
-        .where(and(scope))
-        .groupBy(tasks.projectId),
+    // 下钻：按 (project, tag) 聚合，一次查询防 N+1。
+    client
+      .select({
+        projectId: tasks.projectId,
+        tagId: tags.id,
+        tagName: tags.name,
+        color: tags.color,
+        doneCount:
+          sql<number>`(count(*) filter (where ${tasks.status} = 'done' and ${completedDay} >= ${window.start} and ${completedDay} <= ${window.end}))::int`,
+        openCount: sql<number>`(count(*) filter (where ${tasks.status} <> 'done'))::int`,
+      })
+      .from(taskTags)
+      .innerJoin(tags, eq(taskTags.tagId, tags.id))
+      .innerJoin(tasks, eq(taskTags.taskId, tasks.id))
+      .leftJoin(projects, eq(tasks.projectId, projects.id))
+      .where(and(scope, eq(tags.teamId, teamId)))
+      .groupBy(tasks.projectId, tags.id, tags.name, tags.color),
+    // 下钻状态计数：按项目聚合全部状态（快照口径）。
+    client
+      .select({
+        projectId: tasks.projectId,
+        todo:
+          sql<number>`(count(*) filter (where ${tasks.status} = 'todo'))::int`,
+        inProgress:
+          sql<number>`(count(*) filter (where ${tasks.status} = 'in_progress'))::int`,
+        done:
+          sql<number>`(count(*) filter (where ${tasks.status} = 'done'))::int`,
+      })
+      .from(tasks)
+      .leftJoin(projects, eq(tasks.projectId, projects.id))
+      .where(and(scope))
+      .groupBy(tasks.projectId),
+    // 全时段标签计数：与下钻同范围谓词，但不带 status / 窗口过滤（图例「总数」）。
+    client
+      .select({
+        projectId: tasks.projectId,
+        tagId: tags.id,
+        tagName: tags.name,
+        color: tags.color,
+        totalCount: sql<number>`count(*)::int`,
+      })
+      .from(taskTags)
+      .innerJoin(tags, eq(taskTags.tagId, tags.id))
+      .innerJoin(tasks, eq(taskTags.taskId, tasks.id))
+      .leftJoin(projects, eq(tasks.projectId, projects.id))
+      .where(and(scope, eq(tags.teamId, teamId)))
+      .groupBy(tasks.projectId, tags.id, tags.name, tags.color)
+      .orderBy(desc(sql`count(*)`), asc(tags.name)),
   ]);
 
-  const projectAggregates = aggregateProjectDone(projectDoneRows, weekBuckets);
+  const statsRow = statsRows[0];
+  const projectAggregates = aggregateProjectDone(
+    projectDoneRows,
+    weekBuckets,
+    rangeBuckets,
+  );
 
-  // 下钻按 projectHealth 已知项目组装（未挂项目的散任务不进任何项目行）。
+  // 下钻按项目概览已知项目组装（未挂项目的散任务不进任何项目行）。
   const drillByProject = new Map<string, ProjectTagDrillDown>();
+  const tagTotalsByProject = new Map<string, ProjectTagTotal[]>();
   for (const project of overview.projects) {
     drillByProject.set(project.projectId, {
       projectId: project.projectId,
       tagStats: [],
       statusCounts: { todo: 0, inProgress: 0, done: 0 },
     });
+    tagTotalsByProject.set(project.projectId, []);
   }
   for (const row of drillTagRows) {
     const drill = row.projectId ? drillByProject.get(row.projectId) : undefined;
@@ -535,41 +725,56 @@ export async function getTeamSpaceAnalysis(
     if (!drill) continue;
     drill.statusCounts = { todo: row.todo, inProgress: row.inProgress, done: row.done };
   }
+  for (const row of tagTotalRows) {
+    const target = row.projectId ? tagTotalsByProject.get(row.projectId) : undefined;
+    if (!target) continue;
+    target.push({
+      tagId: row.tagId,
+      tagName: row.tagName,
+      color: row.color,
+      totalCount: row.totalCount,
+    });
+  }
 
   return {
+    variant: "team",
     stats: {
-      projectCount: overview.teamStats.projectCount,
-      avgProgressPercent: Math.round(overview.teamStats.avgProgress * 100),
-      overdue: overview.teamStats.overdueCount,
+      inProgress: statsRow?.inProgress ?? 0,
       doneThisWeek: doneThisWeekRows[0]?.count ?? 0,
+      overdue: statsRow?.overdue ?? 0,
+      onTime: toOnTime(statsRow),
     },
-    throughput: toThroughput(today, range, throughputRows),
-    members: overview.members.map(
-      ({ userId, username, nickname, inProgress, dueSoon, overdue }) => ({
-        userId,
-        username,
-        nickname,
-        inProgress,
-        dueSoon,
-        overdue,
-      }),
+    completionTrend: toCompletionTrend(today, range, completionTrendRows),
+    createdVsCompleted: toCreatedVsCompleted(
+      today,
+      range,
+      createdRows,
+      completionTrendRows,
     ),
-    unassignedCount: overview.unassigned.length,
-    projectHealth: overview.projects.map((project) => {
+    futureDue: toFutureDue(today, futureRows),
+    projectOverview: overview.projects.map((project) => {
       const aggregate = projectAggregates.get(project.projectId);
+      const drill = drillByProject.get(project.projectId)!;
 
       return {
         projectId: project.projectId,
         projectName: project.projectName,
+        spaceType: "team",
         progressPercent: Math.round(project.progress * 100),
         hasOverdue: project.hasOverdue,
         hasDueSoon: project.hasDueSoon,
-        taskCount: project.taskCount,
-        doneTotal: aggregate?.doneTotal ?? 0,
-        doneCount: aggregate?.doneCount ?? 0,
+        doneInRange: aggregate?.doneInRange ?? 0,
         weeklyDone: aggregate
           ? [...aggregate.weeklyDone]
           : new Array<number>(weekBuckets.length).fill(0),
+        doneTotal: aggregate?.doneTotal ?? 0,
+        taskCount: project.taskCount,
+        drillDown: {
+          projectId: project.projectId,
+          tagStats: drill.tagStats,
+          statusCounts: drill.statusCounts,
+        },
+        tagTotals: tagTotalsByProject.get(project.projectId) ?? [],
       };
     }),
     zombieTasks: zombieRows.map((row) => ({
@@ -581,24 +786,37 @@ export async function getTeamSpaceAnalysis(
       // 按上海日历日计算停留天数：跨 UTC 日边界的更新不会多算一天。
       stalledDays: daysBetween(shanghaiDay(row.updatedAt), today),
     })),
-    tagStats,
-    projectTagDrillDowns: [...drillByProject.values()],
+    memberLoad: {
+      rows: overview.members.map(
+        ({ userId, username, nickname, inProgress, dueSoon, overdue }) => ({
+          userId,
+          username,
+          nickname,
+          inProgress,
+          dueSoon,
+          overdue,
+        }),
+      ),
+      unassignedCount: overview.unassigned.length,
+    },
   };
 }
 
 /**
- * 项目完成聚合：全部 done 明细 → 每项目全部完成数 + 近 6 周完成数与周分桶。
+ * 项目完成聚合：全部 done 明细 → 每项目全部完成数 + range 窗口完成数 +
+ * 近 6 周分桶。
  *
- * `doneTotal` 计全部已完成；`doneCount` / `weeklyDone` 只计 6 周窗口内，
- * 窗口外明细在 `bucketIndexForDay` 返回 -1 时被丢弃。
+ * `doneTotal` 计全部已完成；`doneInRange` 只计 range 窗口、`weeklyDone`
+ * 只计 6 周窗口，窗口外明细在 `bucketIndexForDay` 返回 -1 时被丢弃。
  */
 function aggregateProjectDone(
   rows: { projectId: string | null; completedDay: string }[],
   weekBuckets: TrendBucket[],
-): Map<string, { doneTotal: number; doneCount: number; weeklyDone: number[] }> {
+  rangeBuckets: TrendBucket[],
+): Map<string, { doneTotal: number; doneInRange: number; weeklyDone: number[] }> {
   const aggregates = new Map<
     string,
-    { doneTotal: number; doneCount: number; weeklyDone: number[] }
+    { doneTotal: number; doneInRange: number; weeklyDone: number[] }
   >();
 
   for (const row of rows) {
@@ -610,77 +828,164 @@ function aggregateProjectDone(
     if (!aggregate) {
       aggregate = {
         doneTotal: 0,
-        doneCount: 0,
+        doneInRange: 0,
         weeklyDone: new Array<number>(weekBuckets.length).fill(0),
       };
       aggregates.set(row.projectId, aggregate);
     }
 
     aggregate.doneTotal += 1;
-    const index = bucketIndexForDay(weekBuckets, row.completedDay);
-    if (index >= 0) {
-      aggregate.doneCount += 1;
-      aggregate.weeklyDone[index]! += 1;
+    const weekIndex = bucketIndexForDay(weekBuckets, row.completedDay);
+    if (weekIndex >= 0) {
+      aggregate.weeklyDone[weekIndex]! += 1;
+    }
+    const rangeIndex = bucketIndexForDay(rangeBuckets, row.completedDay);
+    if (rangeIndex >= 0) {
+      aggregate.doneInRange += 1;
     }
   }
 
   return aggregates;
 }
 
-/** 吞吐趋势：与个人完成趋势同口径，复用同一分桶实现。 */
-function toThroughput(
-  today: string,
-  range: AnalysisRange,
-  rows: { completedDay: string }[],
-): AnalysisTrendPoint[] {
-  return toCompletionTrend(today, range, rows);
-}
-
 /**
- * 统计卡：一条 `count(*) FILTER (WHERE ...)` 聚合（沿 `getMyTaskStats` 写法）。
+ * 个人项目概览：我的任务按项目聚合的「我的视角」快照行。
  *
- * - `doneThisMonth`：done 且上海完成日 ≥ 本月 1 日；
- * - `overdue`：未完成且截止日早于今天（当天不算逾期）；
- * - 按时率分母：done + 有截止日期 + 完成日 ∈ `[today - 29, today]`；
- *   分子额外要求完成日 ≤ 截止日。
+ * 行集合 = 有我任意状态任务的项目（含无项目聚合行）；进度只算我的
+ * done / 我的全部，健康徽标走 `isOverdue` / `isDueSoon`；无项目行把个人
+ * 散任务与被指派的团队散任务合并为一行（个人视角只有一个「无项目」）。
+ * 下钻标签不限池：团队项目行展示该团队池中我任务上的标签。
  */
-async function selectStats(
-  client: DbClient,
-  userId: string,
+function toPersonalProjectOverview(
+  snapshotRows: PersonalSnapshotRow[],
+  drillTagRows: DrillTagRow[],
+  tagTotalRows: TagTotalRow[],
+  weekBuckets: TrendBucket[],
+  rangeBuckets: TrendBucket[],
   today: string,
-  monthStart: string,
-  onTimeStart: string,
-): Promise<StatsRow | undefined> {
-  const [row] = await client
-    .select({
-      inProgress: sql<number>`(count(*) filter (where ${tasks.status} = 'in_progress'))::int`,
-      doneThisMonth: sql<number>`(count(*) filter (where ${tasks.status} = 'done' and ${completedDay} >= ${monthStart}))::int`,
-      overdue: sql<number>`(count(*) filter (where ${tasks.status} <> 'done' and ${tasks.dueDate} < ${today}::date))::int`,
-      onTimeDenominator: sql<number>`(count(*) filter (where ${tasks.status} = 'done' and ${tasks.dueDate} is not null and ${completedDay} >= ${onTimeStart} and ${completedDay} <= ${today}))::int`,
-      onTimeCount: sql<number>`(count(*) filter (where ${tasks.status} = 'done' and ${tasks.dueDate} is not null and ${completedDay} >= ${onTimeStart} and ${completedDay} <= ${today} and ${completedDay} <= ${tasks.dueDate}::text))::int`,
-    })
-    .from(tasks)
-    .where(eq(tasks.assigneeId, userId));
+): ProjectOverviewRow[] {
+  interface OverviewAccumulator {
+    projectName: string;
+    spaceType: SpaceType;
+    taskCount: number;
+    doneTotal: number;
+    statusCounts: { todo: number; inProgress: number; done: number };
+    hasOverdue: boolean;
+    hasDueSoon: boolean;
+    doneInRange: number;
+    weeklyDone: number[];
+  }
 
-  return row;
-}
+  const groups = new Map<string | null, OverviewAccumulator>();
+  for (const row of snapshotRows) {
+    let group = groups.get(row.projectId);
+    if (!group) {
+      group = {
+        // 无项目聚合行不按 spaceType 分行：个人视角一个「无项目」。
+        projectName: row.projectId === null ? "" : row.projectName ?? "",
+        spaceType: row.projectId === null ? "personal" : row.spaceType,
+        taskCount: 0,
+        doneTotal: 0,
+        statusCounts: { todo: 0, inProgress: 0, done: 0 },
+        hasOverdue: false,
+        hasDueSoon: false,
+        doneInRange: 0,
+        weeklyDone: new Array<number>(weekBuckets.length).fill(0),
+      };
+      groups.set(row.projectId, group);
+    }
 
-/** 聚合原始行 → 统计卡 DTO；分母 0 时 `ratePercent` 为 null（渲染「—」）。 */
-function toStats(row: StatsRow | undefined): PersonalAnalysisStats {
-  const denominator = row?.onTimeDenominator ?? 0;
-  const onTime = row?.onTimeCount ?? 0;
+    group.taskCount += 1;
+    if (row.status === "todo") {
+      group.statusCounts.todo += 1;
+    } else if (row.status === "in_progress") {
+      group.statusCounts.inProgress += 1;
+    } else {
+      group.statusCounts.done += 1;
+      group.doneTotal += 1;
+      if (row.completedDay) {
+        const weekIndex = bucketIndexForDay(weekBuckets, row.completedDay);
+        if (weekIndex >= 0) {
+          group.weeklyDone[weekIndex]! += 1;
+        }
+        const rangeIndex = bucketIndexForDay(rangeBuckets, row.completedDay);
+        if (rangeIndex >= 0) {
+          group.doneInRange += 1;
+        }
+      }
+    }
+    if (row.dueDate && isOverdue(row.dueDate, row.status, today)) {
+      group.hasOverdue = true;
+    }
+    if (row.dueDate && isDueSoon(row.dueDate, row.status, today)) {
+      group.hasDueSoon = true;
+    }
+  }
 
-  return {
-    inProgress: row?.inProgress ?? 0,
-    doneThisMonth: row?.doneThisMonth ?? 0,
-    overdue: row?.overdue ?? 0,
-    onTime: {
-      denominator,
-      onTime,
-      ratePercent:
-        denominator === 0 ? null : Math.round((onTime / denominator) * 100),
-    },
-  };
+  const drillByProject = new Map<string | null, TagStatsRow[]>();
+  for (const row of drillTagRows) {
+    let tagStats = drillByProject.get(row.projectId);
+    if (!tagStats) {
+      tagStats = [];
+      drillByProject.set(row.projectId, tagStats);
+    }
+    tagStats.push({
+      tagId: row.tagId,
+      tagName: row.tagName,
+      color: row.color,
+      doneCount: row.doneCount,
+      openCount: row.openCount,
+    });
+  }
+
+  const tagTotalsByProject = new Map<string | null, ProjectTagTotal[]>();
+  for (const row of tagTotalRows) {
+    let totals = tagTotalsByProject.get(row.projectId);
+    if (!totals) {
+      totals = [];
+      tagTotalsByProject.set(row.projectId, totals);
+    }
+    totals.push({
+      tagId: row.tagId,
+      tagName: row.tagName,
+      color: row.color,
+      totalCount: row.totalCount,
+    });
+  }
+
+  const rows: ProjectOverviewRow[] = [];
+  for (const [projectId, group] of groups) {
+    rows.push({
+      projectId,
+      projectName: group.projectName,
+      spaceType: group.spaceType,
+      progressPercent:
+        group.taskCount === 0
+          ? 0
+          : Math.round((group.doneTotal / group.taskCount) * 100),
+      hasOverdue: group.hasOverdue,
+      hasDueSoon: group.hasDueSoon,
+      doneInRange: group.doneInRange,
+      weeklyDone: group.weeklyDone,
+      doneTotal: group.doneTotal,
+      taskCount: group.taskCount,
+      drillDown: {
+        projectId,
+        tagStats: drillByProject.get(projectId) ?? [],
+        statusCounts: group.statusCounts,
+      },
+      tagTotals: tagTotalsByProject.get(projectId) ?? [],
+    });
+  }
+
+  // 项目名升序（无项目行空串在最前），同名列按 projectId 稳定排序。
+  rows.sort(
+    (a, b) =>
+      a.projectName.localeCompare(b.projectName) ||
+      (a.projectId ?? "").localeCompare(b.projectId ?? ""),
+  );
+
+  return rows;
 }
 
 /** 按桶计数：`day` 落入的桶 +1，窗口外（-1）忽略。 */
@@ -700,13 +1005,14 @@ function countIntoBuckets(
   return counts;
 }
 
-/** 完成趋势：done 且完成日 ∈ range 窗口，每个桶一个点（含 0）。 */
+/** 完成趋势：三档一律逐日（热力图需要日粒度格子），周聚合只在视图层按需进行。 */
 function toCompletionTrend(
   today: string,
   range: AnalysisRange,
   rows: { completedDay: string }[],
 ): AnalysisTrendPoint[] {
-  const buckets = trendBuckets(today, range);
+  const { start } = rangeWindow(today, range);
+  const buckets = dailyBuckets(start, today);
   const counts = countIntoBuckets(
     buckets,
     rows.map((row) => row.completedDay),
@@ -716,6 +1022,43 @@ function toCompletionTrend(
     label: bucket.label,
     count: counts[index]!,
   }));
+}
+
+/**
+ * 统计卡：一条 `count(*) FILTER (WHERE ...)` 聚合（沿 `getMyTaskStats` 写法）。
+ *
+ * - `doneThisWeek`：done 且上海完成日 ≥ 本周一；
+ * - 按时率分母：done + 有截止日期 + 完成日 ∈ `[today - 29, today]`；
+ *   分子额外要求完成日 ≤ 截止日。
+ */
+async function selectStats(
+  client: DbClient,
+  userId: string,
+  today: string,
+  weekStart: string,
+  onTimeStart: string,
+): Promise<(SnapshotCountRow & { doneThisWeek: number }) | undefined> {
+  const [row] = await client
+    .select({
+      ...snapshotCountFilters(today, onTimeStart),
+      doneThisWeek: sql<number>`(count(*) filter (where ${tasks.status} = 'done' and ${completedDay} >= ${weekStart}))::int`,
+    })
+    .from(tasks)
+    .where(eq(tasks.assigneeId, userId));
+
+  return row;
+}
+
+/** 聚合原始行 → 统计卡 DTO；分母 0 时 `ratePercent` 为 null（渲染「—」）。 */
+function toStats(
+  row: (SnapshotCountRow & { doneThisWeek: number }) | undefined,
+): SpaceAnalysisStats {
+  return {
+    inProgress: row?.inProgress ?? 0,
+    doneThisWeek: row?.doneThisWeek ?? 0,
+    overdue: row?.overdue ?? 0,
+    onTime: toOnTime(row),
+  };
 }
 
 /** 新增 vs 完成：同窗口内按 createdDay / completedDay 各自落桶。 */

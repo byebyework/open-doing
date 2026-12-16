@@ -31,7 +31,7 @@ export async function generateMetadata(
  * 团队空间 Analysis（M5）。
  *
  * 权限：团队不存在或非成员一律 404（不泄露存在性）。
- * 取数：`?range=7|30|90` 决定吞吐窗口；缺失 / 非法 / 数组参数回退 30。
+ * 取数：`?range=7|30|90` 决定完成趋势窗口；缺失 / 非法 / 数组参数回退 30。
  * 成员 / 项目健康度 / 僵尸任务的口径集中在 service，页面只做展示。
  */
 export default async function TeamAnalysisPage(
@@ -50,7 +50,7 @@ export default async function TeamAnalysisPage(
   const today = todayInShanghai();
   const range = parseAnalysisRange(rangeParam);
 
-  const teamAnalysis = await getTeamSpaceAnalysis({
+  const analysis = await getTeamSpaceAnalysis({
     teamId: team.id,
     teamSlug: team.slug,
     range,
@@ -59,13 +59,11 @@ export default async function TeamAnalysisPage(
 
   return (
     <SpaceAnalysis
-      variant="team"
+      analysis={analysis}
       range={range}
       today={today}
       basePath={moduleHref(team.slug, "analysis")}
       spaceRef={team.slug}
-      personal={null}
-      team={teamAnalysis}
     />
   );
 }

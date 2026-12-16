@@ -8,29 +8,30 @@ import { CARD_SHELL } from "@/components/ui/card";
 import { HintBadge } from "@/components/ui/HintBadge";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatCard } from "@/components/ui/StatCard";
-import {
-  HEALTH_COLOR_RULES,
-  HEALTH_LABEL_KEYS,
-  resolveProjectHealthLevel,
-} from "@/features/dashboard/team-overview/constants";
 import { moduleHref, type SpaceRef } from "@open-doing/core/lib/routes";
+import { computeThroughputPace } from "@open-doing/core/features/analysis/pace";
 import { getWeekStart } from "@open-doing/core/lib/today";
-
 import {
   futureDueBuckets,
   trendBuckets,
   type AnalysisRange,
   type TrendBucket,
 } from "@open-doing/core/features/analysis/buckets";
-import type { PersonalSpaceAnalysis, TeamSpaceAnalysis } from "@open-doing/core/features/analysis/service";
+import type {
+  PersonalSpaceAnalysis,
+  TeamSpaceAnalysis,
+} from "@open-doing/core/features/analysis/service";
 import { AnalysisRangeSelector } from "./AnalysisRangeSelector";
-import { HBarList, WeekMiniBars } from "./charts";
+import { HBarList } from "./charts";
+import { ProjectOverviewCard } from "./ProjectOverviewCard";
 import { TagStatsBars } from "./TagStatsBars";
 import { TrendChart } from "./trend-chart";
+import { ThroughputHeatmap, ThroughputLegend } from "./throughput-heatmap";
+import { ThroughputTrackBars } from "./throughput-track-bars";
 
-/** 分析页入参：`variant` 决定消费哪一份 DTO（另一份传 null）。 */
+/** 分析页入参：`analysis.variant` 决定差异槽位（成员负载 / 按标签统计）的数据。 */
 export interface SpaceAnalysisProps {
-  variant: "personal" | "team";
+  analysis: PersonalSpaceAnalysis | TeamSpaceAnalysis;
   range: AnalysisRange;
   /** YYYY-MM-DD（Asia/Shanghai），服务端注入 */
   today: string;
@@ -38,8 +39,6 @@ export interface SpaceAnalysisProps {
   basePath: string;
   /** 空间引用（`personal` 或团队 slug），用于 Kanban 等站内跳转。 */
   spaceRef: SpaceRef;
-  personal: PersonalSpaceAnalysis | null;
-  team: TeamSpaceAnalysis | null;
 }
 
 /** 讨论 / 统计卡的统一外观（与 Dashboard 卡片一致）。 */
@@ -57,7 +56,7 @@ async function AnalysisPageHeader({
   range,
   basePath,
 }: {
-  variant: SpaceAnalysisProps["variant"];
+  variant: "personal" | "team";
   range: AnalysisRange;
   basePath: string;
 }) {
@@ -129,6 +128,29 @@ function sum(values: number[]): number {
   return values.reduce((total, value) => total + value, 0);
 }
 
+/** 节奏洞察面板单卡：浅灰圆角卡，label 灰、值黑加粗、辅行紫（对齐原型）。 */
+function PaceCard({
+  label,
+  value,
+  sub,
+}: {
+  label: string;
+  value: string;
+  sub?: string;
+}) {
+  return (
+    <div className="rounded-[14px] bg-[var(--surface-subtle)] px-4 py-3">
+      <div className="text-[13px] text-[var(--ink-500)]">{label}</div>
+      <div className="mt-1 text-[20px] font-bold tabular-nums text-[var(--ink-900)]">
+        {value}
+      </div>
+      <div className="mt-1 min-h-[18px] text-[13px] font-medium text-[var(--purple-600)]">
+        {sub ?? ""}
+      </div>
+    </div>
+  );
+}
+
 /** 积压变化：正数带 `+`，负数用原型同款减号 `−`（U+2212）。 */
 function signedDiff(diff: number): string {
   if (diff === 0) return "0";
@@ -152,28 +174,121 @@ function LegendSwatch({ color }: { color: string }) {
   );
 }
 
-/** 个人空间 Analysis 主体。 */
-async function PersonalBody({
+/** 统计卡差异槽位（团队）：成员负载分布 + 未指派 InfoCallout。 */
+async function MemberLoadSection({
   analysis,
-  range,
-  today,
+  spaceRef,
 }: {
-  analysis: PersonalSpaceAnalysis;
-  range: AnalysisRange;
-  today: string;
+  analysis: TeamSpaceAnalysis;
+  spaceRef: SpaceRef;
 }) {
   const t = await getTranslations("analysis");
   const tDashboard = await getTranslations("dashboard");
+  const { rows, unassignedCount } = analysis.memberLoad;
+  const kanbanHref = moduleHref(spaceRef, "tasks");
+
+  const maxLoad = Math.max(1, ...rows.map((member) => member.inProgress));
+  const memberRows = rows.map((member) => ({
+    key: member.userId,
+    name: displayName(member),
+    title: t("memberRowTitle", {
+      name: displayName(member),
+      count: member.inProgress,
+    }),
+    sub:
+      member.overdue > 0
+        ? tDashboard("loadOverdue", { count: member.overdue })
+        : member.dueSoon > 0
+          ? tDashboard("loadDueSoon", { count: member.dueSoon })
+          : t("noOverdue"),
+    count: member.inProgress,
+    max: maxLoad,
+  }));
+
+  return (
+    <section className={`${CARD_CLASS} mt-4`}>
+      <CardHeader
+        title={t("memberLoadTitle")}
+        caption={t("memberLoadCaption")}
+      />
+      <div className="mt-3">
+        {memberRows.length === 0 ? (
+          <p className="py-3 text-[13px] text-[var(--ink-500)]">
+            {t("memberLoadEmpty")}
+          </p>
+        ) : (
+          <HBarList rows={memberRows} />
+        )}
+      </div>
+      <InfoCallout className="mt-3">
+        {t("unassignedPrefix", { count: unassignedCount })}
+        <Link
+          href={kanbanHref}
+          className="font-medium underline underline-offset-2"
+        >
+          {t("unassignedLink")}
+        </Link>
+        {t("unassignedSuffix")}
+      </InfoCallout>
+    </section>
+  );
+}
+
+/** 统计卡差异槽位（个人）：按标签统计（个人标签池 × 个人任务）。 */
+async function TagStatsSection({
+  analysis,
+  range,
+}: {
+  analysis: PersonalSpaceAnalysis;
+  range: AnalysisRange;
+}) {
+  const t = await getTranslations("analysis");
+
+  return (
+    <section className={`${CARD_CLASS} mt-4`}>
+      <CardHeader
+        title={t("tagStatsTitle")}
+        caption={t("tagStatsCaptionPersonal", { range })}
+      />
+      <TagStatsBars
+        rows={analysis.tagStats}
+        emptyText={t("tagStatsEmpty")}
+        doneLabel={t("tagStatsDone")}
+        openLabel={t("tagStatsOpen")}
+      />
+    </section>
+  );
+}
+
+/** 空间 Analysis 主体：个人 / 团队共用同一骨架，仅差异槽位按 variant 分支。 */
+async function AnalysisBody({
+  analysis,
+  range,
+  today,
+  spaceRef,
+}: {
+  analysis: PersonalSpaceAnalysis | TeamSpaceAnalysis;
+  range: AnalysisRange;
+  today: string;
+  spaceRef: SpaceRef;
+}) {
+  const t = await getTranslations("analysis");
+  const tDashboard = await getTranslations("dashboard");
+  const tTasks = await getTranslations("tasks");
+  const { stats } = analysis;
+  const weekStart = getWeekStart(today);
+  const kanbanHref = moduleHref(spaceRef, "tasks");
+
   // 图表使用真实分桶（含 start/end），与 service 的趋势点一一对应。
   const buckets = trendBuckets(today, range);
   const dueBuckets = futureDueBuckets(today);
   const unit = bucketGrain(buckets);
   // 仅逐日桶的末桶代表「今天」；90 天周桶的末桶代表本周，不能标「今天」。
   const todayIndex = unit === "day" ? buckets.length - 1 : undefined;
-  const { stats } = analysis;
 
   const completionValues = analysis.completionTrend.map((point) => point.count);
   const completionTotal = sum(completionValues);
+  const pace = computeThroughputPace(analysis.completionTrend);
 
   const createdValues = analysis.createdVsCompleted.map(
     (point) => point.created,
@@ -187,27 +302,6 @@ async function PersonalBody({
   const futureDueValues = analysis.futureDue.map((point) => point.count);
   const futureDueTotal = sum(futureDueValues);
 
-  const projectMax = Math.max(
-    0,
-    ...analysis.projectComparison.map((row) => row.doneCount),
-  );
-  const projectRows = analysis.projectComparison.map((row) => {
-    const name = row.projectName || t("noProject");
-    return {
-      key: row.projectId ?? `no-project-${row.spaceType}`,
-      name,
-      title: t("hbarTitle", {
-        name,
-        range,
-        count: row.doneCount,
-      }),
-      tag: row.spaceType === "team" ? tDashboard("sourceTeam") : undefined,
-      count: row.doneCount,
-      max: projectMax,
-    };
-  });
-
-  const monthStart = `${today.slice(5, 7)}-01`;
   const rateValue =
     stats.onTime.ratePercent === null ? "—" : `${stats.onTime.ratePercent}%`;
   const rateHint =
@@ -224,12 +318,14 @@ async function PersonalBody({
         <StatCard
           label={t("statInProgress")}
           value={stats.inProgress}
-          hint={t("statInProgressHint")}
+          hint={
+            analysis.variant === "personal" ? t("statInProgressHint") : ""
+          }
         />
         <StatCard
-          label={t("statDoneThisMonth")}
-          value={stats.doneThisMonth}
-          hint={t("sinceDate", { date: monthStart })}
+          label={t("statDoneThisPeriod")}
+          value={stats.doneThisWeek}
+          hint={t("sinceDate", { date: weekStart })}
           color="var(--success-500)"
         />
         <StatCard
@@ -258,26 +354,94 @@ async function PersonalBody({
               ariaLabel={t("captionDoneHintAria")}
               summary={t("captionDone", {
                 range,
-                grain: unit === "day" ? t("grainDay") : t("grainWeek"),
+                grain: t("grainDay"),
                 count: completionTotal,
               })}
               title={t("captionDoneHintTitle")}
               items={[
                 t("captionDoneHintItemDate"),
                 t("captionDoneHintItemRange"),
-                t("captionDoneHintItemWeek"),
+                t("captionThroughputHintItemHeatmap"),
               ]}
             />
           }
         />
-        <div className="mt-3">
-          <TrendChart
-            buckets={buckets}
-            series={[{ tone: "primary", values: completionValues }]}
-            todayIndex={todayIndex}
-            axisDensity="wide"
-          />
+        <div className="mt-3 grid grid-cols-1 gap-4 min-[861px]:grid-cols-[minmax(0,1fr)_260px]">
+          <div className="flex min-w-0 flex-col">
+            {/* key=range：档位切换重挂载，波浪动效随新窗口重放（同组件 reconcile 不触发 initial）。 */}
+            {range === 7 ? (
+              <ThroughputTrackBars
+                key={range}
+                points={analysis.completionTrend}
+                today={today}
+              />
+            ) : (
+              <ThroughputHeatmap
+                key={range}
+                points={analysis.completionTrend}
+                today={today}
+              />
+            )}
+            <div className="mt-3 flex items-center justify-between">
+              <span className="text-[12px] text-[var(--ink-500)]">
+                {t("heatRangeText", {
+                  start: analysis.completionTrend[0]?.label ?? today,
+                  end: today,
+                })}
+              </span>
+              {range !== 7 ? <ThroughputLegend /> : null}
+            </div>
+          </div>
+          <div className="flex flex-col justify-center gap-3 min-[861px]:border-l min-[861px]:border-[var(--border-default)] min-[861px]:pl-4">
+            <PaceCard
+              label={t("paceAvgLabel")}
+              value={t("paceAvgValue", { value: pace.averagePerDay })}
+              sub={t("paceTotalSub", { count: completionTotal })}
+            />
+            <PaceCard
+              label={t("pacePeakLabel")}
+              value={
+                pace.peakDay
+                  ? t("pacePeakValue", { count: pace.peakDay.count })
+                  : "—"
+              }
+              sub={pace.peakDay?.date}
+            />
+            <PaceCard
+              label={t("paceStreakLabel")}
+              value={t("paceStreakValue", { count: pace.longestStreakDays })}
+              sub={t("paceStreakNote")}
+            />
+          </div>
         </div>
+      </section>
+
+      <section className={`${CARD_CLASS} mt-4`}>
+        <CardHeader
+          title={t("projectOverviewTitle")}
+          caption={
+            analysis.variant === "personal"
+              ? t("projectOverviewCaptionPersonal")
+              : t("projectOverviewCaptionTeam")
+          }
+        />
+        {analysis.projectOverview.length === 0 ? (
+          <p className="mt-3 py-3 text-[13px] text-[var(--ink-500)]">
+            {t("noProjects")}
+          </p>
+        ) : (
+          <div className="mt-3 grid grid-cols-1 gap-[18px] min-[861px]:grid-cols-2 min-[861px]:auto-rows-fr">
+            {analysis.projectOverview.map((row) => (
+              <ProjectOverviewCard
+                key={row.projectId ?? "none"}
+                row={row}
+                showSourceTeam={
+                  analysis.variant === "personal" && row.spaceType === "team"
+                }
+              />
+            ))}
+          </div>
+        )}
       </section>
 
       <div className="mt-4 grid grid-cols-1 gap-4 min-[861px]:grid-cols-2">
@@ -333,7 +497,9 @@ async function PersonalBody({
                 summary={t("captionFuture", { count: futureDueTotal })}
                 title={t("captionFutureHintTitle")}
                 items={[
-                  t("captionFutureHintItem"),
+                  analysis.variant === "personal"
+                    ? t("captionFutureHintItem")
+                    : t("captionFutureHintItemTeam"),
                   t("captionFutureHintItemRange"),
                 ]}
               />
@@ -352,333 +518,11 @@ async function PersonalBody({
         </section>
       </div>
 
-      <section className={`${CARD_CLASS} mt-4`}>
-        <CardHeader
-          title={t("tagStatsTitle")}
-          caption={t("tagStatsCaptionPersonal", { range })}
-        />
-        <TagStatsBars
-          rows={analysis.tagStats}
-          emptyText={t("tagStatsEmpty")}
-          doneLabel={t("tagStatsDone")}
-          openLabel={t("tagStatsOpen")}
-        />
-      </section>
-
-      <section className={`${CARD_CLASS} mt-4`}>
-        <CardHeader
-          title={t("projectCompareTitle")}
-          caption={t("projectCompareCaption", { range })}
-        />
-        <div className="mt-3">
-          {projectRows.length === 0 ? (
-            <p className="py-3 text-[13px] text-[var(--ink-500)]">
-              {t("projectCompareEmpty")}
-            </p>
-          ) : (
-            <HBarList rows={projectRows} />
-          )}
-        </div>
-      </section>
-
-      <div className="mt-4 flex justify-end">
-        <HintBadge
-          ariaLabel={t("footerHintAria")}
-          summary={t("personalFooterHintSummary")}
-          title={t("personalFooterHintTitle")}
-          items={[
-            t("onTimeHintItem"),
-            t("captionDoneHintItemDate"),
-            t("captionDoneHintItemRange"),
-            t("captionDoneHintItemWeek"),
-          ]}
-        />
-      </div>
-    </>
-  );
-}
-
-/** 团队空间 Analysis 主体。 */
-async function TeamBody({
-  analysis,
-  range,
-  today,
-  spaceRef,
-}: {
-  analysis: TeamSpaceAnalysis;
-  range: AnalysisRange;
-  today: string;
-  spaceRef: SpaceRef;
-}) {
-  const t = await getTranslations("analysis");
-  const tDashboard = await getTranslations("dashboard");
-  const tTasks = await getTranslations("tasks");
-  const buckets = trendBuckets(today, range);
-  const unit = bucketGrain(buckets);
-  // 仅逐日桶的末桶代表「今天」；90 天周桶的末桶代表本周，不能标「今天」。
-  const todayIndex = unit === "day" ? buckets.length - 1 : undefined;
-  const { stats } = analysis;
-  const weekStart = getWeekStart(today);
-  const kanbanHref = moduleHref(spaceRef, "tasks");
-
-  const drillByProject = new Map(
-    analysis.projectTagDrillDowns.map((drill) => [drill.projectId, drill]),
-  );
-
-  const throughputValues = analysis.throughput.map((point) => point.count);
-  const throughputTotal = sum(throughputValues);
-
-  const maxLoad = Math.max(
-    1,
-    ...analysis.members.map((member) => member.inProgress),
-  );
-  const memberRows = analysis.members.map((member) => ({
-    key: member.userId,
-    name: displayName(member),
-    title: t("memberRowTitle", {
-      name: displayName(member),
-      count: member.inProgress,
-    }),
-    sub:
-      member.overdue > 0
-        ? tDashboard("loadOverdue", { count: member.overdue })
-        : member.dueSoon > 0
-          ? tDashboard("loadDueSoon", { count: member.dueSoon })
-          : t("noOverdue"),
-    count: member.inProgress,
-    max: maxLoad,
-  }));
-
-  return (
-    <>
-      <div className="mt-6 grid grid-cols-2 gap-3 min-[861px]:grid-cols-4 min-[861px]:gap-4">
-        <StatCard
-          label={tDashboard("statProjects")}
-          value={stats.projectCount}
-          hint={t("enrolledSummary", { count: stats.projectCount })}
-        />
-        <StatCard
-          label={tDashboard("statOverallProgress")}
-          value={`${stats.avgProgressPercent}%`}
-          hint={tDashboard("statOverallProgressHint")}
-          color="var(--purple-600)"
-        />
-        <StatCard
-          label={t("statOverdueNow")}
-          value={stats.overdue}
-          hint={
-            stats.overdue > 0
-              ? tDashboard("statOverdueTasksHint")
-              : tDashboard("overdueHintNone")
-          }
-          color="var(--status-overdue)"
-        />
-        <StatCard
-          label={t("statDoneThisWeek")}
-          value={stats.doneThisWeek}
-          hint={tDashboard("statDoneThisWeekHint", {
-            date: weekStart,
-          })}
-          color="var(--success-500)"
-        />
-      </div>
-
-      <section className={`${CARD_CLASS} mt-5`}>
-        <CardHeader
-          title={t("throughputTitle")}
-          caption={
-            <HintBadge
-              ariaLabel={t("captionDoneHintAria")}
-              summary={t("captionDone", {
-                range,
-                grain: unit === "day" ? t("grainDay") : t("grainWeek"),
-                count: throughputTotal,
-              })}
-              title={t("captionDoneHintTitle")}
-              items={[
-                t("captionDoneHintItemDate"),
-                t("captionDoneHintItemRange"),
-                t("captionDoneHintItemWeek"),
-              ]}
-            />
-          }
-        />
-        <div className="mt-3">
-          <TrendChart
-            buckets={buckets}
-            series={[{ tone: "primary", values: throughputValues }]}
-            todayIndex={todayIndex}
-            axisDensity="wide"
-          />
-        </div>
-      </section>
-
-      <div className="mt-4 grid grid-cols-1 gap-4 min-[861px]:grid-cols-2">
-        <section className={CARD_CLASS}>
-          <CardHeader
-            title={t("memberLoadTitle")}
-            caption={t("memberLoadCaption")}
-          />
-          <div className="mt-3">
-            {memberRows.length === 0 ? (
-              <p className="py-3 text-[13px] text-[var(--ink-500)]">
-                {t("memberLoadEmpty")}
-              </p>
-            ) : (
-              <HBarList rows={memberRows} />
-            )}
-          </div>
-          <InfoCallout className="mt-3">
-            {t("unassignedPrefix", { count: analysis.unassignedCount })}
-            <Link
-              href={kanbanHref}
-              className="font-medium underline underline-offset-2"
-            >
-              {t("unassignedLink")}
-            </Link>
-            {t("unassignedSuffix")}
-          </InfoCallout>
-        </section>
-
-        {/* 空间级聚合仅在多项目时有增量价值：单项目团队与下方健康度下钻完全重复。 */}
-        {analysis.projectHealth.length > 1 ? (
-          <section className={CARD_CLASS}>
-            <CardHeader
-              title={t("tagStatsTitle")}
-              caption={t("tagStatsCaptionTeam", { range })}
-            />
-            <TagStatsBars
-              rows={analysis.tagStats}
-              emptyText={t("tagStatsEmpty")}
-              doneLabel={t("tagStatsDone")}
-              openLabel={t("tagStatsOpen")}
-            />
-          </section>
-        ) : null}
-
-        <section className={CARD_CLASS}>
-          <CardHeader
-            title={tDashboard("healthTitle")}
-            caption={tDashboard("healthHint")}
-          />
-          <div className="mt-3">
-            {analysis.projectHealth.length === 0 ? (
-              <p className="py-3 text-[13px] text-[var(--ink-500)]">
-                {t("noProjects")}
-              </p>
-            ) : (
-              analysis.projectHealth.map((project, index) => {
-                const level = resolveProjectHealthLevel(
-                  project.hasOverdue,
-                  project.hasDueSoon,
-                );
-                const rule = HEALTH_COLOR_RULES[level];
-
-                return (
-                  <div
-                    key={project.projectId}
-                    className={`py-[14px] ${
-                      index > 0 ? "border-t border-[var(--border-default)]" : ""
-                    }`}
-                  >
-                    <div className="flex min-w-0 items-center gap-3">
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-[14px] font-semibold text-[var(--ink-900)]">
-                          {project.projectName}
-                        </div>
-                        <div className="mt-0.5 text-[12px] text-[var(--ink-500)]">
-                          {t("projectLine", {
-                            count: project.taskCount,
-                            done: project.doneTotal,
-                          })}
-                        </div>
-                      </div>
-                      <span
-                        className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[12px] font-semibold"
-                        style={{
-                          background: rule.background,
-                          color: rule.color,
-                        }}
-                      >
-                        <span
-                          className="inline-block h-1.5 w-1.5 rounded-full"
-                          style={{ background: "currentColor" }}
-                          aria-hidden="true"
-                        />
-                        {tDashboard(HEALTH_LABEL_KEYS[level])}
-                      </span>
-                      <span
-                        className="w-10 shrink-0 text-right text-[13px] font-bold"
-                        style={{
-                          color: rule.color,
-                          fontVariantNumeric: "tabular-nums",
-                        }}
-                      >
-                        {project.progressPercent}%
-                      </span>
-                    </div>
-
-                    <div
-                      className="mt-2.5 h-1.5 overflow-hidden rounded-full"
-                      style={{ background: "var(--surface-inset)" }}
-                    >
-                      <span
-                        className="block h-full rounded-full"
-                        style={{
-                          width: `${project.progressPercent}%`,
-                          background: rule.color,
-                        }}
-                      />
-                    </div>
-
-                    <div className="mt-2 flex items-center gap-2.5">
-                      <span className="text-[12px] text-[var(--ink-500)]">
-                        {t("weeklyDoneLabel")}
-                      </span>
-                      <WeekMiniBars
-                        values={project.weeklyDone}
-                        title={t("weeklyDoneTitle", {
-                          list: project.weeklyDone.join(" / "),
-                        })}
-                      />
-                    </div>
-
-                    {(() => {
-                      const drill = drillByProject.get(project.projectId);
-                      if (!drill) return null;
-                      return (
-                        <details
-                          className="mt-2"
-                          data-testid={`project-drill-${project.projectId}`}
-                        >
-                          <summary className="cursor-pointer text-[12px] font-medium text-[var(--purple-600)] hover:underline">
-                            {t("drillSummary")}
-                          </summary>
-                          <div className="mt-2 rounded-lg bg-[var(--purple-08)] p-3">
-                            <p className="text-[12px] text-[var(--muted-foreground)]">
-                              {t("drillStatusLine", {
-                                todo: drill.statusCounts.todo,
-                                inProgress: drill.statusCounts.inProgress,
-                                done: drill.statusCounts.done,
-                              })}
-                            </p>
-                            <TagStatsBars
-                              rows={drill.tagStats}
-                              emptyText={t("tagStatsEmpty")}
-                              doneLabel={t("tagStatsDone")}
-                              openLabel={t("tagStatsOpen")}
-                            />
-                          </div>
-                        </details>
-                      );
-                    })()}
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </section>
-      </div>
+      {analysis.variant === "team" ? (
+        <MemberLoadSection analysis={analysis} spaceRef={spaceRef} />
+      ) : (
+        <TagStatsSection analysis={analysis} range={range} />
+      )}
 
       <section className={`${CARD_CLASS} mt-4`}>
         <CardHeader
@@ -709,7 +553,7 @@ async function TeamBody({
                     {task.title}
                   </div>
                   <div className="mt-1 text-[12px] text-[var(--ink-500)]">
-                    {task.projectName} ·{" "}
+                    {task.projectName ?? t("noProject")} ·{" "}
                     {task.assigneeName ?? tTasks("unassigned")} ·{" "}
                     {t("lastUpdatedLine", {
                       date: addDays(today, -task.stalledDays),
@@ -744,14 +588,13 @@ async function TeamBody({
       <div className="mt-4 flex justify-end">
         <HintBadge
           ariaLabel={t("footerHintAria")}
-          summary={t("teamFooterHintSummary")}
-          title={t("teamFooterHintTitle")}
+          summary={t("footerHintSummary")}
+          title={t("footerHintTitle")}
           items={[
+            t("onTimeHintItem"),
             t("captionDoneHintItemDate"),
-            t("memberLoadHintItem"),
-            t("zombieHintItem"),
             t("captionDoneHintItemRange"),
-            t("captionDoneHintItemWeek"),
+            t("zombieHintItem"),
           ]}
         />
       </div>
@@ -762,37 +605,29 @@ async function TeamBody({
 /**
  * 空间 Analysis 展示（个人 / 团队共用）。
  *
- * 纯服务端组件：只消费已序列化的 DTO，按 `variant` 分支渲染；
+ * 纯服务端组件：只消费已序列化的 DTO，按 `analysis.variant` 分支渲染差异槽位；
  * 唯一交互（时间范围切换）下沉到 `AnalysisRangeSelector`。
  */
 export async function SpaceAnalysis({
-  variant,
+  analysis,
   range,
   today,
   basePath,
   spaceRef,
-  personal,
-  team,
 }: SpaceAnalysisProps) {
-  let body: ReactNode = null;
-
-  if (variant === "personal" && personal) {
-    body = <PersonalBody analysis={personal} range={range} today={today} />;
-  } else if (variant === "team" && team) {
-    body = (
-      <TeamBody
-        analysis={team}
+  return (
+    <PageContainer>
+      <AnalysisPageHeader
+        variant={analysis.variant}
+        range={range}
+        basePath={basePath}
+      />
+      <AnalysisBody
+        analysis={analysis}
         range={range}
         today={today}
         spaceRef={spaceRef}
       />
-    );
-  }
-
-  return (
-    <PageContainer>
-      <AnalysisPageHeader variant={variant} range={range} basePath={basePath} />
-      {body}
     </PageContainer>
   );
 }
