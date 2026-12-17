@@ -3,6 +3,7 @@
 import type { TaskStatus } from "@open-doing/types";
 import {
   DndContext,
+  DragOverlay,
   KeyboardSensor,
   PointerSensor,
   closestCorners,
@@ -11,14 +12,15 @@ import {
   useSensor,
   useSensors,
   type DragEndEvent,
+  type DragStartEvent,
+  type Modifier,
 } from "@dnd-kit/core";
-import { CSS } from "@dnd-kit/utilities";
 import { Loader2Icon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { formatTaskDate } from "@/lib/date-display";
@@ -331,6 +333,97 @@ function SpaceStatusButtons({
   );
 }
 
+/** 卡片外壳样式（真实卡片与 DragOverlay 克隆共用）。 */
+const KANBAN_CARD_SHELL =
+  "rounded-xl border border-[var(--border-default)] bg-white px-3.5 py-3";
+
+/**
+ * 卡片内容面：真实卡片的把手内层与 DragOverlay 克隆共用（克隆经
+ * DragOverlay 的 pointer-events: none 不可交互）。
+ */
+function SpaceKanbanCardFace({
+  variant,
+  card,
+  today,
+  href,
+}: {
+  variant: "personal" | "team";
+  card: BoardCard;
+  today: string;
+  href?: string;
+}) {
+  const t = useTranslations("kanban");
+  const tTasks = useTranslations("tasks");
+  const done = card.status === "done";
+  const titleClassName = `block truncate text-[13px] font-semibold leading-[1.35] ${
+    done ? "text-[var(--ink-700)]" : "text-[var(--ink-900)]"
+  }`;
+
+  return (
+    <>
+      <div className="mb-2 flex items-center gap-2">
+        <ProjectTag variant={variant} projectName={card.projectName} />
+        <span className="flex-1" />
+        {card.subtaskTotal > 0 ? (
+          <span className="text-[11px] tabular-nums text-[var(--ink-400)]">
+            {t("subtasksCount", {
+              done: card.subtaskDone,
+              total: card.subtaskTotal,
+            })}
+          </span>
+        ) : null}
+      </div>
+
+      {href ? (
+        <Link
+          href={href}
+          draggable={false}
+          className={`block hover:underline ${titleClassName}`}
+        >
+          {card.title}
+        </Link>
+      ) : (
+        <span className={`block ${titleClassName}`}>{card.title}</span>
+      )}
+
+      {card.tags && card.tags.length > 0 ? (
+        <div className="mt-2">
+          <TaskTags tags={card.tags} />
+        </div>
+      ) : null}
+
+      <div
+        className={`mt-2.5 flex items-center gap-2 ${
+          variant === "team" ? "" : "justify-between"
+        }`}
+      >
+        <PriorityDot priority={card.priority} />
+        {variant === "team" ? (
+          card.assigneeName ? (
+            <span className="flex min-w-0 items-center gap-1.5 text-[13px] text-[var(--ink-500)]">
+              {/* Avatar color is keyed by user id; "" is a deterministic sentinel never seeded from the name. */}
+              <UserAvatar
+                userId={card.assigneeId ?? ""}
+                name={card.assigneeName}
+                size={22}
+              />
+              <span className="truncate">{card.assigneeName}</span>
+            </span>
+          ) : (
+            <span className="inline-flex flex-none items-center rounded-full bg-[var(--surface-inset)] px-2 text-[11px] font-medium leading-5 text-[var(--ink-500)]">
+              {tTasks("unassigned")}
+            </span>
+          )
+        ) : null}
+
+        <span className={variant === "team" ? "ml-auto" : undefined}>
+          <DueLabel card={card} today={today} />
+        </span>
+      </div>
+    </>
+  );
+}
+
 /** 单张任务卡片。 */
 function SpaceKanbanCard({
   variant,
@@ -351,27 +444,19 @@ function SpaceKanbanCard({
   teamId?: string;
   onChanged: () => void;
 }) {
-  const t = useTranslations("kanban");
-  const tTasks = useTranslations("tasks");
-  const { attributes, listeners, setNodeRef, transform, isDragging } =
-    useDraggable({ id: card.id, disabled: !draggable });
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+    id: card.id,
+    disabled: !draggable,
+  });
 
-  const done = card.status === "done";
-  const titleClassName = `block truncate text-[13px] font-semibold leading-[1.35] ${
-    done ? "text-[var(--ink-700)]" : "text-[var(--ink-900)]"
-  }`;
-
+  // 原卡不随指针平移，拖拽视觉由 DragOverlay 克隆承担：平移的原卡会飞出
+  // 列容器、以半透明压在吸顶列头上，看起来像列头透字。
   return (
     <div
       ref={setNodeRef}
-      style={{ transform: CSS.Translate.toString(transform) }}
-      className={`rounded-xl border border-[var(--border-default)] bg-white px-3.5 py-3 shadow-[var(--shadow-rest)] hover:shadow-[var(--shadow-card-hover)] ${
-        // 非拖拽态带 transform 过渡：松手后卡片 200ms 缓出归位（settle）；
-        // 拖拽中不加 transform 过渡，避免卡片跟手延迟。
-        isDragging
-          ? "opacity-50 transition-shadow"
-          : "transition-[transform,box-shadow] duration-200 ease-out"
-      } ${done ? "opacity-75" : ""}`}
+      className={`${KANBAN_CARD_SHELL} shadow-[var(--shadow-rest)] transition-[box-shadow] duration-200 ease-out hover:shadow-[var(--shadow-card-hover)] ${
+        isDragging ? "opacity-50" : card.status === "done" ? "opacity-75" : ""
+      }`}
     >
       {/* 拖拽把手覆盖卡片主体；窄屏不挂监听，保住 touch 滚动。 */}
       <div
@@ -382,65 +467,12 @@ function SpaceKanbanCard({
           draggable ? "" : "cursor-auto"
         }`}
       >
-        <div className="mb-2 flex items-center gap-2">
-          <ProjectTag variant={variant} projectName={card.projectName} />
-          <span className="flex-1" />
-          {card.subtaskTotal > 0 ? (
-            <span className="text-[11px] tabular-nums text-[var(--ink-400)]">
-              {t("subtasksCount", {
-                done: card.subtaskDone,
-                total: card.subtaskTotal,
-              })}
-            </span>
-          ) : null}
-        </div>
-
-        {href ? (
-          <Link
-            href={href}
-            draggable={false}
-            className={`block hover:underline ${titleClassName}`}
-          >
-            {card.title}
-          </Link>
-        ) : (
-          <span className={`block ${titleClassName}`}>{card.title}</span>
-        )}
-
-        {card.tags && card.tags.length > 0 ? (
-          <div className="mt-2">
-            <TaskTags tags={card.tags} />
-          </div>
-        ) : null}
-
-        <div
-          className={`mt-2.5 flex items-center gap-2 ${
-            variant === "team" ? "" : "justify-between"
-          }`}
-        >
-          <PriorityDot priority={card.priority} />
-          {variant === "team" ? (
-            card.assigneeName ? (
-              <span className="flex min-w-0 items-center gap-1.5 text-[13px] text-[var(--ink-500)]">
-                {/* Avatar color is keyed by user id; "" is a deterministic sentinel never seeded from the name. */}
-                <UserAvatar
-                  userId={card.assigneeId ?? ""}
-                  name={card.assigneeName}
-                  size={22}
-                />
-                <span className="truncate">{card.assigneeName}</span>
-              </span>
-            ) : (
-              <span className="inline-flex flex-none items-center rounded-full bg-[var(--surface-inset)] px-2 text-[11px] font-medium leading-5 text-[var(--ink-500)]">
-                {tTasks("unassigned")}
-              </span>
-            )
-          ) : null}
-
-          <span className={variant === "team" ? "ml-auto" : undefined}>
-            <DueLabel card={card} today={today} />
-          </span>
-        </div>
+        <SpaceKanbanCardFace
+          variant={variant}
+          card={card}
+          today={today}
+          href={href}
+        />
       </div>
 
       <div className="mt-2.5 min-[861px]:hidden">
@@ -474,6 +506,7 @@ function SpaceKanbanColumn({
   isDesktop,
   canEditCard,
   onChanged,
+  dragging,
 }: {
   variant: "personal" | "team";
   status: TaskStatus;
@@ -491,20 +524,30 @@ function SpaceKanbanColumn({
   isDesktop: boolean;
   canEditCard: (card: BoardCard) => boolean;
   onChanged: () => void;
+  /** 当前被拖卡片及其实测高度（落位槽等高用）；未拖拽时为 null。 */
+  dragging: { card: BoardCard; height: number } | null;
 }) {
   const t = useTranslations("kanban");
   const { setNodeRef, isOver } = useDroppable({ id: status });
+
+  // Linear/Jira 式落位槽：目标列的卡片列表让出空位指示真实落点（活跃列垫底 /
+  // done 置顶），槽体恒在列头下方——滚动吸顶时其顶边被不透明列头遮蔽，列头
+  // 上方零高亮。列容器不再参与任何拖放染色（参照 Linear/Jira 的稳定 chrome）。
+  const showSlot = isOver && dragging !== null && dragging.card.status !== status;
+  const slotNode = showSlot ? (
+    <div
+      aria-hidden
+      className="rounded-xl border-[1.5px] border-dashed border-[var(--purple-600)] bg-[var(--surface-cool)]"
+      style={{ height: Math.max(dragging.height, 72) }}
+    />
+  ) : null;
 
   return (
     <section
       ref={setNodeRef}
       data-testid={KANBAN_COLUMN_TESTIDS[status]}
       aria-label={t(STATUS_KEYS[status])}
-      className={`min-w-0 rounded-2xl p-3 transition-colors ${
-        isOver
-          ? "bg-[var(--surface-cool)] outline outline-2 outline-dashed outline-offset-[-4px] outline-[var(--purple-600)]"
-          : "bg-[var(--surface-subtle)]"
-      }`}
+      className="min-w-0 rounded-2xl bg-[var(--surface-subtle)] p-3"
     >
       <header
         className={cn(
@@ -544,10 +587,13 @@ function SpaceKanbanColumn({
       </header>
 
       <div className="flex flex-col gap-2">
+        {status === "done" ? slotNode : null}
         {cards.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-[var(--border-default)] px-3 py-4 text-center text-[13px] text-[var(--ink-400)]">
-            {t("emptyColumn")}
-          </p>
+          slotNode ?? (
+            <p className="rounded-lg border border-dashed border-[var(--border-default)] px-3 py-4 text-center text-[13px] text-[var(--ink-400)]">
+              {t("emptyColumn")}
+            </p>
+          )
         ) : (
           cards.map((card) => {
             const editable = canEditCard(card);
@@ -567,6 +613,7 @@ function SpaceKanbanColumn({
             );
           })
         )}
+        {status !== "done" ? slotNode : null}
 
         {status === "done" && (doneOlderCount > 0 || expanded) ? (
           <button
@@ -708,6 +755,34 @@ export function SpaceKanban({
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor),
   );
+
+  // 拖拽中的卡（DragOverlay 克隆数据源 + 落位槽等高来源）；结束/取消即清空。
+  // 高度取拖拽开始时原卡实测值（槽体与被拖卡等高）。
+  const [draggingCard, setDraggingCard] = useState<{
+    card: BoardCard;
+    height: number;
+  } | null>(null);
+  const boardRef = useRef<HTMLDivElement | null>(null);
+
+  // WHY: 克隆位移钳在看板网格矩形内——拖出看板（列头上方的页头区）的卡片
+  // 视觉上等同「内容出现在列头之上」，违背列头隔绝卡片内容的验收口径；
+  // 不引入 @dnd-kit/modifiers 依赖，位移数学与 restrictToParentElement 一致
+  // （当前矩形 = draggingNodeRect + transform，钳回 boardRef 矩形内）。
+  const restrictToBoardRect = useCallback<Modifier>(({ draggingNodeRect, transform }) => {
+    const boardRect = boardRef.current?.getBoundingClientRect();
+    if (!boardRect || !draggingNodeRect) return transform;
+
+    const minX = boardRect.left - draggingNodeRect.left;
+    const maxX = boardRect.right - draggingNodeRect.right;
+    const minY = boardRect.top - draggingNodeRect.top;
+    const maxY = boardRect.bottom - draggingNodeRect.bottom;
+
+    return {
+      ...transform,
+      x: Math.min(Math.max(transform.x, minX), Math.max(minX, maxX)),
+      y: Math.min(Math.max(transform.y, minY), Math.max(minY, maxY)),
+    };
+  }, []);
 
   const weekStart = getWeekStart(today);
 
@@ -874,11 +949,27 @@ export function SpaceKanban({
     <DndContext
       sensors={sensors}
       collisionDetection={closestCorners}
+      modifiers={[restrictToBoardRect]}
+      onDragStart={(event: DragStartEvent) => {
+        const card = findCard(local, String(event.active.id));
+        setDraggingCard(
+          card
+            ? { card, height: event.active.rect.current.initial?.height ?? 0 }
+            : null,
+        );
+      }}
       onDragEnd={(event) => {
+        setDraggingCard(null);
         void handleDragEnd(event);
       }}
+      onDragCancel={() => {
+        setDraggingCard(null);
+      }}
     >
-      <div className="grid min-w-0 grid-cols-1 items-start gap-4 min-[861px]:grid-cols-3">
+      <div
+        ref={boardRef}
+        className="grid min-w-0 grid-cols-1 items-start gap-4 min-[861px]:grid-cols-3"
+      >
         {STATUS_ORDER.map((status) => {
           const column = columns[status];
 
@@ -903,10 +994,30 @@ export function SpaceKanban({
               isDesktop={isDesktop}
               canEditCard={canEditCard}
               onChanged={() => router.refresh()}
+              dragging={draggingCard}
             />
           );
         })}
       </div>
+
+      {/* 跟手克隆浮层：不设 z（列头/顶栏 z-10/z-20 恒在其上），配合
+          restrictToBoard 克隆永不离开看板区域——列头必须隔绝一切卡片内容。 */}
+      <DragOverlay>
+        {draggingCard ? (
+          <div
+            className={`${KANBAN_CARD_SHELL} shadow-[var(--shadow-card-hover)] ${
+              draggingCard.card.status === "done" ? "opacity-75" : ""
+            }`}
+          >
+            <SpaceKanbanCardFace
+              variant={variant}
+              card={draggingCard.card}
+              today={today}
+              href={cardHrefs[draggingCard.card.id]}
+            />
+          </div>
+        ) : null}
+      </DragOverlay>
     </DndContext>
   );
 }
