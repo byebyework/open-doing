@@ -425,19 +425,22 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
     ).toBe(true);
   });
 
-  it("overflow 门控：团队任务模块用 1160 阈值（含项目列与负责人列）", () => {
+  it("overflow 门控：任务模块（个人/团队）用 861 桌面断点，吸顶全开", () => {
     renderTeam();
 
     const table = document.querySelector('[data-testid="space-task-table"]')!;
     expect(table.parentElement!.className).toContain(
-      "@min-[1160px]:overflow-visible",
+      "@min-[861px]:overflow-visible",
     );
     expect(table.parentElement!.parentElement!.className).toContain(
       "@container",
     );
     // 吸顶与门控同源：门关（内滚）时 th 必须 static，避免被滚动容器钳位盖住首行。
     expect(table.querySelector("th")!.className).toContain(
-      "@min-[1160px]:sticky",
+      "@min-[861px]:sticky",
+    );
+    expect(table.querySelector("th")!.className).toContain(
+      "@min-[861px]:top-[60px]",
     );
     expect(table.querySelector("th")!.className).not.toContain("sticky top");
   });
@@ -451,6 +454,9 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
     );
     expect(table.querySelector("th")!.className).toContain(
       "@min-[976px]:sticky",
+    );
+    expect(table.querySelector("th")!.className).toContain(
+      "@min-[976px]:top-[60px]",
     );
   });
 

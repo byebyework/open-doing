@@ -94,6 +94,7 @@ const E2E_WHITELIST: ReadonlyArray<{ prefix: string; reason: string }> = [
   { prefix: "apps/web/e2e/flows/04-cron-reminder.spec.ts", reason: "通知正文 zh 断言" },
   { prefix: "apps/web/e2e/flows/05-dissolve-team.spec.ts", reason: "解散团队 zh 文案断言" },
   { prefix: "apps/web/e2e/flows/06-space-kanban.spec.ts", reason: "空间看板 zh 文案断言" },
+  { prefix: "apps/web/e2e/flows/12-sticky-list-header.spec.ts", reason: "吸顶表头回归 zh 用例名/注释" },
   { prefix: "apps/web/e2e/flows/07-space-calendar.spec.ts", reason: "空间日历 zh 文案断言" },
   { prefix: "apps/web/e2e/flows/08-space-analysis.spec.ts", reason: "分析页统计标签 zh 断言" },
   { prefix: "apps/web/e2e/flows/09-personal-settings.spec.ts", reason: "设置页 zh 文案断言" },
