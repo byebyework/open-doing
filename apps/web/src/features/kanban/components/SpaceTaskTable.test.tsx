@@ -326,15 +326,15 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
     expect(link?.textContent).toBe("任务A");
   });
 
-  it("显示项目名 pill 与标签 pills", () => {
+  it("显示项目归属（色点+名称）与标签 pills", () => {
     renderPersonal();
 
     const projectCell = document.querySelector(
       "tbody tr:first-child td:nth-child(2)",
     );
-    expect(projectCell?.querySelector(".rounded-full")?.textContent).toBe(
-      "官网改版",
-    );
+    // ProjectTag 为「色点 + 文字」归属标识（无 chip 底色），色点是单元内唯一的圆点元素。
+    expect(projectCell?.textContent).toContain("官网改版");
+    expect(projectCell?.querySelector("span.rounded-full")).not.toBeNull();
 
     const tagPills = document.querySelectorAll(
       "tbody tr:first-child [data-testid=\"tag-pill\"]",

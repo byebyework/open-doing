@@ -155,8 +155,10 @@ function completedThisWeek(completedAt: string, weekStart: string): boolean {
   );
 }
 
-/** 项目 tag：团队紫 / 个人薄荷；无项目的零散个人任务显示「个人」。
- * 导出给列表视图（SpaceTaskTable）的项目列复用同一 pill 口径。 */
+/** 项目归属标识：语义色圆点（团队紫 / 个人薄荷）+ 文字，无底色——与彩色
+ * 分类标签 chip（TagPill）拉开视觉层级（色点文字 = 归属，chip = 属性标记）。
+ * 无项目的零散个人任务显示「个人」。导出给列表视图（SpaceTaskTable）的
+ * 项目列复用同一口径。 */
 export function ProjectTag({
   variant,
   projectName,
@@ -169,15 +171,15 @@ export function ProjectTag({
   const label = isTeam ? projectName : projectName || t("personalFallback");
 
   return (
-    <span
-      className="inline-flex max-w-full items-center truncate rounded-full px-2 py-0.5 text-[11px] font-semibold"
-      style={
-        isTeam
-          ? { background: "var(--accent-lavender-bg)", color: "var(--accent-lavender-text)" }
-          : { background: "var(--accent-mint-bg)", color: "var(--accent-mint-text)" }
-      }
-    >
-      {label}
+    <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 text-[11px] font-semibold text-[var(--ink-700)]">
+      <span
+        aria-hidden
+        className={cn(
+          "size-[7px] flex-none rounded-full",
+          isTeam ? "bg-[var(--purple-600)]" : "bg-[var(--accent-mint)]",
+        )}
+      />
+      <span className="truncate">{label}</span>
     </span>
   );
 }
@@ -361,11 +363,16 @@ function SpaceKanbanCardFace({
 
   return (
     <>
-      <div className="mb-2 flex items-center gap-2">
+      {/* 首行恒定结构：项目归属（色点+文字）+ 分类标签（≤2，超出 +N）+
+          子任务计数——行数与标签数量解耦，卡片严格 3 行等高。 */}
+      <div className="mb-2 flex min-w-0 items-center gap-1.5">
         <ProjectTag variant={variant} projectName={card.projectName} />
+        {card.tags && card.tags.length > 0 ? (
+          <TaskTags tags={card.tags} max={2} nowrap />
+        ) : null}
         <span className="flex-1" />
         {card.subtaskTotal > 0 ? (
-          <span className="text-[11px] tabular-nums text-[var(--ink-400)]">
+          <span className="flex-none text-[11px] tabular-nums text-[var(--ink-400)]">
             {t("subtasksCount", {
               done: card.subtaskDone,
               total: card.subtaskTotal,
@@ -385,12 +392,6 @@ function SpaceKanbanCardFace({
       ) : (
         <span className={`block ${titleClassName}`}>{card.title}</span>
       )}
-
-      {card.tags && card.tags.length > 0 ? (
-        <div className="mt-2">
-          <TaskTags tags={card.tags} />
-        </div>
-      ) : null}
 
       <div
         className={`mt-2.5 flex items-center gap-2 ${
