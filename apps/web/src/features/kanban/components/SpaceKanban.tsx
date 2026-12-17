@@ -364,8 +364,10 @@ function SpaceKanbanCardFace({
   return (
     <>
       {/* 首行恒定结构：项目归属（色点+文字）+ 分类标签（≤2，超出 +N）+
-          子任务计数——行数与标签数量解耦，卡片严格 3 行等高。 */}
-      <div className="mb-2 flex min-w-0 items-center gap-1.5">
+          子任务计数——行数与标签数量解耦，卡片严格 3 行等高。行高锁定
+          h-5（= 标签 chip 高度）：无 chip 的行内容垂直居中，首行高度不随
+          内容浮动，列内/列间卡片底边对齐。 */}
+      <div className="mb-2 flex h-5 min-w-0 items-center gap-1.5">
         <ProjectTag variant={variant} projectName={card.projectName} />
         {card.tags && card.tags.length > 0 ? (
           <TaskTags tags={card.tags} max={2} nowrap />
@@ -411,7 +413,7 @@ function SpaceKanbanCardFace({
               <span className="truncate">{card.assigneeName}</span>
             </span>
           ) : (
-            <span className="inline-flex flex-none items-center rounded-full bg-[var(--surface-inset)] px-2 text-[11px] font-medium leading-5 text-[var(--ink-500)]">
+            <span className="inline-flex h-[22px] flex-none items-center rounded-full bg-[var(--surface-inset)] px-2 text-[11px] font-medium text-[var(--ink-500)]">
               {tTasks("unassigned")}
             </span>
           )
