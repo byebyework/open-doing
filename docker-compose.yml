@@ -24,5 +24,22 @@ services:
       timeout: 5s
       retries: 10
 
+  # 附件对象存储（S3 兼容）。dev 的 web/mcp 跑在宿主机，API 端口只绑回环；
+  # 凭据须与 apps/web/.env.local 的 S3_ACCESS_KEY_ID / S3_SECRET_ACCESS_KEY 一致。
+  # bucket（open-doing-attachments）不在启动时自动创建，用 console（localhost:9001）
+  # 或 `mc mb` 一次性建好。
+  minio:
+    image: minio/minio:latest
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports:
+      - "127.0.0.1:9000:9000"
+    volumes:
+      - minio_data:/data
+
 volumes:
   postgres_data:
+  minio_data:
