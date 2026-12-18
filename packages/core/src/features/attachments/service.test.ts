@@ -8,7 +8,7 @@ import { createTeamTask } from "../tasks/service";
 import { createTeam } from "../teams/service";
 import { generateUid } from "../../lib/uid";
 import type { DbClient } from "../../server/db/client";
-import { attachments, teamMemberships, users } from "../../server/db/schema";
+import { attachments, projectActivities, teamMemberships, users } from "../../server/db/schema";
 import { closeTestDb, setupTestDb } from "../../server/db/testing";
 import type { AttachmentStorage } from "./storage";
 import {
@@ -305,6 +305,57 @@ describe.skipIf(!hasTestDatabase)("附件 service", () => {
         deleteAttachment({ fileId: attachment.id, actorId: member.id, storage, client: db }),
       ).rejects.toMatchObject({ i18n: { key: "attachments.deleteDenied" } });
       expect(storage.store.size).toBe(1);
+    });
+
+    it("项目附件上传 / 删除留痕：attachment_added + attachment_removed 各一行", async () => {
+      const { team, project } = await setupTeamWithProject(db);
+      const member = await createUser(db, uniqueName("member"));
+      await addMember(db, team.id, member.id, "member");
+
+      const attachment = await createProjectAttachment({
+        actorId: member.id,
+        projectId: project.id,
+        file: testFile({ name: "设计稿.png", mimeType: "image/png" }),
+        storage,
+        client: db,
+      });
+
+      const rows = () =>
+        db.select().from(projectActivities).where(eq(projectActivities.projectId, project.id));
+
+      const added = (await rows()).filter((row) => row.type === "attachment_added");
+      expect(added).toHaveLength(1);
+      expect(added[0]?.actorId).toBe(member.id);
+      expect(added[0]?.payload).toEqual({ kind: "attachment_added", name: "设计稿.png" });
+
+      await deleteAttachment({ fileId: attachment.id, actorId: member.id, storage, client: db });
+
+      const removed = (await rows()).filter((row) => row.type === "attachment_removed");
+      expect(removed).toHaveLength(1);
+      expect(removed[0]?.actorId).toBe(member.id);
+      expect(removed[0]?.payload).toEqual({ kind: "attachment_removed", name: "设计稿.png" });
+    });
+
+    it("任务附件上传 / 删除不写项目动态", async () => {
+      const { team, project } = await setupTeamWithProject(db);
+      const member = await createUser(db, uniqueName("member"));
+      await addMember(db, team.id, member.id, "member");
+      const task = await createTeamTaskFixture(db, team.id, project.id, member.id);
+
+      const attachment = await createTaskAttachment({
+        actorId: member.id,
+        taskId: task.id,
+        file: testFile(),
+        storage,
+        client: db,
+      });
+      await deleteAttachment({ fileId: attachment.id, actorId: member.id, storage, client: db });
+
+      const rows = await db
+        .select()
+        .from(projectActivities)
+        .where(eq(projectActivities.projectId, project.id));
+      expect(rows.filter((row) => row.type.startsWith("attachment_"))).toHaveLength(0);
     });
   });
 });

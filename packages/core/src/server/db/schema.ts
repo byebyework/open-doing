@@ -528,6 +528,7 @@ export const comments = pgTable("comments", {
  * - refs：成员 / 标签 / 依赖的 {id, name} 快照列表（事件发生时的名字）；
  *   依赖事件带 direction 标明本项目的朝向，成员/标签不设。
  * - milestone_*：里程碑事件；updated 按变化字段一行一条。
+ * - attachment_*：项目附件上传 / 删除事件，name 为上传时的文件名。
  */
 export type ProjectActivityPayload =
   | { kind: "scalar"; from: string | null; to: string | null }
@@ -545,7 +546,9 @@ export type ProjectActivityPayload =
       field: "name" | "dueDate" | "description";
       from: string | null;
       to: string | null;
-    };
+    }
+  | { kind: "attachment_added"; name: string }
+  | { kind: "attachment_removed"; name: string };
 
 /** 项目活动（append-only 审计流；不可删、不可改）。 */
 export const projectActivities = pgTable(

@@ -4,6 +4,7 @@ import { asc, eq } from "drizzle-orm";
 
 import { canDeleteAttachment, canUploadAttachment } from "./permissions";
 import type { AttachmentStorage } from "./storage";
+import { recordProjectActivity } from "../projects/activities";
 import type { TeamRole } from "../teams/permissions";
 import { getMembership } from "../teams/permissions";
 import { DomainError } from "../../lib/domain-error";
@@ -362,7 +363,7 @@ export async function createProjectAttachment(
     throw new AttachmentError("附件不存在或无权访问", "attachments.notFound");
   }
 
-  return putAndInsert(
+  const attachment = await putAndInsert(
     {
       actorId: input.actorId,
       file: input.file,
@@ -371,6 +372,17 @@ export async function createProjectAttachment(
     },
     client,
   );
+  // WHY: 只有项目附件进项目时间线（append-only 审计流），任务附件不产生动态。
+  await recordProjectActivity(
+    {
+      projectId: input.projectId,
+      actorId: input.actorId,
+      type: "attachment_added",
+      payload: { kind: "attachment_added", name: input.file.name },
+    },
+    client,
+  );
+  return attachment;
 }
 
 /** 下载元数据：meta 供 Content-Disposition，objectKey / contentType 供取流。 */
@@ -446,6 +458,18 @@ export async function deleteAttachment(
 
   if (!deleted) {
     throw new AttachmentError("附件不存在或无权访问", "attachments.notFound");
+  }
+
+  if (found.row.projectId !== null) {
+    await recordProjectActivity(
+      {
+        projectId: found.row.projectId,
+        actorId: input.actorId,
+        type: "attachment_removed",
+        payload: { kind: "attachment_removed", name: found.row.fileName },
+      },
+      client,
+    );
   }
 
   return { projectId: found.row.projectId, fileName: found.row.fileName };

@@ -926,6 +926,8 @@
     "activityMilestoneFieldDescription": "description",
     "activityDependencyAdded": "Added dependency: {direction} {names}",
     "activityDependencyRemoved": "Removed dependency: {direction} {names}",
+    "activityAttachmentAdded": "uploaded attachment {name}",
+    "activityAttachmentRemoved": "removed attachment {name}",
     "dependencyTargetInvalid": "Dependency project not found or outside this space",
     "dependencySelf": "A project cannot depend on itself",
     "dependencyCycle": "Dependencies cannot form a cycle",

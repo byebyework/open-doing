@@ -157,6 +157,33 @@ describe("ProjectTimeline", () => {
     expect(text).not.toContain("添加了依赖");
   });
 
+  it("attachment_added / attachment_removed 动态渲染文件名短语", () => {
+    render([
+      {
+        kind: "activity",
+        id: "a5",
+        type: "attachment_added",
+        payload: { kind: "attachment_added", name: "需求文档.pdf" },
+        createdAt: "2026-11-24T02:00:00.000Z",
+        actor: { id: "u1", name: "林夏" },
+      },
+      {
+        kind: "activity",
+        id: "a6",
+        type: "attachment_removed",
+        payload: { kind: "attachment_removed", name: "设计稿.png" },
+        createdAt: "2026-11-24T02:10:00.000Z",
+        actor: { id: "u1", name: "林夏" },
+      },
+    ]);
+
+    const text = container.textContent ?? "";
+    expect(text).toContain("上传了附件");
+    expect(text).toContain("需求文档.pdf");
+    expect(text).toContain("删除了附件");
+    expect(text).toContain("设计稿.png");
+  });
+
   it("状态动态渲染 i18n 标签而非存储 key，演员名在前", () => {
     render([activityItem]);
 

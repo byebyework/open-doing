@@ -139,7 +139,9 @@ export type ProjectActivityType =
   | "milestone_removed"
   | "milestone_updated"
   | "dependency_added"
-  | "dependency_removed";
+  | "dependency_removed"
+  | "attachment_added"
+  | "attachment_removed";
 
 export const PROJECT_STATUSES: readonly ProjectStatus[] = [
   "backlog",
