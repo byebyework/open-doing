@@ -205,6 +205,28 @@ export const TEST_IDS = {
     /** 旧定位：区块作用域内的注册链接 CSS 选择器（避免依赖界面文案）。 */
     registerLinks: 'a[href="/register"]',
   },
+  attachments: {
+    /** 附件卡片根节点（任务 / 项目详情共用）。 */
+    card: "attachment-card",
+    /** 空态文案行。 */
+    empty: "attachment-empty",
+    /** 隐藏的 file input（type=file）。 */
+    fileInput: "attachment-file-input",
+    /** 上传按钮（触发隐藏 input.click()）。 */
+    uploadButton: "attachment-upload-button",
+    /** 已落库的附件行（含 data-attachment-id）。 */
+    row: "attachment-row",
+    /** 行内下载链接（<a href> 直链）。 */
+    download: "attachment-download",
+    /** 行内删除按钮（开确认弹窗）。 */
+    delete: "attachment-delete",
+    /** 确认弹窗的删除确认按钮。 */
+    deleteConfirm: "attachment-delete-confirm",
+    /** 上传中 / 失败的临时行。 */
+    uploadRow: "upload-row",
+    /** 临时行内的上传错误文案。 */
+    uploadError: "upload-error",
+  },
   misc: {
     notFoundMessage: "not-found-message",
   },
