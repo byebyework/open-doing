@@ -218,7 +218,10 @@ async function putAndInsert(
 
     return toAttachment(row, uploader?.name ?? "", uploader?.username ?? null);
   } catch (error) {
-    await storage.remove(objectKey);
+    // WHY: 回滚失败只记日志——抛出它会掩盖真正的插行错误，调用方拿到的是误导性的存储错误。
+    await storage.remove(objectKey).catch((removeError) => {
+      console.error("[attachments] 回滚已上传对象失败", objectKey, removeError);
+    });
     throw error;
   }
 }

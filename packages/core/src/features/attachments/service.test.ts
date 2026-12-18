@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createPersonalProject } from "../personal/projects/service";
 import { createPersonalTask } from "../personal/tasks/service";
@@ -185,6 +185,53 @@ describe.skipIf(!hasTestDatabase)("附件 service", () => {
       ).rejects.toMatchObject({ i18n: { key: "attachments.typeNotAllowed" } });
 
       expect(storage.store.size).toBe(0);
+    });
+
+    it("插行失败触发回滚：remove 失败只记日志，原始插行错误照常抛出", async () => {
+      const { team, project } = await setupTeamWithProject(db);
+      const member = await createUser(db, uniqueName("member"));
+      await addMember(db, team.id, member.id, "member");
+      const task = await createTeamTaskFixture(db, team.id, project.id, member.id);
+
+      const removedKeys: string[] = [];
+      const failingRemoveStorage: AttachmentStorage = {
+        ...storage,
+        async remove(key: string) {
+          removedKeys.push(key);
+          throw new Error("对象删除失败");
+        },
+      };
+      const failingClient = new Proxy(db, {
+        get(target, prop, receiver) {
+          if (prop === "insert") {
+            return () => {
+              throw new Error("插行失败的原始错误");
+            };
+          }
+          const value = Reflect.get(target, prop, receiver);
+          return typeof value === "function"
+            ? (value as (...args: unknown[]) => unknown).bind(target)
+            : value;
+        },
+      }) as unknown as DbClient;
+      const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+
+      try {
+        await expect(
+          createTaskAttachment({
+            actorId: member.id,
+            taskId: task.id,
+            file: testFile(),
+            storage: failingRemoveStorage,
+            client: failingClient,
+          }),
+        ).rejects.toThrow("插行失败的原始错误");
+      } finally {
+        consoleError.mockRestore();
+      }
+
+      expect(removedKeys).toHaveLength(1);
+      expect(storage.store.has(removedKeys[0]!)).toBe(true);
     });
   });
 

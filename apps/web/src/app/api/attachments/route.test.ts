@@ -58,6 +58,7 @@ vi.mock("@open-doing/core/features/attachments/storage", async (importOriginal) 
 
 import type { User } from "@open-doing/types";
 import { createS3Storage, type AttachmentStorage } from "@open-doing/core/features/attachments/storage";
+import { MAX_FILE_SIZE } from "@open-doing/core/features/attachments/service";
 import { createPersonalProject } from "@open-doing/core/features/personal/projects/service";
 import { createPersonalTask } from "@open-doing/core/features/personal/tasks/service";
 import { generateUid } from "@open-doing/core/lib/uid";
@@ -111,6 +112,7 @@ async function createUser(db: DbClient, username: string): Promise<{ id: string 
 function uploadRequest(
   fields: Record<string, string>,
   file?: { name: string; type: string; bytes: string },
+  headers?: Record<string, string>,
 ): NextRequest {
   const form = new FormData();
   for (const [key, value] of Object.entries(fields)) {
@@ -119,7 +121,11 @@ function uploadRequest(
   if (file) {
     form.set("file", new File([file.bytes], file.name, { type: file.type }));
   }
-  return new NextRequest("http://localhost/api/attachments", { method: "POST", body: form });
+  return new NextRequest("http://localhost/api/attachments", {
+    method: "POST",
+    body: form,
+    headers,
+  });
 }
 
 describe.skipIf(!hasTestDatabase)("POST /api/attachments", () => {
@@ -171,6 +177,22 @@ describe.skipIf(!hasTestDatabase)("POST /api/attachments", () => {
     const body = await response.json();
     expect(body.ok).toBe(false);
     expect(body.errors.form.length).toBeGreaterThan(0);
+  });
+
+  it("content-length 超过请求体上限返回 400 且不解析表单、不留对象", async () => {
+    const response = await POST(
+      uploadRequest(
+        { taskId: crypto.randomUUID() },
+        { name: "big.pdf", type: "application/pdf", bytes: "pdf" },
+        { "content-length": String(MAX_FILE_SIZE + 6 * 1024 * 1024 + 1) },
+      ),
+    );
+
+    expect(response.status).toBe(400);
+    const body = await response.json();
+    expect(body.ok).toBe(false);
+    expect(body.errors.form.length).toBeGreaterThan(0);
+    expect(memoryStorage().store.size).toBe(0);
   });
 
   it("taskId 与 projectId 同时提供返回 400 且 errors.form 非空", async () => {

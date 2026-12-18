@@ -7,6 +7,14 @@ import { DomainError } from "@open-doing/core/lib/domain-error";
 import { getCurrentUser } from "@/features/auth/session";
 
 /**
+ * RFC 5987 的 ASCII 兜底文件名：非打印 ASCII 一律换成 `_`，`"` 转义为
+ * `\"`，保证 quoted-string 恒为合法形态。
+ */
+function asciiFallbackFileName(fileName: string): string {
+  return fileName.replace(/[^\x20-\x7e]/g, "_").replace(/"/g, '\\"');
+}
+
+/**
  * GET /api/attachments/{fileId}/download —— 附件下载入口。
  *
  * 可见性（个人仅 owner / 团队成员）由 service 层判定，不可见与不存在
@@ -32,7 +40,8 @@ export async function GET(
       headers: {
         "Content-Type": download.contentType,
         "Content-Length": String(download.sizeBytes),
-        "Content-Disposition": `attachment; filename="${download.meta.fileName.replace(/[^\x20-\x7e]/g, "_")}"; filename*=UTF-8''${encodeURIComponent(download.meta.fileName)}`,
+        "x-content-type-options": "nosniff",
+        "Content-Disposition": `attachment; filename="${asciiFallbackFileName(download.meta.fileName)}"; filename*=UTF-8''${encodeURIComponent(download.meta.fileName)}`,
       },
     });
   } catch (error) {

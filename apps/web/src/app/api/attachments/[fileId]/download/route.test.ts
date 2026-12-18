@@ -188,11 +188,36 @@ describe.skipIf(!hasTestDatabase)("GET /api/attachments/[fileId]/download", () =
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toBe("application/pdf");
     expect(response.headers.get("content-length")).toBe(String(FILE_BODY.length));
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
     const disposition = response.headers.get("content-disposition") ?? "";
     expect(disposition).toContain(`filename*=UTF-8''${encodeURIComponent("报告.pdf")}`);
     expect(disposition).toContain('filename="__.pdf"');
 
     const bytes = new Uint8Array(await response.arrayBuffer());
     expect(new TextDecoder().decode(bytes)).toBe(FILE_BODY);
+  });
+
+  it("文件名含引号时 ASCII 兜底转义为合法 quoted-string", async () => {
+    const task = await createPersonalTask(owner.id, { title: "个人任务" }, db);
+    const attachment = await createTaskAttachment({
+      actorId: owner.id,
+      taskId: task.id,
+      file: {
+        name: '报"告.pdf',
+        mimeType: "application/pdf",
+        size: FILE_BODY.length,
+        body: Buffer.from(FILE_BODY),
+      },
+      storage: memoryStorage(),
+      client: db,
+    });
+
+    const response = await downloadRequest(attachment.id);
+
+    expect(response.status).toBe(200);
+    const disposition = response.headers.get("content-disposition") ?? "";
+    expect(disposition).toContain(`filename*=UTF-8''${encodeURIComponent('报"告.pdf')}`);
+    expect(disposition).toContain('filename="_\\"_.pdf"');
+    expect(disposition).toMatch(/^attachment; filename="(?:[^"\\]|\\.)*"; filename\*=UTF-8''/);
   });
 });
