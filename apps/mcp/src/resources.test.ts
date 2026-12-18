@@ -283,6 +283,15 @@ describe.skipIf(!hasTestDatabase)("mcp attachment resources", () => {
     expect(uris).not.toContain(taskResourceUri(strangerTask.id, strangerFile.id));
   });
 
+  it("resources/list answers keys without the read grants with an empty result, not an error", async () => {
+    const { client } = await connectActor(
+      apiKeyFor(actorTeam.id, { tools: [...LEGACY_TOOLS] }),
+    );
+
+    const { resources } = await client.listResources();
+    expect(resources).toEqual([]);
+  });
+
   it("resources/read returns text content for a granted in-scope URI", async () => {
     const { client } = await connectActor(apiKeyFor(actorTeam.id));
 

@@ -65,10 +65,14 @@ async function listInScopeProjects(
   return scoped.map((row) => ({ id: row.project.id }));
 }
 
+// WHY: resources/list 与 resources/read 同过授权门（它们不是 tool，不走
+// requireTool）：key 的 tools 未含对应读授权时按「无资源」处理——返回空列表
+// 而非独立错误，避免泄露能力差异。
 async function listTaskAttachmentResources(
   user: LocalizedUser,
   apiKey: ResolvedApiKey,
 ): Promise<ListResourcesResult> {
+  if (!apiKey.tools.includes("read_task_file")) return { resources: [] };
   const resources: Resource[] = [];
   for (const project of await listInScopeProjects(user, apiKey)) {
     const tasks = await listTeamProjectTasks({
@@ -89,6 +93,7 @@ async function listProjectAttachmentResources(
   user: LocalizedUser,
   apiKey: ResolvedApiKey,
 ): Promise<ListResourcesResult> {
+  if (!apiKey.tools.includes("read_project_file")) return { resources: [] };
   const resources: Resource[] = [];
   for (const project of await listInScopeProjects(user, apiKey)) {
     for (const file of await listProjectAttachments(project.id, user.id)) {
