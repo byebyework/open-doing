@@ -4,6 +4,7 @@ import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 
 import { PageHeader } from "@/components/ui/PageHeader";
+import { Breadcrumb } from "@/components/ui/Breadcrumb";
 import { requireUser } from "@/features/auth/session";
 import {
   getPersonalProjectBySlug,
@@ -149,16 +150,14 @@ export default async function PersonalProjectPage({
 
   return (
     <PageContainer>
-      <nav
-        aria-label={tCommon("breadcrumb")}
-        className="flex min-w-0 items-center gap-2 text-[13px] text-[var(--ink-400)]"
-      >
-        <span className="shrink-0">{tNav("personalSpace")}</span>
-        <span aria-hidden="true">/</span>
-        <strong className="truncate font-semibold text-[var(--ink-900)]">
-          {project.name}
-        </strong>
-      </nav>
+      <Breadcrumb
+        ariaLabel={tCommon("breadcrumb")}
+        items={[
+          { label: tNav("personalSpace") },
+          { label: tNav("projects"), href: "/space/personal/projects" },
+          { label: project.name },
+        ]}
+      />
 
       {/* 概览页 PageHeader 不带标题（title 显式 undefined）：概览面板内的项目名是唯一 h1。 */}
       <PageHeader
