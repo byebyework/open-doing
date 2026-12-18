@@ -22,6 +22,7 @@ import { teamMemberships, users } from "@open-doing/core/server/db/schema";
 import { closeTestDb, setupTestDb } from "@open-doing/core/server/db/testing";
 
 import type { LocalizedUser } from "./i18n";
+import { memoryStorage } from "./memory-storage";
 import { createMcpServer } from "./server";
 
 const hasTestDatabase = Boolean(process.env.TEST_DATABASE_URL);
@@ -52,7 +53,7 @@ function apiKeyFor(teamId: string): ResolvedApiKey {
 }
 
 async function connect(user: LocalizedUser, apiKey: ResolvedApiKey): Promise<ConnectedClient> {
-  const server = createMcpServer(user, apiKey);
+  const server = createMcpServer(user, apiKey, () => memoryStorage());
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "tools-projects-test", version: "0.0.0" });
   await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);

@@ -71,7 +71,8 @@ export type AttachmentErrorKey =
   | "attachments.fileTooLarge"
   | "attachments.typeNotAllowed"
   | "attachments.notFound"
-  | "attachments.deleteDenied";
+  | "attachments.deleteDenied"
+  | "attachments.mcpFileTooLarge";
 
 /** 附件领域错误：key 进 `attachments` 命名空间，由 action / route 层翻译。 */
 export class AttachmentError extends DomainError {

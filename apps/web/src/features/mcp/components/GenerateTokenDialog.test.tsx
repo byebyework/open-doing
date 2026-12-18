@@ -44,6 +44,10 @@ const READ_TOOL_NAMES = [
   "list_my_tasks",
   "get_task",
   "get_progress_summary",
+  "get_task_files",
+  "read_task_file",
+  "get_project_files",
+  "read_project_file",
 ];
 const WRITE_TOOL_NAMES = ["update_task", "add_task_comment"];
 
@@ -168,7 +172,7 @@ describe("GenerateTokenDialog", () => {
     });
   }
 
-  it("打开时默认只读：5 个读工具勾选、2 个写工具未勾选", () => {
+  it("打开时默认只读：9 个读工具勾选、2 个写工具未勾选", () => {
     renderDialog();
 
     expect(checkedTools().sort()).toEqual([...READ_TOOL_NAMES].sort());
@@ -178,7 +182,7 @@ describe("GenerateTokenDialog", () => {
     expect(ariaChecked('[data-testid="generate-preset-readonly"]')).toBe(true);
   });
 
-  it("切换任务协作预填全部 7 个工具", async () => {
+  it("切换任务协作预填全部 11 个工具", async () => {
     renderDialog();
 
     await clickPreset("collab");

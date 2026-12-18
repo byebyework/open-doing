@@ -22,3 +22,18 @@ export function assertProjectInScope(
   if (apiKey.projectIds === null) return;
   if (projectId === null || !apiKey.projectIds.includes(projectId)) throw notFound();
 }
+
+// WHY: exported as the single anti-oracle reference — every task tool (read and
+// write) must answer with this exact code, and the tests assert against the same
+// constant so the write path cannot drift from get_task.
+export const TASK_NOT_FOUND_KEY = "tasks.taskNotFound";
+
+export function taskNotFound(): DomainError {
+  return new DomainError("任务不存在或无权访问", undefined, { key: TASK_NOT_FOUND_KEY });
+}
+
+export function projectNotFound(): DomainError {
+  return new DomainError("项目不存在或无权访问", undefined, {
+    key: "projects.projectNotFound",
+  });
+}

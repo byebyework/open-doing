@@ -109,7 +109,11 @@
     "toolDesc_get_task": "获取任务详情、子任务、评论与标签",
     "toolDesc_get_progress_summary": "按日期区间汇总完成、逾期与进行中的任务",
     "toolDesc_update_task": "更新任务的标题、描述、状态或截止日期",
-    "toolDesc_add_task_comment": "为任务添加一条评论"
+    "toolDesc_add_task_comment": "为任务添加一条评论",
+    "toolDesc_get_task_files": "列出任务的附件及资源 URI",
+    "toolDesc_read_task_file": "读取任务附件内容：txt/md 为文本，其余为 base64",
+    "toolDesc_get_project_files": "列出项目的附件及资源 URI",
+    "toolDesc_read_project_file": "读取项目附件内容：txt/md 为文本，其余为 base64"
   },
   "common": {
     "save": "保存",
@@ -141,6 +145,7 @@
   },
   "attachments": {
     "fileTooLarge": "附件大小不能超过 20MB",
+    "mcpFileTooLarge": "附件超出 MCP 读取上限（10MB）",
     "typeNotAllowed": "不支持的文件类型",
     "notFound": "附件不存在或无权访问",
     "deleteDenied": "没有权限删除该附件",

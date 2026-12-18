@@ -1,11 +1,10 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 
-import type { TranslateFn } from "@open-doing/core/i18n/translate";
 import { getWorkSummary } from "@open-doing/core/features/analysis/service";
 import type { ResolvedApiKey } from "@open-doing/core/features/mcp/api-keys";
 import type { McpToolName } from "@open-doing/core/features/mcp/tool-scope";
+import type { AttachmentStorage } from "@open-doing/core/features/attachments/storage";
 import {
   getProjectProgress,
   getTeamProjectBySlug,
@@ -14,7 +13,6 @@ import {
   resolveVisibleProject,
   type ProjectListItem,
 } from "@open-doing/core/features/projects/service";
-import { TaskPermissionError } from "@open-doing/core/features/tasks/permissions";
 import {
   addTeamComment,
   getTeamTaskDetail,
@@ -26,57 +24,23 @@ import { listMembers, listTeamsForUser } from "@open-doing/core/features/teams/s
 import { DomainError } from "@open-doing/core/lib/domain-error";
 import { todayInShanghai } from "@open-doing/core/lib/today";
 
-import { toToolError } from "./errors";
-import { assertProjectInScope, requireTool } from "./guard";
+import { respond } from "./errors";
+import {
+  assertProjectInScope,
+  projectNotFound,
+  requireTool,
+  taskNotFound,
+  TASK_NOT_FOUND_KEY,
+} from "./guard";
+import { registerFileTools } from "./tools-files";
 import { translatorForUser, type LocalizedUser } from "./i18n";
+
+export { TASK_NOT_FOUND_KEY };
 
 type VisibleProjectListRow = ProjectListItem & {
   spaceKind: "personal" | "team";
   spaceRef: string;
 };
-
-async function respond(t: TranslateFn, run: () => Promise<unknown>): Promise<CallToolResult> {
-  try {
-    return { content: [{ type: "text", text: JSON.stringify(await run()) }] };
-  } catch (error) {
-    return toToolError(normalizeToolError(error), t);
-  }
-}
-
-// WHY: core task services throw bare i18n keys (taskNotFound, dueDateFormat, …)
-// meant for the action layer's `tasks.` prefixing (features/*/actions.ts); the
-// MCP translator resolves full catalog paths only, so bare keys are namespaced
-// here before translation. TaskPermissionError carries no i18n channel — map it
-// to errors.forbidden the same way the web actions do. Task services are the
-// only bare-key throwers reachable from these tools; other read paths return
-// null instead of throwing.
-function normalizeToolError(error: unknown): unknown {
-  if (error instanceof TaskPermissionError) {
-    return new DomainError(error.message, undefined, { key: "errors.forbidden" });
-  }
-  if (error instanceof DomainError && error.i18n && !error.i18n.key.includes(".")) {
-    return new DomainError(error.message, error.field, {
-      key: `tasks.${error.i18n.key}`,
-      params: error.i18n.params,
-    });
-  }
-  return error;
-}
-
-// WHY: 未命中与无权限必须同码同文（防存在性探测）。key 是消息目录全路径——
-// TranslateFn 按点号取词、不补命名空间，裸 key 会直接抛 missing key。
-function projectNotFound(): DomainError {
-  return new DomainError("项目不存在或无权访问", undefined, { key: "projects.projectNotFound" });
-}
-
-// WHY: exported as the single anti-oracle reference — every task tool (read and
-// write) must answer with this exact code, and the tests assert against the same
-// constant so the write path cannot drift from get_task.
-export const TASK_NOT_FOUND_KEY = "tasks.taskNotFound";
-
-function taskNotFound(): DomainError {
-  return new DomainError("任务不存在或无权访问", undefined, { key: TASK_NOT_FOUND_KEY });
-}
 
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -256,16 +220,19 @@ export function registerTools(
   server: McpServer,
   user: LocalizedUser,
   apiKey: ResolvedApiKey,
+  createStorage: () => AttachmentStorage,
 ): void {
   const t = translatorForUser(user);
 
   // WHY: tool 授权必须发生在 respond 的 try 内才能落成 keyed tool error；
-  // 单一入口让 7 个 handler 共用同一份 guard，而不是各抄一行。
-  const handle = (tool: McpToolName, run: () => Promise<unknown>): Promise<CallToolResult> =>
+  // 单一入口让全部 handler 共用同一份 guard，而不是各抄一行。
+  const handle = (tool: McpToolName, run: () => Promise<unknown>) =>
     respond(t, async () => {
       requireTool(apiKey, tool);
       return run();
     });
+
+  registerFileTools(server, user, apiKey, createStorage);
 
   server.registerTool(
     "list_my_projects",
