@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 
 import { CARD_SHELL } from "@/components/ui/card";
+import { Breadcrumb } from "@/components/ui/Breadcrumb";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { requireUser } from "@/features/auth/session";
 import { TeamProjectCreatePanel } from "@/features/projects/components/TeamProjectForm";
@@ -28,6 +29,7 @@ export default async function NewTeamProjectPage({
   const { teamSlug } = await params;
   const t = await getTranslations("projects");
   const tCommon = await getTranslations("common");
+  const tNav = await getTranslations("nav");
 
   const user = await requireUser();
   const team = await getTeamBySlug(teamSlug);
@@ -53,14 +55,14 @@ export default async function NewTeamProjectPage({
 
   return (
     <PageContainer width="form">
-      <nav
-        aria-label={tCommon("breadcrumb")}
-        className="flex min-w-0 items-center gap-2 text-[13px] text-[var(--ink-400)]"
-      >
-        <span className="shrink-0">{team.name}</span>
-        <span aria-hidden="true">/</span>
-        <strong className="truncate font-semibold text-[var(--ink-900)]">{t("newProjectTitle")}</strong>
-      </nav>
+      <Breadcrumb
+        ariaLabel={tCommon("breadcrumb")}
+        items={[
+          { label: team.name },
+          { label: tNav("projects"), href: `/space/${teamSlug}/projects` },
+          { label: t("newProjectTitle") },
+        ]}
+      />
 
       <PageHeader
         className="mt-2"
