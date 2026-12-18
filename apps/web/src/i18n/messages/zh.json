@@ -139,6 +139,14 @@
     "mcpToolDenied": "该 Token 没有执行此操作的权限",
     "mcpInvalidTools": "Token 的方法列表无效"
   },
+  "attachments": {
+    "fileTooLarge": "附件大小不能超过 20MB",
+    "typeNotAllowed": "不支持的文件类型",
+    "notFound": "附件不存在或无权访问",
+    "deleteDenied": "没有权限删除该附件",
+    "fileRequired": "请选择要上传的文件",
+    "invalidTarget": "taskId 与 projectId 只能二选一"
+  },
   "status": {
     "notStarted": "未开始",
     "inProgress": "进行中",

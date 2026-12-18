@@ -139,6 +139,14 @@
     "mcpToolDenied": "This token does not have permission to perform this action",
     "mcpInvalidTools": "Invalid tool list"
   },
+  "attachments": {
+    "fileTooLarge": "Attachments cannot exceed 20MB",
+    "typeNotAllowed": "Unsupported file type",
+    "notFound": "Attachment not found or no access",
+    "deleteDenied": "You do not have permission to delete this attachment",
+    "fileRequired": "Please choose a file to upload",
+    "invalidTarget": "Provide either taskId or projectId, not both"
+  },
   "status": {
     "notStarted": "Not started",
     "inProgress": "In progress",
