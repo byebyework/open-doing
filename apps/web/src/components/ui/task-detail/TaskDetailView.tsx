@@ -421,6 +421,7 @@ export function TaskDetailView({
   assigneeOptions,
   onAssign,
   metaExtra,
+  attachments,
   milestoneOptions,
   projectOptions,
 }: TaskDetailViewProps) {
@@ -655,6 +656,8 @@ export function TaskDetailView({
               {t("noDescription")}
             </p>
           )}
+
+          {attachments}
 
           <div className="mb-4 mt-6">
             <div className="mb-1.5 flex items-baseline justify-between gap-2 text-[12px] text-[var(--ink-500)]">

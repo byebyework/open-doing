@@ -3,6 +3,8 @@ import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 
 import { requireUser } from "@/features/auth/session";
+import { canUploadAttachment } from "@open-doing/core/features/attachments/permissions";
+import { listTaskAttachments } from "@open-doing/core/features/attachments/service";
 import { getTeamProjectBySlug, listTeamProjects } from "@open-doing/core/features/projects/service";
 import { TeamTaskDetailClient } from "@/features/tasks/components/TeamTaskDetailClient";
 import { listProjectMilestonesWithProgress } from "@open-doing/core/features/projects/service";
@@ -86,6 +88,10 @@ export default async function TeamTaskDetailPage({
     (item) => ({ id: item.milestone.id, name: item.milestone.name }),
   );
 
+  // 附件（可见性同任务）：上传 = 团队成员；删除 = owner / admin，
+  // 「上传者本人」逐行由卡片按 viewerId 补判。
+  const attachments = await listTaskAttachments(task.id, user.id);
+
   return (
     <TeamTaskDetailClient
       task={task}
@@ -109,6 +115,11 @@ export default async function TeamTaskDetailPage({
       }}
       assigneeOptions={assigneeOptions}
       tagPool={taskTagPool}
+      attachmentsCard={{
+        attachments,
+        canUpload: canUploadAttachment(membership.role),
+        canDelete: membership.role === "owner" || membership.role === "admin",
+      }}
     />
   );
 }

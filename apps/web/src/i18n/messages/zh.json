@@ -145,7 +145,15 @@
     "notFound": "附件不存在或无权访问",
     "deleteDenied": "没有权限删除该附件",
     "fileRequired": "请选择要上传的文件",
-    "invalidTarget": "taskId 与 projectId 只能二选一"
+    "invalidTarget": "taskId 与 projectId 只能二选一",
+    "title": "附件",
+    "upload": "上传",
+    "uploading": "上传中 {percent}%",
+    "download": "下载",
+    "delete": "删除",
+    "confirmDelete": "删除附件",
+    "confirmDeleteMessage": "确定要删除「{name}」吗？该操作无法撤销。",
+    "empty": "暂无附件"
   },
   "status": {
     "notStarted": "未开始",

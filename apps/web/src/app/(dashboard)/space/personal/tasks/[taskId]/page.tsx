@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 
 import { requireUser } from "@/features/auth/session";
+import { listTaskAttachments } from "@open-doing/core/features/attachments/service";
 import { listTags } from "@open-doing/core/features/tags/service";
 import { personalProjectHref, spaceDashboardHref } from "@open-doing/core/lib/routes";
 import { parseTaskOrigin, projectTasksBackHref, taskModuleBackHref } from "@/lib/task-origin";
@@ -70,6 +71,9 @@ export default async function PersonalTaskDetailPage({
     ).map((item) => ({ id: item.milestone.id, name: item.milestone.name }));
   }
 
+  // 附件（个人任务仅本人可见，上传 / 删除权限恒为 true）。
+  const attachments = await listTaskAttachments(taskId, user.id);
+
   return (
     <TaskDetailClient
       task={{ ...task, creatorName: displayName(user) }}
@@ -79,6 +83,11 @@ export default async function PersonalTaskDetailPage({
       backLabel={backLabel}
       currentUserId={user.id}
       tagPool={taskTagPool}
+      attachmentsCard={{
+        attachments,
+        canUpload: true,
+        canDelete: true,
+      }}
     />
   );
 }

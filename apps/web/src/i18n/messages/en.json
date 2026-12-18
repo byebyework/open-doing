@@ -145,7 +145,15 @@
     "notFound": "Attachment not found or no access",
     "deleteDenied": "You do not have permission to delete this attachment",
     "fileRequired": "Please choose a file to upload",
-    "invalidTarget": "Provide either taskId or projectId, not both"
+    "invalidTarget": "Provide either taskId or projectId, not both",
+    "title": "Attachments",
+    "upload": "Upload",
+    "uploading": "Uploading {percent}%",
+    "download": "Download",
+    "delete": "Delete",
+    "confirmDelete": "Delete attachment",
+    "confirmDeleteMessage": "Delete \"{name}\"? This cannot be undone.",
+    "empty": "No attachments"
   },
   "status": {
     "notStarted": "Not started",

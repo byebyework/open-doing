@@ -57,4 +57,9 @@ export interface TaskDetailViewProps {
    * 缺省不渲染该行，零行为变化。
    */
   metaExtra?: ReactNode;
+  /**
+   * 附件区（加法扩展）：渲染在任务描述之后、进度条之前；调用方
+   * （附件功能）传入附件卡片。缺省不渲染，零行为变化。
+   */
+  attachments?: ReactNode;
 }
