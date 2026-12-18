@@ -20,6 +20,9 @@ import { ProjectMilestonesPanel } from "@/features/projects/components/ProjectMi
 import { ProjectProgressPanel } from "@/features/projects/components/ProjectProgressPanel";
 import { ProjectOverviewPanel } from "@/features/projects/components/ProjectOverviewPanel";
 import { ProjectPropertiesPanel } from "@/features/projects/components/ProjectPropertiesPanel";
+import { AttachmentCard } from "@/features/attachments/components/AttachmentCard";
+import { canUploadAttachment } from "@open-doing/core/features/attachments/permissions";
+import { listProjectAttachments } from "@open-doing/core/features/attachments/service";
 import {
   buildProjectProgressPercent,
   listTeamProjectMembers,
@@ -114,6 +117,11 @@ export default async function TeamProjectPage({
   // 面板用项目快照：members 由 listTeamProjectMembers 装载（getTeamProjectBySlug 不带成员），
   // Properties 卡据此回显成员；否则保存刷新后回显未设置。
   const detailProject = { ...project, members: projectMembers };
+
+  // 附件（可见性同项目）：仅概览 tab 取数；上传 = 团队成员，删除 = owner / admin，
+  // 「上传者本人」逐行由卡片按 viewerId 补判。
+  const overviewAttachments =
+    tab === "overview" ? await listProjectAttachments(project.id, user.id) : null;
 
   // ---- 动态 tab：活动 + 评论时间线（最近 100 条，createdAt 倒序）----
   let activityTabContent: ReactNode = null;
@@ -260,17 +268,28 @@ export default async function TeamProjectPage({
           ) : tab === "activity" ? (
             activityTabContent
           ) : (
-            <ProjectOverviewPanel
-              project={detailProject}
-              milestones={milestoneProgress}
-              projectTagPool={projectTagPool}
-              displayLead={projectMembers.find((m) => m.id === project.leadId) ?? null}
-              canManage={can(membership.role, "team:manage_projects")}
-              space={{ kind: "team", teamId: team.id }}
-              dependencies={dependencies}
-              dependencyPool={dependencyPool}
-              spacePath={`/space/${teamSlug}`}
-            />
+            <>
+              <ProjectOverviewPanel
+                project={detailProject}
+                milestones={milestoneProgress}
+                projectTagPool={projectTagPool}
+                displayLead={projectMembers.find((m) => m.id === project.leadId) ?? null}
+                canManage={can(membership.role, "team:manage_projects")}
+                space={{ kind: "team", teamId: team.id }}
+                dependencies={dependencies}
+                dependencyPool={dependencyPool}
+                spacePath={`/space/${teamSlug}`}
+              />
+              {overviewAttachments ? (
+                <AttachmentCard
+                  attachments={overviewAttachments}
+                  target={{ kind: "project", projectId: project.id }}
+                  canUpload={canUploadAttachment(membership.role)}
+                  canDelete={membership.role === "owner" || membership.role === "admin"}
+                  viewerId={user.id}
+                />
+              ) : null}
+            </>
           )}
         </div>
       </ProjectDetailLayout>

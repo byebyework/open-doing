@@ -107,17 +107,20 @@ export function AttachmentCard({
   async function handleDeleteConfirm(): Promise<void> {
     if (!deleteTarget || deleting) return;
     setDeleting(true);
-    const result = await deleteAttachmentAction(deleteTarget.id);
-    if (result.ok) {
-      setDeleteTarget(null);
+    try {
+      const result = await deleteAttachmentAction(deleteTarget.id);
+      if (result.ok) {
+        setDeleteTarget(null);
+        router.refresh();
+        return;
+      }
+      const message =
+        result.errors.form ?? Object.values(result.errors)[0] ?? tErrors("operationFailed");
+      toast.error(message);
+    } finally {
+      // WHY: Server Action 抛错（非 ActionResult 失败）也必须解锁 ConfirmModal，否则卡死 loading。
       setDeleting(false);
-      router.refresh();
-      return;
     }
-    setDeleting(false);
-    const message =
-      result.errors.form ?? Object.values(result.errors)[0] ?? tErrors("operationFailed");
-    toast.error(message);
   }
 
   return (
