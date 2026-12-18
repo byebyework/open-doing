@@ -24,12 +24,12 @@ services:
       timeout: 5s
       retries: 10
 
-  # 附件对象存储（S3 兼容）。dev 的 web/mcp 跑在宿主机，API 端口只绑回环；
+  # 附件对象存储（S3 兼容）。dev 的 web/mcp 跑在宿主机，API/Console 端口都只绑回环；
   # 凭据须与 apps/web/.env.local 的 S3_ACCESS_KEY_ID / S3_SECRET_ACCESS_KEY 一致。
-  # bucket（open-doing-attachments）不在启动时自动创建，用 console（localhost:9001）
-  # 或 `mc mb` 一次性建好。
+  # bucket（open-doing-attachments）不在启动时自动创建，用 console（http://localhost:9001）
+  # 或 `mc mb` 一次性建好；生产/hk 编排由 minio-init 服务自动建 bucket。
   minio:
-    image: minio/minio:latest
+    image: minio/minio:RELEASE.2025-09-07T16-13-09Z
     restart: unless-stopped
     command: server /data --console-address ":9001"
     environment:
@@ -37,8 +37,16 @@ services:
       MINIO_ROOT_PASSWORD: minioadmin
     ports:
       - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
     volumes:
       - minio_data:/data
+    # WHY: minio 镜像不含 curl，官方健康检查用内置 mc 的 ready 子命令
+    # （镜像内已预置 local alias 指向 localhost:9000）。
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
 volumes:
   postgres_data:
