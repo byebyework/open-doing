@@ -30,6 +30,7 @@
 import { isNotNull, sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
+  bigint,
   boolean,
   check,
   date,
@@ -598,6 +599,35 @@ export const projectComments = pgTable(
       t.createdAt,
     ),
     index("project_comments_parent_id_idx").on(t.parentId),
+  ],
+);
+
+/**
+ * 附件：恰好挂靠一端（项目或任务，二选一 CHECK）；文件本体存对象存储，
+ * 这里只留元数据。`object_key` 全局唯一防重放；删除所属项目/任务级联清行。
+ */
+export const attachments = pgTable(
+  "attachments",
+  {
+    id: uuidPk(),
+    projectId: uuidRef("project_id").references(() => projects.id, { onDelete: "cascade" }),
+    taskId: uuidRef("task_id").references(() => tasks.id, { onDelete: "cascade" }),
+    uploaderId: uuidRef("uploader_id").notNull().references(() => users.id),
+    fileName: text("file_name").notNull(),
+    objectKey: text("object_key").notNull().unique(),
+    mimeType: text("mime_type").notNull(),
+    sizeBytes: bigint("size_bytes", { mode: "number" }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    check(
+      "attachments_parent_check",
+      sql`(${t.projectId} IS NOT NULL) <> (${t.taskId} IS NOT NULL)`,
+    ),
+    index("attachments_task_id_idx").on(t.taskId),
+    index("attachments_project_id_idx").on(t.projectId),
   ],
 );
 

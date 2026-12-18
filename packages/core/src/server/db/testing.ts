@@ -17,6 +17,7 @@ const TRUNCATE_TABLES = [
   "notifications",
   "comments",
   "project_activities",
+  "attachments",
   "project_comments",
   "subtasks",
   "tasks",

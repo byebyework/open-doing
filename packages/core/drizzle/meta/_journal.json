@@ -141,6 +141,13 @@
       "when": 1797257725850,
       "tag": "0019_damp_phantom_reporter",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797607036263,
+      "tag": "0020_parched_thanos",
+      "breakpoints": true
     }
   ]
 }
