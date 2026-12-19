@@ -280,7 +280,7 @@ function AboutSystemIcon() {
 
 /** 导航项：模块 + i18n 标签 key + 图标（顺序与原型侧栏一致）。 */
 interface SpaceNavModule {
-  module: SpaceModule | "documents";
+  module: SpaceModule;
   labelKey:
     | "dashboard"
     | "projects"
@@ -289,8 +289,7 @@ interface SpaceNavModule {
     | "moments"
     | "analysis"
     | "tags"
-    | "teamManagement"
-    | "documents";
+    | "teamManagement";
   Icon: ComponentType;
   /** 顶级模块（不占 SpaceModule）的固定路由；空间模块仍走 moduleHref。 */
   href?: string;
@@ -318,7 +317,7 @@ function ProjectsIcon() {
  * 个人空间六模块：「时刻」为个人空间专属（不进团队导航），
  * 排在 Calendar 与 Analysis 之间（时间语义相邻）；
  * 个人设置已上移为系统级 `/settings`，不再出现在空间导航。
- * 「文档」是顶级模块（固定 /documents 路由），插在「时刻」后。
+ * 「文档」是顶级模块，入口固定在「账号」分组（不随空间切换）。
  */
 /** 标签模块图标（对齐原型 tag icon）。 */
 function TagsIcon() {
@@ -345,12 +344,6 @@ const PERSONAL_MODULES: SpaceNavModule[] = [
   { module: "tasks", labelKey: "tasks", Icon: TasksIcon },
   { module: "calendar", labelKey: "calendar", Icon: CalendarIcon },
   { module: "moments", labelKey: "moments", Icon: MomentsIcon },
-  {
-    module: "documents",
-    labelKey: "documents",
-    Icon: DocumentsIcon,
-    href: documentsHref(),
-  },
   { module: "analysis", labelKey: "analysis", Icon: AnalysisIcon },
   { module: "tags", labelKey: "tags", Icon: TagsIcon },
 ];
@@ -365,12 +358,6 @@ const TEAM_MODULES: SpaceNavModule[] = [
   { module: "projects", labelKey: "projects", Icon: ProjectsIcon },
   { module: "tasks", labelKey: "tasks", Icon: TasksIcon },
   { module: "calendar", labelKey: "calendar", Icon: CalendarIcon },
-  {
-    module: "documents",
-    labelKey: "documents",
-    Icon: DocumentsIcon,
-    href: documentsHref(),
-  },
   { module: "analysis", labelKey: "analysis", Icon: AnalysisIcon },
   { module: "tags", labelKey: "tags", Icon: TagsIcon },
   { module: "settings", labelKey: "teamManagement", Icon: SettingsIcon },
@@ -446,6 +433,7 @@ export function SpaceNavMenu({ data }: SpaceNavMenuProps) {
     ? pathnameSpace
     : (urlSpace ?? "personal");
   // 个人空间 6 项、团队空间 6 项；未知 slug 按团队渲染（团队管理路由仍可 404）。
+  // 「文档」已上移为「账号」分组顶级入口（见下方 documentsActive Link）。
   const modules = spaceRef === "personal" ? PERSONAL_MODULES : TEAM_MODULES;
   const spaceLabel = resolveSpaceLabel(spaceRef, data.teams) ?? t("personalSpace");
   const systemLinkSpace = encodeURIComponent(spaceRef);
@@ -456,6 +444,8 @@ export function SpaceNavMenu({ data }: SpaceNavMenuProps) {
   const aboutActive = pathname === "/about" || pathname.startsWith("/about/");
   const mcpIntegrationActive =
     pathname === "/mcp-integration" || pathname.startsWith("/mcp-integration/");
+  const documentsActive =
+    pathname === documentsHref() || pathname.startsWith(`${documentsHref()}/`);
 
   return (
     <>
@@ -491,6 +481,19 @@ export function SpaceNavMenu({ data }: SpaceNavMenuProps) {
 
       <div className="flex flex-col">
         <div className={NAV_GROUP_LABEL}>{t("accountGroup")}</div>
+        <Link
+          href={documentsHref()}
+          aria-current={documentsActive ? "page" : undefined}
+          title={t("documents")}
+          className={`${NAV_ITEM_BASE} ${
+            documentsActive ? NAV_ITEM_ACTIVE : NAV_ITEM_IDLE
+          }`}
+        >
+          <NavLinkBody>
+            <DocumentsIcon />
+            <span className={NAV_LABEL_CLASS}>{t("documents")}</span>
+          </NavLinkBody>
+        </Link>
         <Link
           href={`${invitesHref()}?space=${systemLinkSpace}`}
           aria-current={invitesActive ? "page" : undefined}
