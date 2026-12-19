@@ -547,7 +547,9 @@ export type ProjectActivityPayload =
       to: string | null;
     }
   | { kind: "attachment_added"; name: string }
-  | { kind: "attachment_removed"; name: string };
+  | { kind: "attachment_removed"; name: string }
+  | { kind: "document_linked"; name: string }
+  | { kind: "document_unlinked"; name: string };
 
 /** 项目活动（append-only 审计流；不可删、不可改）。 */
 export const projectActivities = pgTable(
