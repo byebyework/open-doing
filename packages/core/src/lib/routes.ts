@@ -66,6 +66,15 @@ export function joinTeamHref(): string {
   return "/teams/join";
 }
 
+/** 文档模块为顶级模块（不占 SpaceModule）：索引页与编辑页路由。 */
+export function documentsHref(): string {
+  return "/documents";
+}
+
+export function documentHref(docId: string): string {
+  return `/documents/${docId}`;
+}
+
 /**
  * 校验系统页上下文空间（侧栏链接携带的 `?space=` 参数）：只接受 `personal`
  * 或当前用户所属团队 slug，其余（伪造 / 已解散团队）一律拒绝为 null——

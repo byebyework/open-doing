@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import type { ComponentType, ReactNode } from "react";
 
 import {
+  documentsHref,
   invitesHref,
   isSpacePathname,
   moduleHref,
@@ -198,6 +199,27 @@ function InvitesIcon() {
   );
 }
 
+/** Documents 图标（对齐原型文档页图标：折角纸 + 文字行）。 */
+function DocumentsIcon() {
+  return (
+    <svg
+      className={ICON_CLASS}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M6 3h9l5 5v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" />
+      <path d="M14 3v6h6" />
+      <path d="M9 13h6" />
+      <path d="M9 17h4" />
+    </svg>
+  );
+}
+
 function McpIntegrationIcon() {
   return (
     <svg
@@ -258,7 +280,7 @@ function AboutSystemIcon() {
 
 /** 导航项：模块 + i18n 标签 key + 图标（顺序与原型侧栏一致）。 */
 interface SpaceNavModule {
-  module: SpaceModule;
+  module: SpaceModule | "documents";
   labelKey:
     | "dashboard"
     | "projects"
@@ -267,8 +289,11 @@ interface SpaceNavModule {
     | "moments"
     | "analysis"
     | "tags"
-    | "teamManagement";
+    | "teamManagement"
+    | "documents";
   Icon: ComponentType;
+  /** 顶级模块（不占 SpaceModule）的固定路由；空间模块仍走 moduleHref。 */
+  href?: string;
 }
 
 /** 项目模块图标（对齐原型 folder icon，v1.2 新增模块）。 */
@@ -293,6 +318,7 @@ function ProjectsIcon() {
  * 个人空间六模块：「时刻」为个人空间专属（不进团队导航），
  * 排在 Calendar 与 Analysis 之间（时间语义相邻）；
  * 个人设置已上移为系统级 `/settings`，不再出现在空间导航。
+ * 「文档」是顶级模块（固定 /documents 路由），插在「时刻」后。
  */
 /** 标签模块图标（对齐原型 tag icon）。 */
 function TagsIcon() {
@@ -319,6 +345,12 @@ const PERSONAL_MODULES: SpaceNavModule[] = [
   { module: "tasks", labelKey: "tasks", Icon: TasksIcon },
   { module: "calendar", labelKey: "calendar", Icon: CalendarIcon },
   { module: "moments", labelKey: "moments", Icon: MomentsIcon },
+  {
+    module: "documents",
+    labelKey: "documents",
+    Icon: DocumentsIcon,
+    href: documentsHref(),
+  },
   { module: "analysis", labelKey: "analysis", Icon: AnalysisIcon },
   { module: "tags", labelKey: "tags", Icon: TagsIcon },
 ];
@@ -333,6 +365,12 @@ const TEAM_MODULES: SpaceNavModule[] = [
   { module: "projects", labelKey: "projects", Icon: ProjectsIcon },
   { module: "tasks", labelKey: "tasks", Icon: TasksIcon },
   { module: "calendar", labelKey: "calendar", Icon: CalendarIcon },
+  {
+    module: "documents",
+    labelKey: "documents",
+    Icon: DocumentsIcon,
+    href: documentsHref(),
+  },
   { module: "analysis", labelKey: "analysis", Icon: AnalysisIcon },
   { module: "tags", labelKey: "tags", Icon: TagsIcon },
   { module: "settings", labelKey: "teamManagement", Icon: SettingsIcon },
@@ -423,13 +461,19 @@ export function SpaceNavMenu({ data }: SpaceNavMenuProps) {
     <>
       <div className="flex flex-col">
         <div className={NAV_GROUP_LABEL}>{spaceLabel}</div>
-        {modules.map(({ module, labelKey, Icon }) => {
-          const active = activeModule === module;
+        {modules.map(({ module, labelKey, Icon, href }) => {
+          // 顶级模块（documents）走固定路由，active 按路径前缀判定；
+          // 空间模块仍按当前 space 段的 module 段判定。
+          const itemHref =
+            href !== undefined ? href : moduleHref(spaceRef, module as SpaceModule);
+          const active = href
+            ? pathname === href || pathname.startsWith(`${href}/`)
+            : activeModule === (module as SpaceModule);
 
           return (
             <Link
               key={module}
-              href={moduleHref(spaceRef, module)}
+              href={itemHref}
               aria-current={active ? "page" : undefined}
               title={t(labelKey)}
               className={`${NAV_ITEM_BASE} ${

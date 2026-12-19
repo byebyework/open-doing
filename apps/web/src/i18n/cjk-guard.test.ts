@@ -51,6 +51,7 @@ const SRC_WHITELIST: ReadonlyArray<{ prefix: string; reason: string }> = [
   ...[
     "apps/web/src/features/admin/actions.ts",
     "apps/web/src/features/auth/actions.ts",
+    "apps/web/src/features/documents/actions.ts",
     "apps/web/src/features/kanban/actions.ts",
     "apps/web/src/features/notifications/actions.ts",
     "apps/web/src/features/notifications/components/NotificationBell.tsx",
