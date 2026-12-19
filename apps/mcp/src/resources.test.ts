@@ -19,7 +19,7 @@ import { createTeamTask } from "@open-doing/core/features/tasks/service";
 import { createTeam } from "@open-doing/core/features/teams/service";
 import { generateUid } from "@open-doing/core/lib/uid";
 import type { DbClient } from "@open-doing/core/server/db/client";
-import { users } from "@open-doing/core/server/db/schema";
+import { teamMemberships, users } from "@open-doing/core/server/db/schema";
 import { closeTestDb, setupTestDb } from "@open-doing/core/server/db/testing";
 
 import { translatorForUser, type LocalizedUser } from "./i18n";
@@ -263,6 +263,30 @@ describe.skipIf(!hasTestDatabase)("mcp document resources", () => {
     expect(scopedUris).not.toContain(documentUri(childDoc.id));
     expect(scopedUris).not.toContain(documentUri(outDoc.id));
     expect(scopedUris).not.toContain(documentUri(privateDoc.id));
+  });
+
+  it("resources/list hides documents of another team the actor belongs to", async () => {
+    const otherOwner = await createUser(db, "mcp24-foreign-owner");
+    const otherTeam = await createTeam({ name: "MCP24 Foreign" }, otherOwner.id, db);
+    await db.insert(teamMemberships).values({
+      teamId: otherTeam.id,
+      userId: actor.id,
+      role: "member",
+    });
+    const foreignDoc = await createDocument(
+      {
+        actorId: actor.id,
+        space: { kind: "team", teamId: otherTeam.id },
+        title: "Foreign team doc",
+        content: "# foreign",
+        locationType: "team",
+        client: db,
+      },
+    );
+
+    const { client } = await connectActor();
+    const { resources } = await client.listResources();
+    expect(resources.map((resource) => resource.uri)).not.toContain(documentUri(foreignDoc.id));
   });
 
   it("resources/list answers keys without the read_document grant with an empty result, not an error", async () => {

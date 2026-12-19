@@ -21,7 +21,7 @@ import { createTeamTask } from "@open-doing/core/features/tasks/service";
 import { createTeam } from "@open-doing/core/features/teams/service";
 import { generateUid } from "@open-doing/core/lib/uid";
 import type { DbClient } from "@open-doing/core/server/db/client";
-import { apiKeys, users } from "@open-doing/core/server/db/schema";
+import { apiKeys, teamMemberships, users } from "@open-doing/core/server/db/schema";
 import { closeTestDb, setupTestDb } from "@open-doing/core/server/db/testing";
 
 import type { LocalizedUser } from "./i18n";
@@ -413,6 +413,62 @@ describe.skipIf(!hasTestDatabase)("mcp document tools", () => {
     const denied = await callTool(client, "read_document", { document_id: crypto.randomUUID() });
     expect(denied.isError).toBe(true);
     expect(denied.content[0]!.text).toBe(outside.content[0]!.text);
+  });
+
+  it("multi-team member holding a key bound to one team cannot read the other team's documents", async () => {
+    const otherOwner = await createUser(db, "mcp23-foreign-owner");
+    const otherTeam = await createTeam({ name: "MCP23 Foreign" }, otherOwner.id, db);
+    await db.insert(teamMemberships).values({
+      teamId: otherTeam.id,
+      userId: actor.id,
+      role: "member",
+    });
+    const foreignProject = await createTeamProject(
+      { teamId: otherTeam.id, actorId: otherOwner.id, name: "Foreign" },
+      db,
+    );
+    const foreignTask = await createTeamTask(
+      { teamId: otherTeam.id, projectId: foreignProject.id, actorId: otherOwner.id, title: "Foreign task" },
+      db,
+    );
+    // WHY: 文档由 actor 本人创建（他是 B 团队成员，UI 里可见）——回归目标是
+    // key 无身份外含义，绑定 A 团队的 key 不得借成员可见性读 B 团队文档。
+    const teamDocB = await createDocument(
+      {
+        actorId: actor.id,
+        space: { kind: "team", teamId: otherTeam.id },
+        title: "B team doc",
+        content: "# B team",
+        locationType: "team",
+        client: db,
+      },
+    );
+    const projDocB = await createDocument(
+      {
+        actorId: actor.id,
+        space: { kind: "team", teamId: otherTeam.id },
+        title: "B project doc",
+        locationType: "project",
+        locationProjectId: foreignProject.id,
+        client: db,
+      },
+    );
+
+    const { client } = await connectActor();
+    const results = await Promise.all([
+      callTool(client, "read_document", { document_id: teamDocB.id }),
+      callTool(client, "read_document", { document_id: projDocB.id }),
+      callTool(client, "read_document", { document_id: crypto.randomUUID() }),
+    ]);
+    for (const result of results) {
+      expect(result.isError).toBe(true);
+      expect(errorCode(result)).toBe(DOCUMENT_NOT_FOUND_KEY);
+    }
+    expect(results[0]!.content[0]!.text).toBe(results[2]!.content[0]!.text);
+
+    const taskList = await callTool(client, "get_task_documents", { task_id: foreignTask.id });
+    expect(taskList.isError).toBe(true);
+    expect(errorCode(taskList)).toBe(TASK_NOT_FOUND_KEY);
   });
 
   it("content over 200KB is rejected with documents.mcpContentTooLarge", async () => {

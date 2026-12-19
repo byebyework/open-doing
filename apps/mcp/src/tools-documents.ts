@@ -75,6 +75,11 @@ async function assertVisibleProjectBound(
  */
 export function documentInBounds(apiKey: ResolvedApiKey, doc: Document): boolean {
   if (doc.locationType === "private") return false;
+  // WHY: token 强绑单一团队（spec D3）——multi-team 成员持 A 团队 key 不能借
+  // 成员可见性读到 B 团队文档。team/project location 的文档 `team_id` 均为
+  // 归属团队（project location 的 team_id 即项目所属团队，createDocument /
+  // CHECK 约束保证），跨团队一律按不存在处理。
+  if (doc.teamId !== apiKey.teamId) return false;
   if (doc.locationType === "project") {
     return (
       apiKey.projectIds === null ||
@@ -131,11 +136,9 @@ export async function listVisibleTaskDocuments(
   taskId: string,
 ): Promise<Document[]> {
   await assertVisibleTaskBound(user, apiKey, taskId);
-  // WHY: 私有文档无法挂靠团队对象（挂靠强制升级 location），此处按 spec 不变量
-  // 再过滤一次——私有文档对 MCP 永远不可见，即使数据出现异常行也不外泄。
-  return (await listTaskDocuments(taskId, user.id)).filter(
-    (doc) => doc.locationType !== "private",
-  );
+  // WHY: 列表与 read 共用同一条 bounds 谓词——挂靠虽强制同空间 + 私有升级，
+  // 异常行（跨团队 / 白名单外项目 / 私有）也不得经列表泄露标题元数据。
+  return (await listTaskDocuments(taskId, user.id)).filter((doc) => documentInBounds(apiKey, doc));
 }
 
 export async function listVisibleProjectDocuments(
@@ -144,8 +147,8 @@ export async function listVisibleProjectDocuments(
   projectId: string,
 ): Promise<Document[]> {
   await assertVisibleProjectBound(user, apiKey, projectId);
-  return (await listProjectDocuments(projectId, user.id)).filter(
-    (doc) => doc.locationType !== "private",
+  return (await listProjectDocuments(projectId, user.id)).filter((doc) =>
+    documentInBounds(apiKey, doc),
   );
 }
 
