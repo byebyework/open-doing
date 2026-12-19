@@ -56,7 +56,7 @@ cat > .env <<'EOF'
 POSTGRES_PASSWORD=<openssl rand -base64 32 生成>
 BETTER_AUTH_SECRET=<openssl rand -base64 32 生成>
 CRON_SECRET=<openssl rand -base64 32 生成>
-# 附件对象存储（MinIO）凭据：minio 与 web / mcp 共用；S3_ENDPOINT / S3_BUCKET
+# 文档图片对象存储（MinIO）凭据：minio 与 web 共用（mcp 不读对象存储）；S3_ENDPOINT / S3_BUCKET
 # 由编排文件写死（http://minio:9000 / open-doing-attachments），不需要进 .env
 S3_ACCESS_KEY_ID=<openssl rand -hex 16 生成>
 S3_SECRET_ACCESS_KEY=<openssl rand -base64 32 生成>
@@ -79,7 +79,7 @@ docker compose -f docker-compose.hk-pg.yml up -d --wait
 
 - `postgres` 健康后 `web` 启动，`docker/entrypoint.sh` 自动执行**幂等迁移**
   （`apps/web/scripts/migrate.mjs`）建全部业务表；
-- `minio-init` 一次性服务自动创建附件 bucket `open-doing-attachments`
+- `minio-init` 一次性服务自动创建对象存储 bucket `open-doing-attachments`（存文档图片）
   （判定：`docker compose -f docker-compose.hk-pg.yml logs minio-init` 无报错）；
 - 验证：`docker compose -f docker-compose.hk-pg.yml logs web | grep -i migrate`
   无报错；本机 `curl -k https://127.0.0.1/` 有响应（公网走域名 200）。

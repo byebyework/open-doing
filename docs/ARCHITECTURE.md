@@ -9,8 +9,8 @@ This document describes the target architecture and how the system is built. Wha
 A monolithic codebase (no microservices) running as two processes in development:
 
 - **Next.js (App Router, React, Turbopack)** hosts pages, Server Actions, and Route Handlers in the web app.
-- **`apps/mcp`** is a second, plain `node:http` process exposing the MCP endpoint `POST /mcp` (Streamable HTTP, stateless) for AI clients — API-key auth, 11 tools + attachment resources, no Next runtime (see §12).
-- **PostgreSQL 16** is the relational store; **MinIO** (S3-compatible) holds attachment file bodies; **Drizzle ORM** handles schema, migrations, and queries. Both processes share the database through `@open-doing/core`.
+- **`apps/mcp`** is a second, plain `node:http` process exposing the MCP endpoint `POST /mcp` (Streamable HTTP, stateless) for AI clients — API-key auth, 10 tools + document resources, no Next runtime (see §12).
+- **PostgreSQL 16** is the relational store; **MinIO** (S3-compatible) holds document image objects; **Drizzle ORM** handles schema, migrations, and queries. Both processes share the database through `@open-doing/core`.
 - **better-auth** owns authentication: username + email/password login, DB-backed sessions (`sessions` table), registration gated by registration codes consumed in better-auth hooks (see §6).
 - **Motion (`motion/react`)** is the single animation library for all UI motion — landing page effects and the vendored overlays' enter/exit (exit-hold bridge, see §4.1).
 - Scheduled scans (due-soon/overdue notifications) run through a protected Route Handler triggered by an external cron — no separate worker process.
@@ -22,8 +22,8 @@ Browser ──HTTP (RSC / Actions / cron)──▶ apps/web (Next.js, :3000)
                                            server/db/ seed, register codes
 AI client ──HTTP POST /mcp + Bearer key──▶ apps/mcp (node:http, :3001)
                                               server.ts auth + stateless handshake
-                                              tools.ts + tools-files.ts  11 tools (zod in, JSON out)
-                                              resources.ts  attachment resources
+                                              tools.ts + tools-documents.ts  10 tools (zod in, JSON out)
+                                              resources.ts  document resources (od://documents/{id})
               both import via @open-doing/core/* (apps → core only)
                                    │
                                    ▼
@@ -34,7 +34,8 @@ AI client ──HTTP POST /mcp + Bearer key──▶ apps/mcp (node:http, :3001)
                                    │
                                    ▼
                     PostgreSQL 16 (Docker for local development)
-                    MinIO (attachment file bodies, bucket open-doing-attachments)
+                    MinIO (document image objects, bucket open-doing-attachments,
+                    key prefix document-images/)
 ```
 
 ## 2. Monorepo Layout
@@ -55,8 +56,8 @@ apps/
     └── src/
         ├── server.ts    # node:http dispatch, Bearer auth, stateless handshake
         ├── tools.ts     # the 7 project/task tool registrations (zod schemas, core calls)
-        ├── tools-files.ts  # the 4 attachment tool registrations (lists + content reads)
-        ├── resources.ts    # attachment resources (od://… URIs, same authorization gate)
+        ├── tools-documents.ts  # the 3 document tool registrations (linked-doc lists + markdown read)
+        ├── resources.ts    # document resources (od://documents/{documentId}, same bounds)
         ├── i18n.ts      # per-request translator from users.language
         └── errors.ts    # DomainError → MCP isError result
 packages/
@@ -98,7 +99,7 @@ packages/
 
 ## 4. Domain Modules
 
-Business code is organized by domain, split by layer: **domain services (data access + business rules) live in `packages/core/src/features/`** (analysis, attachments, dashboard/team-overview, kanban, mcp, notifications, personal, projects, tags, tasks, teams, users), while **Server Actions and components live in `apps/web/src/features/`** — as do the services tied to web-only infrastructure (auth, admin, calendar, moments, dashboard my-tasks, team invites/joins/members). Each domain is self-contained:
+Business code is organized by domain, split by layer: **domain services (data access + business rules) live in `packages/core/src/features/`** (analysis, dashboard/team-overview, documents, kanban, mcp, notifications, personal, projects, tags, tasks, teams, users), while **Server Actions and components live in `apps/web/src/features/`** — as do the services tied to web-only infrastructure (auth, admin, calendar, moments, dashboard my-tasks, team invites/joins/members). Each domain is self-contained:
 
 ```
 features/                       # domain directory, present in both packages as applicable
@@ -107,9 +108,13 @@ features/                       # domain directory, present in both packages as 
 ├── teams/      Teams, memberships, invites, roles and permission decisions
 ├── projects/   Project CRUD (project page header actions), inter-project dependencies (blockedBy/blocking)
 ├── tasks/      Tasks, subtasks, comments, kanban status transitions
-├── attachments/ Task/project attachments: metadata service + permission rules + the S3/MinIO storage
-│               adapter (20MB cap, extension allowlist); upload/download Route Handlers at
-│               app/api/attachments/ (web) and Server Actions + attachment cards in features/attachments/
+├── documents/  Top-level Documents module (not a SpaceModule): markdown documents with exactly
+│               one location (private default / team / project — visibility follows it),
+│               sub-documents via parent_id (visibility inherited along the parent chain),
+│               per-user pins, and pure-reference task/project links (private-share upgrade
+│               migrates the location); core service + permissions + the S3 storage adapter in
+│               packages/core, index/editor/card components in features/documents/ (web),
+│               image Route Handlers at app/api/documents/images/
 ├── kanban/     Tasks module's board/list/gantt view implementation: cross-project aggregation, filters, done convergence
 ├── calendar/   Space-level Calendar: month grid aggregated by due date, this-week / this-month due-soon lists
 ├── analysis/   Space-level Analysis: one unified panel for both spaces (stat cards / completion trend / project overview / backlog flow / due distribution / zombie tasks); team-only member load, personal-only tag stats
@@ -146,6 +151,9 @@ app/
 │   ├── login/page.tsx
 │   └── register/page.tsx
 ├── (dashboard)/                     # logged-in layout: sidebar + top bar (with notification badge)
+│   ├── documents/page.tsx           # /documents: Documents index — tabs (recent / mine / shared with me),
+│   │                                #   pinned-card area, Name/Location/Last activity table (top-level module, cross-space)
+│   ├── documents/[docId]/page.tsx   # document editor: Tiptap markdown, inline title, share/move + pin menu, sub-documents
 │   ├── settings/page.tsx            # personal settings (system-level): profile, password, reminders, language, project ordering
 │   ├── mcp-integration/page.tsx     # /mcp-integration: MCP token list + generate dialog + client config + tools list (§12.2)
 │   ├── invites/page.tsx             # pending invites (accept/decline), not a space page
@@ -173,11 +181,14 @@ app/
 │       │           ├── page.tsx      # team project page (?tab=overview|tasks|activity; tasks tab = list-only + status/tag/priority filters in URL, activity = project_activities + project_comments timeline with replies; dependency rows on overview + properties panel)
 │       │           └── tasks/[taskId]/ # team task detail
 └── api/
-    └── cron/
-        └── due-scan/route.ts        # due-soon/overdue scan, secret-protected
+    ├── cron/
+    │   └── due-scan/route.ts        # due-soon/overdue scan, secret-protected
+    ├── notifications/route.ts       # unread-count / list polling for the badge, session-authenticated
+    └── documents/images/            # document image upload (POST, ≤10MB extension allowlist)
+        └── [key]/route.ts           # image source (GET, session-gated, immutable cache, nosniff)
 ```
 
-- Both space types render the same domain pages; personal space has four modules (`dashboard` / `tasks` / `calendar` / `analysis`), team space has five (the same four plus `settings`, displayed as 团队管理). The pages share domain components, differentiated by `spaceType` / variant (see §5.2–§5.5).
+- Both space types render the same domain pages; personal space has four modules (`dashboard` / `tasks` / `calendar` / `analysis`), team space has five (the same four plus `settings`, displayed as 团队管理). The pages share domain components, differentiated by `spaceType` / variant (see §5.2–§5.5). **Documents is not a space module**: it lives at the fixed top-level routes `/documents` + `/documents/[docId]` and aggregates documents across all spaces (the location model supports this natively).
 - The root `/` route (`app/page.tsx`) calls `getCurrentUser()`: logged-in users are redirected to `/space/personal/dashboard`; anonymous visitors get the landing page (`features/landing`), a client-motion showcase whose copy is fully localized. Anonymous locale preference lives in the `od_locale` cookie (`setAnonymousLocaleAction`, no DB access); logged-in language preference stays `users.language` via personal settings.
 - Personal settings are a **system-level page** at `/settings`, inside the `(dashboard)` group so it inherits AppShell and `requireUser()`: profile fields, change password, reminder toggles, language, project ordering. MCP API keys are **not** on this page — they live on the separate `/mcp-integration` page (§12.2). The former `/space/personal/settings` route was removed outright (404, no redirect).
 - `personal` is a reserved spaceRef: team slug generation treats `personal` as taken (`RESERVED_SPACE_SLUGS` in `packages/core/src/lib/slug.ts`); a team named "Personal" falls back to `personal-2`, leaving personal-space routing unaffected.
@@ -202,7 +213,7 @@ app/
 ### 5.2 Navigation (AppShell / SpaceNav)
 
 - `AppShell` props: `{ nav, mobileNav, user, children }`.
-- `SpaceNav`, `SpaceNavData` (`getSpaceNavData()` fetches everything in one pass), `SpaceNavMenu` (personal space: Dashboard / Tasks / Calendar / Analysis, no settings entry; team space: the same four plus Settings, labeled 团队管理 (team management), route unchanged; the item arrays are hardcoded per space type and shared by the desktop sidebar and the mobile drawer; a separate account group holds the pending-invites, MCP integration (`/mcp-integration`, all logged-in users), admin console (admins only), and about entries), and `MobileNav` (hamburger button below 861px, `aria-label="打开导航"` + Radix Sheet drawer).
+- `SpaceNav`, `SpaceNavData` (`getSpaceNavData()` fetches everything in one pass), `SpaceNavMenu` (personal space: Dashboard / Tasks / Calendar / Analysis, no settings entry; team space: the same four plus Settings, labeled 团队管理 (team management), route unchanged; a **Documents (文档) entry** — a top-level module, not a per-space module — is inserted after Moments in both space variants and points at the fixed `/documents` route; the item arrays are hardcoded per space type and shared by the desktop sidebar and the mobile drawer; a separate account group holds the pending-invites, MCP integration (`/mcp-integration`, all logged-in users), admin console (admins only), and about entries), and `MobileNav` (hamburger button below 861px, `aria-label="打开导航"` + Radix Sheet drawer).
 - The desktop sidebar and the mobile Drawer share the same navigation tree; `(dashboard)/layout.tsx` imports are adjusted accordingly.
 
 ### 5.3 Space-level Tasks (Kanban board / list / gantt views)
@@ -311,7 +322,7 @@ api_keys                      -- MCP API keys (Bearer auth for apps/mcp, §12)
   key_prefix    first 14 chars (od_ + 11 base64url) — display only, not secret
   key_hash      HMAC-SHA256(raw key, BETTER_AUTH_SECRET) as hex; indexed, the
                 only form stored (plaintext exists once, in the generate response)
-  tools         text[] default '{}': checked subset of McpToolName (the 11 tools in
+  tools         text[] default '{}': checked subset of McpToolName (the 10 tools in
                 §12.3); non-empty required at create, unknown bits ignored on read
   project_ids   uuid[] nullable — per-key project whitelist (null = all of the
                 bound team); no per-element FK, stale ids act as not-found
@@ -378,15 +389,32 @@ subtasks
 comments
   id, task_id -> tasks.id (cascade delete), author_id -> users.id, content, created_at
 
-attachments                   -- attachment metadata; file bodies live in MinIO (§11)
+documents                     -- markdown documents (created by migration 0021, which drops
+                              -- attachments); image bodies live in MinIO (§11)
   id            uuid primary key
-  project_id -> projects.id (cascade), task_id -> tasks.id (cascade) — nullable,
-                exactly one parent via attachments_parent_check
-  uploader_id -> users.id
-  file_name, mime_type, size_bytes (bigint), created_at
-  object_key    text NOT NULL UNIQUE — the MinIO object key
-  -- deleting the parent task/project cascades only these rows; the MinIO objects
-     stay behind (orphaned objects accepted, cleanup manual)
+  team_id -> teams.id (cascade), owner_id -> users.id (cascade) — nullable,
+                mutually exclusive via documents_space_check (private documents are
+                owner-only rows; team/project documents are team-owned)
+  location_type     'private' (default) | 'team' | 'project' NOT NULL
+  location_project_id -> projects.id (set null) — NOT NULL iff location_type='project'
+                (documents_location_project_check); deleting the project demotes the
+                documents to team location first (service-level)
+  parent_id -> documents.id (cascade) — sub-documents, depth unlimited; visibility and
+                location resolve on the root document (children inherit the parent chain)
+  title, content (markdown), created_by_id -> users.id NOT NULL,
+  created_at, updated_at
+  indexes: team_id / owner_id / updated_at / location_project_id / parent_id
+
+document_pins                 -- per-user pinned documents (index page card area)
+  user_id -> users.id (cascade), document_id -> documents.id (cascade)
+  UNIQUE (user_id, document_id)
+
+document_links                -- pure-reference link of a document to one task/project
+                              -- (grants no visibility)
+  document_id -> documents.id (cascade)
+  project_id -> projects.id (cascade) | task_id -> tasks.id (cascade) — exactly one via
+                document_links_target_check; partial unique indexes per target prevent
+                double links
 
 notifications
   id, user_id -> users.id, type, read
@@ -404,7 +432,7 @@ Key constraints and behavior:
 - **Display name**: better-auth's `users.name` is the display name everywhere (assignee selectors, member lists, notification actor names, avatar initials); `username` remains the login identity. When the optional nickname is left blank at registration, the hook stores a generated `user_<5-hex>` (first 5 lowercase hex chars of `sha256(uid)`) in `name`. Users can change it in `/settings` and it takes effect everywhere; the domain layer still calls this field `nickname` and `displayName(user)` in `@open-doing/types` resolves `nickname`, falling back to `username`. Avatar background color hashes the user id, not the name, so it stays stable across renames.
 - Personal-space data: tasks with `space_type = 'personal'` (`project_id` may point to the owner's personal project or be null) and personal projects with `owner_id = self` are accessible only by the owner (see §7); personal-project tasks always have `assignee_id` = the owner.
 - **`completed_at` invariant**: `status = 'done' ⟺ completed_at IS NOT NULL`, maintained at every task status transition — entering `done` stamps `now()`, leaving `done` clears it, `done → done` re-assertion leaves the original instant untouched (keyed off the actual status change in `updateTeamTask` / `updatePersonalTask`, not the mere presence of `status` in the input). The migration backfilled existing done rows from `updated_at`; `pnpm db:seed` writes it for done seed tasks; create paths always insert `todo`. Consumers all read the real column: the kanban done window and done-card date (§5.3), analysis completion-day buckets / on-time rate / throughput (§5.5), dashboard `doneThisWeek`, and MCP's `get_progress_summary`. `updated_at` keeps **content-edit semantics** (tag-only updates do not advance it); the old "completion day = updated_at" proxy is fully retired.
-- **Cascade deletes**: deleting a project (team or personal) → its tasks/subtasks/comments/attachments and related notifications; dissolving a team → its projects, memberships, invites, notifications. Backed by database foreign keys `ON DELETE CASCADE`, with a second confirmation in the app layer. Attachment metadata rows cascade, but the MinIO objects behind them are deliberately left in place (orphaned objects accepted — no object-scan GC in v1; clean the bucket manually if it matters).
+- **Cascade deletes**: deleting a project (team or personal) → its tasks/subtasks/comments, its `document_links`, and related notifications (project-located documents are demoted to team location first, so they survive); dissolving a team → its projects, memberships, invites, team/project-located documents, notifications. Backed by database foreign keys `ON DELETE CASCADE`, with a second confirmation in the app layer. Document image objects are never tracked in the database, so every delete leaves them behind (orphaned objects accepted — no object-scan GC in v1; clean the bucket manually if it matters).
 - Removing a member / leaving: only deletes `team_memberships`, **not tasks**; their `assignee_id` is nulled.
 - The partial unique index `WHERE status = 'pending'` prevents multiple pending invites for the same person (same pattern on `team_join_requests`); identifier columns (username, uid, slug, join_code, status, …) use PostgreSQL `text`, whose equality/uniqueness comparison is case-sensitive by default. `email` is case-insensitive in practice because the service lowercases it on write; `phone` is digits-only (enforced by `PHONE_PATTERN`), so case does not apply to it. This choice is documented in the comment on the `email` column in `schema.ts`.
 
@@ -440,8 +468,8 @@ Pure computation lives in `@open-doing/types`; the server only fetches data:
 ## 10. Server Rendering and Data Fetching Conventions
 
 - Pages are RSC by default: fetch data on the server per session user; `apps/web` exposes no public API of its own.
-- Mutations go through Server Actions; Route Handlers are used only for cron (no public REST API in the web app). The only HTTP data surface outside the pages is the separate MCP endpoint in `apps/mcp` (§12), which is Bearer API-key authenticated and calls the same core services.
-- Client components are limited to: kanban drag-and-drop, form interactions, notification polling, view switching.
+- Mutations go through Server Actions; Route Handlers are used only for cron, notification polling, and the document image upload/source endpoints (all session- or secret-authenticated; no public REST API in the web app). The only HTTP data surface outside the pages is the separate MCP endpoint in `apps/mcp` (§12), which is Bearer API-key authenticated and calls the same core services.
+- Client components are limited to: kanban drag-and-drop, form interactions, notification polling, view switching, and the Tiptap document editor (debounced autosave).
 - The database connection lives in `packages/core/src/server/db/client.ts` as a singleton to avoid multiple connections from dev hot reload.
 
 ### 10.1 Request-level locale resolution (i18n)
@@ -467,32 +495,32 @@ BETTER_AUTH_SECRET=...            # required in production; signs sessions
 # BETTER_AUTH_URL=http://localhost:3000   # optional; inferred from the request when unset
 CRON_SECRET=...
 S3_ENDPOINT=http://localhost:9000 # MinIO; production containers use http://minio:9000
-S3_BUCKET=open-doing-attachments
+S3_BUCKET=open-doing-attachments  # document image objects under the document-images/ prefix
 S3_ACCESS_KEY_ID=...              # production: server .env, also the MinIO root credentials
 S3_SECRET_ACCESS_KEY=...
 # S3_REGION=us-east-1             # optional; MinIO accepts a placeholder
 ```
 
-The `apps/mcp` process fills `DATABASE_URL` and `BETTER_AUTH_SECRET` (the API-key HMAC key — must equal the web app's value) from `apps/web/.env.local` at startup unless the shell already exported them (bare `pnpm dev` needs no `source` step; `apps/mcp/src/env.ts`); `apps/mcp/.env.local` optionally overrides mcp-only values, notably `PORT` (default 3001 — `PORT` is never inherited from the web file because `next dev` reads it there). The S3/MinIO attachment vars are **not** inherited from the web file — the mcp process needs them from the shell or `apps/mcp/.env.local` in dev (compose injects them into the container in hk/prod); missing S3 vars only break the four attachment tools (storage is constructed lazily on first file read). Shell exports win over both files; templates live in `apps/mcp/.env.example` and the repo-root `.env.example`.
+The `apps/mcp` process fills `DATABASE_URL` and `BETTER_AUTH_SECRET` (the API-key HMAC key — must equal the web app's value) from `apps/web/.env.local` at startup unless the shell already exported them (bare `pnpm dev` needs no `source` step; `apps/mcp/src/env.ts`); `apps/mcp/.env.local` optionally overrides mcp-only values, notably `PORT` (default 3001 — `PORT` is never inherited from the web file because `next dev` reads it there). The mcp process never touches S3/MinIO — document image storage lives entirely in the web app's `api/documents/images/` Route Handlers. Shell exports win over both files; templates live in `apps/mcp/.env.example` and the repo-root `.env.example`.
 
 - `docker-compose.yml` at the repo root starts the local PostgreSQL 16 (host port 5433, overridable via `PG_PORT`) and MinIO (API `127.0.0.1:9000`, console `127.0.0.1:9001` — the dev bucket must be created once via console or `mc mb`; hk/prod compose instead run a one-shot `minio-init` service that idempotently creates `open-doing-attachments`).
 - Drizzle config and migration files live in `packages/core` (`src/server/db/` + `drizzle/`), run via `pnpm db:generate / db:migrate` (root scripts delegate to `--filter @open-doing/core`).
 - **Production image**: the root `Dockerfile` builds the web app (multi-stage; pnpm workspace + Turbopack build, runtime stage without devDependencies). Its entrypoint (`docker/entrypoint.sh`) replays migrations via `apps/web/scripts/migrate.mjs` (runtime deps only, same journal as drizzle-kit, idempotent) before `next start`; set `SKIP_DB_MIGRATION=1` to migrate externally instead. A single-node deploy example lives in `docker-compose.prod.yml`.
-- **Production MinIO**: `docker-compose.hk.yml` / `docker-compose.prod.yml` run a `minio` service pinned to `minio/minio:RELEASE.2025-09-07T16-13-09Z` (healthcheck `mc ready local` — the image ships no curl) plus the one-shot `minio-init` (`minio/mc` pinned to `RELEASE.2025-08-13T08-35-41Z`) that runs `mc mb --ignore-existing local/open-doing-attachments` after minio turns healthy. MinIO is **not published to the host** — web/mcp reach it via the compose network (`http://minio:9000`); the server `.env` provides `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY`, which double as the MinIO root credentials. Attachment bodies live in the named `minio_data` volume — back it up like a database volume (`docker run --rm -v <project>_minio_data:/data -v $PWD:/backup alpine tar czf /backup/minio-<date>.tgz /data`); cascading deletes leave orphaned objects in the bucket by design. nginx (`docker/nginx/hk.conf`) raises `client_max_body_size` to `25m` so uploads clear the proxy before the app's 20MB per-file cap rejects oversize files.
+- **Production MinIO**: `docker-compose.hk.yml` / `docker-compose.prod.yml` run a `minio` service pinned to `minio/minio:RELEASE.2025-09-07T16-13-09Z` (healthcheck `mc ready local` — the image ships no curl) plus the one-shot `minio-init` (`minio/mc` pinned to `RELEASE.2025-08-13T08-35-41Z`) that runs `mc mb --ignore-existing local/open-doing-attachments` after minio turns healthy. MinIO is **not published to the host** — web reaches it via the compose network (`http://minio:9000`; the mcp process has no object-storage dependency); the server `.env` provides `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY`, which double as the MinIO root credentials. Document image objects (key prefix `document-images/`, never recorded in the database) live in the named `minio_data` volume — back it up like a database volume (`docker run --rm -v <project>_minio_data:/data -v $PWD:/backup alpine tar czf /backup/minio-<date>.tgz /data`); deletes leave orphaned objects in the bucket by design. nginx (`docker/nginx/hk.conf`) raises `client_max_body_size` to `25m` so uploads clear the proxy before the app's 10MB per-image cap rejects oversize files.
 - **Full dev-DB reset after regenerating migrations**: run
   `DROP SCHEMA public CASCADE; DROP SCHEMA IF EXISTS drizzle CASCADE;` (re-create `public` if your client requires it) before `db:migrate`. Drizzle-kit records applied migrations in its own `drizzle` schema; dropping only `public` leaves the journal behind, so `db:migrate` thinks migrations are applied and silently skips table creation.
 - Playwright e2e injects `BETTER_AUTH_URL=http://localhost:3100` and a test-only `BETTER_AUTH_SECRET`; it never reads `.env.local`.
 
 ## 12. MCP Server (`apps/mcp`)
 
-A second process exposing a Model Context Protocol endpoint so AI clients can read and update the user's projects/tasks through the same domain services (and therefore the same authorization) as the UI.
+A second process exposing a Model Context Protocol endpoint so AI clients can read and update the user's projects/tasks and read shared documents through the same domain services (and therefore the same authorization) as the UI.
 
 ### 12.1 Topology and endpoint
 
 - **Dev**: root `pnpm dev` runs web + mcp side by side via `concurrently -k` (either exit kills the other); mcp alone = `pnpm --filter @open-doing/mcp dev` (`tsx watch`, no build step). **Prod**: in the compose stack — the `mcp` service in `docker-compose.hk.yml` / `docker-compose.hk-pg.yml` (image `ghcr.io/...-mcp`, no host ports), exposed same-domain at `<origin>/mcp` via `location = /mcp` in `docker/nginx/hk.conf`; `MCP_PUBLIC_ORIGIN` stays unset so `/mcp-integration` configs render the request origin out of the box.
 - Plain `node:http` server (`apps/mcp/src/server.ts`), no Next runtime. `POST /mcp` is the only route: `GET`/`DELETE` → `405`, anything else → `404`.
 - **Stateless Streamable HTTP**: `sessionIdGenerator: undefined` — every POST re-handshakes (`initialize` included), no server-side session store, no server→client requests.
-- Per request: authenticate → load the key owner's `users.language` → construct an `McpServer` + register the 11 tools and the attachment resources with a translator bound to that language → `StreamableHTTPServerTransport.handleRequest`. The two processes share one database through `@open-doing/core`; web writes are immediately visible to mcp (no cache layer).
+- Per request: authenticate → load the key owner's `users.language` → construct an `McpServer` + register the 10 tools and the document resources with a translator bound to that language → `StreamableHTTPServerTransport.handleRequest`. The two processes share one database through `@open-doing/core`; web writes are immediately visible to mcp (no cache layer).
 
 ### 12.2 API-key authentication
 
@@ -500,10 +528,10 @@ A second process exposing a Model Context Protocol endpoint so AI clients can re
 - **Storage**: `HMAC-SHA256(raw key, BETTER_AUTH_SECRET)` hex in `api_keys.key_hash` (indexed). High-entropy keys need no slow hash; reusing `BETTER_AUTH_SECRET` means no new secret — but it **must match between the web app and the mcp process**, or keys minted by web won't resolve.
 - **Resolve flow** (`resolveApiKey` in `packages/core/src/features/mcp/api-keys.ts`) returns three states: compute HMAC → lookup by `key_hash` → load user → reject `isDisabled` / expired key → `{ status: "ok", user, apiKey }` carrying the key's tool/team/project bounds; malformed / unknown / revoked / expired / disabled-account → `invalid`; `users.mcp_enabled = false` → `disabled`. The endpoint (`apps/mcp/src/server.ts`) maps `invalid` to **`401`** with `WWW-Authenticate: Bearer` and a byte-identical body (all five failure classes indistinguishable, no existence oracle) and `disabled` to a fixed **`403`** body (`Forbidden` — a policy rejection on a valid credential, deliberately distinguishable from credential failure). On success, `last_used_at` is refreshed fire-and-forget only when older than 60s (write-amplification guard).
 - **Revoke = hard `DELETE`** (owner-scoped; no tombstone — v1). Non-owner and missing id throw the same `DomainError`, so revocation also leaks nothing.
-- Key management UI: `/mcp-integration` page (`apps/web/src/features/mcp/`, `McpIntegrationPanel`) in three blocks — A: token list, revoke, and the `users.mcp_enabled` kill switch (page header); B: client setup config tabs; C: the 11-tool capability card grid (tool name + localized description, header count). Block C renders `MCP_TOOL_MANIFEST` (`apps/web/src/features/mcp/tools-manifest.ts`), derived from `MCP_TOOL_NAMES` in `packages/core/src/features/mcp/tool-scope.ts` — the single source shared with the mcp guard; consistency tests on both sides pin the 11-name contract. The page is account-level and reads no space context: the Block A generate dialog collects name / an explicitly selected team (no ambient default; project options are fetched on demand via `listTeamProjectOptionsAction`, cleared on team switch) / the tool grant (a readonly / task-collaboration preset radio prefills the 11-tool checkbox list — readonly = the nine read tools, collab adds `update_task` + `add_task_comment`, readonly is the default; unchecked-all is rejected client- and server-side) / project whitelist / expiry, and submits `generateApiKeyAction`, which revalidates every field server-side; on success the plaintext enters session-only memory and is revealed once in a one-time dialog; Block B emits only stateless `YOUR_TOKEN` templates. generate/revoke/toggle/list-project-options are ordinary Server Actions that authorize via `getCurrentUser()` and call the core service.
+- Key management UI: `/mcp-integration` page (`apps/web/src/features/mcp/`, `McpIntegrationPanel`) in three blocks — A: token list, revoke, and the `users.mcp_enabled` kill switch (page header); B: client setup config tabs; C: the 10-tool capability card grid (tool name + localized description, header count). Block C renders `MCP_TOOL_MANIFEST` (`apps/web/src/features/mcp/tools-manifest.ts`), derived from `MCP_TOOL_NAMES` in `packages/core/src/features/mcp/tool-scope.ts` — the single source shared with the mcp guard; consistency tests on both sides pin the 10-name contract. The page is account-level and reads no space context: the Block A generate dialog collects name / an explicitly selected team (no ambient default; project options are fetched on demand via `listTeamProjectOptionsAction`, cleared on team switch) / the tool grant (a readonly / task-collaboration preset radio prefills the 10-tool checkbox list — readonly = the eight read tools, collab adds `update_task` + `add_task_comment`, readonly is the default; unchecked-all is rejected client- and server-side) / project whitelist / expiry, and submits `generateApiKeyAction`, which revalidates every field server-side; on success the plaintext enters session-only memory and is revealed once in a one-time dialog; Block B emits only stateless `YOUR_TOKEN` templates. generate/revoke/toggle/list-project-options are ordinary Server Actions that authorize via `getCurrentUser()` and call the core service.
 - **Cutover constraint**: migration `0019_damp_phantom_reporter` drops `scopes`, adds `tools` (default `{}`), and clears every `api_keys` row — all existing tokens are invalidated and must be re-minted. The web and mcp images must be upgraded in the same release window: the old mcp image queries the `scopes` column and 500s against the new schema (not 401), and the old web image cannot mint tokens; rolling back to the old images is impossible for the same reason (details in the spec's cutover section, `docs/superpowers/specs/2026-12-14-mcp-tool-granularity-auth-design.md`).
 
-### 12.3 The 11 tools → core service mapping
+### 12.3 The 10 tools → core service mapping
 
 Tools are thin: zod input schema → call `@open-doing/core` services (identical visibility/permission checks as the UI) → JSON-serialize the domain model. Tool errors are `DomainError`s translated through the key owner's `users.language` and returned as MCP `isError` results with a code; JSON-RPC-level errors are reserved for protocol violations.
 
@@ -516,15 +544,15 @@ Tools are thin: zod input schema → call `@open-doing/core` services (identical
 | `get_progress_summary` | `from`, `to` | `getWorkSummary` with `teamId` = bound team and `projectIds` = key whitelist (completed in range by real `completed_at`, overdue as of `to`, in-progress = current status, updated in range) |
 | `update_task` | `task_id` + `title?`/`description?`/`status?`/`due_date?` | `resolveVisibleTask` → bound-team context → `updateTeamTask` (permissions, `completed_at` invariant, notifications built in) |
 | `add_task_comment` | `task_id`, `content` | `resolveVisibleTask` → bound-team context → `addTeamComment` |
-| `get_task_files` | `task_id` | `resolveVisibleTask` → bound-team context → `listTaskAttachments` (each row carries its `od://tasks/…` resource URI) |
-| `read_task_file` | `task_id`, `file_id` | `resolveVisibleTask` → bound-team context → `getAttachmentForDownload` (metadata parent must match the task) → S3 storage `get`; txt/md inline as text, anything else base64, files over 10MB → `attachments.mcpFileTooLarge` |
-| `get_project_files` | `project_id` | `resolveVisibleProject` → bound-team context → `listProjectAttachments` (each row carries its `od://projects/…` resource URI) |
-| `read_project_file` | `project_id`, `file_id` | `resolveVisibleProject` → bound-team context → `getAttachmentForDownload` (metadata parent must match the project) → S3 storage `get` (same 10MB / text-vs-base64 rule) |
+| `get_task_documents` | `task_id` | `resolveVisibleTask` → bound-team context → `listTaskDocuments` filtered by `documentInBounds` (each row carries its `od://documents/{id}` resource URI) |
+| `get_project_documents` | `project_id` | `resolveVisibleProject` → bound-team context → `listProjectDocuments` filtered by `documentInBounds` |
+| `read_document` | `document_id` | `getDocument(documentId, viewerId)` → `documentInBounds` → markdown text (relative image URLs absolutized against `MCP_PUBLIC_ORIGIN ?? request host`); content over 200KB → `documents.mcpContentTooLarge` |
 
 - Every key is team-bound (§12.2), so the personal-space service branches are unreachable from MCP: resolvers return the space context on hit and `null` on miss, and the tools additionally require `kind === "team"` with `teamId` equal to the key's `team_id` — unknown, other-team, and personal ids all map to the same not-found error (no existence leak, matching `getTeamProjectBySlug`).
 - `update_task` writes through the same status-transition code as the UI, so `status='done' ⟺ completed_at` (§6) holds for agent edits too; tag-only semantics (`updated_at` = content edit) are unchanged.
-- **Attachment resources** (`apps/mcp/src/resources.ts`, registered beside the tools): `od://tasks/{taskId}/attachments/{fileId}` and `od://projects/{projectId}/attachments/{fileId}` resource templates. `resources/list` walks the bound team's projects (whitelist-filtered) and lists each task/project's attachments, gated by the corresponding read-tool grant (`read_task_file` / `read_project_file` — no grant → empty list); `resources/read` re-checks visibility and the same 10MB limit as `read_task_file`. Because `resources/read` has no keyed tool-denial channel, every refusal (missing grant, out-of-whitelist, nonexistent) throws the SDK's identical "Resource … not found" `InvalidParams` error (anti-oracle).
-- **Storage lifecycle**: the S3 storage client (`@open-doing/core/features/attachments/storage`, `forcePathStyle: true` for MinIO) is constructed lazily on the first file read — missing `S3_*` env vars fail only the four attachment tools/resources, never the other seven tools' requests.
+- **Document bounds** (`documentInBounds` in `apps/mcp/src/tools-documents.ts`, shared by the list tools, `read_document`, and the resources): a `private` document is always not-found (an API key carries no identity — even the author's own key is refused); the document's owning team (the `team_id` on team-location documents, the project's team for project-location documents) must equal the key's `team_id`; a project-location document must additionally pass the key's `project_ids` whitelist (null = all of the bound team); a team-location document is readable only when the whitelist is unset — team documents belong to no whitelisted project. Every refusal (private / other team / whitelist miss / nonexistent) throws the same `documents.notFound` code (anti-oracle).
+- **Document resources** (`apps/mcp/src/resources.ts`, registered beside the tools): the `od://documents/{documentId}` template. `resources/list` walks the bound team's root documents (bounds-filtered, sub-document subtrees included) and lists each as a `text/markdown` resource; `resources/read` re-checks the grant and the same bounds plus the 200KB limit. Both are gated on the `read_document` grant — no grant → an empty list / identical not-found; because `resources/read` has no keyed tool-denial channel, every refusal (missing grant, private, out-of-bounds, nonexistent) throws the SDK's identical "Resource … not found" `InvalidParams` error (anti-oracle).
+- **No storage dependency**: the document tools read only the database (markdown content, image URLs absolutized for the client) — the mcp process never constructs an S3 client, and missing `S3_*` env vars affect nothing there (image bodies are served by the web app's session-authenticated `api/documents/images/` routes).
 - **Guard layer** (`apps/mcp/src/guard.ts`): `requireTool` rejects the call before the handler runs when the key's `tools` set does not include the tool (the vocabulary lives in `packages/core/src/features/mcp/tool-scope.ts` — `MCP_TOOL_NAMES` plus the readonly/collab groups, also consumed by the web tools manifest in §12.2); one keyed `errors.mcpToolDenied` error never reveals which grant is missing. Data bounds are enforced beside it: every handler resolves against the key's bound team, and `assertProjectInScope` fails closed against the `project_ids` whitelist (null = all), coding out-of-whitelist ids identically to nonexistent ones (anti-oracle).
 - Tool descriptions are English (model-facing); user-facing error copy goes through the catalogs (zh/en parity enforced by the existing tests).
 

@@ -148,7 +148,7 @@ cat > /opt/open-doing/.env <<'EOF'
 DATABASE_URL=postgres://postgres.<project-ref>:<Supabase密码>@aws-0-<region>.pooler.supabase.com:5432/postgres?sslmode=require
 BETTER_AUTH_SECRET=<openssl rand -base64 32 的输出>
 CRON_SECRET=<openssl rand -base64 32 的输出>
-# 附件对象存储（MinIO）凭据：minio 与 web / mcp 共用；S3_ENDPOINT / S3_BUCKET
+# 文档图片对象存储（MinIO）凭据：minio 与 web 共用（mcp 不读对象存储）；S3_ENDPOINT / S3_BUCKET
 # 由编排文件写死（http://minio:9000 / open-doing-attachments），不需要进 .env
 S3_ACCESS_KEY_ID=<openssl rand -hex 16 的输出>
 S3_SECRET_ACCESS_KEY=<openssl rand -base64 32 的输出>
