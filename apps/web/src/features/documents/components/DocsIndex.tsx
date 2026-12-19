@@ -250,16 +250,23 @@ export function DocsIndex({
     try {
       const pinnedIds = new Set(pinnedDocuments.map((doc) => doc.id));
       const wanted = new Set(picked);
+      let added = 0;
+      let removed = 0;
       for (const doc of documents) {
-        if (pinnedIds.has(doc.id) === wanted.has(doc.id)) continue;
+        if (doc.parentId !== null) continue;
+        const wasPinned = pinnedIds.has(doc.id);
+        if (wasPinned === wanted.has(doc.id)) continue;
         const result = await toggleDocumentPinAction(doc.id);
         if (!result.ok) {
           toast.error(result.errors.form ?? t("pinFailed"));
           return;
         }
+        if (wasPinned) removed += 1;
+        else added += 1;
       }
       setPickOpen(false);
-      toast.success(t("pinnedToast"));
+      // 只做了取消时提示取消文案；混合与纯新增都算「已置顶」。
+      toast.success(added === 0 && removed > 0 ? t("unpinnedToast") : t("pinnedToast"));
       router.refresh();
     } catch {
       toast.error(tCommon("networkError"));
@@ -390,13 +397,13 @@ export function DocsIndex({
                       data-testid={`docs-pin-remove-${doc.id}`}
                       aria-label={t("unpinAria")}
                       title={t("unpinAria")}
-                      className="absolute right-2 top-2 hidden size-6 place-items-center rounded-md text-[var(--ink-400)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-900)] group-hover:grid"
+                      className="absolute right-1 top-1 hidden size-8 place-items-center rounded-lg text-[var(--ink-400)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-900)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--primary)] group-hover:grid group-focus-within:grid"
                       onClick={(event) => {
                         event.stopPropagation();
                         void handleUnpin(doc.id);
                       }}
                     >
-                      <X aria-hidden className="size-3.5" />
+                      <X aria-hidden className="size-4" />
                     </button>
                   </div>
                 );

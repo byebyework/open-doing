@@ -273,13 +273,20 @@ describe("DocsIndex", () => {
     expect(toastError).toHaveBeenCalledWith("请先登录");
   });
 
-  it("置顶卡片区：卡片渲染，hover × 取消置顶并刷新", async () => {
+  it("置顶卡片区：卡片渲染，取消置顶按钮 hover / 键盘聚焦卡内元素均可达并刷新", async () => {
     renderDocsIndex({ pinnedDocuments: [docC] });
 
-    expect(q('[data-testid="docs-pin-card-doc-c"]')).not.toBeNull();
+    const remove = q('[data-testid="docs-pin-remove-doc-c"]')!;
+    expect(remove).not.toBeNull();
+    // 显隐由 Tailwind 类切换（jsdom 不加载样式表，按类断言）：
+    // hover 与 focus-within 两条路径都揭示按钮，键盘可达。
+    expect(remove.className).toContain("group-hover:grid");
+    expect(remove.className).toContain("group-focus-within:grid");
+    expect(remove.className).toContain("size-8");
+
     toggleDocumentPinAction.mockResolvedValue({ ok: true, data: { pinned: false } });
 
-    await clickAsync(q('[data-testid="docs-pin-remove-doc-c"]')!);
+    await clickAsync(remove);
 
     expect(toggleDocumentPinAction).toHaveBeenCalledWith("doc-c");
     expect(refresh).toHaveBeenCalled();
@@ -297,10 +304,11 @@ describe("DocsIndex", () => {
 
     expect(toggleDocumentPinAction).toHaveBeenCalledTimes(1);
     expect(toggleDocumentPinAction).toHaveBeenCalledWith("doc-a");
+    expect(toastSuccess).toHaveBeenCalledWith("已置顶");
     expect(refresh).toHaveBeenCalled();
   });
 
-  it("选择文档弹窗回填当前置顶：确认只对变化项调用 action", async () => {
+  it("选择文档弹窗回填当前置顶：确认只对变化项调用 action；仅取消时提示取消文案", async () => {
     renderDocsIndex({ pinnedDocuments: [docA] });
 
     await clickAsync(q('[data-testid="docs-pin-choose"]')!);
@@ -308,12 +316,13 @@ describe("DocsIndex", () => {
       "true",
     );
 
-    toggleDocumentPinAction.mockResolvedValue({ ok: true, data: { pinned: true } });
-    await clickPortal('[data-testid="docs-pick-option-doc-b"]');
+    toggleDocumentPinAction.mockResolvedValue({ ok: true, data: { pinned: false } });
+    await clickPortal('[data-testid="docs-pick-option-doc-a"]');
     await clickPortal('[data-testid="docs-pick-confirm"]');
 
     expect(toggleDocumentPinAction).toHaveBeenCalledTimes(1);
-    expect(toggleDocumentPinAction).toHaveBeenCalledWith("doc-b");
+    expect(toggleDocumentPinAction).toHaveBeenCalledWith("doc-a");
+    expect(toastSuccess).toHaveBeenCalledWith("已取消置顶");
   });
 
   it("齿轮：分组切到按位置重算分组行；排序切名称 + 升序首行变化", async () => {
