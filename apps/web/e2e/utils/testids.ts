@@ -205,6 +205,41 @@ export const TEST_IDS = {
     /** 旧定位：区块作用域内的注册链接 CSS 选择器（避免依赖界面文案）。 */
     registerLinks: 'a[href="/register"]',
   },
+  documents: {
+    newButton: "docs-new-button",
+    pinEmpty: "docs-pin-empty",
+    pinChoose: "docs-pin-choose",
+    tab: (tab: "recent" | "mine" | "shared") => `docs-tab-${tab}`,
+    search: "docs-search",
+    filterTrigger: "docs-filter-trigger",
+    filterOptionPrivate: "docs-filter-option-private",
+    settingsTrigger: "docs-settings-trigger",
+    groupMode: (mode: "time" | "location" | "none") => `docs-group-${mode}`,
+    groupRow: "docs-group-row",
+    empty: "docs-empty",
+    /** 索引页文档行（组件侧硬编码 `docs-row-<id>`）。 */
+    rowPrefix: "docs-row-",
+    /** 编辑器标题输入（无标题占位「无标题文档」）。 */
+    titleInput: "doc-title-input",
+    saveChip: "doc-save-chip",
+    addChild: "doc-add-child",
+    /** 父编辑页子文档行（`doc-child-row-<id>`）。 */
+    childRowPrefix: "doc-child-row-",
+    more: "doc-more",
+    menuDelete: "doc-menu-delete",
+    deleteConfirm: "doc-delete-confirm",
+    imageInput: "doc-image-input",
+    /** 详情页文档卡片：挂靠入口 / 选取弹窗 / 升级确认。 */
+    linkOpen: "documents-link-open",
+    linkSearch: "link-doc-search",
+    linkOptionPrefix: "link-doc-option-",
+    linkConfirm: "link-doc-confirm",
+    upgradeConfirm: "link-upgrade-confirm",
+    /** 卡片已挂文档行 / 锁图标 / 解除按钮（`…-<id>`）。 */
+    cardRowPrefix: "documents-row-",
+    cardLockPrefix: "documents-row-lock-",
+    cardUnlinkPrefix: "documents-unlink-",
+  },
   misc: {
     notFoundMessage: "not-found-message",
   },
