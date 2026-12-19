@@ -59,6 +59,11 @@ function notFound(): DocumentError {
   return new DocumentError("文档不存在或无权访问", "documents.notFound");
 }
 
+/** LIKE/ILIKE 按字面匹配：转义 `%`、`_` 与转义符 `\` 本身（PG 默认转义符为反斜杠）。 */
+function escapeLikePattern(term: string): string {
+  return term.replace(/[\\%_]/g, "\\$&");
+}
+
 /** 作者展示名（昵称优先，回退用户名）。 */
 async function displayNameOf(
   userId: string,
@@ -324,7 +329,9 @@ export async function updateDocument(
  * 迁移根文档 location（Share 弹窗 / Move to 菜单同源；子文档不可迁移）。
  *
  * 迁移后整棵子树的 location 冗余字段同步刷新。目标校验：
- * - private → 归属迁移者本人；
+ * - private → 归属迁移者本人；仅作者可私有化（WHY: 删除权始终跟着
+ *   `createdById`，非作者私有化会造出「可见者删不掉、作者看不见」的
+ *   永久孤儿，故非作者的 private 迁移按不存在拒绝）；
  * - team → 文档当前所属团队（private 文档没有团队上下文，无法在签名内
  *   推导目标团队，按不存在拒绝——Share 面板对私有文档只提供 私有 / 项目）；
  * - project → 项目须属于文档当前团队；private 文档迁移时项目须是 actor
@@ -349,6 +356,7 @@ export async function migrateLocation(
 
   const { row } = found;
   if (input.locationType === "private") {
+    if (row.createdById !== input.actorId) throw notFound();
     await applyLocationToSubtree(
       row.id,
       { locationType: "private", teamId: null, ownerId: input.actorId, locationProjectId: null },
@@ -736,7 +744,9 @@ export async function listSpaceDocuments(
   ];
   if (input.tab === "mine") conditions.push(eq(documents.createdById, input.viewerId));
   if (input.tab === "shared") conditions.push(ne(documents.createdById, input.viewerId));
-  if (input.search) conditions.push(ilike(documents.title, `%${input.search}%`));
+  if (input.search) {
+    conditions.push(ilike(documents.title, `%${escapeLikePattern(input.search)}%`));
+  }
 
   const rows = await client
     .select({ row: documents, creatorName: users.name, creatorUsername: users.username })
@@ -765,13 +775,18 @@ export async function listChildDocuments(
   return rows.map(({ row, creatorName, creatorUsername }) => toDocument(row, creatorName ?? "", creatorUsername));
 }
 
-/** 置顶 / 取消置顶（每用户每文档一份）；文档不可见按不存在拒绝。 */
+/**
+ * 置顶 / 取消置顶（每用户每文档一份）；文档不可见或非根文档按不存在拒绝。
+ * WHY: 置顶卡片区与索引选取弹窗都只枚举根文档，子文档置顶后将无处解除，
+ * 故 pin 入口（编辑器 ⋯ 菜单）与服务层都限定根文档。
+ */
 export async function toggleDocumentPin(
   input: { documentId: string; userId: string; client?: DbClient },
 ): Promise<{ pinned: boolean }> {
   const client = input.client ?? db;
   const found = await findVisibleDocument(input.documentId, input.userId, client);
   if (!found) throw notFound();
+  if (found.row.parentId !== null) throw notFound();
 
   const [existing] = await client
     .select({ documentId: documentPins.documentId })
@@ -825,7 +840,9 @@ export async function listLinkableDocuments(
     isNull(documents.parentId),
     await spaceVisibilityCondition(input.space, input.viewerId, client),
   ];
-  if (input.search) conditions.push(ilike(documents.title, `%${input.search}%`));
+  if (input.search) {
+    conditions.push(ilike(documents.title, `%${escapeLikePattern(input.search)}%`));
+  }
 
   const linkedIds = await client
     .select({ documentId: documentLinks.documentId })

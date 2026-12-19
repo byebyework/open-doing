@@ -711,6 +711,35 @@ describe.skipIf(!hasTestDatabase)("文档 service", () => {
         client: db }),
       ).rejects.toMatchObject({ i18n: { key: "documents.notFound" } });
     });
+
+    it("非作者不能把团队文档迁私有（防「可见者删不掉」孤儿）；作者私有化后可删", async () => {
+      const doc = await createDocument({
+        actorId: fx.linxia.id,
+        space: { kind: "team", teamId: fx.team.id },
+        locationType: "team",
+        title: "作者的团队文档",
+        client: db,
+      });
+
+      await expect(
+        migrateLocation({ documentId: doc.id, actorId: fx.chenmo.id, locationType: "private", client: db }),
+      ).rejects.toMatchObject({ i18n: { key: "documents.notFound" } });
+      const unchanged = await getDocument(doc.id, fx.chenmo.id, db);
+      expect(unchanged.locationType).toBe("team");
+      expect(unchanged.teamId).toBe(fx.team.id);
+
+      await migrateLocation({ documentId: doc.id, actorId: fx.linxia.id, locationType: "private", client: db });
+      const privatized = await getDocument(doc.id, fx.linxia.id, db);
+      expect(privatized.locationType).toBe("private");
+      expect(privatized.ownerId).toBe(fx.linxia.id);
+      expect(privatized.createdById).toBe(fx.linxia.id);
+      await deleteDocument({ documentId: doc.id, actorId: fx.linxia.id, client: db });
+      const remaining = await db
+        .select({ id: documents.id })
+        .from(documents)
+        .where(eq(documents.id, doc.id));
+      expect(remaining).toHaveLength(0);
+    });
   });
 
   describe("列表", () => {
@@ -773,6 +802,64 @@ describe.skipIf(!hasTestDatabase)("文档 service", () => {
         client: db,
       });
       expect(searched.map((doc) => doc.id)).toEqual([mine.id]);
+    });
+
+    it("搜索按字面匹配 % 与 _（LIKE 通配符转义）", async () => {
+      const percent = await createDocument({
+        actorId: fx.linxia.id,
+        space: { kind: "team", teamId: fx.team.id },
+        locationType: "team",
+        title: "100% 增长",
+        client: db,
+      });
+      const noPercent = await createDocument({
+        actorId: fx.linxia.id,
+        space: { kind: "team", teamId: fx.team.id },
+        locationType: "team",
+        title: "100 增长",
+        client: db,
+      });
+      const underscore = await createDocument({
+        actorId: fx.linxia.id,
+        space: { kind: "team", teamId: fx.team.id },
+        locationType: "team",
+        title: "Q1_计划",
+        client: db,
+      });
+      const noUnderscore = await createDocument({
+        actorId: fx.linxia.id,
+        space: { kind: "team", teamId: fx.team.id },
+        locationType: "team",
+        title: "Q1 计划",
+        client: db,
+      });
+
+      const percentHit = await listSpaceDocuments({
+        viewerId: fx.linxia.id,
+        space: { kind: "team", teamId: fx.team.id },
+        search: "100%",
+        client: db,
+      });
+      expect(percentHit.map((doc) => doc.id)).toEqual([percent.id]);
+      expect(percentHit.map((doc) => doc.id)).not.toContain(noPercent.id);
+
+      const underscoreHit = await listSpaceDocuments({
+        viewerId: fx.linxia.id,
+        space: { kind: "team", teamId: fx.team.id },
+        search: "1_",
+        client: db,
+      });
+      expect(underscoreHit.map((doc) => doc.id)).toEqual([underscore.id]);
+      expect(underscoreHit.map((doc) => doc.id)).not.toContain(noUnderscore.id);
+
+      const linkableHit = await listLinkableDocuments({
+        viewerId: fx.linxia.id,
+        space: { kind: "team", teamId: fx.team.id },
+        excludeTarget: { projectId: fx.project.id },
+        search: "100%",
+        client: db,
+      });
+      expect(linkableHit.map((doc) => doc.id)).toEqual([percent.id]);
     });
 
     it("个人空间列表只见自己的私有根文档", async () => {
@@ -858,6 +945,29 @@ describe.skipIf(!hasTestDatabase)("文档 service", () => {
       const pinned = await listPinnedDocuments(fx.chenmo.id, db);
       expect(pinned.map((item) => item.id)).toEqual([doc.id]);
       expect(await listPinnedDocuments(fx.linxia.id, db)).toEqual([]);
+    });
+
+    it("子文档不可置顶（按不存在拒绝）；根文档置顶不受影响", async () => {
+      const root = await createDocument({
+        actorId: fx.chenmo.id,
+        space: { kind: "personal", ownerId: fx.chenmo.id },
+        title: "根",
+        client: db,
+      });
+      const child = await createDocument({
+        actorId: fx.chenmo.id,
+        space: { kind: "personal", ownerId: fx.chenmo.id },
+        parentId: root.id,
+        title: "子",
+        client: db,
+      });
+
+      await expect(
+        toggleDocumentPin({ documentId: child.id, userId: fx.chenmo.id, client: db }),
+      ).rejects.toMatchObject({ i18n: { key: "documents.notFound" } });
+      expect(
+        await toggleDocumentPin({ documentId: root.id, userId: fx.chenmo.id, client: db }),
+      ).toEqual({ pinned: true });
     });
   });
 

@@ -182,11 +182,9 @@ export function DocsIndex({
   }
 
   function patchSettings(patch: Partial<DocsViewSettings>) {
-    setSettings((current) => {
-      const next = { ...current, ...patch };
-      syncUrl(serializeDocsSettings(next));
-      return next;
-    });
+    const next = { ...settings, ...patch };
+    setSettings(next);
+    syncUrl(serializeDocsSettings(next));
   }
 
   function toggleColumn(key: DocsColumnKey) {

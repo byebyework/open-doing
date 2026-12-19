@@ -450,10 +450,12 @@ export function DocumentEditor({
                 <ArrowRight aria-hidden className="size-3.5 text-[var(--ink-500)]" />
                 {t("moveTo")}
               </DropdownMenuItem>
-              <DropdownMenuItem data-testid="doc-menu-pin" onSelect={() => void togglePin()}>
-                <Pin aria-hidden className="size-3.5 text-[var(--ink-500)]" />
-                {pinned ? t("unpin") : t("pin")}
-              </DropdownMenuItem>
+              {isRoot ? (
+                <DropdownMenuItem data-testid="doc-menu-pin" onSelect={() => void togglePin()}>
+                  <Pin aria-hidden className="size-3.5 text-[var(--ink-500)]" />
+                  {pinned ? t("unpin") : t("pin")}
+                </DropdownMenuItem>
+              ) : null}
               <DropdownMenuItem
                 data-testid="doc-menu-delete"
                 className="text-[var(--error-500)] focus:text-[var(--error-500)]"
