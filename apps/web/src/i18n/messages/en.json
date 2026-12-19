@@ -1008,6 +1008,11 @@
     "welcomeAfternoon": "Good afternoon, {name}",
     "welcomeEvening": "Good evening, {name}"
   },
+  "documents": {
+    "imageRequired": "Choose an image to upload",
+    "imageTooLarge": "Image must be 10MB or smaller",
+    "imageTypeNotAllowed": "Unsupported image format. Only PNG, JPG, GIF and WebP are allowed"
+  },
   "kanban": {
     "kanban": "Tasks",
     "personalSubtitle": "The full picture of your personal projects: all personal tasks across projects, drag a card to change its status.",

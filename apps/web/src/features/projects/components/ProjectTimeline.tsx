@@ -64,6 +64,8 @@ const TYPE_ICON: Record<ProjectActivityType, LucideIcon> = {
   dependency_removed: Link2Icon,
   attachment_added: PaperclipIcon,
   attachment_removed: PaperclipIcon,
+  document_linked: FileTextIcon,
+  document_unlinked: FileTextIcon,
 };
 
 const STATUS_LABEL_KEY = {
