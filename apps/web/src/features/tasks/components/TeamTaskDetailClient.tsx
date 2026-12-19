@@ -9,6 +9,7 @@ import type {
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import type { ReactNode } from "react";
 
 import { TaskDetailView } from "@/components/ui/task-detail/TaskDetailView";
 import type { ActionResult } from "@/features/auth/actions";
@@ -67,6 +68,8 @@ export interface TeamTaskDetailClientProps {
   projectOptions: { id: string; name: string; slug: string }[];
   /** 团队 slug（换项目后重建详情 URL 用）。 */
   teamSlug: string;
+  /** 文档卡片插槽（页面组装 DocumentsCard；缺省不渲染）。 */
+  documents?: ReactNode;
 }
 
 /**
@@ -88,6 +91,7 @@ export function TeamTaskDetailClient({
   milestoneOptions,
   projectOptions,
   teamSlug,
+  documents,
 }: TeamTaskDetailClientProps) {
   const router = useRouter();
   const tErrors = useTranslations("errors");
@@ -213,6 +217,7 @@ export function TeamTaskDetailClient({
           />
         ) : undefined
       }
+      documents={documents}
     />
   );
 }

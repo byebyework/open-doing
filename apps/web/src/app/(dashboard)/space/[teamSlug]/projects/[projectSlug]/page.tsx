@@ -7,6 +7,8 @@ import type { ReactNode } from "react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Breadcrumb } from "@/components/ui/Breadcrumb";
 import { requireUser } from "@/features/auth/session";
+import { DocumentsCard } from "@/features/documents/components/DocumentsCard";
+import { listProjectDocuments } from "@open-doing/core/features/documents/service";
 import {
   getTeamProjectBySlug,
   listTeamProjects,
@@ -96,6 +98,9 @@ export default async function TeamProjectPage({
   }));
   const taskTagPool = tagPool.filter((tag) => tag.type === "task");
   const projectTagPool = tagPool.filter((tag) => tag.type === "project");
+  // 文档卡片只属于概览 tab；tasks / activity tab 不取数。
+  const documents =
+    tab === "overview" ? await listProjectDocuments(project.id, user.id) : [];
 
   const projectOptions = projectList.map(({ id, name }) => ({ id, name }));
   const dependencyPool = projectList
@@ -272,6 +277,15 @@ export default async function TeamProjectPage({
                 dependencyPool={dependencyPool}
                 spacePath={`/space/${teamSlug}`}
               />
+              <div className="mt-5">
+                <DocumentsCard
+                  documents={documents}
+                  target={{ kind: "project", projectId: project.id }}
+                  space={{ kind: "team", teamId: team.id, teamSlug: team.slug }}
+                  canLink
+                  viewerId={user.id}
+                />
+              </div>
             </>
           )}
         </div>

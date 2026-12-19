@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 
 import { requireUser } from "@/features/auth/session";
+import { DocumentsCard } from "@/features/documents/components/DocumentsCard";
+import { listTaskDocuments } from "@open-doing/core/features/documents/service";
 import { listTags } from "@open-doing/core/features/tags/service";
 import { personalProjectHref, spaceDashboardHref } from "@open-doing/core/lib/routes";
 import { parseTaskOrigin, projectTasksBackHref, taskModuleBackHref } from "@/lib/task-origin";
@@ -70,11 +72,22 @@ export default async function PersonalTaskDetailPage({
     ).map((item) => ({ id: item.milestone.id, name: item.milestone.name }));
   }
 
+  const documents = await listTaskDocuments(taskId, user.id);
+
   return (
     <TaskDetailClient
       task={{ ...task, creatorName: displayName(user) }}
       milestoneOptions={milestoneOptions}
       projectOptions={projects.map(({ id, name, slug }) => ({ id, name, slug }))}
+      documents={
+        <DocumentsCard
+          documents={documents}
+          target={{ kind: "task", taskId: task.id }}
+          space={{ kind: "personal" }}
+          canLink
+          viewerId={user.id}
+        />
+      }
       backHref={backHref}
       backLabel={backLabel}
       currentUserId={user.id}

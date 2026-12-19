@@ -421,6 +421,7 @@ export function TaskDetailView({
   assigneeOptions,
   onAssign,
   metaExtra,
+  documents,
   milestoneOptions,
   projectOptions,
 }: TaskDetailViewProps) {
@@ -694,6 +695,12 @@ export function TaskDetailView({
                 : undefined
             }
           />
+
+          {documents ? (
+            <div className="mt-6" data-testid="detail-documents-slot">
+              {documents}
+            </div>
+          ) : null}
 
           <h2 className="mb-3 mt-8 flex items-center gap-2 text-[13px] font-bold uppercase tracking-[0.04em] text-[var(--ink-500)]">
             {t("commentsCount", { count: task.comments.length })}

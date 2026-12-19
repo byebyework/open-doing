@@ -6,6 +6,8 @@ import type { ReactNode } from "react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Breadcrumb } from "@/components/ui/Breadcrumb";
 import { requireUser } from "@/features/auth/session";
+import { DocumentsCard } from "@/features/documents/components/DocumentsCard";
+import { listProjectDocuments } from "@open-doing/core/features/documents/service";
 import {
   getPersonalProjectBySlug,
   listPersonalProjects,
@@ -78,6 +80,9 @@ export default async function PersonalProjectPage({
   const milestoneProgress = await listPersonalProjectMilestonesWithProgress(user.id, project.id);
   const projectTagPool = tagPool.filter((tag) => tag.type === "project");
   const taskTagPool = tagPool.filter((tag) => tag.type === "task");
+  // 文档卡片只属于概览 tab；tasks / activity tab 不取数。
+  const documents =
+    tab === "overview" ? await listProjectDocuments(project.id, user.id) : [];
 
   const projectOptions = projects.map(({ id, name }) => ({ id, name }));
   const dependencyPool = projects
@@ -234,6 +239,15 @@ export default async function PersonalProjectPage({
                 dependencyPool={dependencyPool}
                 spacePath="/space/personal"
               />
+              <div className="mt-5">
+                <DocumentsCard
+                  documents={documents}
+                  target={{ kind: "project", projectId: project.id }}
+                  space={{ kind: "personal" }}
+                  canLink
+                  viewerId={user.id}
+                />
+              </div>
             </>
           )}
         </div>

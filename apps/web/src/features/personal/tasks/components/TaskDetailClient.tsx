@@ -8,6 +8,7 @@ import type {
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import type { ReactNode } from "react";
 
 import { TaskDetailView } from "@/components/ui/task-detail/TaskDetailView";
 import type { ActionResult } from "@/features/auth/actions";
@@ -59,6 +60,8 @@ export interface TaskDetailClientProps {
   milestoneOptions?: { id: string; name: string }[];
   /** 项目选择器选项（编辑弹窗；含「不属于项目」空值语义）。 */
   projectOptions: { id: string; name: string; slug: string }[];
+  /** 文档卡片插槽（页面组装 DocumentsCard；缺省不渲染）。 */
+  documents?: ReactNode;
 }
 
 /**
@@ -76,6 +79,7 @@ export function TaskDetailClient({
   tagPool,
   milestoneOptions,
   projectOptions,
+  documents,
 }: TaskDetailClientProps) {
   const router = useRouter();
   const tErrors = useTranslations("errors");
@@ -166,6 +170,7 @@ export function TaskDetailClient({
           />
         ) : undefined
       }
+      documents={documents}
     />
   );
 }

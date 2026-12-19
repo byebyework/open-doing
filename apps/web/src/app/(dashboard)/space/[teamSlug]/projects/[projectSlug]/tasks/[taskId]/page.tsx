@@ -3,6 +3,8 @@ import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 
 import { requireUser } from "@/features/auth/session";
+import { DocumentsCard } from "@/features/documents/components/DocumentsCard";
+import { listTaskDocuments } from "@open-doing/core/features/documents/service";
 import { getTeamProjectBySlug, listTeamProjects } from "@open-doing/core/features/projects/service";
 import { TeamTaskDetailClient } from "@/features/tasks/components/TeamTaskDetailClient";
 import { listProjectMilestonesWithProgress } from "@open-doing/core/features/projects/service";
@@ -85,6 +87,7 @@ export default async function TeamTaskDetailPage({
   const milestoneOptions = (await listProjectMilestonesWithProgress(team.id, project.id)).map(
     (item) => ({ id: item.milestone.id, name: item.milestone.name }),
   );
+  const documents = await listTaskDocuments(taskId, user.id);
 
   return (
     <TeamTaskDetailClient
@@ -93,6 +96,15 @@ export default async function TeamTaskDetailPage({
       teamId={team.id}
       teamSlug={team.slug}
       projectOptions={projects.map(({ id, name, slug }) => ({ id, name, slug }))}
+      documents={
+        <DocumentsCard
+          documents={documents}
+          target={{ kind: "task", taskId: task.id }}
+          space={{ kind: "team", teamId: team.id, teamSlug: team.slug }}
+          canLink
+          viewerId={user.id}
+        />
+      }
       backHref={
         origin.fromTasks
           ? taskModuleBackHref(team.slug, origin)

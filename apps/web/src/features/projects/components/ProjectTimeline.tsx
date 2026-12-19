@@ -281,6 +281,10 @@ export function ProjectTimeline({
         return t("activityAttachmentAdded", { name: payload.name });
       case "attachment_removed":
         return t("activityAttachmentRemoved", { name: payload.name });
+      case "document_linked":
+        return t("activityDocumentLinked", { name: payload.name });
+      case "document_unlinked":
+        return t("activityDocumentUnlinked", { name: payload.name });
       default:
         return "";
     }

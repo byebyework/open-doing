@@ -57,4 +57,9 @@ export interface TaskDetailViewProps {
    * 缺省不渲染该行，零行为变化。
    */
   metaExtra?: ReactNode;
+  /**
+   * 文档卡片插槽（加法扩展）：渲染在子任务列表之后、评论区之前，调用方
+   * （文档功能）传入 DocumentsCard。缺省不渲染，零行为变化。
+   */
+  documents?: ReactNode;
 }
