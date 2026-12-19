@@ -311,7 +311,7 @@ export async function updateDocument(
   const [row] = await client
     .update(documents)
     .set({
-      ...(input.title !== undefined ? { title: input.title } : {}),
+      ...(input.title !== undefined ? { title: input.title.trim() } : {}),
       ...(input.content !== undefined ? { content: input.content } : {}),
       updatedAt: new Date(),
     })
@@ -663,7 +663,9 @@ export async function listProjectDocuments(
     .from(documentLinks)
     .innerJoin(documents, eq(documentLinks.documentId, documents.id))
     .leftJoin(users, eq(documents.createdById, users.id))
-    .where(eq(documentLinks.projectId, projectId))
+    .where(
+      and(eq(documentLinks.projectId, projectId), await rowVisibilityCondition(viewerId, client)),
+    )
     .orderBy(desc(documents.updatedAt));
   return rows.map(({ row, creatorName, creatorUsername }) => toDocument(row, creatorName ?? "", creatorUsername));
 }
@@ -682,7 +684,7 @@ export async function listTaskDocuments(
     .from(documentLinks)
     .innerJoin(documents, eq(documentLinks.documentId, documents.id))
     .leftJoin(users, eq(documents.createdById, users.id))
-    .where(eq(documentLinks.taskId, taskId))
+    .where(and(eq(documentLinks.taskId, taskId), await rowVisibilityCondition(viewerId, client)))
     .orderBy(desc(documents.updatedAt));
   return rows.map(({ row, creatorName, creatorUsername }) => toDocument(row, creatorName ?? "", creatorUsername));
 }
@@ -697,6 +699,21 @@ async function spaceVisibilityCondition(
   if (space.kind === "personal") return ownPrivate;
   const membership = await getMembership(space.teamId, viewerId, client);
   return membership ? or(eq(documents.teamId, space.teamId), ownPrivate) : ownPrivate;
+}
+
+/**
+ * 行级可见性谓词（与 `findVisibleDocument` 同口径）：private → 仅本人；
+ * team / project → 本人所在团队。列表 SQL 直接用它过滤，防止挂靠行里
+ * 混入已迁回私有、他人不可见的文档。
+ */
+async function rowVisibilityCondition(viewerId: string, client: DbClient) {
+  const memberships = await client
+    .select({ teamId: teamMemberships.teamId })
+    .from(teamMemberships)
+    .where(eq(teamMemberships.userId, viewerId));
+  const teamIds = memberships.map((row) => row.teamId);
+  const ownPrivate = and(eq(documents.locationType, "private"), eq(documents.ownerId, viewerId));
+  return teamIds.length ? or(ownPrivate, inArray(documents.teamId, teamIds)) : ownPrivate;
 }
 
 /**
@@ -781,18 +798,7 @@ export async function listPinnedDocuments(
   userId: string,
   client: DbClient = db,
 ): Promise<Document[]> {
-  const memberships = await client
-    .select({ teamId: teamMemberships.teamId })
-    .from(teamMemberships)
-    .where(eq(teamMemberships.userId, userId));
-  const teamIds = memberships.map((row) => row.teamId);
-
-  const visibility = teamIds.length
-    ? or(
-        and(eq(documents.locationType, "private"), eq(documents.ownerId, userId)),
-        inArray(documents.teamId, teamIds),
-      )
-    : and(eq(documents.locationType, "private"), eq(documents.ownerId, userId));
+  const visibility = await rowVisibilityCondition(userId, client);
 
   const rows = await client
     .select({ row: documents, creatorName: users.name, creatorUsername: users.username })

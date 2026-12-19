@@ -3,7 +3,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { createPersonalProject } from "../personal/projects/service";
 import { createPersonalTask } from "../personal/tasks/service";
-import { createTeamProject } from "../projects/service";
+import { createTeamProject, deleteTeamProject, deleteTeamProjects } from "../projects/service";
 import { createTeam } from "../teams/service";
 import { generateUid } from "../../lib/uid";
 import type { DbClient } from "../../server/db/client";
@@ -271,7 +271,7 @@ describe.skipIf(!hasTestDatabase)("文档 service", () => {
 
       await expect(getDocument(privateRoot.id, fx.linxia.id, db)).rejects.toMatchObject({ i18n: { key: "documents.notFound" } });
       await expect(getDocument(privateChild.id, fx.linxia.id, db)).rejects.toMatchObject({ i18n: { key: "documents.notFound" } });
-      await expect(getDocument(crypto.randomUUID(), fx.linxia.id)).rejects.toMatchObject({ i18n: { key: "documents.notFound" } });
+      await expect(getDocument(crypto.randomUUID(), fx.linxia.id, db)).rejects.toMatchObject({ i18n: { key: "documents.notFound" } });
 
       const teamDoc = await createDocument({
         actorId: fx.linxia.id,
@@ -543,6 +543,29 @@ describe.skipIf(!hasTestDatabase)("文档 service", () => {
       expect(taskDocs.map((doc) => doc.title)).toEqual(["A"]);
 
       await expect(listProjectDocuments(fx.otherProject.id, fx.linxia.id, db)).rejects.toMatchObject({ i18n: { key: "documents.notFound" } });
+    });
+
+    it("挂靠后迁回私有的文档不出现在他人列表，作者自己的列表仍含它", async () => {
+      const doc = await createDocument({
+        actorId: fx.linxia.id,
+        space: { kind: "team", teamId: fx.team.id },
+        locationType: "team",
+        title: "先共享后私有",
+        client: db,
+      });
+      await linkDocument({ documentId: doc.id, actorId: fx.linxia.id, target: { projectId: fx.project.id }, client: db });
+      await linkDocument({ documentId: doc.id, actorId: fx.linxia.id, target: { taskId: fx.teamTaskId }, client: db });
+      await migrateLocation({ documentId: doc.id, actorId: fx.linxia.id, locationType: "private", client: db });
+
+      const otherProjectView = await listProjectDocuments(fx.project.id, fx.chenmo.id, db);
+      expect(otherProjectView.map((item) => item.id)).not.toContain(doc.id);
+      const otherTaskView = await listTaskDocuments(fx.teamTaskId, fx.chenmo.id, db);
+      expect(otherTaskView.map((item) => item.id)).not.toContain(doc.id);
+
+      const ownProjectView = await listProjectDocuments(fx.project.id, fx.linxia.id, db);
+      expect(ownProjectView.map((item) => item.id)).toContain(doc.id);
+      const ownTaskView = await listTaskDocuments(fx.teamTaskId, fx.linxia.id, db);
+      expect(ownTaskView.map((item) => item.id)).toContain(doc.id);
     });
 
     it("listLinkableDocuments 排除已挂文档并按标题搜索", async () => {
@@ -835,6 +858,55 @@ describe.skipIf(!hasTestDatabase)("文档 service", () => {
       const pinned = await listPinnedDocuments(fx.chenmo.id, db);
       expect(pinned.map((item) => item.id)).toEqual([doc.id]);
       expect(await listPinnedDocuments(fx.linxia.id, db)).toEqual([]);
+    });
+  });
+
+  describe("项目删除联动", () => {
+    it("删除项目前降级 project-location 文档：项目可删且文档存续为 team location", async () => {
+      const doc = await createDocument({
+        actorId: fx.linxia.id,
+        space: { kind: "team", teamId: fx.team.id },
+        locationType: "project",
+        locationProjectId: fx.project.id,
+        title: "项目文档",
+        client: db,
+      });
+      const child = await createDocument({
+        actorId: fx.linxia.id,
+        space: { kind: "team", teamId: fx.team.id },
+        parentId: doc.id,
+        title: "子页",
+        client: db,
+      });
+
+      await deleteTeamProject({ teamId: fx.team.id, projectId: fx.project.id, actorId: fx.linxia.id }, db);
+
+      const survived = await getDocument(doc.id, fx.linxia.id, db);
+      expect(survived.locationType).toBe("team");
+      expect(survived.locationProjectId).toBeNull();
+      expect(survived.teamId).toBe(fx.team.id);
+      const childDoc = await getDocument(child.id, fx.chenmo.id, db);
+      expect(childDoc.locationType).toBe("team");
+    });
+
+    it("批量删除项目同样先降级 project-location 文档", async () => {
+      const doc = await createDocument({
+        actorId: fx.linxia.id,
+        space: { kind: "team", teamId: fx.team.id },
+        locationType: "project",
+        locationProjectId: fx.project.id,
+        title: "批量删除文档",
+        client: db,
+      });
+
+      const deleted = await deleteTeamProjects(
+        { teamId: fx.team.id, actorId: fx.linxia.id, ids: [fx.project.id] },
+        db,
+      );
+      expect(deleted).toBe(1);
+      const survived = await getDocument(doc.id, fx.chenmo.id, db);
+      expect(survived.locationType).toBe("team");
+      expect(survived.locationProjectId).toBeNull();
     });
   });
 

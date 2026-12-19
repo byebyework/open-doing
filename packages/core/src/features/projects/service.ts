@@ -26,7 +26,7 @@ import { isUuid, validateCommentContent } from "../../lib/task-fields";
 import { todayInShanghai } from "../../lib/today";
 import type { DbClient } from "../../server/db/client";
 import { db } from "../../server/db/client";
-import { projectComments, projectMembers, projectMilestones, projectTags, projects, subtasks, tasks, teams, users } from "../../server/db/schema";
+import { documents, projectComments, projectMembers, projectMilestones, projectTags, projects, subtasks, tasks, teams, users } from "../../server/db/schema";
 import { assertCan, getMembership } from "../teams/permissions";
 import { assertTagsAreProjectTags, assertTagsBelongToSpace, getTagsByIds, tagsByProjectId } from "../tags/service";
 
@@ -854,6 +854,24 @@ export async function deleteProjectComment(
 }
 
 /**
+ * 删除项目前把 project-location 文档降级为 team location。
+ *
+ * WHY: `documents_location_project_check` 要求 location_type='project'
+ * ⟺ location_project_id 非空，而外键 `ON DELETE SET NULL` 会在删除项目
+ * 的级联 UPDATE 上触发 CHECK 校验直接让 DELETE 失败；先显式落回 team
+ * location（行保留 team_id），项目才能删除且文档保持团队可见。
+ */
+async function demoteProjectLocatedDocuments(
+  projectIds: string[],
+  client: DbClient,
+): Promise<void> {
+  await client
+    .update(documents)
+    .set({ locationType: "team", locationProjectId: null })
+    .where(inArray(documents.locationProjectId, projectIds));
+}
+
+/**
  * 删除团队项目（仅 owner/admin）。
  *
  * 硬删除；任务 / 子任务 / 评论 / 相关通知由数据库外键级联兜底。
@@ -863,6 +881,8 @@ export async function deleteTeamProject(
   client: DbClient = db,
 ): Promise<void> {
   await requireManageRole(input.teamId, input.actorId, client);
+
+  await demoteProjectLocatedDocuments([input.projectId], client);
 
   const [row] = await client
     .delete(projects)
@@ -1646,6 +1666,8 @@ export async function deleteTeamProjects(
 
   return await client.transaction(async (tx) => {
     await requireManageRole(teamId, actorId, tx);
+
+    await demoteProjectLocatedDocuments(ids, tx);
 
     const rows = await tx
       .delete(projects)
