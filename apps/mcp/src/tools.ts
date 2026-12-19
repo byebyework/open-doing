@@ -32,6 +32,8 @@ import {
   TASK_NOT_FOUND_KEY,
 } from "./guard";
 import { translatorForUser, type LocalizedUser } from "./i18n";
+import { registerDocumentResources } from "./resources";
+import { registerDocumentTools } from "./tools-documents";
 
 export { TASK_NOT_FOUND_KEY };
 
@@ -214,8 +216,15 @@ async function addVisibleTaskComment(
   return { id: comment.id, content: comment.content, createdAt: comment.createdAt };
 }
 
-export function registerTools(server: McpServer, user: LocalizedUser, apiKey: ResolvedApiKey): void {
+export function registerTools(
+  server: McpServer,
+  user: LocalizedUser,
+  apiKey: ResolvedApiKey,
+  origin?: string,
+): void {
   const t = translatorForUser(user);
+  registerDocumentTools(server, user, apiKey, origin);
+  registerDocumentResources(server, user, apiKey, origin);
 
   // WHY: tool 授权必须发生在 respond 的 try 内才能落成 keyed tool error；
   // 单一入口让全部 handler 共用同一份 guard，而不是各抄一行。

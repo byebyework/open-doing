@@ -109,7 +109,10 @@
     "toolDesc_get_task": "Get a task's detail, subtasks, comments, and tags",
     "toolDesc_get_progress_summary": "Summarize completed, overdue, and in-progress tasks for a date range",
     "toolDesc_update_task": "Update a task's title, description, status, or due date",
-    "toolDesc_add_task_comment": "Add a comment to a task"
+    "toolDesc_add_task_comment": "Add a comment to a task",
+    "toolDesc_get_task_documents": "List the documents linked to a task with title, location, and resource URI",
+    "toolDesc_get_project_documents": "List the documents linked to a project with title, location, and resource URI",
+    "toolDesc_read_document": "Read a shared document's markdown content; private documents are not accessible"
   },
   "common": {
     "save": "Save",
@@ -1019,6 +1022,7 @@
     "deleteDenied": "You don't have permission to delete this document",
     "titleRequired": "Title cannot be empty",
     "privateLinkUpgradeRequired": "This document is private. Linking it will share it with the team / project",
+    "mcpContentTooLarge": "Document content exceeds the MCP read limit of 200KB",
     "indexTitle": "Documents",
     "newDocument": "New document",
     "noTitle": "Untitled",

@@ -44,9 +44,12 @@ const ALL_TOOLS = [
   "add_task_comment",
   "get_progress_summary",
   "get_project",
+  "get_project_documents",
   "get_task",
+  "get_task_documents",
   "list_my_projects",
   "list_my_tasks",
+  "read_document",
   "update_task",
 ];
 
@@ -269,13 +272,15 @@ describe.skipIf(!hasTestDatabase)("mcp token tool grants and data bounds", () =>
         ? { task_id: taskP1.id, title: "Hijack" }
         : name === "add_task_comment"
           ? { task_id: taskP1.id, content: "hi" }
-          : name === "get_project"
+          : name === "get_project" || name === "get_project_documents"
             ? { project_id: p1.id }
-            : name === "get_task"
+            : name === "get_task" || name === "get_task_documents"
               ? { task_id: taskP1.id }
-              : name === "get_progress_summary"
-                ? { from: todayInShanghai(), to: todayInShanghai() }
-                : {});
+              : name === "read_document"
+                ? { document_id: crypto.randomUUID() }
+                : name === "get_progress_summary"
+                  ? { from: todayInShanghai(), to: todayInShanghai() }
+                  : {});
       expect(result.isError).toBe(true);
       expect(errorCode(result)).toBe(TOOLS_DENIED_KEY);
     }
@@ -424,12 +429,12 @@ describe.skipIf(!hasTestDatabase)("mcp token tool grants and data bounds", () =>
     expect(listed.map((item) => item.id).sort()).toEqual([taskP1.id, taskP2.id].sort());
   });
 
-  it("tools/list still returns exactly seven tools regardless of granted tools", async () => {
+  it("tools/list still returns exactly ten tools regardless of granted tools", async () => {
     const { client } = await connectWith(token({ tools: [...READ_TOOLS] }));
     const { tools } = await client.listTools();
     const names = tools.map((tool) => tool.name);
 
-    expect(names).toHaveLength(7);
+    expect(names).toHaveLength(10);
     expect([...names].sort()).toEqual(ALL_TOOLS);
   });
 });

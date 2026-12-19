@@ -70,13 +70,30 @@ export async function loadRequestUser(user: User): Promise<LocalizedUser> {
 // WHY: per-request assembly — the localized key owner (users.language) and the
 // resolved key's tool/team/project bounds are threaded into tool registration
 // so every handler translates via translatorForUser and filters via the guard.
+// origin (MCP_PUBLIC_ORIGIN ?? request host) drives document image URL
+// absolutization; absent origin leaves the editor's relative URLs untouched.
 export function createMcpServer(
   user: LocalizedUser,
   apiKey: ResolvedApiKey,
+  origin?: string,
 ): McpServer {
   const server = new McpServer(SERVER_INFO);
-  registerTools(server, user, apiKey);
+  registerTools(server, user, apiKey, origin);
   return server;
+}
+
+// WHY: 与 /mcp-integration 页同口径（MCP_PUBLIC_ORIGIN ?? 请求 host）——代理
+// 场景下 host 取 x-forwarded-host / x-forwarded-proto，缺 host 时保持相对 URL。
+function requestOrigin(req: IncomingMessage): string | undefined {
+  if (process.env.MCP_PUBLIC_ORIGIN) return process.env.MCP_PUBLIC_ORIGIN;
+  const forwardedHost = req.headers["x-forwarded-host"];
+  const host = (typeof forwardedHost === "string" ? forwardedHost.split(",")[0] : undefined)?.trim()
+    ?? req.headers.host;
+  if (!host) return undefined;
+  const forwardedProto = req.headers["x-forwarded-proto"];
+  const proto = (typeof forwardedProto === "string" ? forwardedProto.split(",")[0] : undefined)?.trim()
+    ?? "http";
+  return `${proto}://${host}`;
 }
 
 async function handlePost(req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -91,7 +108,7 @@ async function handlePost(req: IncomingMessage, res: ServerResponse): Promise<vo
   }
 
   const user = await loadRequestUser(auth.user);
-  const mcpServer = createMcpServer(user, auth.apiKey);
+  const mcpServer = createMcpServer(user, auth.apiKey, requestOrigin(req));
   const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
   res.on("close", () => {
     void transport.close().catch((error) => console.error("Error closing transport:", error));

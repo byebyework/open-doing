@@ -7,6 +7,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AppLocale } from "@open-doing/core/i18n/config";
+import { READ_TOOLS, WRITE_TOOLS } from "@open-doing/core/features/mcp/tool-scope";
 import zh from "@/i18n/messages/zh.json";
 
 const { refreshMock, generateActionMock, listProjectOptionsMock, toastSuccessMock } =
@@ -38,14 +39,8 @@ const { GenerateTokenDialog } = await import("./GenerateTokenDialog");
 
 const TEAMS = [{ id: "team-1", name: "Alpha Crew" }];
 
-const READ_TOOL_NAMES = [
-  "list_my_projects",
-  "get_project",
-  "list_my_tasks",
-  "get_task",
-  "get_progress_summary",
-];
-const WRITE_TOOL_NAMES = ["update_task", "add_task_comment"];
+const READ_TOOL_NAMES = READ_TOOLS;
+const WRITE_TOOL_NAMES = WRITE_TOOLS;
 
 /**
  * 仓库 vitest 是 node 环境（无 @testing-library），沿用 create-code-dialog
@@ -168,7 +163,7 @@ describe("GenerateTokenDialog", () => {
     });
   }
 
-  it("打开时默认只读：9 个读工具勾选、2 个写工具未勾选", () => {
+  it("打开时默认只读：8 个读工具勾选、2 个写工具未勾选", () => {
     renderDialog();
 
     expect(checkedTools().sort()).toEqual([...READ_TOOL_NAMES].sort());
@@ -178,7 +173,7 @@ describe("GenerateTokenDialog", () => {
     expect(ariaChecked('[data-testid="generate-preset-readonly"]')).toBe(true);
   });
 
-  it("切换任务协作预填全部 11 个工具", async () => {
+  it("切换任务协作预填全部 10 个工具", async () => {
     renderDialog();
 
     await clickPreset("collab");

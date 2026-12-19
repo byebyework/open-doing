@@ -109,7 +109,10 @@
     "toolDesc_get_task": "获取任务详情、子任务、评论与标签",
     "toolDesc_get_progress_summary": "按日期区间汇总完成、逾期与进行中的任务",
     "toolDesc_update_task": "更新任务的标题、描述、状态或截止日期",
-    "toolDesc_add_task_comment": "为任务添加一条评论"
+    "toolDesc_add_task_comment": "为任务添加一条评论",
+    "toolDesc_get_task_documents": "列出挂靠在任务下的文档（标题、位置与资源 URI）",
+    "toolDesc_get_project_documents": "列出挂靠在项目下的文档（标题、位置与资源 URI）",
+    "toolDesc_read_document": "读取共享文档的 markdown 内容，私有文档不可读"
   },
   "common": {
     "save": "保存",
@@ -1019,6 +1022,7 @@
     "deleteDenied": "没有权限删除该文档",
     "titleRequired": "标题不能为空",
     "privateLinkUpgradeRequired": "该文档当前为私有，挂靠后将共享到对应团队 / 项目",
+    "mcpContentTooLarge": "文档内容超出 MCP 读取上限 200KB",
     "indexTitle": "文档",
     "newDocument": "新建文档",
     "noTitle": "无标题文档",
