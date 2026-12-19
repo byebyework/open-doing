@@ -5,14 +5,12 @@ import type {
   TaskDetailModel,
   TaskDetailViewActions,
 } from "@open-doing/types";
-import type { Attachment } from "@open-doing/core/features/attachments/service";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { TaskDetailView } from "@/components/ui/task-detail/TaskDetailView";
 import type { ActionResult } from "@/features/auth/actions";
-import { AttachmentCard } from "@/features/attachments/components/AttachmentCard";
 import { TaskTagsCell } from "@/features/tags/components/TaskTagsCell";
 
 import {
@@ -61,15 +59,6 @@ export interface TaskDetailClientProps {
   milestoneOptions?: { id: string; name: string }[];
   /** 项目选择器选项（编辑弹窗；含「不属于项目」空值语义）。 */
   projectOptions: { id: string; name: string; slug: string }[];
-  /**
-   * 附件卡片入参（加法扩展）：RSC 按 `listTaskAttachments` 组装；个人空间
-   * 上传 / 删除权限恒为本人。缺省不渲染附件区，零行为变化。
-   */
-  attachmentsCard?: {
-    attachments: Attachment[];
-    canUpload: boolean;
-    canDelete: boolean;
-  };
 }
 
 /**
@@ -87,7 +76,6 @@ export function TaskDetailClient({
   tagPool,
   milestoneOptions,
   projectOptions,
-  attachmentsCard,
 }: TaskDetailClientProps) {
   const router = useRouter();
   const tErrors = useTranslations("errors");
@@ -166,17 +154,6 @@ export function TaskDetailClient({
       backHref={backHref}
       backLabel={backLabel}
       currentUserId={currentUserId}
-      attachments={
-        attachmentsCard ? (
-          <AttachmentCard
-            attachments={attachmentsCard.attachments}
-            target={{ kind: "task", taskId: task.id }}
-            canUpload={attachmentsCard.canUpload}
-            canDelete={attachmentsCard.canDelete}
-            viewerId={currentUserId}
-          />
-        ) : undefined
-      }
       metaExtra={
         tagPool ? (
           <TaskTagsCell

@@ -30,7 +30,6 @@
 import { isNotNull, sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
-  bigint,
   boolean,
   check,
   date,
@@ -606,31 +605,96 @@ export const projectComments = pgTable(
 );
 
 /**
- * 附件：恰好挂靠一端（项目或任务，二选一 CHECK）；文件本体存对象存储，
- * 这里只留元数据。`object_key` 全局唯一防重放；删除所属项目/任务级联清行。
+ * 文档：location 表达归属（private / team / project），私有文档的 owner_id
+ * 即作者本人，团队/项目文档归属团队（owner_id 为 NULL）。子文档经
+ * parent_id 挂在根文档下（层级不限），可见性与归属沿父链继承——location
+ * 只落在根文档上。`title` 允许空串（无标题文档，展示占位「无标题文档」）。
  */
-export const attachments = pgTable(
-  "attachments",
+export const documents = pgTable(
+  "documents",
   {
     id: uuidPk(),
-    projectId: uuidRef("project_id").references(() => projects.id, { onDelete: "cascade" }),
-    taskId: uuidRef("task_id").references(() => tasks.id, { onDelete: "cascade" }),
-    uploaderId: uuidRef("uploader_id").notNull().references(() => users.id),
-    fileName: text("file_name").notNull(),
-    objectKey: text("object_key").notNull().unique(),
-    mimeType: text("mime_type").notNull(),
-    sizeBytes: bigint("size_bytes", { mode: "number" }).notNull(),
+    teamId: uuidRef("team_id").references(() => teams.id, { onDelete: "cascade" }),
+    ownerId: uuidRef("owner_id").references(() => users.id, { onDelete: "cascade" }),
+    locationType: text("location_type")
+      .$type<"private" | "team" | "project">()
+      .notNull()
+      .default("private"),
+    locationProjectId: uuidRef("location_project_id").references(() => projects.id, {
+      onDelete: "set null",
+    }),
+    parentId: uuidRef("parent_id").references((): AnyPgColumn => documents.id, {
+      onDelete: "cascade",
+    }),
+    title: text("title").notNull(),
+    content: text("content").notNull(),
+    createdById: uuidRef("created_by_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
     createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
   },
   (t) => [
     check(
-      "attachments_parent_check",
+      "documents_space_check",
+      sql`(${t.teamId} IS NOT NULL) <> (${t.ownerId} IS NOT NULL)`,
+    ),
+    check(
+      "documents_location_project_check",
+      sql`(${t.locationType} = 'project') = (${t.locationProjectId} IS NOT NULL)`,
+    ),
+    index("documents_team_id_idx").on(t.teamId),
+    index("documents_owner_id_idx").on(t.ownerId),
+    index("documents_updated_at_idx").on(t.updatedAt),
+    index("documents_location_project_id_idx").on(t.locationProjectId),
+    index("documents_parent_id_idx").on(t.parentId),
+  ],
+);
+
+/** 用户手动置顶的文档：每用户一份，索引页卡片区数据源。 */
+export const documentPins = pgTable(
+  "document_pins",
+  {
+    userId: uuidRef("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    documentId: uuidRef("document_id")
+      .notNull()
+      .references(() => documents.id, { onDelete: "cascade" }),
+  },
+  (t) => [unique("document_pins_user_id_document_id_unique").on(t.userId, t.documentId)],
+);
+
+/**
+ * 文档对项目 / 任务的挂靠（纯引用语义，不授予可见性）：恰好挂一端
+ * （二选一 CHECK），同一文档对同一对象只挂一次（部分唯一索引，NULL 行
+ * 不占用）。
+ */
+export const documentLinks = pgTable(
+  "document_links",
+  {
+    id: uuidPk(),
+    documentId: uuidRef("document_id")
+      .notNull()
+      .references(() => documents.id, { onDelete: "cascade" }),
+    projectId: uuidRef("project_id").references(() => projects.id, { onDelete: "cascade" }),
+    taskId: uuidRef("task_id").references(() => tasks.id, { onDelete: "cascade" }),
+  },
+  (t) => [
+    check(
+      "document_links_target_check",
       sql`(${t.projectId} IS NOT NULL) <> (${t.taskId} IS NOT NULL)`,
     ),
-    index("attachments_task_id_idx").on(t.taskId),
-    index("attachments_project_id_idx").on(t.projectId),
+    uniqueIndex("document_links_document_project_unique")
+      .on(t.documentId, t.projectId)
+      .where(isNotNull(t.projectId)),
+    uniqueIndex("document_links_document_task_unique")
+      .on(t.documentId, t.taskId)
+      .where(isNotNull(t.taskId)),
   ],
 );
 

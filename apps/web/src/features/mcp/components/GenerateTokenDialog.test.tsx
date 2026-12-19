@@ -44,10 +44,6 @@ const READ_TOOL_NAMES = [
   "list_my_tasks",
   "get_task",
   "get_progress_summary",
-  "get_task_files",
-  "read_task_file",
-  "get_project_files",
-  "read_project_file",
 ];
 const WRITE_TOOL_NAMES = ["update_task", "add_task_comment"];
 

@@ -6,13 +6,10 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import type { AttachmentStorage } from "@open-doing/core/features/attachments/storage";
-import { createS3Storage, resolveStorageConfig } from "@open-doing/core/features/attachments/storage";
 import { resolveApiKey, type ResolvedApiKey } from "@open-doing/core/features/mcp/api-keys";
 import { getUserLanguage } from "@open-doing/core/features/users/service";
 import type { User } from "@open-doing/types";
 
-import { registerAttachmentResources } from "./resources";
 import type { LocalizedUser } from "./i18n";
 import { registerTools } from "./tools";
 
@@ -76,18 +73,10 @@ export async function loadRequestUser(user: User): Promise<LocalizedUser> {
 export function createMcpServer(
   user: LocalizedUser,
   apiKey: ResolvedApiKey,
-  createStorage: () => AttachmentStorage,
 ): McpServer {
   const server = new McpServer(SERVER_INFO);
-  registerTools(server, user, apiKey, createStorage);
-  registerAttachmentResources(server, user, apiKey, createStorage);
+  registerTools(server, user, apiKey);
   return server;
-}
-
-// WHY: storage 构造延迟到第一次文件读取——S3 环境变量缺失只应让 4 个文件
-// 工具报错，不能在装配期炸掉其余 7 个既有工具的每次请求。
-function createS3AttachmentStorage(): AttachmentStorage {
-  return createS3Storage(resolveStorageConfig());
 }
 
 async function handlePost(req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -102,7 +91,7 @@ async function handlePost(req: IncomingMessage, res: ServerResponse): Promise<vo
   }
 
   const user = await loadRequestUser(auth.user);
-  const mcpServer = createMcpServer(user, auth.apiKey, createS3AttachmentStorage);
+  const mcpServer = createMcpServer(user, auth.apiKey);
   const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
   res.on("close", () => {
     void transport.close().catch((error) => console.error("Error closing transport:", error));

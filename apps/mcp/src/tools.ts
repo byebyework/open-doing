@@ -4,7 +4,6 @@ import { z } from "zod";
 import { getWorkSummary } from "@open-doing/core/features/analysis/service";
 import type { ResolvedApiKey } from "@open-doing/core/features/mcp/api-keys";
 import type { McpToolName } from "@open-doing/core/features/mcp/tool-scope";
-import type { AttachmentStorage } from "@open-doing/core/features/attachments/storage";
 import {
   getProjectProgress,
   getTeamProjectBySlug,
@@ -32,7 +31,6 @@ import {
   taskNotFound,
   TASK_NOT_FOUND_KEY,
 } from "./guard";
-import { registerFileTools } from "./tools-files";
 import { translatorForUser, type LocalizedUser } from "./i18n";
 
 export { TASK_NOT_FOUND_KEY };
@@ -216,12 +214,7 @@ async function addVisibleTaskComment(
   return { id: comment.id, content: comment.content, createdAt: comment.createdAt };
 }
 
-export function registerTools(
-  server: McpServer,
-  user: LocalizedUser,
-  apiKey: ResolvedApiKey,
-  createStorage: () => AttachmentStorage,
-): void {
+export function registerTools(server: McpServer, user: LocalizedUser, apiKey: ResolvedApiKey): void {
   const t = translatorForUser(user);
 
   // WHY: tool 授权必须发生在 respond 的 try 内才能落成 keyed tool error；
@@ -231,8 +224,6 @@ export function registerTools(
       requireTool(apiKey, tool);
       return run();
     });
-
-  registerFileTools(server, user, apiKey, createStorage);
 
   server.registerTool(
     "list_my_projects",

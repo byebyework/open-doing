@@ -32,7 +32,6 @@ import { users } from "@open-doing/core/server/db/schema";
 import { closeTestDb, setupTestDb } from "@open-doing/core/server/db/testing";
 
 import { translatorForUser, type LocalizedUser } from "./i18n";
-import { memoryStorage } from "./memory-storage";
 import { createMcpServer } from "./server";
 import { TASK_NOT_FOUND_KEY } from "./tools";
 
@@ -64,7 +63,7 @@ function apiKeyFor(teamId: string): ResolvedApiKey {
 }
 
 async function connect(user: LocalizedUser, apiKey: ResolvedApiKey): Promise<ConnectedClient> {
-  const server = createMcpServer(user, apiKey, () => memoryStorage());
+  const server = createMcpServer(user, apiKey);
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "tools-tasks-test", version: "0.0.0" });
   await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);

@@ -13,7 +13,7 @@ import {
  * 的要求（桶名走路径而不是虚拟主机）。
  */
 
-export interface AttachmentStorage {
+export interface ObjectStorage {
   put(input: {
     key: string;
     body: ReadableStream | Buffer;
@@ -61,7 +61,7 @@ export function resolveStorageConfig(
   };
 }
 
-export function createS3Storage(config: S3StorageConfig): AttachmentStorage {
+export function createS3Storage(config: S3StorageConfig): ObjectStorage {
   const client = new S3Client({
     endpoint: config.endpoint,
     region: config.region ?? "us-east-1",

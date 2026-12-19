@@ -31,8 +31,7 @@ const SRC_WHITELIST: ReadonlyArray<{ prefix: string; reason: string }> = [
   { prefix: "packages/core/src/features/projects/service.ts", reason: "DomainError zh 兜底" },
   { prefix: "packages/core/src/features/projects/dependencies.ts", reason: "DomainError zh 兜底" },
   { prefix: "packages/core/src/features/tags/service.ts", reason: "DomainError zh 兜底（构造参数均携带 tags i18n key）" },
-  { prefix: "packages/core/src/features/attachments/service.ts", reason: "AttachmentError zh 兜底（构造参数均携带 attachments i18n key）" },
-  { prefix: "packages/core/src/features/attachments/storage.ts", reason: "S3 环境变量缺失的启动期 throw + S3 对象内部错误（开发者面向，无 UI）" },
+  { prefix: "packages/core/src/features/documents/storage.ts", reason: "S3 环境变量缺失的启动期 throw + S3 对象内部错误（开发者面向，无 UI）" },
   { prefix: "packages/core/src/features/tasks/service.ts", reason: "DomainError zh 兜底 + 校验标签" },
   { prefix: "packages/core/src/features/tasks/permissions.ts", reason: "TaskPermissionError zh 兜底（action 层按 errors.forbidden 渲染）" },
   { prefix: "packages/core/src/features/teams/service.ts", reason: "TeamError zh 兜底" },
@@ -45,13 +44,11 @@ const SRC_WHITELIST: ReadonlyArray<{ prefix: string; reason: string }> = [
   { prefix: "packages/core/src/features/mcp/api-keys.ts", reason: "DomainError zh 兜底（携带 mcp apiKeyNotFound i18n key）+ 生产缺 BETTER_AUTH_SECRET 的启动期 throw（与 auth/server.ts 同口径）" },
   { prefix: "apps/mcp/src/tools.ts", reason: "DomainError zh 兜底（构造参数均携带 projects.projectNotFound / tasks.taskNotFound / errors.invalidDateRange i18n key，MCP 客户端按 key 渲染）" },
   { prefix: "apps/mcp/src/guard.ts", reason: "DomainError zh 兜底（构造参数携带 errors.mcpToolDenied / tasks.taskNotFound / projects.projectNotFound i18n key，MCP 客户端按 key 渲染）" },
-  { prefix: "apps/mcp/src/tools-files.ts", reason: "AttachmentError zh 兜底（构造参数携带 attachments.mcpFileTooLarge i18n key，MCP 客户端按 key 渲染）" },
 
   // ── Server Action / 客户端 console.error 日志前缀 ──
   // 面向开发者的服务端日志，无 UI。
   ...[
     "apps/web/src/features/admin/actions.ts",
-    "apps/web/src/features/attachments/actions.ts",
     "apps/web/src/features/auth/actions.ts",
     "apps/web/src/features/kanban/actions.ts",
     "apps/web/src/features/notifications/actions.ts",
@@ -114,7 +111,6 @@ const E2E_WHITELIST: ReadonlyArray<{ prefix: string; reason: string }> = [
   { prefix: "apps/web/e2e/flows/19-project-detail-tabs.spec.ts", reason: "项目详情 tabs zh 文案断言（tab 标签/评论输入与动态行，断言文案取自消息包）" },
   { prefix: "apps/web/e2e/flows/21-task-move-project.spec.ts", reason: "中文 test 标题 + 详情返回链接 zh 文案断言（「← 返回项目」）" },
   { prefix: "apps/web/e2e/flows/22-mcp-integration.spec.ts", reason: "中文 describe 标题 + MCP token 列表徽章/删除确认 zh 文案断言（断言文案取自消息包）" },
-  { prefix: "apps/web/e2e/flows/23-attachments.spec.ts", reason: "中文文件名（RFC 5987）与上传错误 zh 文案断言（断言文案取自消息包）" },
   { prefix: "apps/web/e2e/responsive.spec.ts", reason: "响应式路由 zh 就绪断言" },
 ];
 

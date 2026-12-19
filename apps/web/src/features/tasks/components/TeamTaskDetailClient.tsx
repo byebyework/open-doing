@@ -6,14 +6,12 @@ import type {
   TaskDetailPermissions,
   TaskDetailViewActions,
 } from "@open-doing/types";
-import type { Attachment } from "@open-doing/core/features/attachments/service";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { TaskDetailView } from "@/components/ui/task-detail/TaskDetailView";
 import type { ActionResult } from "@/features/auth/actions";
-import { AttachmentCard } from "@/features/attachments/components/AttachmentCard";
 import { TaskTagsCell } from "@/features/tags/components/TaskTagsCell";
 import { teamTaskHref } from "@open-doing/core/lib/routes";
 
@@ -69,15 +67,6 @@ export interface TeamTaskDetailClientProps {
   projectOptions: { id: string; name: string; slug: string }[];
   /** 团队 slug（换项目后重建详情 URL 用）。 */
   teamSlug: string;
-  /**
-   * 附件卡片入参（加法扩展）：RSC 按 `listTaskAttachments` + 权限矩阵组装；
-   * 缺省不渲染附件区，零行为变化。
-   */
-  attachmentsCard?: {
-    attachments: Attachment[];
-    canUpload: boolean;
-    canDelete: boolean;
-  };
 }
 
 /**
@@ -99,7 +88,6 @@ export function TeamTaskDetailClient({
   milestoneOptions,
   projectOptions,
   teamSlug,
-  attachmentsCard,
 }: TeamTaskDetailClientProps) {
   const router = useRouter();
   const tErrors = useTranslations("errors");
@@ -213,17 +201,6 @@ export function TeamTaskDetailClient({
       assigneeOptions={assigneeOptions}
       projectOptions={projectOptions}
       onAssign={handleAssign}
-      attachments={
-        attachmentsCard ? (
-          <AttachmentCard
-            attachments={attachmentsCard.attachments}
-            target={{ kind: "task", taskId: task.id }}
-            canUpload={attachmentsCard.canUpload}
-            canDelete={attachmentsCard.canDelete}
-            viewerId={currentUserId}
-          />
-        ) : undefined
-      }
       metaExtra={
         tagPool ? (
           <TaskTagsCell

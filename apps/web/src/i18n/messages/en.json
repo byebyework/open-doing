@@ -109,11 +109,7 @@
     "toolDesc_get_task": "Get a task's detail, subtasks, comments, and tags",
     "toolDesc_get_progress_summary": "Summarize completed, overdue, and in-progress tasks for a date range",
     "toolDesc_update_task": "Update a task's title, description, status, or due date",
-    "toolDesc_add_task_comment": "Add a comment to a task",
-    "toolDesc_get_task_files": "List a task's attachments with resource URIs",
-    "toolDesc_read_task_file": "Read a task attachment's content: txt/md as text, others as base64",
-    "toolDesc_get_project_files": "List a project's attachments with resource URIs",
-    "toolDesc_read_project_file": "Read a project attachment's content: txt/md as text, others as base64"
+    "toolDesc_add_task_comment": "Add a comment to a task"
   },
   "common": {
     "save": "Save",
@@ -142,23 +138,6 @@
     "invalidDateRange": "Invalid date range: expected YYYY-MM-DD dates with the start date on or before the end date",
     "mcpToolDenied": "This token does not have permission to perform this action",
     "mcpInvalidTools": "Invalid tool list"
-  },
-  "attachments": {
-    "fileTooLarge": "Attachments cannot exceed 20MB",
-    "mcpFileTooLarge": "Attachment exceeds the MCP read limit (10MB)",
-    "typeNotAllowed": "Unsupported file type",
-    "notFound": "Attachment not found or no access",
-    "deleteDenied": "You do not have permission to delete this attachment",
-    "fileRequired": "Please choose a file to upload",
-    "invalidTarget": "Provide either taskId or projectId, not both",
-    "title": "Attachments",
-    "upload": "Upload",
-    "uploading": "Uploading {percent}%",
-    "download": "Download",
-    "delete": "Delete",
-    "confirmDelete": "Delete attachment",
-    "confirmDeleteMessage": "Delete \"{name}\"? This cannot be undone.",
-    "empty": "No attachments"
   },
   "status": {
     "notStarted": "Not started",

@@ -26,7 +26,6 @@ import { closeTestDb, setupTestDb } from "@open-doing/core/server/db/testing";
 import { todayInShanghai } from "@open-doing/core/lib/today";
 
 import { translatorForUser, type LocalizedUser } from "./i18n";
-import { memoryStorage } from "./memory-storage";
 import { createMcpServer } from "./server";
 import { TASK_NOT_FOUND_KEY } from "./tools";
 
@@ -45,13 +44,9 @@ const ALL_TOOLS = [
   "add_task_comment",
   "get_progress_summary",
   "get_project",
-  "get_project_files",
   "get_task",
-  "get_task_files",
   "list_my_projects",
   "list_my_tasks",
-  "read_project_file",
-  "read_task_file",
   "update_task",
 ];
 
@@ -66,7 +61,7 @@ interface ConnectedClient {
 }
 
 async function connect(user: LocalizedUser, apiKey: ResolvedApiKey): Promise<ConnectedClient> {
-  const server = createMcpServer(user, apiKey, () => memoryStorage());
+  const server = createMcpServer(user, apiKey);
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "tools-scope-test", version: "0.0.0" });
   await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
@@ -269,13 +264,6 @@ describe.skipIf(!hasTestDatabase)("mcp token tool grants and data bounds", () =>
 
   it("empty tools token is denied every tool with the shared code", async () => {
     const { client } = await connectWith(token({ tools: [] }));
-    const fileArgs: Record<string, Record<string, string>> = {
-      get_task_files: { task_id: taskP1.id },
-      read_task_file: { task_id: taskP1.id, file_id: crypto.randomUUID() },
-      get_project_files: { project_id: p1.id },
-      read_project_file: { project_id: p1.id, file_id: crypto.randomUUID() },
-    };
-
     for (const name of ALL_TOOLS) {
       const result = await callTool(client, name, name === "update_task"
         ? { task_id: taskP1.id, title: "Hijack" }
@@ -287,7 +275,7 @@ describe.skipIf(!hasTestDatabase)("mcp token tool grants and data bounds", () =>
               ? { task_id: taskP1.id }
               : name === "get_progress_summary"
                 ? { from: todayInShanghai(), to: todayInShanghai() }
-                : (fileArgs[name] ?? {}));
+                : {});
       expect(result.isError).toBe(true);
       expect(errorCode(result)).toBe(TOOLS_DENIED_KEY);
     }
@@ -436,12 +424,12 @@ describe.skipIf(!hasTestDatabase)("mcp token tool grants and data bounds", () =>
     expect(listed.map((item) => item.id).sort()).toEqual([taskP1.id, taskP2.id].sort());
   });
 
-  it("tools/list still returns exactly eleven tools regardless of granted tools", async () => {
+  it("tools/list still returns exactly seven tools regardless of granted tools", async () => {
     const { client } = await connectWith(token({ tools: [...READ_TOOLS] }));
     const { tools } = await client.listTools();
     const names = tools.map((tool) => tool.name);
 
-    expect(names).toHaveLength(11);
+    expect(names).toHaveLength(7);
     expect([...names].sort()).toEqual(ALL_TOOLS);
   });
 });

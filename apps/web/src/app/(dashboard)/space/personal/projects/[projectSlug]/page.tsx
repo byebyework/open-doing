@@ -19,8 +19,6 @@ import { ProjectMilestonesPanel } from "@/features/projects/components/ProjectMi
 import { ProjectProgressPanel } from "@/features/projects/components/ProjectProgressPanel";
 import { ProjectOverviewPanel } from "@/features/projects/components/ProjectOverviewPanel";
 import { ProjectPropertiesPanel } from "@/features/projects/components/ProjectPropertiesPanel";
-import { AttachmentCard } from "@/features/attachments/components/AttachmentCard";
-import { listProjectAttachments } from "@open-doing/core/features/attachments/service";
 import { listPersonalProjectMilestonesWithProgress } from "@open-doing/core/features/personal/projects/service";
 import { buildProjectProgressPercent } from "@open-doing/core/features/projects/service";
 import { PersonalProjectPageActions } from "@/features/personal/tasks/components/TaskRowActions";
@@ -80,10 +78,6 @@ export default async function PersonalProjectPage({
   const milestoneProgress = await listPersonalProjectMilestonesWithProgress(user.id, project.id);
   const projectTagPool = tagPool.filter((tag) => tag.type === "project");
   const taskTagPool = tagPool.filter((tag) => tag.type === "task");
-
-  // 附件（可见性同项目）：仅概览 tab 取数；个人空间 viewer 即 owner，上传 / 删除全放行。
-  const overviewAttachments =
-    tab === "overview" ? await listProjectAttachments(project.id, user.id) : null;
 
   const projectOptions = projects.map(({ id, name }) => ({ id, name }));
   const dependencyPool = projects
@@ -240,15 +234,6 @@ export default async function PersonalProjectPage({
                 dependencyPool={dependencyPool}
                 spacePath="/space/personal"
               />
-              {overviewAttachments ? (
-                <AttachmentCard
-                  attachments={overviewAttachments}
-                  target={{ kind: "project", projectId: project.id }}
-                  canUpload
-                  canDelete
-                  viewerId={user.id}
-                />
-              ) : null}
             </>
           )}
         </div>

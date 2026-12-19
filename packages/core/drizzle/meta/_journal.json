@@ -148,6 +148,13 @@
       "when": 1797607036263,
       "tag": "0020_parched_thanos",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797676071172,
+      "tag": "0021_smiling_quasar",
+      "breakpoints": true
     }
   ]
 }
