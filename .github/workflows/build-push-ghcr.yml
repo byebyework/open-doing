@@ -14,8 +14,10 @@ env:
   MINIO_IMAGE: ghcr.io/${{ github.repository }}-minio
   MC_IMAGE: ghcr.io/${{ github.repository }}-mc
   NGINX_SRC: nginx:1.27-alpine
-  MINIO_SRC: minio/minio:RELEASE.2025-09-07T16-13-09Z
-  MC_SRC: minio/mc:RELEASE.2025-08-13T08-35-41Z
+  # WHY: MinIO 已于 2026-09 下架其 Docker Hub 与 quay 命名空间（官方 tag 全部
+  # 拉不到），pgsty 是 Pigsty 维护的活跃转存渠道，按 MinIO 上游 tag 命名续发。
+  MINIO_SRC: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
+  MC_SRC: pgsty/mc:RELEASE.2026-12-16T00-00-00Z
 
 jobs:
   web:
@@ -83,13 +85,13 @@ jobs:
       - name: Mirror minio server image to GHCR
         run: |
           docker pull "$MINIO_SRC"
-          docker tag "$MINIO_SRC" "$MINIO_IMAGE:RELEASE.2025-09-07T16-13-09Z"
-          docker push "$MINIO_IMAGE:RELEASE.2025-09-07T16-13-09Z"
+          docker tag "$MINIO_SRC" "$MINIO_IMAGE:RELEASE.2026-08-04T00-00-00Z"
+          docker push "$MINIO_IMAGE:RELEASE.2026-08-04T00-00-00Z"
       - name: Mirror minio mc image to GHCR
         run: |
           docker pull "$MC_SRC"
-          docker tag "$MC_SRC" "$MC_IMAGE:RELEASE.2025-08-13T08-35-41Z"
-          docker push "$MC_IMAGE:RELEASE.2025-08-13T08-35-41Z"
+          docker tag "$MC_SRC" "$MC_IMAGE:RELEASE.2026-12-16T00-00-00Z"
+          docker push "$MC_IMAGE:RELEASE.2026-12-16T00-00-00Z"
 
   mcp:
     runs-on: ubuntu-latest
