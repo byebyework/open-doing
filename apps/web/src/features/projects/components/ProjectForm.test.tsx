@@ -75,6 +75,8 @@ describe("ProjectForm", () => {
   let root: Root;
 
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 1));
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
@@ -83,6 +85,7 @@ describe("ProjectForm", () => {
   afterEach(() => {
     act(() => root.unmount());
     container.remove();
+    vi.useRealTimers();
     vi.resetAllMocks();
   });
 
@@ -124,6 +127,16 @@ describe("ProjectForm", () => {
     if (!button) throw new Error(`missing button ${testid}`);
     act(() => {
       button.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+  }
+
+  function pickDay(isoDate: string) {
+    const day = document.body.querySelector<HTMLButtonElement>(
+      `[data-day="${isoDate}"] button`,
+    );
+    if (!day) throw new Error(`missing calendar day ${isoDate}`);
+    act(() => {
+      day.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
   }
 
@@ -241,22 +254,9 @@ describe("ProjectForm", () => {
     setInput("test-project-milestone-name-input", "上线");
     expect(add().disabled).toBe(false);
 
-    // 打开日期 Popover，在 popover 内的原生日期输入填值
+    // 打开日期 Popover，点击日历日选择
     click("test-project-milestone-due-date");
-    await act(async () => {});
-    const dateInput = document.body.querySelector<HTMLInputElement>(
-      '[data-testid="test-project-milestone-due-date-input"]',
-    );
-    if (!dateInput) throw new Error("missing milestone date popover input");
-    act(() => {
-      const setter = Object.getOwnPropertyDescriptor(
-        window.HTMLInputElement.prototype,
-        "value",
-      )!.set!;
-      setter.call(dateInput, "2026-12-20");
-      dateInput.dispatchEvent(new Event("input", { bubbles: true }));
-      dateInput.dispatchEvent(new Event("change", { bubbles: true }));
-    });
+    pickDay("2026-12-20");
     expect(add().disabled).toBe(false);
 
     click("test-project-milestone-add-button");
@@ -282,19 +282,7 @@ describe("ProjectForm", () => {
     setInput("test-project-milestone-name-input", "节点");
     setInput("test-project-milestone-description-input", "首个交付");
     click("test-project-milestone-due-date");
-    await act(async () => {});
-    const dateInput = document.body.querySelector<HTMLInputElement>(
-      '[data-testid="test-project-milestone-due-date-input"]',
-    )!;
-    act(() => {
-      const setter = Object.getOwnPropertyDescriptor(
-        window.HTMLInputElement.prototype,
-        "value",
-      )!.set!;
-      setter.call(dateInput, "2026-12-05");
-      dateInput.dispatchEvent(new Event("input", { bubbles: true }));
-      dateInput.dispatchEvent(new Event("change", { bubbles: true }));
-    });
+    pickDay("2026-12-05");
     click("test-project-milestone-add-button");
 
     click("test-project-milestone-remove-0");
@@ -408,18 +396,9 @@ describe("ProjectForm", () => {
     click("test-project-milestone-add-trigger");
     setInput("test-project-name-input", "Toggle Project");
     setInput("test-project-milestone-name-input", "节点一");
-    // 打开日期 Popover，在 popover 内的原生日期输入填值
+    // 打开日期 Popover，点击日历日选择
     click("test-project-milestone-due-date");
-    await act(async () => {});
-    const dateInput = document.body.querySelector<HTMLInputElement>(
-      '[data-testid="test-project-milestone-due-date-input"]',
-    )!;
-    act(() => {
-      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")!.set!;
-      setter.call(dateInput, "2026-12-01");
-      dateInput.dispatchEvent(new Event("input", { bubbles: true }));
-      dateInput.dispatchEvent(new Event("change", { bubbles: true }));
-    });
+    pickDay("2026-12-01");
     click("test-project-milestone-add-button");
     expect(
       document.body.querySelectorAll('[data-testid="test-project-milestone-item"]'),
@@ -451,18 +430,9 @@ describe("ProjectForm", () => {
     click("test-project-milestone-add-trigger");
     setInput("test-project-name-input", "Edit Draft Project");
     setInput("test-project-milestone-name-input", "旧名");
-    // 打开日期 Popover，在 popover 内的原生日期输入填值
+    // 打开日期 Popover，点击日历日选择
     click("test-project-milestone-due-date");
-    await act(async () => {});
-    const dateInput = document.body.querySelector<HTMLInputElement>(
-      '[data-testid="test-project-milestone-due-date-input"]',
-    )!;
-    act(() => {
-      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")!.set!;
-      setter.call(dateInput, "2026-12-01");
-      dateInput.dispatchEvent(new Event("input", { bubbles: true }));
-      dateInput.dispatchEvent(new Event("change", { bubbles: true }));
-    });
+    pickDay("2026-12-01");
     click("test-project-milestone-add-button");
 
     // 点击行 → 编辑器预填

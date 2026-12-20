@@ -27,7 +27,11 @@ import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { Button } from "@/components/ui/shadcn/button";
 import { Input } from "@/components/ui/shadcn/input";
 import { Textarea } from "@/components/ui/shadcn/textarea";
-import { Calendar } from "@/components/ui/shadcn/calendar";
+import {
+  formatISODate,
+  LocalizedCalendar,
+  parseISODate,
+} from "@/components/ui/date-picker";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { addPersonalProjectMilestoneAction } from "@/features/personal/projects/actions";
 import { addTeamProjectMilestoneAction } from "../actions";
@@ -71,17 +75,6 @@ export interface ProjectOverviewPanelProps {
 }
 
 type EditableField = "name" | "summary" | "description" | null;
-
-/** `YYYY-MM-DD` -> Date（Calendar 受控值）。 */
-function parseISODate(value: string): Date | undefined {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
-  const date = new Date(`${value}T00:00:00`);
-  return Number.isNaN(date.getTime()) ? undefined : date;
-}
-function toISODate(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
 
 /** 内联编辑器入场（进入编辑态）：快速 fade-rise；退出编辑态保持即时（enter > exit）。 */
 const EDITOR_ENTRANCE = {
@@ -445,11 +438,11 @@ export function ProjectOverviewPanel({
           quiet
         >
           {(close) => (
-            <Calendar
+            <LocalizedCalendar
               mode="single"
               selected={parseISODate(endDate)}
               onSelect={(day) => {
-                const next = day ? toISODate(day) : "";
+                const next = day ? formatISODate(day) : "";
                 setEndDate(next);
                 void saveField({ endDate: next || null });
                 close();
@@ -756,7 +749,6 @@ export function ProjectOverviewPanel({
               onChange={setNewMilestoneDue}
               disabled={saving}
               testid="overview-milestone-due"
-              inputTestid="overview-milestone-due-input"
             >
               {newMilestoneDue || t("notSet")}
             </MilestoneDatePopover>

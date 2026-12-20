@@ -16,7 +16,7 @@ import {
 import { DayPicker, type DayProps } from "react-day-picker";
 
 import { HintBadge } from "@/components/ui/HintBadge";
-import { Calendar } from "@/components/ui/shadcn/calendar";
+import { LocalizedCalendar } from "@/components/ui/date-picker";
 import {
   Popover,
   PopoverContent,
@@ -825,17 +825,11 @@ export function SpaceCalendar({
                   </button>
                 </PopoverTrigger>
                 <PopoverContent align="end" className="w-auto p-2">
-                  <Calendar
+                  <LocalizedCalendar
                     mode="single"
                     month={jumpPickerMonth}
                     onMonthChange={setJumpPickerMonth}
                     showOutsideDays={false}
-                    weekStartsOn={1}
-                    locale={locale === "zh" ? zhCN : enUS}
-                    labels={{
-                      labelPrevious: () => tDate("pickerPreviousMonth"),
-                      labelNext: () => tDate("pickerNextMonth"),
-                    }}
                     onSelect={(day) => {
                       if (!day) return;
                       // 先关面板再导航：出场保持期内内容不可交互，防二次触发。

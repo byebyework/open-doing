@@ -7,7 +7,11 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { Calendar } from "@/components/ui/shadcn/calendar";
+import {
+  formatISODate,
+  LocalizedCalendar,
+  parseISODate,
+} from "@/components/ui/date-picker";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { TagPill } from "@/features/tags/components/TagPill";
 import { updatePersonalProjectAction } from "@/features/personal/projects/actions";
@@ -35,17 +39,6 @@ export interface ProjectPropertiesPanelProps {
   dependencyPool?: DependencyRowsProps["pool"];
   /** 详情页路由前缀（依赖 chip 跳转）。 */
   spacePath?: string;
-}
-
-/** `YYYY-MM-DD` -> Date / Date -> `YYYY-MM-DD`（同 ProjectForm 口径）。 */
-function parseISODate(value: string): Date | undefined {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
-  const date = new Date(`${value}T00:00:00`);
-  return Number.isNaN(date.getTime()) ? undefined : date;
-}
-function toISODate(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
 /**
@@ -303,11 +296,11 @@ export function ProjectPropertiesPanel({
             disabled={!canManage}
           >
             {(close) => (
-              <Calendar
+              <LocalizedCalendar
                 mode="single"
                 selected={parseISODate(project.startDate ?? "")}
                 onSelect={(day) => {
-                  void saveField({ startDate: day ? toISODate(day) : null });
+                  void saveField({ startDate: day ? formatISODate(day) : null });
                   close();
                 }}
                 disabled={!canManage}
@@ -325,11 +318,11 @@ export function ProjectPropertiesPanel({
             disabled={!canManage}
           >
             {(close) => (
-              <Calendar
+              <LocalizedCalendar
                 mode="single"
                 selected={parseISODate(project.endDate ?? "")}
                 onSelect={(day) => {
-                  void saveField({ endDate: day ? toISODate(day) : null });
+                  void saveField({ endDate: day ? formatISODate(day) : null });
                   close();
                 }}
                 disabled={!canManage}

@@ -11,7 +11,13 @@ import en from "@/i18n/messages/en.json";
 import zh from "@/i18n/messages/zh.json";
 import { OD_MS } from "@/components/ui/overlay-motion";
 
-import { closestDialog, DatePicker, formatISODate, parseISODate } from "./date-picker";
+import {
+  closestDialog,
+  DatePicker,
+  formatISODate,
+  LocalizedCalendar,
+  parseISODate,
+} from "./date-picker";
 
 /**
  * 仓库 vitest 是 node 环境（无 @testing-library），沿用 popover.test.tsx 的
@@ -36,6 +42,41 @@ function unmountPicker(): void {
   });
   mounted.container.remove();
   mounted = null;
+}
+
+function renderCalendar(
+  props: React.ComponentProps<typeof LocalizedCalendar>,
+  locale: AppLocale = "zh",
+) {
+  unmountPicker();
+
+  const container = document.createElement("div");
+  document.body.appendChild(container);
+  const root = createRoot(container);
+
+  act(() => {
+    root.render(
+      <NextIntlClientProvider
+        locale={locale}
+        messages={locale === "en" ? en : zh}
+      >
+        <LocalizedCalendar {...props} />
+      </NextIntlClientProvider>,
+    );
+  });
+  mounted = { root, container };
+
+  return { unmount: unmountPicker };
+}
+
+function captionText(): string {
+  return document.body.querySelector('[role="status"]')?.textContent ?? "";
+}
+
+function firstWeekdayHeaderText(): string {
+  return (
+    document.body.querySelector("thead th")?.textContent?.trim() ?? ""
+  );
 }
 
 function renderPicker(
@@ -120,6 +161,29 @@ describe("parseISODate / formatISODate（零时区运算）", () => {
   it("formatISODate 月日两位补零", () => {
     expect(formatISODate(new Date(2026, 0, 5))).toBe("2026-01-05");
     expect(formatISODate(new Date(2026, 10, 18))).toBe("2026-11-18");
+  });
+});
+
+describe("LocalizedCalendar（locale + 周起始）", () => {
+  beforeEach(() => {
+    vi.stubGlobal("ResizeObserver", ResizeObserverStub);
+  });
+  afterEach(() => {
+    unmountPicker();
+    vi.clearAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("en 下 caption 英文且每周从周一开始", () => {
+    renderCalendar({ defaultMonth: new Date(2026, 10, 1) }, "en");
+    expect(captionText()).toContain("November 2026");
+    expect(firstWeekdayHeaderText()).toBe("Mon");
+  });
+
+  it("zh 下 caption 中文且每周从周一开始", () => {
+    renderCalendar({ defaultMonth: new Date(2026, 10, 1) }, "zh");
+    expect(captionText()).toContain("2026 年 11 月");
+    expect(firstWeekdayHeaderText()).toBe("一");
   });
 });
 

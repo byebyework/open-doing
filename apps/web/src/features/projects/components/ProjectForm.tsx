@@ -13,7 +13,11 @@ import type {
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CharCounter } from "@/components/ui/CharCounter";
-import { Calendar } from "@/components/ui/shadcn/calendar";
+import {
+  formatISODate,
+  LocalizedCalendar,
+  parseISODate,
+} from "@/components/ui/date-picker";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { TaskTagPicker, TagOptionList } from "@/features/tags/components/TaskTagPicker";
 import { DropdownMenuCheckboxItem, DropdownMenuItem } from "@/components/ui/shadcn/dropdown-menu";
@@ -110,19 +114,6 @@ const PRIORITIES: { value: TaskPriority; testidSuffix: string }[] = [
   { value: "medium", testidSuffix: "medium" },
   { value: "low", testidSuffix: "low" },
 ];
-
-/** `YYYY-MM-DD` -> 本地零时 Date（Calendar 受控值）。 */
-function parseISODate(value: string): Date | undefined {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
-  const date = new Date(`${value}T00:00:00`);
-  return Number.isNaN(date.getTime()) ? undefined : date;
-}
-
-/** Date -> `YYYY-MM-DD`（Calendar onSelect 回写）。 */
-function toISODate(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
 
 /**
  * 团队/个人共用项目表单（新建与编辑统一 Linear pill 行布局）。
@@ -547,11 +538,11 @@ export function ProjectForm({
               disabled={submitting}
             >
               {(close) => (
-                <Calendar
+                <LocalizedCalendar
                   mode="single"
                   selected={parseISODate(field.value ?? "")}
                   onSelect={(day) => {
-                    field.onChange(day ? toISODate(day) : "");
+                    field.onChange(day ? formatISODate(day) : "");
                     close();
                   }}
                   disabled={submitting}
@@ -572,11 +563,11 @@ export function ProjectForm({
               disabled={submitting}
             >
               {(close) => (
-                <Calendar
+                <LocalizedCalendar
                   mode="single"
                   selected={parseISODate(field.value ?? "")}
                   onSelect={(day) => {
-                    field.onChange(day ? toISODate(day) : "");
+                    field.onChange(day ? formatISODate(day) : "");
                     close();
                   }}
                   disabled={submitting}
