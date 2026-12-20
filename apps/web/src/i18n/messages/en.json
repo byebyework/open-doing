@@ -280,6 +280,19 @@
       "phoneInvalid": "Invalid phone number format",
       "emailTaken": "Email already in use",
       "phoneTaken": "Phone number already in use"
+    },
+    "avatar": {
+      "change": "Change avatar",
+      "reset": "Reset to default",
+      "dialogTitle": "Change avatar",
+      "uploadAction": "Choose image",
+      "presetsLabel": "Presets",
+      "saved": "Avatar updated",
+      "required": "Please choose an image to upload",
+      "tooLarge": "Image must be 2MB or smaller",
+      "typeNotAllowed": "Only png, jpg, jpeg, gif, and webp images are supported",
+      "uploadFailed": "Failed to upload avatar. Please try again.",
+      "saveFailed": "Failed to save avatar. Please try again."
     }
   },
   "nav": {

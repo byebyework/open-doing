@@ -280,6 +280,19 @@
       "phoneInvalid": "电话格式不正确",
       "emailTaken": "邮箱已被使用",
       "phoneTaken": "电话已被使用"
+    },
+    "avatar": {
+      "change": "更换头像",
+      "reset": "恢复默认头像",
+      "dialogTitle": "更换头像",
+      "uploadAction": "选择图片",
+      "presetsLabel": "预置头像",
+      "saved": "头像已更新",
+      "required": "请选择要上传的图片",
+      "tooLarge": "图片大小不能超过 2MB",
+      "typeNotAllowed": "仅支持 png、jpg、jpeg、gif、webp 图片",
+      "uploadFailed": "头像上传失败，请稍后重试",
+      "saveFailed": "头像保存失败，请稍后重试"
     }
   },
   "nav": {
