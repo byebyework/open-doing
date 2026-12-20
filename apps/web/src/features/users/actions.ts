@@ -12,6 +12,7 @@ import {
 import { cookies } from "next/headers";
 
 import {
+  updateUserImage,
   updateUserLanguage,
   updateProfile,
   updateReminderPrefs,
@@ -19,7 +20,13 @@ import {
   type ReminderPrefs,
   type UserProfile,
 } from "@open-doing/core/features/users/service";
+import {
+  isAvatarPresetId,
+  presetImageUrl,
+} from "@open-doing/core/features/users/avatar";
 import { standardFailuresForRequest } from "@/lib/action-failure";
+
+import { removeUploadedAvatarObject } from "./avatar-storage";
 
 /**
  * 更新当前会话用户的提醒开关。
@@ -162,5 +169,33 @@ export async function updateProfileAction(input: {
 
     console.error("[users] 更新个人资料失败", error);
     return (await standardFailuresForRequest()).custom("users.profile.saveFailed");
+  }
+}
+
+/**
+ * 更新当前会话用户的头像：presetId 为预置 id 或 null（恢复默认字母头像）。
+ * 只允许白名单预置 id，不透传任意路径；成功写入后清理旧的上传对象。
+ */
+export async function updateAvatarAction(input: {
+  presetId: string | null;
+}): Promise<ActionResult<{ image: string | null }>> {
+  const user = await getCurrentUser();
+  if (!user) {
+    return (await standardFailuresForRequest()).notLoggedIn();
+  }
+
+  const presetId = input?.presetId ?? null;
+  if (presetId !== null && !isAvatarPresetId(presetId)) {
+    return (await standardFailuresForRequest()).custom("users.avatar.saveFailed");
+  }
+
+  const image = presetId === null ? null : presetImageUrl(presetId);
+  try {
+    const { previous } = await updateUserImage({ userId: user.id, image });
+    await removeUploadedAvatarObject(previous);
+    return { ok: true, data: { image } };
+  } catch (error) {
+    console.error("[avatars] 更新头像失败", error);
+    return (await standardFailuresForRequest()).custom("users.avatar.saveFailed");
   }
 }
