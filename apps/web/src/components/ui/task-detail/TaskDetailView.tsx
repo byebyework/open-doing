@@ -1,11 +1,8 @@
 "use client";
 
 import { PageContainer } from "@/components/ui/PageContainer";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { CharCounter } from "@/components/ui/CharCounter";
 import type {
   Subtask,
-  TaskDetailModel,
   TaskPriority,
   TaskStatus,
 } from "@open-doing/types";
@@ -19,12 +16,9 @@ import { Loader2Icon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useEffect, useState, type ReactNode } from "react";
-import { Controller, useForm } from "react-hook-form";
-import { z } from "zod";
+import { useState, type ReactNode } from "react";
 
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
-import { DatePicker } from "@/components/ui/date-picker";
 import { PriorityChip, priorityLabelKey } from "@/components/ui/PriorityChip";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { StatusTag } from "@/components/ui/StatusTag";
@@ -37,28 +31,19 @@ import {
 } from "@/components/ui/shadcn/dropdown-menu";
 import { Button } from "@/components/ui/shadcn/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/shadcn/dialog";
-import { Input } from "@/components/ui/shadcn/input";
-import { Label } from "@/components/ui/shadcn/label";
-import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/shadcn/select";
-import { Textarea } from "@/components/ui/shadcn/textarea";
+import type { ActionResult } from "@/features/auth/actions";
 import { CommentBox } from "@/features/personal/tasks/components/CommentBox";
 import { SubtaskList } from "@/features/personal/tasks/components/SubtaskList";
 import {
-  TASK_DESCRIPTION_MAX_LENGTH,
-  TASK_TITLE_MAX_LENGTH,
-} from "@open-doing/core/lib/task-fields";
+  TaskFormDialog,
+  type TaskFormSubmitValues,
+} from "@/features/tasks/components/TaskFormDialog";
 import { formatTaskDate } from "@/lib/date-display";
 import { spaceDashboardHref } from "@open-doing/core/lib/routes";
 import { todayInShanghai } from "@open-doing/core/lib/today";
@@ -128,277 +113,6 @@ function MetaRow({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-interface EditTaskModalProps {
-  open: boolean;
-  task: TaskDetailModel;
-  onSave: TaskDetailViewProps["onAction"]["updateTask"];
-  onCancel: () => void;
-  /** 项目选择器选项；缺省不渲染项目字段。 */
-  projectOptions?: { id: string; name: string; slug: string }[];
-  /** 团队态项目必选；个人态允许「不属于项目」空值。 */
-  space: "personal" | "team";
-}
-
-/**
- * 编辑任务弹窗。
- *
- * 提交失败时由 `onAction.updateTask`（client 包装件）统一提示错误，
- * 本组件保持弹窗打开，不吞掉失败状态。RHF 状态挂在常驻包装件上，
- * Radix Dialog 在退出保持窗口（约 200ms）结束后卸载内容，打开时以 task
- * 的当前值重置表单（还原 antd `destroyOnHidden` + `resetFields` 语义）。
- */
-function EditTaskModal({
-  open,
-  task,
-  onSave,
-  onCancel,
-  projectOptions,
-  space,
-}: EditTaskModalProps) {
-  const t = useTranslations("tasks");
-  const tCommon = useTranslations("common");
-  const [submitting, setSubmitting] = useState(false);
-
-  // zod schema 在组件内构建:必填文案取自 next-intl。
-  const schema = z.object({
-    title: z
-      .string()
-      .trim()
-      .min(1, t("titleRequired"))
-      .max(TASK_TITLE_MAX_LENGTH, t("titleTooLong", { max: TASK_TITLE_MAX_LENGTH })),
-    description: z
-      .string()
-      .refine(
-        (value) => value.trim().length <= TASK_DESCRIPTION_MAX_LENGTH,
-        t("descriptionTooLong", { max: TASK_DESCRIPTION_MAX_LENGTH }),
-      ),
-    dueDate: z.string(),
-    startDate: z.string(),
-    projectId:
-      space === "team"
-        ? z.string().min(1, t("projectRequired"))
-        : z.string(),
-  });
-  type EditTaskFormValues = z.infer<typeof schema>;
-
-  const {
-    register,
-    control,
-    handleSubmit,
-    reset,
-    setValue,
-    formState: { errors },
-    watch,
-  } = useForm<EditTaskFormValues>({
-    resolver: zodResolver(schema),
-    defaultValues: {
-      title: task.title,
-      description: task.description ?? "",
-      dueDate: task.dueDate ?? "",
-      startDate: task.startDate ?? "",
-      projectId: task.projectId ?? "",
-    },
-  });
-
-  // 每次打开都以 task 的当前值重置（退出保持窗口（约 200ms）结束后内容才
-  // 卸载，但 RHF 状态常驻）。
-  useEffect(() => {
-    if (open) {
-      reset({
-        title: task.title,
-        description: task.description ?? "",
-        dueDate: task.dueDate ?? "",
-        startDate: task.startDate ?? "",
-        projectId: task.projectId ?? "",
-      });
-    }
-  }, [
-    open,
-    reset,
-    task.title,
-    task.description,
-    task.dueDate,
-    task.startDate,
-    task.projectId,
-  ]);
-
-  const titleValue = watch("title");
-  const descriptionValue = watch("description");
-
-  const onSubmit = handleSubmit(async (values) => {
-    // 成功分支会关闭弹窗，但内容在退出保持窗口（约 200ms）内仍可交互；
-    // 期间按钮恢复可点/可回车提交，这里按 open 作幂等闸门避免重复保存。
-    if (!open) return;
-    setSubmitting(true);
-
-    try {
-      await onSave({
-        title: values.title,
-        description: values.description ?? "",
-        dueDate: values.dueDate.trim() ? values.dueDate : null,
-        startDate: values.startDate.trim() ? values.startDate : null,
-        ...(projectOptions
-          ? { projectId: values.projectId === "" ? null : values.projectId }
-          : {}),
-      });
-      onCancel();
-    } catch {
-      // 错误文案由 onAction 实现负责；保留弹窗，便于修正后重试。
-    } finally {
-      setSubmitting(false);
-    }
-  });
-
-  return (
-    <Dialog open={open} onOpenChange={(next) => { if (!next) onCancel(); }}>
-      <DialogContent className="sm:max-w-[520px]">
-        <DialogHeader>
-          <DialogTitle>{t("editTask")}</DialogTitle>
-        </DialogHeader>
-
-        <form onSubmit={onSubmit} noValidate>
-          <div className="mb-4 flex flex-col gap-2">
-            <Label htmlFor="edit-task-title">{t("title")}</Label>
-            <Input
-              id="edit-task-title"
-              type="text"
-              placeholder={t("titlePlaceholder")}
-              maxLength={TASK_TITLE_MAX_LENGTH}
-              autoFocus
-              aria-invalid={errors.title ? true : undefined}
-              aria-describedby={errors.title ? "edit-task-title-error" : undefined}
-              disabled={submitting}
-              {...register("title")}
-            />
-                          <CharCounter value={titleValue} max={TASK_TITLE_MAX_LENGTH} />
-{errors.title ? (
-              <p id="edit-task-title-error" className="text-[13px] text-[var(--error)]">
-                {errors.title.message}
-              </p>
-            ) : null}
-          </div>
-
-          {projectOptions ? (
-            <div className="mb-4 flex flex-col gap-2">
-              <Label htmlFor="edit-task-project">{t("projectLabel")}</Label>
-              <Select
-                value={watch("projectId")}
-                onValueChange={(value) => setValue("projectId", value)}
-                disabled={submitting}
-              >
-                <SelectTrigger
-                  id="edit-task-project"
-                  className="h-9"
-                  aria-label={t("projectLabel")}
-                  data-testid="edit-task-project-select"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {space === "personal" ? (
-                    <SelectItem value="">{t("noProjectOption")}</SelectItem>
-                  ) : null}
-                  {projectOptions.map((option) => (
-                    <SelectItem key={option.id} value={option.id}>
-                      {option.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {errors.projectId ? (
-                <p className="text-[13px] text-[var(--error)]">
-                  {errors.projectId.message}
-                </p>
-              ) : null}
-            </div>
-          ) : null}
-
-          {/* 开始 / 截止同行排布（两列）。 */}
-          <div className="mb-4 grid grid-cols-2 gap-4">
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="edit-task-start-date">{t("startDateLabel")}</Label>
-              <Controller
-                control={control}
-                name="startDate"
-                render={({ field }) => (
-                  <DatePicker
-                    id="edit-task-start-date"
-                    value={field.value ?? ""}
-                    onChange={field.onChange}
-                    disabled={submitting}
-                    invalid={errors.startDate ? true : undefined}
-                  />
-                )}
-              />
-              {errors.startDate ? (
-                <p className="text-[13px] text-[var(--error)]">
-                  {errors.startDate.message}
-                </p>
-              ) : null}
-            </div>
-
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="edit-task-due-date">{t("dueDateLabel")}</Label>
-              <Controller
-                control={control}
-                name="dueDate"
-                render={({ field }) => (
-                  <DatePicker
-                    id="edit-task-due-date"
-                    value={field.value ?? ""}
-                    onChange={field.onChange}
-                    disabled={submitting}
-                    invalid={errors.dueDate ? true : undefined}
-                  />
-                )}
-              />
-              {errors.dueDate ? (
-                <p className="text-[13px] text-[var(--error)]">
-                  {errors.dueDate.message}
-                </p>
-              ) : null}
-            </div>
-          </div>
-
-          <div className="mb-4 flex flex-col gap-2">
-            <Label htmlFor="edit-task-description">{t("descriptionLabel")}</Label>
-            <Textarea
-              id="edit-task-description"
-              rows={4}
-              placeholder={t("descriptionPlaceholder")}
-              aria-invalid={errors.description ? true : undefined}
-              aria-describedby={
-                errors.description ? "edit-task-description-error" : undefined
-              }
-              disabled={submitting}
-              {...register("description")}
-            />
-                          <CharCounter value={descriptionValue} max={TASK_DESCRIPTION_MAX_LENGTH} />
-{errors.description ? (
-              <p
-                id="edit-task-description-error"
-                className="text-[13px] text-[var(--error)]"
-              >
-                {errors.description.message}
-              </p>
-            ) : null}
-          </div>
-
-          <DialogFooter>
-            <Button type="button" variant="outline" disabled={submitting} onClick={onCancel}>
-              {tCommon("cancel")}
-            </Button>
-            <Button type="submit" disabled={submitting} data-testid="task-edit-save">
-              {submitting ? <Loader2Icon className="animate-spin" aria-hidden="true" /> : null}
-              {tCommon("save")}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
 /**
  * 任务详情共享件（P-4 创建，J-5 原样复用）。
  *
@@ -415,6 +129,10 @@ export function TaskDetailView({
   space,
   permissions,
   onAction,
+  onSaveTask,
+  teamId,
+  tagPool,
+  milestoneOptionsByProject,
   backHref = spaceDashboardHref("personal"),
   backLabel,
   currentUserId,
@@ -589,6 +307,31 @@ export function TaskDetailView({
       // 失败提示由 onAction 实现负责；停留在当前页。
     } finally {
       setDeleting(false);
+    }
+  }
+
+  async function handleSaveTask(
+    values: TaskFormSubmitValues,
+  ): Promise<ActionResult<unknown>> {
+    if (onSaveTask) return onSaveTask(values);
+    try {
+      await onAction.updateTask({
+        title: values.title,
+        description: values.description,
+        priority: values.priority,
+        dueDate: values.dueDate,
+        startDate: values.startDate,
+        projectId: values.projectId,
+        milestoneId: values.milestoneId,
+      });
+      return { ok: true, data: undefined };
+    } catch (error) {
+      return {
+        ok: false,
+        errors: {
+          form: error instanceof Error ? error.message : tCommon("networkError"),
+        },
+      };
     }
   }
 
@@ -999,13 +742,32 @@ export function TaskDetailView({
         </aside>
       </div>
 
-      <EditTaskModal
+      <TaskFormDialog
         open={editOpen}
-        task={task}
-        onSave={onAction.updateTask}
-        onCancel={() => setEditOpen(false)}
-        projectOptions={projectOptions}
-        space={space}
+        onOpenChange={setEditOpen}
+        mode="edit"
+        space={task.spaceType}
+        teamId={teamId}
+        projects={(projectOptions ?? []).map(({ id, name }) => ({ id, name }))}
+        allowNoProject={task.spaceType === "personal"}
+        members={task.spaceType === "team" ? assigneeOptions : undefined}
+        tagPool={tagPool ?? []}
+        milestoneOptionsByProject={milestoneOptionsByProject ?? {}}
+        initialValues={{
+          title: task.title,
+          projectId: task.projectId ?? null,
+          milestoneId: task.milestoneId ?? null,
+          assigneeId: task.assigneeId ?? null,
+          priority: task.priority,
+          tagIds: task.tags?.map((item) => item.id) ?? [],
+          startDate: task.startDate ?? null,
+          dueDate: task.dueDate ?? null,
+          description: task.description ?? "",
+        }}
+        onSubmit={handleSaveTask}
+        onSuccess={() => setEditOpen(false)}
+        titleTestId="task-edit-title"
+        submitTestId="task-edit-save"
       />
 
       <ConfirmModal

@@ -203,6 +203,23 @@ describe("TaskFormDialog", () => {
     ).toContain("整体失败");
   });
 
+  it("编辑态初始责任人不属于成员集合时不提交过期 assigneeId", async () => {
+    const onSubmit = vi.fn().mockResolvedValue({ ok: true, data: null });
+    render({
+      mode: "edit",
+      initialValues: { title: "已有标题", assigneeId: "gone-user" },
+      onSubmit,
+    });
+
+    await act(async () => {
+      click("task-submit-button");
+    });
+
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ assigneeId: null }),
+    );
+  });
+
   it("切换项目时重置 milestoneId 并回调 onProjectChange", async () => {
     const onSubmit = vi.fn().mockResolvedValue({ ok: true, data: null });
     const onProjectChange = vi.fn();

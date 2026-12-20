@@ -36,6 +36,7 @@ vi.mock("sonner", () => ({
 
 const { updateTeamTaskAction } = await import("../actions");
 const { TeamTaskDetailClient } = await import("./TeamTaskDetailClient");
+const { toast } = await import("sonner");
 
 const task: TaskDetailModel = {
   id: "11111111-1111-1111-1111-111111111111",
@@ -98,6 +99,7 @@ describe("TeamTaskDetailClient 保存 projectId", () => {
             currentUserId="44444444-4444-4444-4444-444444444444"
             permissions={{ canEdit: true, canDelete: true, canAssign: true }}
             assigneeOptions={[]}
+            milestoneOptionsByProject={{}}
             projectOptions={projectOptions}
           />
         </NextIntlClientProvider>,
@@ -126,9 +128,63 @@ describe("TeamTaskDetailClient 保存 projectId", () => {
 
     expect(updateTeamTaskAction).toHaveBeenCalledWith(
       task.id,
-      expect.objectContaining({ projectId: task.projectId }),
+      expect.objectContaining({
+        teamId: "66666666-6666-6666-6666-666666666666",
+        projectId: task.projectId,
+        title: task.title,
+      }),
     );
     expect(routerMock.refresh).toHaveBeenCalledTimes(1);
+    expect(routerMock.replace).not.toHaveBeenCalled();
+  });
+
+  it("保存失败时返回原始 ActionResult、不 toast、弹窗保持打开并内联错误", async () => {
+    vi.mocked(updateTeamTaskAction).mockResolvedValue({
+      ok: false,
+      errors: { title: "标题校验失败" },
+    });
+    act(() => {
+      root.render(
+        <NextIntlClientProvider locale="zh" messages={zh}>
+          <TeamTaskDetailClient
+            task={task}
+            teamId="66666666-6666-6666-6666-666666666666"
+            teamSlug="team-a"
+            backHref="/space/team-a/projects/website"
+            currentUserId="44444444-4444-4444-4444-444444444444"
+            permissions={{ canEdit: true, canDelete: true, canAssign: true }}
+            assigneeOptions={[]}
+            milestoneOptionsByProject={{}}
+            projectOptions={projectOptions}
+          />
+        </NextIntlClientProvider>,
+      );
+    });
+
+    const openButton = document.querySelector<HTMLButtonElement>(
+      '[data-testid="task-edit-open"]',
+    );
+    if (!openButton) throw new Error("missing task-edit-open");
+    act(() => {
+      openButton.click();
+    });
+
+    const save = document.body.querySelector<HTMLButtonElement>(
+      '[data-testid="task-edit-save"]',
+    );
+    if (!save) throw new Error("missing task-edit-save");
+    await act(async () => {
+      save.click();
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    const dialog = document.body.querySelector('[role="dialog"]');
+    expect(dialog).not.toBeNull();
+    expect(dialog!.textContent).toContain("标题校验失败");
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(routerMock.refresh).not.toHaveBeenCalled();
     expect(routerMock.replace).not.toHaveBeenCalled();
   });
 });

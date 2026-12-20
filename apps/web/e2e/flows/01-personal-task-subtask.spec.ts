@@ -69,13 +69,15 @@ test.describe("flow 1: 个人项目与子任务", () => {
     await page.getByTestId(TEST_IDS.tasks.editOpenButton).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
-    await dialog.getByLabel("标题", { exact: true }).fill("改过的标题");
+    await dialog
+      .getByTestId(TEST_IDS.tasks.editTaskTitleInput)
+      .fill("改过的标题");
 
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
 
     await page.getByTestId(TEST_IDS.tasks.editOpenButton).click();
-    await expect(dialog.getByLabel("标题", { exact: true })).toHaveValue(
+    await expect(dialog.getByTestId(TEST_IDS.tasks.editTaskTitleInput)).toHaveValue(
       taskTitle,
     );
   });

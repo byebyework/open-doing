@@ -98,7 +98,7 @@ test.describe("flow 21: 任务换项目", () => {
     await dialog
       .getByTestId(TEST_IDS.tasks.editTaskProjectSelect)
       .click();
-    await page.getByRole("option", { name: projectB }).click();
+    await page.getByRole("menuitem", { name: projectB }).click();
     await dialog.getByTestId("task-edit-save").click();
 
     await expect(page).toHaveURL(

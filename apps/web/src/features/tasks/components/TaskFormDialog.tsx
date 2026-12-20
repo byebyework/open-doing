@@ -115,7 +115,12 @@ function resolveAssigneeId(input: {
 }): string {
   const { space, members, defaultAssigneeId, hasInitial, initialAssigneeId } = input;
   if (space !== "team" || members.length === 0) return "";
-  if (hasInitial) return initialAssigneeId ?? "";
+  if (hasInitial) {
+    return initialAssigneeId &&
+      members.some((member) => member.id === initialAssigneeId)
+      ? initialAssigneeId
+      : "";
+  }
   if (
     defaultAssigneeId &&
     members.some((member) => member.id === defaultAssigneeId)

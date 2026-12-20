@@ -6,8 +6,8 @@ import { requireUser } from "@/features/auth/session";
 import { DocumentsCard } from "@/features/documents/components/DocumentsCard";
 import { listTaskDocuments } from "@open-doing/core/features/documents/service";
 import { getTeamProjectBySlug, listTeamProjects } from "@open-doing/core/features/projects/service";
+import { listTeamProjectMilestones } from "@open-doing/core/features/projects/service";
 import { TeamTaskDetailClient } from "@/features/tasks/components/TeamTaskDetailClient";
-import { listProjectMilestonesWithProgress } from "@open-doing/core/features/projects/service";
 import {
   canAssignTask,
   canDeleteTask,
@@ -84,15 +84,27 @@ export default async function TeamTaskDetailPage({
   const taskTagPool = (await listTags({ teamId: team.id })).filter(
     (tag) => tag.type === "task",
   );
-  const milestoneOptions = (await listProjectMilestonesWithProgress(team.id, project.id)).map(
-    (item) => ({ id: item.milestone.id, name: item.milestone.name }),
+  const milestoneOptionsByProject = Object.fromEntries(
+    await Promise.all(
+      projects.map(
+        async (item) =>
+          [
+            item.id,
+            (await listTeamProjectMilestones(team.id, item.id)).map(
+              ({ id, name }) => ({ id, name }),
+            ),
+          ] as const,
+      ),
+    ),
   );
+  const milestoneOptions = milestoneOptionsByProject[project.id] ?? [];
   const documents = await listTaskDocuments(taskId, user.id);
 
   return (
     <TeamTaskDetailClient
       task={task}
       milestoneOptions={milestoneOptions}
+      milestoneOptionsByProject={milestoneOptionsByProject}
       teamId={team.id}
       teamSlug={team.slug}
       projectOptions={projects.map(({ id, name, slug }) => ({ id, name, slug }))}
