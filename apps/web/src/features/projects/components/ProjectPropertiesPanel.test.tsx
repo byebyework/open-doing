@@ -348,12 +348,26 @@ describe("ProjectPropertiesPanel 依赖行", () => {
     });
   }
 
+  function setInput(selector: string, value: string) {
+    const input = document.body.querySelector<HTMLInputElement>(selector);
+    if (!input) throw new Error(`missing input ${selector}`);
+    act(() => {
+      const setter = Object.getOwnPropertyDescriptor(
+        window.HTMLInputElement.prototype,
+        "value",
+      )!.set!;
+      setter.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  }
+
   function renderPanel(
     overrides: {
       dependencies?: { blocking: ProjectDependencyRef[]; blockedBy: ProjectDependencyRef[] };
       dependencyPool?: ProjectDependencyCandidate[];
       canManage?: boolean;
       spacePath?: string;
+      project?: Project;
     } = {},
   ) {
     const {
@@ -361,12 +375,13 @@ describe("ProjectPropertiesPanel 依赖行", () => {
       dependencyPool = [],
       canManage = false,
       spacePath = "/space/team-1",
+      project: projectOverride,
     } = overrides;
     act(() => {
       root.render(
         <NextIntlClientProvider locale={"zh" as AppLocale} messages={zh}>
           <ProjectPropertiesPanel
-            project={project}
+            project={projectOverride ?? project}
             memberPool={roster}
             canManage={canManage}
             space={{ kind: "team", teamId: "team-1" }}
@@ -460,5 +475,37 @@ describe("ProjectPropertiesPanel 依赖行", () => {
       direction: "blockedBy",
       targetId: "c2",
     });
+  });
+
+  it("起止日期行使用 DatePill 原生 date input：回填并手填保存对应字段", async () => {
+    renderPanel({
+      canManage: true,
+      project: { ...project, startDate: "2026-12-01", endDate: "2026-12-20" },
+    });
+
+    const start = document.body.querySelector<HTMLInputElement>(
+      '[data-testid="properties-start-pill"]',
+    );
+    const end = document.body.querySelector<HTMLInputElement>(
+      '[data-testid="properties-end-pill"]',
+    );
+    expect(start?.type).toBe("date");
+    expect(start?.value).toBe("2026-12-01");
+    expect(end?.type).toBe("date");
+    expect(end?.value).toBe("2026-12-20");
+
+    setInput('[data-testid="properties-start-pill"]', "2026-12-02");
+    await act(async () => {});
+    await act(async () => {});
+    expect(mockUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ startDate: "2026-12-02" }),
+    );
+
+    setInput('[data-testid="properties-end-pill"]', "");
+    await act(async () => {});
+    await act(async () => {});
+    expect(mockUpdate).toHaveBeenLastCalledWith(
+      expect.objectContaining({ endDate: null }),
+    );
   });
 });

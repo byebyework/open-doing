@@ -8,10 +8,12 @@ import type {
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import type { ReactNode } from "react";
 
 import { TaskDetailView } from "@/components/ui/task-detail/TaskDetailView";
 import type { ActionResult } from "@/features/auth/actions";
 import { TaskTagsCell } from "@/features/tags/components/TaskTagsCell";
+import type { TaskFormSubmitValues } from "@/features/tasks/components/TaskFormDialog";
 
 import {
   addPersonalCommentAction,
@@ -57,8 +59,12 @@ export interface TaskDetailClientProps {
   tagPool?: Tag[];
   /** 项目里程碑选项（详情内联选择）。 */
   milestoneOptions?: { id: string; name: string }[];
+  /** 各项目里程碑选项（编辑弹窗按项目切换）。 */
+  milestoneOptionsByProject: Record<string, { id: string; name: string }[]>;
   /** 项目选择器选项（编辑弹窗；含「不属于项目」空值语义）。 */
   projectOptions: { id: string; name: string; slug: string }[];
+  /** 文档卡片插槽（页面组装 DocumentsCard；缺省不渲染）。 */
+  documents?: ReactNode;
 }
 
 /**
@@ -75,7 +81,9 @@ export function TaskDetailClient({
   currentUserId,
   tagPool,
   milestoneOptions,
+  milestoneOptionsByProject,
   projectOptions,
+  documents,
 }: TaskDetailClientProps) {
   const router = useRouter();
   const tErrors = useTranslations("errors");
@@ -143,14 +151,34 @@ export function TaskDetailClient({
     },
   };
 
+  async function handleSaveTask(
+    values: TaskFormSubmitValues,
+  ): Promise<ActionResult<unknown>> {
+    const result = await updatePersonalTaskAction(task.id, {
+      title: values.title,
+      description: values.description,
+      priority: values.priority,
+      dueDate: values.dueDate,
+      startDate: values.startDate,
+      projectId: values.projectId,
+      milestoneId: values.milestoneId,
+      tagIds: values.tagIds,
+    });
+    if (result.ok) router.refresh();
+    return result;
+  }
+
   return (
     <TaskDetailView
       task={task}
       space="personal"
+      tagPool={tagPool}
       milestoneOptions={milestoneOptions}
+      milestoneOptionsByProject={milestoneOptionsByProject}
       projectOptions={projectOptions}
       permissions={{ canEdit: true, canDelete: true, canAssign: false }}
       onAction={onAction}
+      onSaveTask={handleSaveTask}
       backHref={backHref}
       backLabel={backLabel}
       currentUserId={currentUserId}
@@ -166,6 +194,7 @@ export function TaskDetailClient({
           />
         ) : undefined
       }
+      documents={documents}
     />
   );
 }

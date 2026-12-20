@@ -29,6 +29,18 @@ export const E2E_DATABASE_URL = `postgres://${E2E_DB_USER}:${E2E_DB_PASSWORD}@${
 export const E2E_AUTH_SECRET = "e2e-session-secret-not-for-production";
 export const E2E_CRON_SECRET = "e2e-cron-secret-not-for-production";
 
+/**
+ * 附件对象存储（S3 / MinIO）：默认与 dev compose 的 MinIO（localhost:9000）
+ * 和 dev bucket（`open-doing-attachments`，需一次性手动建好）共用——e2e 结束
+ * 只 TRUNCATE 附件行，对象遗留为孤儿（AGENTS.md 已接受该口径）。可用同名
+ * 环境变量整体覆盖（如换独立 e2e bucket）。
+ */
+export const E2E_S3_ENDPOINT = process.env.S3_ENDPOINT ?? "http://127.0.0.1:9000";
+export const E2E_S3_BUCKET = process.env.S3_BUCKET ?? "open-doing-attachments";
+export const E2E_S3_ACCESS_KEY_ID = process.env.S3_ACCESS_KEY_ID ?? "minioadmin";
+export const E2E_S3_SECRET_ACCESS_KEY =
+  process.env.S3_SECRET_ACCESS_KEY ?? "minioadmin";
+
 /** e2e dev server 端口：与宿主机 `pnpm dev` (3000) 错开。 */
 export const E2E_PORT = 3100;
 export const E2E_BASE_URL = `http://127.0.0.1:${E2E_PORT}`;

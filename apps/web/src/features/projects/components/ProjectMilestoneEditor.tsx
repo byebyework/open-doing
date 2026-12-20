@@ -87,7 +87,6 @@ export function ProjectMilestoneEditor({
           onChange={setDueDate}
           disabled={submitting}
           testid={`${testIdPrefix}-milestone-due-date`}
-          inputTestid={`${testIdPrefix}-milestone-due-date-input`}
         >
           {dueDate}
         </MilestoneDatePopover>

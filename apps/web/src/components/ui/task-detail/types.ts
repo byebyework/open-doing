@@ -1,10 +1,13 @@
 import type { ReactNode } from "react";
 
 import type {
+  Tag,
   TaskDetailModel,
   TaskDetailPermissions,
   TaskDetailViewActions,
 } from "@open-doing/types";
+import type { ActionResult } from "@/features/auth/actions";
+import type { TaskFormSubmitValues } from "@/features/tasks/components/TaskFormDialog";
 
 /** TaskDetailView 入参。 */
 export interface TaskDetailViewProps {
@@ -13,13 +16,24 @@ export interface TaskDetailViewProps {
   milestoneOptions?: { id: string; name: string }[];
   /**
    * 项目选择器选项（编辑弹窗用；RSC 注入，含 slug 供换项目导航）。
-   * 缺省时不渲染项目字段，行为零变化。
+   * 缺省时编辑弹窗的项目 pill 无可选项。
    */
   projectOptions?: { id: string; name: string; slug: string }[];
   /** personal 时隐藏责任人选择器与管理员类控件。 */
   space: "personal" | "team";
   permissions: TaskDetailPermissions;
   onAction: TaskDetailViewActions;
+  /**
+   * 编辑弹窗保存回调：返回原始 ActionResult，字段错误由弹窗内联呈现且不 toast。
+   * 缺省时回退为沿用 `onAction.updateTask` 抛错语义。
+   */
+  onSaveTask?: (values: TaskFormSubmitValues) => Promise<ActionResult<unknown>>;
+  /** 团队空间 ID（编辑弹窗内标签选择器定位团队标签池）。 */
+  teamId?: string;
+  /** 标签池（编辑弹窗多选标签）。 */
+  tagPool?: Tag[];
+  /** 各项目里程碑选项（编辑弹窗按当前项目展示里程碑）。 */
+  milestoneOptionsByProject?: Record<string, { id: string; name: string }[]>;
   /**
    * 「← 返回项目」链接地址：页面按任务归属传入（所属项目页，无项目任务传个人空间首页）。
    *
@@ -57,4 +71,9 @@ export interface TaskDetailViewProps {
    * 缺省不渲染该行，零行为变化。
    */
   metaExtra?: ReactNode;
+  /**
+   * 文档卡片插槽（加法扩展）：渲染在子任务列表之后、评论区之前，调用方
+   * （文档功能）传入 DocumentsCard。缺省不渲染，零行为变化。
+   */
+  documents?: ReactNode;
 }

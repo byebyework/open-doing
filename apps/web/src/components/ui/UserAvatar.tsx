@@ -1,4 +1,34 @@
+"use client";
+
+import { useSyncExternalStore } from "react";
+
 import { cn } from "@/lib/utils";
+
+const avatarVersionListeners = new Set<() => void>();
+let avatarVersion = 0;
+
+/** 头像变更后通知所有已挂载的 `UserAvatar` 重新请求解析路由（同 src 不会自动重取）。 */
+export function bumpAvatarVersion(): void {
+  avatarVersion += 1;
+  for (const listener of avatarVersionListeners) {
+    listener();
+  }
+}
+
+function subscribeAvatarVersion(callback: () => void): () => void {
+  avatarVersionListeners.add(callback);
+  return () => {
+    avatarVersionListeners.delete(callback);
+  };
+}
+
+function getAvatarVersion(): number {
+  return avatarVersion;
+}
+
+function getServerAvatarVersion(): number {
+  return 0;
+}
 
 /** UserAvatar 入参。 */
 export interface UserAvatarProps {
@@ -43,7 +73,9 @@ export function avatarColor(userId: string): string {
 }
 
 /**
- * 用户头像：展示名首字 + 由 userId 哈希决定的点缀色圆形背景。
+ * 用户头像：展示名首字 + 由 userId 哈希决定的点缀色圆形背景，上面叠一层
+ * 走解析路由（`/api/avatars/u/{userId}`）的自定义头像图；未设置或加载
+ * 失败时自然露出下面的字母头像。
  *
  * 纯展示组件（无交互），可在服务端组件中直接使用。
  */
@@ -55,6 +87,13 @@ export function UserAvatar({
 }: UserAvatarProps) {
   const firstChar = Array.from(name.trim())[0] ?? "?";
   const backgroundColor = avatarColor(userId);
+  const version = useSyncExternalStore(
+    subscribeAvatarVersion,
+    getAvatarVersion,
+    getServerAvatarVersion,
+  );
+  const baseSrc = `/api/avatars/u/${encodeURIComponent(userId)}`;
+  const src = version === 0 ? baseSrc : `${baseSrc}?v=${version}`;
 
   return (
     <span
@@ -62,7 +101,7 @@ export function UserAvatar({
       aria-label={name}
       title={name}
       className={cn(
-        "inline-grid shrink-0 select-none place-items-center rounded-full font-bold text-white",
+        "relative inline-grid shrink-0 select-none place-items-center overflow-hidden rounded-full font-bold text-white",
         className,
       )}
       style={{
@@ -73,6 +112,12 @@ export function UserAvatar({
       }}
     >
       {firstChar}
+      <img
+        src={src}
+        alt=""
+        draggable={false}
+        className="absolute inset-0 h-full w-full rounded-[inherit] object-cover"
+      />
     </span>
   );
 }

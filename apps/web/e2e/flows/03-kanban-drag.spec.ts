@@ -61,6 +61,32 @@ test.describe("flow 3: 看板拖拽", () => {
     await page.mouse.down();
     // PointerSensor 有 6px 激活距离：先小幅移动再移动到目标列。
     await page.mouse.move(startX + 10, startY + 10, { steps: 5 });
+
+    // 拖拽进行中原卡必须留在原位（DragOverlay 模式）：原卡跟随指针平移会
+    // 飞出列容器、以半透明浮在吸顶列头上（吸顶表头/列头异常任务的问题面）。
+    await expect(async () => {
+      const duringBox = await card.boundingBox();
+      expect(duringBox).not.toBeNull();
+      expect(Math.abs(duringBox!.x - sourceBox!.x)).toBeLessThan(2);
+      expect(Math.abs(duringBox!.y - sourceBox!.y)).toBeLessThan(2);
+    }).toPass({ timeout: 2_000 });
+
+    // 跟手克隆必须被钳在看板矩形内：指针拖向页面顶部远处（越过列头/顶栏），
+    // 克隆不得浮到列头上方（验收口径：列头隔绝一切卡片内容）。
+    await page.mouse.move(10, 10, { steps: 10 });
+    await expect(async () => {
+      const boardTop = (await todoColumn.boundingBox())!.y;
+      const boardLeft = (await todoColumn.boundingBox())!.x;
+      const ghosts = await page.getByText(taskTitle, { exact: true }).all();
+      expect(ghosts.length).toBeGreaterThan(0);
+      for (const ghost of ghosts) {
+        const box = await ghost.boundingBox();
+        expect(box).not.toBeNull();
+        expect(box!.y).toBeGreaterThanOrEqual(boardTop - 6);
+        expect(box!.x).toBeGreaterThanOrEqual(boardLeft - 6);
+      }
+    }).toPass({ timeout: 2_000 });
+
     await page.mouse.move(endX, endY, { steps: 20 });
     await page.mouse.up();
 

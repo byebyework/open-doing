@@ -14,6 +14,7 @@ name: open-doing-hk-pg
 #   POSTGRES_PASSWORD      数据库口令（必填；openssl rand -base64 32 取一段）
 #   BETTER_AUTH_SECRET     会话签名密钥（必填；openssl rand -base64 32）
 #   CRON_SECRET            cron 路由鉴权密钥（必填）
+#   S3_ACCESS_KEY_ID / S3_SECRET_ACCESS_KEY   MinIO 凭据（必填；minio 与 web/mcp 共用）
 #   BETTER_AUTH_URL        对外基地址（必填；https://<域名>，443 默认不带端口）
 #   CERT_DIR               宿主机证书目录（Cloudflare Origin CA 证书，必填）
 
@@ -47,6 +48,11 @@ services:
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET in .env (openssl rand -base64 32)}
       CRON_SECRET: ${CRON_SECRET:?set CRON_SECRET in .env}
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:?set BETTER_AUTH_URL in .env (https://<domain>)}
+      # 附件对象存储：minio 不发布宿主端口，web 走 compose 网络
+      S3_ENDPOINT: http://minio:9000
+      S3_BUCKET: open-doing-attachments
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?set S3_ACCESS_KEY_ID in .env}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?set S3_SECRET_ACCESS_KEY in .env}
     depends_on:
       postgres:
         condition: service_healthy
@@ -59,10 +65,47 @@ services:
       # host=postgres（服务名）：容器间内网连接，密码与上面 POSTGRES_PASSWORD 同源
       DATABASE_URL: postgres://open-doing:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/open_doing
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET in .env (openssl rand -base64 32)}
+      # 附件读取走 S3（附件工具/资源），凭据与 web 一致
+      S3_ENDPOINT: http://minio:9000
+      S3_BUCKET: open-doing-attachments
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?set S3_ACCESS_KEY_ID in .env}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?set S3_SECRET_ACCESS_KEY in .env}
       PORT: "3001"
     depends_on:
       postgres:
         condition: service_healthy
+
+  # 附件对象存储（S3 兼容）。不发布宿主端口：web/mcp 走 compose 网络；
+  # 运维备份直接拷宿主机 minio_data 卷（见 docs/ARCHITECTURE.md 部署节）。
+  minio:
+    image: minio/minio:RELEASE.2025-09-07T16-13-09Z
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY_ID:?set S3_ACCESS_KEY_ID in .env}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_ACCESS_KEY:?set S3_SECRET_ACCESS_KEY in .env}
+    volumes:
+      - minio_data:/data
+    # WHY: minio 镜像不含 curl，官方健康检查用内置 mc 的 ready 子命令
+    # （镜像内已预置 local alias 指向 localhost:9000）。
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # 一次性初始化：确保 open-doing-attachments bucket 存在（幂等）。
+  minio-init:
+    image: minio/mc:RELEASE.2025-08-13T08-35-41Z
+    restart: "no"
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: /bin/sh
+    command: -c "mc alias set local http://minio:9000 \"$$S3_ACCESS_KEY_ID\" \"$$S3_SECRET_ACCESS_KEY\" && mc mb --ignore-existing local/open-doing-attachments"
+    environment:
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?set S3_ACCESS_KEY_ID in .env}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?set S3_SECRET_ACCESS_KEY in .env}
 
   nginx:
     image: ghcr.io/byebyework/open-doing-nginx:1.27-alpine
@@ -79,3 +122,4 @@ services:
 
 volumes:
   postgres_data:
+  minio_data:

@@ -5,9 +5,13 @@ import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 
 import { PageHeader } from "@/components/ui/PageHeader";
+import { Breadcrumb } from "@/components/ui/Breadcrumb";
 import { requireUser } from "@/features/auth/session";
+import { DocumentsCard } from "@/features/documents/components/DocumentsCard";
+import { listProjectDocuments } from "@open-doing/core/features/documents/service";
 import {
   getTeamProjectBySlug,
+  listTeamProjectMilestones,
   listTeamProjects,
 } from "@open-doing/core/features/projects/service";
 import { ProjectDetailLayout } from "@/features/projects/components/ProjectDetailLayout";
@@ -65,6 +69,7 @@ export default async function TeamProjectPage({
   const sp = await searchParams;
   const tab = parseProjectTabFrom(sp);
   const tCommon = await getTranslations("common");
+  const tNav = await getTranslations("nav");
 
   const user = await requireUser();
   const team = await getTeamBySlug(teamSlug);
@@ -84,8 +89,28 @@ export default async function TeamProjectPage({
     listProjectDependencies(project.id),
   ]);
   // 类型分流：任务打标入口只列 task 标签，项目编辑弹层只列 project 标签。
-  const milestoneProgress = await listProjectMilestonesWithProgress(team.id, project.id);
-  const projectMembers = await listTeamProjectMembers(team.id, project.id);
+  const [milestoneProgress, projectMembers] = await Promise.all([
+    listProjectMilestonesWithProgress(team.id, project.id),
+    listTeamProjectMembers(team.id, project.id),
+  ]);
+  const milestoneOptionsByProject = Object.fromEntries(
+    await Promise.all(
+      projectList.map(
+        async (item) =>
+          [
+            item.id,
+            item.id === project.id
+              ? milestoneProgress.map(({ milestone }) => ({
+                  id: milestone.id,
+                  name: milestone.name,
+                }))
+              : (await listTeamProjectMilestones(team.id, item.id)).map(
+                  ({ id, name }) => ({ id, name }),
+                ),
+          ] as const,
+      ),
+    ),
+  );
   // 编辑弹层的成员池 = 团队名册（可添加未入项目的成员）；meta 行展示用项目当前成员
   const memberRoster = (await listMembers(team.id)).map((view) => ({
     id: view.user.id,
@@ -94,6 +119,9 @@ export default async function TeamProjectPage({
   }));
   const taskTagPool = tagPool.filter((tag) => tag.type === "task");
   const projectTagPool = tagPool.filter((tag) => tag.type === "project");
+  // 文档卡片只属于概览 tab；tasks / activity tab 不取数。
+  const documents =
+    tab === "overview" ? await listProjectDocuments(project.id, user.id) : [];
 
   const projectOptions = projectList.map(({ id, name }) => ({ id, name }));
   const dependencyPool = projectList
@@ -181,16 +209,14 @@ export default async function TeamProjectPage({
 
   return (
     <PageContainer>
-      <nav
-        aria-label={tCommon("breadcrumb")}
-        className="flex min-w-0 items-center gap-2 text-[13px] text-[var(--ink-400)]"
-      >
-        <span className="shrink-0">{team.name}</span>
-        <span aria-hidden="true">/</span>
-        <strong className="truncate font-semibold text-[var(--ink-900)]">
-          {project.name}
-        </strong>
-      </nav>
+      <Breadcrumb
+        ariaLabel={tCommon("breadcrumb")}
+        items={[
+          { label: team.name },
+          { label: tNav("projects"), href: `/space/${teamSlug}/projects` },
+          { label: project.name },
+        ]}
+      />
 
       {/* 概览页 PageHeader 不带标题（title 显式 undefined）：概览面板内的项目名是唯一 h1。 */}
       <PageHeader
@@ -215,6 +241,7 @@ export default async function TeamProjectPage({
             members={members}
             actorId={user.id}
             tagPool={taskTagPool}
+            milestoneOptionsByProject={milestoneOptionsByProject}
           />
         }
       />
@@ -260,17 +287,28 @@ export default async function TeamProjectPage({
           ) : tab === "activity" ? (
             activityTabContent
           ) : (
-            <ProjectOverviewPanel
-              project={detailProject}
-              milestones={milestoneProgress}
-              projectTagPool={projectTagPool}
-              displayLead={projectMembers.find((m) => m.id === project.leadId) ?? null}
-              canManage={can(membership.role, "team:manage_projects")}
-              space={{ kind: "team", teamId: team.id }}
-              dependencies={dependencies}
-              dependencyPool={dependencyPool}
-              spacePath={`/space/${teamSlug}`}
-            />
+            <>
+              <ProjectOverviewPanel
+                project={detailProject}
+                milestones={milestoneProgress}
+                projectTagPool={projectTagPool}
+                displayLead={projectMembers.find((m) => m.id === project.leadId) ?? null}
+                canManage={can(membership.role, "team:manage_projects")}
+                space={{ kind: "team", teamId: team.id }}
+                dependencies={dependencies}
+                dependencyPool={dependencyPool}
+                spacePath={`/space/${teamSlug}`}
+              />
+              <div className="mt-5">
+                <DocumentsCard
+                  documents={documents}
+                  target={{ kind: "project", projectId: project.id }}
+                  space={{ kind: "team", teamId: team.id, teamSlug: team.slug }}
+                  canLink
+                  viewerId={user.id}
+                />
+              </div>
+            </>
           )}
         </div>
       </ProjectDetailLayout>

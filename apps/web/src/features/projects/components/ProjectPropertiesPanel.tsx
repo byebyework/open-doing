@@ -1,20 +1,19 @@
 "use client";
 
 import type { Project, ProjectMemberRef, ProjectStatus, TaskPriority } from "@open-doing/types";
-import { CalendarPlusIcon, CheckIcon, ChevronRightIcon } from "lucide-react";
+import { CheckIcon, ChevronRightIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { Calendar } from "@/components/ui/shadcn/calendar";
+import { DatePill } from "@/components/ui/date-picker";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { TagPill } from "@/features/tags/components/TagPill";
 import { updatePersonalProjectAction } from "@/features/personal/projects/actions";
 import { updateTeamProjectAction } from "../actions";
 import { DropdownMenuCheckboxItem, DropdownMenuItem } from "@/components/ui/shadcn/dropdown-menu";
 
-import { AttrPill } from "./AttrPill";
 import { AttrPillMenu } from "./AttrPillMenu";
 import { CollapseReveal } from "./CollapseReveal";
 import { DependencyRows, type DependencyRowsProps } from "./DependencyRows";
@@ -35,17 +34,6 @@ export interface ProjectPropertiesPanelProps {
   dependencyPool?: DependencyRowsProps["pool"];
   /** 详情页路由前缀（依赖 chip 跳转）。 */
   spacePath?: string;
-}
-
-/** `YYYY-MM-DD` -> Date / Date -> `YYYY-MM-DD`（同 ProjectForm 口径）。 */
-function parseISODate(value: string): Date | undefined {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
-  const date = new Date(`${value}T00:00:00`);
-  return Number.isNaN(date.getTime()) ? undefined : date;
-}
-function toISODate(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
 /**
@@ -295,47 +283,31 @@ export function ProjectPropertiesPanel({
           : null}
         {row(
           t("startDate"),
-          <AttrPill
-            quiet
+          <DatePill
+            id="properties-start-date"
             testid="properties-start-pill"
-            icon={<CalendarPlusIcon className="size-3.5" aria-hidden="true" />}
-            label={project.startDate ?? t("notSet")}
+            ariaLabel={t("startDate")}
+            quiet
+            value={project.startDate ?? ""}
+            onChange={(next) => {
+              void saveField({ startDate: next || null });
+            }}
             disabled={!canManage}
-          >
-            {(close) => (
-              <Calendar
-                mode="single"
-                selected={parseISODate(project.startDate ?? "")}
-                onSelect={(day) => {
-                  void saveField({ startDate: day ? toISODate(day) : null });
-                  close();
-                }}
-                disabled={!canManage}
-              />
-            )}
-          </AttrPill>,
+          />,
         )}
         {row(
           t("endDate"),
-          <AttrPill
-            quiet
+          <DatePill
+            id="properties-end-date"
             testid="properties-end-pill"
-            icon={<CalendarPlusIcon className="size-3.5" aria-hidden="true" />}
-            label={project.endDate ?? t("notSet")}
+            ariaLabel={t("endDate")}
+            quiet
+            value={project.endDate ?? ""}
+            onChange={(next) => {
+              void saveField({ endDate: next || null });
+            }}
             disabled={!canManage}
-          >
-            {(close) => (
-              <Calendar
-                mode="single"
-                selected={parseISODate(project.endDate ?? "")}
-                onSelect={(day) => {
-                  void saveField({ endDate: day ? toISODate(day) : null });
-                  close();
-                }}
-                disabled={!canManage}
-              />
-            )}
-          </AttrPill>,
+          />,
         )}
         {projectTagPoolRow()}
         <DependencyRows

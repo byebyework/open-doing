@@ -247,14 +247,16 @@ export interface UserProfile {
   gender: Gender | null;
   email: string | null;
   phone: string | null;
+  image: string | null;
 }
 
-/** 只取四个资料列；展示名列 `name` 在领域层继续叫 `nickname`。 */
+/** 只取资料列；展示名列 `name` 在领域层继续叫 `nickname`。 */
 const profileColumns = {
   nickname: users.name,
   gender: users.gender,
   email: users.email,
   phone: users.phone,
+  image: users.image,
 } as const;
 
 /** 可选文本字段：非字符串视为未填，统一 trim。 */
@@ -264,6 +266,42 @@ function normalizeOptionalText(value: unknown): string {
 
 function isGender(value: string): value is Gender {
   return value === "male" || value === "female" || value === "secret";
+}
+
+/** 读取用户头像地址（`users.image`）；用户不存在返回 null。 */
+export async function getUserImage(
+  userId: string,
+  client: DbClient = db,
+): Promise<string | null> {
+  const [row] = await client
+    .select({ image: users.image })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+  return row?.image ?? null;
+}
+
+/**
+ * 写入用户头像地址并返回旧值（调用方据此清理旧上传对象）。
+ * 用户不存在时抛 DomainError。
+ */
+export async function updateUserImage(
+  input: { userId: string; image: string | null },
+  client: DbClient = db,
+): Promise<{ previous: string | null }> {
+  const [current] = await client
+    .select({ image: users.image })
+    .from(users)
+    .where(eq(users.id, input.userId))
+    .limit(1);
+  if (!current) throw new DomainError("user not found");
+
+  await client
+    .update(users)
+    .set({ image: input.image, updatedAt: new Date() })
+    .where(eq(users.id, input.userId));
+
+  return { previous: current.image };
 }
 
 /**

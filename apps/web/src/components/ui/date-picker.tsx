@@ -26,10 +26,12 @@
  * 框环境回落视口默认行为），加 `collisionPadding: 8`——放不下时由 Radix
  * 自动翻到输入框上方并平移回卡片内，与同弹窗 Select 的行为一致。
  */
+import type { Day } from "date-fns";
 import { enUS, zhCN } from "date-fns/locale";
 import { CalendarPlusIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
+import type { DayPickerProps } from "react-day-picker";
 
 import { attrPillTriggerClass } from "@/features/projects/components/AttrPill";
 import { Calendar } from "@/components/ui/shadcn/calendar";
@@ -55,6 +57,8 @@ export interface DatePickerProps {
   describedby?: string;
   /** → data-testid。 */
   testid?: string;
+  /** → aria-label（无外部 label 时提供可访问名）。 */
+  ariaLabel?: string;
   /** 透传到 input（保留现有宽度类）。 */
   className?: string;
 }
@@ -106,6 +110,51 @@ export function closestDialog(node: Element | null): Element | null {
   return node?.closest('[role="dialog"]') ?? null;
 }
 
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown
+  ? Omit<T, K>
+  : never;
+
+export type LocalizedCalendarProps = DistributiveOmit<
+  DayPickerProps,
+  "locale" | "weekStartsOn" | "labels"
+>;
+
+/**
+ * 统一日历封装：locale 跟随 next-intl `useLocale()`，周起始固定周一，
+ * 上下月 aria 文案走 `date.*` 消息键。业务代码只用本组件，不直接渲染裸
+ * Calendar（date-guard 守卫）。
+ */
+export function LocalizedCalendar({
+  formatters,
+  ...props
+}: LocalizedCalendarProps): ReactNode {
+  const locale = useLocale();
+  const t = useTranslations("date");
+  const dateLocale = locale === "en" ? enUS : zhCN;
+  const weekdayWidth = locale === "en" ? "abbreviated" : "narrow";
+
+  return (
+    <Calendar
+      {...(props as DayPickerProps)}
+      locale={dateLocale}
+      weekStartsOn={1}
+      labels={{
+        labelPrevious: () => t("pickerPreviousMonth"),
+        labelNext: () => t("pickerNextMonth"),
+      }}
+      formatters={{
+        // WHY: 中文星期头用单字（一/二/三），英文用三字母缩写（Mon/Tue），
+        // 避免 RDP 默认 cccccc 在英文下产出 Mo 这类过短缩写。
+        formatWeekdayName: (weekday) =>
+          dateLocale.localize.day(weekday.getDay() as Day, {
+            width: weekdayWidth,
+          }),
+        ...formatters,
+      }}
+    />
+  );
+}
+
 /**
  * 混合式日期选择器。input 点击弹出 Popover 日历；选择后写回并关闭。
  */
@@ -117,14 +166,12 @@ export function DatePicker({
   invalid,
   describedby,
   testid,
+  ariaLabel,
   className,
 }: DatePickerProps): ReactNode {
   const [open, setOpen] = useState(false);
   // 碰撞边界在点击时一次性取值（事件期读 DOM 合规；弹层开着时对话框不会动）。
   const [boundary, setBoundary] = useState<Element | null>(null);
-  const locale = useLocale();
-  const t = useTranslations("date");
-  const dateLocale = locale === "en" ? enUS : zhCN;
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -142,6 +189,7 @@ export function DatePicker({
           disabled={disabled}
           aria-invalid={invalid ? true : undefined}
           aria-describedby={describedby}
+          aria-label={ariaLabel}
           data-testid={testid}
           className={cn(
             "[&::-webkit-calendar-picker-indicator]:hidden",
@@ -154,7 +202,7 @@ export function DatePicker({
         collisionBoundary={boundary}
         collisionPadding={8}
       >
-        <Calendar
+        <LocalizedCalendar
           mode="single"
           required
           selected={parseISODate(value)}
@@ -163,11 +211,6 @@ export function DatePicker({
             if (!day) return;
             onChange(formatISODate(day));
             setOpen(false);
-          }}
-          locale={dateLocale}
-          labels={{
-            labelPrevious: () => t("pickerPreviousMonth"),
-            labelNext: () => t("pickerNextMonth"),
           }}
         />
       </PopoverContent>
@@ -180,13 +223,18 @@ export interface DatePillProps {
   id: string;
   /** → data-testid（e2e `.fill()` 契约打在原生 input 上）。 */
   testid?: string;
-  label: string;
+  /** 胶囊内标签；省略时仅图标 + 日期（外部行已有 label 的面板）。 */
+  label?: string;
+  /** 无可见标签时的可访问名。 */
+  ariaLabel?: string;
   /** 受控值：YYYY-MM-DD 或空串。 */
   value: string;
   onChange: (value: string) => void;
   disabled?: boolean;
   /** → 胶囊红边 + input aria-invalid。 */
   invalid?: boolean;
+  /** 安静样式：无边框透明底（Linear 属性行口径）。 */
+  quiet?: boolean;
 }
 
 /**
@@ -201,10 +249,12 @@ export function DatePill({
   id,
   testid,
   label,
+  ariaLabel,
   value,
   onChange,
   disabled,
   invalid,
+  quiet = false,
 }: DatePillProps): ReactNode {
   return (
     <label
@@ -212,17 +262,18 @@ export function DatePill({
       className={cn(
         // Label 元素 hosting 内嵌 Input：外壳与 AttrPill 同源（attrPillTriggerClass），
         // 禁用/错误态在此叠加；错误态 ring 对齐表单 aria-invalid 规格。
-        attrPillTriggerClass(false),
+        attrPillTriggerClass(quiet),
         disabled && "cursor-not-allowed opacity-50",
         invalid &&
           "border-[var(--error)] ring-[3px] ring-[var(--error)]/25",
       )}
     >
       <CalendarPlusIcon className="size-3.5 text-[var(--color-text-muted)]" aria-hidden />
-      <span>{label}</span>
+      {label ? <span>{label}</span> : null}
       <DatePicker
         id={id}
         testid={testid}
+        ariaLabel={ariaLabel}
         value={value}
         onChange={onChange}
         disabled={disabled}

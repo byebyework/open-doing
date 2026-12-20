@@ -291,6 +291,8 @@ export interface PersonalProjectPageActionsProps {
   projects: { id: string; name: string }[];
   /** 本人 task 标签池（必传——缺省空池会渲染假空态）。 */
   tagPool: Tag[];
+  /** 按项目预加载的里程碑选项。 */
+  milestoneOptionsByProject: Record<string, { id: string; name: string }[]>;
 }
 
 /**
@@ -303,6 +305,7 @@ export function PersonalProjectPageActions({
   project,
   projects,
   tagPool,
+  milestoneOptionsByProject,
 }: PersonalProjectPageActionsProps) {
   const router = useRouter();
   const t = useTranslations("tasks");
@@ -319,6 +322,7 @@ export function PersonalProjectPageActions({
         projects={projects}
         defaultProjectId={project.id}
         tagPool={tagPool}
+        milestoneOptionsByProject={milestoneOptionsByProject}
         onSuccess={() => {
           setNewTaskOpen(false);
           router.refresh();

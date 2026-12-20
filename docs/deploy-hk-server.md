@@ -11,7 +11,8 @@
                             香港服务器
                               ├─ nginx 容器（TLS 终结 + 反代，监听 443，CF Origin CA 证书）
                               ├─ web 容器（Next.js，只绑 127.0.0.1:3000）
-                              └─ mcp 容器（MCP Streamable-HTTP，仅内网，经 nginx /mcp 反代）
+                              ├─ mcp 容器（MCP Streamable-HTTP，仅内网，经 nginx /mcp 反代）
+                              └─ minio 容器（附件对象存储，仅内网，持久卷 minio_data）
                                    │ TLS（session pooler）
                                    ▼
                               Supabase（亚洲区）
@@ -110,6 +111,12 @@ sudo systemctl enable --now docker
 docker compose version   # 判定：输出 compose 版本号
 ```
 
+> 编排里钉死的 `minio/minio:RELEASE.2025-09-07T16-13-09Z` 与
+> `minio/mc:RELEASE.2025-08-13T08-35-41Z` 两个 tag 通过 docker.1ms.run
+> 镜像加速会 404：使用该加速器的机器需在能直连 Docker Hub 的环境
+> `docker pull` 后 `docker tag` 改回原名（或 `docker save` / `docker load`
+> 导入），再 `up`。
+
 Ubuntu/Debian 系改用 `apt-get`（官方源 `download.docker.com/linux/ubuntu`）。
 
 ### 2.2 部署文件
@@ -141,13 +148,17 @@ cat > /opt/open-doing/.env <<'EOF'
 DATABASE_URL=postgres://postgres.<project-ref>:<Supabase密码>@aws-0-<region>.pooler.supabase.com:5432/postgres?sslmode=require
 BETTER_AUTH_SECRET=<openssl rand -base64 32 的输出>
 CRON_SECRET=<openssl rand -base64 32 的输出>
+# 文档图片对象存储（MinIO）凭据：minio 与 web 共用（mcp 不读对象存储）；S3_ENDPOINT / S3_BUCKET
+# 由编排文件写死（http://minio:9000 / open-doing-attachments），不需要进 .env
+S3_ACCESS_KEY_ID=<openssl rand -hex 16 的输出>
+S3_SECRET_ACCESS_KEY=<openssl rand -base64 32 的输出>
 BETTER_AUTH_URL=https://<域名>
 CERT_DIR=/opt/open-doing/certs
 EOF
 chmod 600 /opt/open-doing/.env
 ```
 
-两个 secret 在服务器上生成：`openssl rand -base64 32`。
+三个 secret（`BETTER_AUTH_SECRET` / `CRON_SECRET` / `S3_SECRET_ACCESS_KEY`）在服务器上生成：`openssl rand -base64 32`。
 
 > ~~**`DATABASE_URL` 必须用 Supabase 的 session pooler（5432 端口）**并带 `?sslmode=require`~~ **已取代**：新部署的 `DATABASE_URL` 由 `docker-compose.hk-pg.yml` 内部组装（指向内置 postgres），见 `docs/deploy-hk-pg.md`；本段仅保留给回滚到 Supabase 的场景。
 > `BETTER_AUTH_URL` 写 `https://<域名>` 即可——443 是 https 默认端口，不需要端口号。

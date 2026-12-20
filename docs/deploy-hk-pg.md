@@ -15,7 +15,8 @@
                               ├─ nginx 容器（TLS 终结 + 反代，443，CF Origin CA 证书）
                               ├─ web 容器（Next.js，127.0.0.1:3000，启动时自动迁移）
                               ├─ mcp 容器（MCP Streamable-HTTP，仅内网，经 nginx /mcp 反代）
-                              └─ postgres 容器（PostgreSQL 16，仅内网，持久卷 postgres_data）
+                              ├─ postgres 容器（PostgreSQL 16，仅内网，持久卷 postgres_data）
+                              └─ minio 容器（附件对象存储，仅内网，持久卷 minio_data）
 ```
 
 镜像由 GitHub Actions 构建（`.github/workflows/build-push-ghcr.yml`，
@@ -55,6 +56,10 @@ cat > .env <<'EOF'
 POSTGRES_PASSWORD=<openssl rand -base64 32 生成>
 BETTER_AUTH_SECRET=<openssl rand -base64 32 生成>
 CRON_SECRET=<openssl rand -base64 32 生成>
+# 文档图片对象存储（MinIO）凭据：minio 与 web 共用（mcp 不读对象存储）；S3_ENDPOINT / S3_BUCKET
+# 由编排文件写死（http://minio:9000 / open-doing-attachments），不需要进 .env
+S3_ACCESS_KEY_ID=<openssl rand -hex 16 生成>
+S3_SECRET_ACCESS_KEY=<openssl rand -base64 32 生成>
 BETTER_AUTH_URL=https://<域名>
 CERT_DIR=/opt/open-doing/certs
 EOF
@@ -74,6 +79,8 @@ docker compose -f docker-compose.hk-pg.yml up -d --wait
 
 - `postgres` 健康后 `web` 启动，`docker/entrypoint.sh` 自动执行**幂等迁移**
   （`apps/web/scripts/migrate.mjs`）建全部业务表；
+- `minio-init` 一次性服务自动创建对象存储 bucket `open-doing-attachments`（存文档图片）
+  （判定：`docker compose -f docker-compose.hk-pg.yml logs minio-init` 无报错）；
 - 验证：`docker compose -f docker-compose.hk-pg.yml logs web | grep -i migrate`
   无报错；本机 `curl -k https://127.0.0.1/` 有响应（公网走域名 200）。
 
@@ -168,6 +175,7 @@ docker compose -f docker-compose.hk-pg.yml start web
 |------|------|
 | `docker compose up` 报 `set POSTGRES_PASSWORD in .env` | 仓库根（部署目录）缺 `.env` 或键缺失，按 §2 补齐 |
 | 拉镜像 403 / denied | GHCR 包私有：先按旧文档 §1.4 用 PAT `docker login ghcr.io` |
+| pull `minio/minio` / `minio/mc` 报 404 not found | 走 docker.1ms.run 镜像加速的机器拉不到钉死的这两个 tag：在能直连 Docker Hub 的机器上 `docker pull` 原镜像，`docker tag` 改回原名（或 `docker save` / `docker load` 导入服务器）后再 `up` |
 | web 反复重启、日志 `BETTER_AUTH_SECRET` 报错 | `.env` 缺该键或为空 |
 | 迁移报错（首次启动） | 看 `logs web`；旧 Supabase 数据未灌前表是空的，迁移只建表，报错多为连接/权限问题 |
 | 443 被占用 | 与宿主机已有 nginx 冲突：停用宿主机 nginx 或改 `docker-compose.hk-pg.yml` 的端口映射 |

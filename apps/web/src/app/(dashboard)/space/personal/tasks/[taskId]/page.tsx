@@ -3,12 +3,13 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 
 import { requireUser } from "@/features/auth/session";
+import { DocumentsCard } from "@/features/documents/components/DocumentsCard";
+import { listTaskDocuments } from "@open-doing/core/features/documents/service";
 import { listTags } from "@open-doing/core/features/tags/service";
 import { personalProjectHref, spaceDashboardHref } from "@open-doing/core/lib/routes";
 import { parseTaskOrigin, projectTasksBackHref, taskModuleBackHref } from "@/lib/task-origin";
-import { listPersonalProjects } from "@open-doing/core/features/personal/projects/service";
+import { listPersonalProjects, listPersonalProjectMilestones } from "@open-doing/core/features/personal/projects/service";
 import { TaskDetailClient } from "@/features/personal/tasks/components/TaskDetailClient";
-import { listPersonalProjectMilestonesWithProgress } from "@open-doing/core/features/personal/projects/service";
 import { getPersonalTaskDetail } from "@open-doing/core/features/personal/tasks/service";
 
 interface PersonalTaskDetailPageProps {
@@ -62,19 +63,39 @@ export default async function PersonalTaskDetailPage({
     (tag) => tag.type === "task",
   );
 
-  // 任务所填个人项目的里程碑选项（无项目任务为空）。
-  let milestoneOptions: { id: string; name: string }[] = [];
-  if (task.projectId) {
-    milestoneOptions = (
-      await listPersonalProjectMilestonesWithProgress(user.id, task.projectId)
-    ).map((item) => ({ id: item.milestone.id, name: item.milestone.name }));
-  }
+  const milestoneOptionsByProject = Object.fromEntries(
+    await Promise.all(
+      projects.map(
+        async (item) =>
+          [
+            item.id,
+            (await listPersonalProjectMilestones(user.id, item.id)).map(
+              ({ id, name }) => ({ id, name }),
+            ),
+          ] as const,
+      ),
+    ),
+  );
+  const milestoneOptions = task.projectId
+    ? (milestoneOptionsByProject[task.projectId] ?? [])
+    : [];
+  const documents = await listTaskDocuments(taskId, user.id);
 
   return (
     <TaskDetailClient
       task={{ ...task, creatorName: displayName(user) }}
       milestoneOptions={milestoneOptions}
+      milestoneOptionsByProject={milestoneOptionsByProject}
       projectOptions={projects.map(({ id, name, slug }) => ({ id, name, slug }))}
+      documents={
+        <DocumentsCard
+          documents={documents}
+          target={{ kind: "task", taskId: task.id }}
+          space={{ kind: "personal" }}
+          canLink
+          viewerId={user.id}
+        />
+      }
       backHref={backHref}
       backLabel={backLabel}
       currentUserId={user.id}

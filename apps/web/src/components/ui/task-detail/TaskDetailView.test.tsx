@@ -39,6 +39,10 @@ const readOnly: TaskDetailPermissions = {
 function render(
   permissions: TaskDetailPermissions,
   overrides: Partial<TaskDetailModel> = {},
+  extras: {
+    assigneeOptions?: { id: string; name: string; email?: string | null }[];
+    onAssign?: (assigneeId: string) => Promise<void>;
+  } = {},
 ): string {
   return renderToStaticMarkup(
     <NextIntlClientProvider
@@ -61,6 +65,7 @@ function render(
           removeSubtask: async () => {},
         }}
         currentUserId="44444444-4444-4444-4444-444444444444"
+        {...extras}
       />
     </NextIntlClientProvider>,
   );
@@ -94,6 +99,20 @@ describe("TaskDetailView 优先级行", () => {
     const html = render({ canEdit: true, canDelete: true, canAssign: true });
 
     expect(html).toContain('data-testid="detail-priority-select"');
+  });
+
+  it("可指派成员时行内选择器使用 detail-assignee-select（不与编辑弹窗冲突）", () => {
+    const html = render(
+      { canEdit: true, canDelete: true, canAssign: true },
+      {},
+      {
+        assigneeOptions: [{ id: "u1", name: "甲" }],
+        onAssign: async () => {},
+      },
+    );
+
+    expect(html).toContain('data-testid="detail-assignee-select"');
+    expect(html).not.toContain('data-testid="task-assignee-select"');
   });
 });
 

@@ -22,6 +22,8 @@ export interface TeamProjectHeaderProps {
   actorId: string;
   /** 本团队任务标签池（type='task'；新建任务弹窗用）。 */
   tagPool: Tag[];
+  /** 按项目预加载的里程碑选项。 */
+  milestoneOptionsByProject: Record<string, { id: string; name: string }[]>;
 }
 
 /**
@@ -39,6 +41,7 @@ export function TeamProjectHeader({
   members,
   actorId,
   tagPool,
+  milestoneOptionsByProject,
 }: TeamProjectHeaderProps) {
   const router = useRouter();
   const t = useTranslations("tasks");
@@ -58,6 +61,7 @@ export function TeamProjectHeader({
         defaultProjectId={project.id}
         members={members}
         defaultAssigneeId={actorId}
+        milestoneOptionsByProject={milestoneOptionsByProject}
         onSuccess={() => {
           setNewTaskOpen(false);
           router.refresh();

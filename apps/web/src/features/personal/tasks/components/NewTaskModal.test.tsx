@@ -9,11 +9,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppLocale } from "@open-doing/core/i18n/config";
 import zh from "@/i18n/messages/zh.json";
 
-import { listPersonalProjectMilestonesAction } from "@/features/personal/projects/actions";
-
-vi.mock("@/features/personal/projects/actions", () => ({
-  listPersonalProjectMilestonesAction: vi.fn(),
-}));
 vi.mock("../actions", () => ({
   createPersonalTaskAction: vi.fn(),
 }));
@@ -29,10 +24,6 @@ describe("NewTaskModal（个人）空标签池", () => {
   let root: Root;
 
   beforeEach(() => {
-    vi.mocked(listPersonalProjectMilestonesAction).mockResolvedValue({
-      ok: true,
-      data: [],
-    } as never);
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
@@ -44,7 +35,9 @@ describe("NewTaskModal（个人）空标签池", () => {
     vi.resetAllMocks();
   });
 
-  function render() {
+  function render(
+    milestoneOptionsByProject: Record<string, { id: string; name: string }[]> = {},
+  ) {
     act(() => {
       root.render(
         <NextIntlClientProvider locale={"zh" as AppLocale} messages={zh}>
@@ -55,9 +48,28 @@ describe("NewTaskModal（个人）空标签池", () => {
             onSuccess={() => {}}
             onCancel={() => {}}
             tagPool={[]}
+            milestoneOptionsByProject={milestoneOptionsByProject}
           />
         </NextIntlClientProvider>,
       );
+    });
+  }
+
+  function openMenu(testid: string) {
+    const trigger = document.querySelector(`[data-testid="${testid}"]`);
+    if (!trigger) throw new Error(`missing trigger ${testid}`);
+    act(() => {
+      trigger.dispatchEvent(
+        new MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0 }),
+      );
+    });
+  }
+
+  function click(testid: string) {
+    const target = document.body.querySelector(`[data-testid="${testid}"]`);
+    if (!target) throw new Error(`missing target ${testid}`);
+    act(() => {
+      target.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
   }
 
@@ -77,22 +89,24 @@ describe("NewTaskModal（个人）空标签池", () => {
     expect(document.body.textContent).toContain(zh.tags.emptyPool);
   });
 
-  it("空里程碑选项：里程碑下拉仍渲染，展开只有「无里程碑」", () => {
+  it("空里程碑选项：不渲染里程碑下拉", () => {
     render();
 
-    const select = document.querySelector('[data-testid="task-milestone-select"]');
-    expect(select, "milestone select hidden with empty options").not.toBeNull();
+    expect(
+      document.querySelector('[data-testid="task-milestone-select"]'),
+      "milestone select shown with empty options",
+    ).toBeNull();
+  });
 
-    act(() => {
-      select!.dispatchEvent(
-        new MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0 }),
-      );
-    });
-    const items = document.body.querySelectorAll(
-      '[data-testid^="task-milestone-option-"]',
-    );
-    expect(items).toHaveLength(1);
-    expect(items[0].textContent).toContain(zh.tasks.milestoneNone);
+  it("无项目时隐藏里程碑 pill（即使项目有选项）", () => {
+    render({ p1: [{ id: "m1", name: "里程碑一" }] });
+
+    expect(document.querySelector('[data-testid="task-milestone-select"]')).not.toBeNull();
+
+    openMenu("task-project-select");
+    click("task-project-option-__none__");
+
+    expect(document.querySelector('[data-testid="task-milestone-select"]')).toBeNull();
   });
 
   it("结构对齐项目弹窗：900px 壳、内联大标题、属性胶囊行、footer 右对齐", () => {
@@ -110,7 +124,6 @@ describe("NewTaskModal（个人）空标签池", () => {
     for (const id of [
       "task-project-select",
       "task-priority-select",
-      "task-milestone-select",
       "task-tag-picker-trigger",
       "task-start-date-input",
       "task-due-date-input",

@@ -4,7 +4,10 @@ import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 
 import { PageHeader } from "@/components/ui/PageHeader";
+import { Breadcrumb } from "@/components/ui/Breadcrumb";
 import { requireUser } from "@/features/auth/session";
+import { DocumentsCard } from "@/features/documents/components/DocumentsCard";
+import { listProjectDocuments } from "@open-doing/core/features/documents/service";
 import {
   getPersonalProjectBySlug,
   listPersonalProjects,
@@ -18,7 +21,10 @@ import { ProjectMilestonesPanel } from "@/features/projects/components/ProjectMi
 import { ProjectProgressPanel } from "@/features/projects/components/ProjectProgressPanel";
 import { ProjectOverviewPanel } from "@/features/projects/components/ProjectOverviewPanel";
 import { ProjectPropertiesPanel } from "@/features/projects/components/ProjectPropertiesPanel";
-import { listPersonalProjectMilestonesWithProgress } from "@open-doing/core/features/personal/projects/service";
+import {
+  listPersonalProjectMilestones,
+  listPersonalProjectMilestonesWithProgress,
+} from "@open-doing/core/features/personal/projects/service";
 import { buildProjectProgressPercent } from "@open-doing/core/features/projects/service";
 import { PersonalProjectPageActions } from "@/features/personal/tasks/components/TaskRowActions";
 import { SpaceTaskTable } from "@/features/kanban/components/SpaceTaskTable";
@@ -75,8 +81,29 @@ export default async function PersonalProjectPage({
     listProjectDependencies(project.id),
   ]);
   const milestoneProgress = await listPersonalProjectMilestonesWithProgress(user.id, project.id);
+  const milestoneOptionsByProject = Object.fromEntries(
+    await Promise.all(
+      projects.map(
+        async (item) =>
+          [
+            item.id,
+            item.id === project.id
+              ? milestoneProgress.map(({ milestone }) => ({
+                  id: milestone.id,
+                  name: milestone.name,
+                }))
+              : (await listPersonalProjectMilestones(user.id, item.id)).map(
+                  ({ id, name }) => ({ id, name }),
+                ),
+          ] as const,
+      ),
+    ),
+  );
   const projectTagPool = tagPool.filter((tag) => tag.type === "project");
   const taskTagPool = tagPool.filter((tag) => tag.type === "task");
+  // 文档卡片只属于概览 tab；tasks / activity tab 不取数。
+  const documents =
+    tab === "overview" ? await listProjectDocuments(project.id, user.id) : [];
 
   const projectOptions = projects.map(({ id, name }) => ({ id, name }));
   const dependencyPool = projects
@@ -149,16 +176,14 @@ export default async function PersonalProjectPage({
 
   return (
     <PageContainer>
-      <nav
-        aria-label={tCommon("breadcrumb")}
-        className="flex min-w-0 items-center gap-2 text-[13px] text-[var(--ink-400)]"
-      >
-        <span className="shrink-0">{tNav("personalSpace")}</span>
-        <span aria-hidden="true">/</span>
-        <strong className="truncate font-semibold text-[var(--ink-900)]">
-          {project.name}
-        </strong>
-      </nav>
+      <Breadcrumb
+        ariaLabel={tCommon("breadcrumb")}
+        items={[
+          { label: tNav("personalSpace") },
+          { label: tNav("projects"), href: "/space/personal/projects" },
+          { label: project.name },
+        ]}
+      />
 
       {/* 概览页 PageHeader 不带标题（title 显式 undefined）：概览面板内的项目名是唯一 h1。 */}
       <PageHeader
@@ -178,6 +203,7 @@ export default async function PersonalProjectPage({
               tags: project.tags,
             }}
             projects={projectOptions}
+            milestoneOptionsByProject={milestoneOptionsByProject}
           />
         }
       />
@@ -223,17 +249,28 @@ export default async function PersonalProjectPage({
           ) : tab === "activity" ? (
             activityTabContent
           ) : (
-            <ProjectOverviewPanel
-              project={project}
-              milestones={milestoneProgress}
-              projectTagPool={projectTagPool}
-              displayLead={null}
-              canManage
-              space={{ kind: "personal" }}
-              dependencies={dependencies}
-              dependencyPool={dependencyPool}
-              spacePath="/space/personal"
-            />
+            <>
+              <ProjectOverviewPanel
+                project={project}
+                milestones={milestoneProgress}
+                projectTagPool={projectTagPool}
+                displayLead={null}
+                canManage
+                space={{ kind: "personal" }}
+                dependencies={dependencies}
+                dependencyPool={dependencyPool}
+                spacePath="/space/personal"
+              />
+              <div className="mt-5">
+                <DocumentsCard
+                  documents={documents}
+                  target={{ kind: "project", projectId: project.id }}
+                  space={{ kind: "personal" }}
+                  canLink
+                  viewerId={user.id}
+                />
+              </div>
+            </>
           )}
         </div>
       </ProjectDetailLayout>

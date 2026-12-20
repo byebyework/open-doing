@@ -138,19 +138,22 @@ describe.skipIf(!hasTestDatabase)("mcp write tools", () => {
     return connection;
   }
 
-  it("tools/list returns exactly the seven registered tools", async () => {
+  it("tools/list returns exactly the ten registered tools", async () => {
     const { client } = await connectActor();
     const { tools } = await client.listTools();
     const names = tools.map((tool) => tool.name);
 
-    expect(names).toHaveLength(7);
+    expect(names).toHaveLength(10);
     expect([...names].sort()).toEqual([
       "add_task_comment",
       "get_progress_summary",
       "get_project",
+      "get_project_documents",
       "get_task",
+      "get_task_documents",
       "list_my_projects",
       "list_my_tasks",
+      "read_document",
       "update_task",
     ]);
   });

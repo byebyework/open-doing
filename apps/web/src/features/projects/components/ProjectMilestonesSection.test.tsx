@@ -60,6 +60,8 @@ describe("ProjectMilestonesSection", () => {
   let root: Root;
 
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 1));
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
@@ -68,6 +70,7 @@ describe("ProjectMilestonesSection", () => {
   afterEach(() => {
     act(() => root.unmount());
     container.remove();
+    vi.useRealTimers();
     vi.resetAllMocks();
   });
 
@@ -100,6 +103,16 @@ describe("ProjectMilestonesSection", () => {
       button.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
       button.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
       button.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+  }
+
+  function pickDay(isoDate: string) {
+    const day = document.body.querySelector<HTMLButtonElement>(
+      `[data-day="${isoDate}"] button`,
+    );
+    if (!day) throw new Error(`missing calendar day ${isoDate}`);
+    act(() => {
+      day.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
   }
 
@@ -155,22 +168,9 @@ describe("ProjectMilestonesSection", () => {
 
     click("project-milestone-add-trigger");
     setInput("project-milestone-name-input", "评审");
-    // 编辑器日期现为 Popover 触发按钮：点击打开后在 popover 内原生输入填值
+    // 编辑器日期为 Popover 触发按钮：点击打开后点击日历日选择
     click("project-milestone-due-date");
-    await act(async () => {});
-    const dateInput = document.body.querySelector<HTMLInputElement>(
-      '[data-testid="project-milestone-due-date-input"]',
-    );
-    if (!dateInput) throw new Error("missing date popover input");
-    act(() => {
-      const setter = Object.getOwnPropertyDescriptor(
-        window.HTMLInputElement.prototype,
-        "value",
-      )!.set!;
-      setter.call(dateInput, "2026-12-25");
-      dateInput.dispatchEvent(new Event("input", { bubbles: true }));
-      dateInput.dispatchEvent(new Event("change", { bubbles: true }));
-    });
+    pickDay("2026-12-25");
 
     click("project-milestone-add-button");
     await act(async () => {});

@@ -3,12 +3,15 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 
+import { displayName } from "@open-doing/types";
+
 import { CARD_SHELL } from "@/components/ui/card";
 import { HintBadge } from "@/components/ui/HintBadge";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Alert } from "@/components/ui/shadcn/alert";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { requireUser } from "@/features/auth/session";
+import { AvatarSetting } from "@/features/users/components/AvatarSetting";
 import { ChangePasswordForm } from "@/features/users/components/ChangePasswordForm";
 import { LanguageSetting } from "@/features/users/components/LanguageSetting";
 import { ProfileForm } from "@/features/users/components/ProfileForm";
@@ -78,6 +81,27 @@ export default async function PersonalSettingsPage() {
             title={tProfile("title")}
             caption={tProfile("description")}
           />
+
+          <AvatarSetting
+            userId={user.id}
+            name={displayName(user)}
+            image={profile.image}
+          />
+
+          <div
+            className="mb-4 flex items-center justify-between gap-4 border-b border-[var(--border-default)] pb-4"
+            data-testid="settings-username-row"
+          >
+            <span className="text-[13px] font-semibold text-[var(--ink-900)]">
+              {tProfile("usernameLabel")}
+            </span>
+            <span
+              data-testid="settings-username-value"
+              className="min-w-0 truncate font-mono text-[13px] text-[var(--ink-500)]"
+            >
+              {user.username}
+            </span>
+          </div>
 
           {/* Doing ID 只读展示：邀请页文案承诺「在个人资料中可随时查看 UID」，在此兑现。 */}
           <UidCopyField uid={user.uid} />

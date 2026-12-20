@@ -5,22 +5,12 @@ import { CalendarPlusIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
-import { Input } from "@/components/ui/shadcn/input";
-import { Calendar } from "@/components/ui/shadcn/calendar";
+import {
+  formatISODate,
+  LocalizedCalendar,
+  parseISODate,
+} from "@/components/ui/date-picker";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/shadcn/popover";
-
-/** `YYYY-MM-DD` -> 本地零时 Date（Calendar 受控值）。 */
-function parseISODate(value: string): Date | undefined {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
-  const date = new Date(`${value}T00:00:00`);
-  return Number.isNaN(date.getTime()) ? undefined : date;
-}
-
-/** Date -> `YYYY-MM-DD`。 */
-function toISODate(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
 
 export interface MilestoneDatePopoverProps {
   /** `YYYY-MM-DD` 或空串（未设置）。 */
@@ -31,8 +21,6 @@ export interface MilestoneDatePopoverProps {
   testid?: string;
   /** 触发按钮附加内容（如日期文本）。 */
   children?: ReactNode;
-  /** Popover 内日期输入的 testid（测试驱动用）。 */
-  inputTestid?: string;
 }
 
 /**
@@ -44,7 +32,6 @@ export function MilestoneDatePopover({
   onChange,
   disabled,
   testid = "milestone-date-button",
-  inputTestid,
   children,
 }: MilestoneDatePopoverProps) {
   const t = useTranslations("projects");
@@ -68,21 +55,11 @@ export function MilestoneDatePopover({
         </button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-auto p-2">
-        {inputTestid ? (
-          <Input
-            type="date"
-            data-testid={inputTestid}
-            value={value}
-            onChange={(event) => onChange(event.target.value)}
-            disabled={disabled}
-            className="mb-2 h-8 w-full"
-          />
-        ) : null}
-        <Calendar
+        <LocalizedCalendar
           mode="single"
           selected={parseISODate(value)}
           onSelect={(day) => {
-            onChange(day ? toISODate(day) : "");
+            onChange(day ? formatISODate(day) : "");
             setOpen(false);
           }}
           disabled={disabled}

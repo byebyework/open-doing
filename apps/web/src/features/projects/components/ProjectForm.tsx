@@ -13,16 +13,14 @@ import type {
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CharCounter } from "@/components/ui/CharCounter";
-import { Calendar } from "@/components/ui/shadcn/calendar";
+import { DatePill } from "@/components/ui/date-picker";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { TaskTagPicker, TagOptionList } from "@/features/tags/components/TaskTagPicker";
 import { DropdownMenuCheckboxItem, DropdownMenuItem } from "@/components/ui/shadcn/dropdown-menu";
 
-import { AttrPill } from "./AttrPill";
 import { AttrPillMenu } from "./AttrPillMenu";
 import { DependencyMenu } from "./DependencyMenu";
 import {
-  CalendarPlusIcon,
   CheckIcon,
   ChevronRightIcon,
   FlagIcon,
@@ -39,6 +37,7 @@ import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
 
 import { Button } from "@/components/ui/shadcn/button";
+import { Alert } from "@/components/ui/shadcn/alert";
 import { Input } from "@/components/ui/shadcn/input";
 import { Textarea } from "@/components/ui/shadcn/textarea";
 import {
@@ -110,19 +109,6 @@ const PRIORITIES: { value: TaskPriority; testidSuffix: string }[] = [
   { value: "medium", testidSuffix: "medium" },
   { value: "low", testidSuffix: "low" },
 ];
-
-/** `YYYY-MM-DD` -> 本地零时 Date（Calendar 受控值）。 */
-function parseISODate(value: string): Date | undefined {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
-  const date = new Date(`${value}T00:00:00`);
-  return Number.isNaN(date.getTime()) ? undefined : date;
-}
-
-/** Date -> `YYYY-MM-DD`（Calendar onSelect 回写）。 */
-function toISODate(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
 
 /**
  * 团队/个人共用项目表单（新建与编辑统一 Linear pill 行布局）。
@@ -427,13 +413,14 @@ export function ProjectForm({
   return (
     <form onSubmit={onSubmit} noValidate className="flex h-full flex-col">
       {formError ? (
-        <div
+        <Alert
+          variant="destructive"
           role="alert"
           data-testid={`${testIdPrefix}-form-error`}
-          className="mb-3 rounded-[var(--radius-8)] border border-[var(--error)] bg-[var(--error-bg)] px-3 py-2 text-[13px] text-[var(--error)]"
+          className="mb-3"
         >
           {formError}
-        </div>
+        </Alert>
       ) : null}
 
       {/* 大标题内联输入（占位即标签；必填在提交层校验）。 */}
@@ -539,50 +526,30 @@ export function ProjectForm({
           control={control}
           name="startDate"
           render={({ field }) => (
-            <AttrPill
+            <DatePill
+              id={`${testIdPrefix}-start-date`}
               testid={`${testIdPrefix}-start-pill`}
-              icon={<CalendarPlusIcon className="size-3.5" aria-hidden="true" />}
               label={t("startDate")}
-              value={field.value ? field.value : t("notSet")}
+              value={field.value ?? ""}
+              onChange={field.onChange}
               disabled={submitting}
-            >
-              {(close) => (
-                <Calendar
-                  mode="single"
-                  selected={parseISODate(field.value ?? "")}
-                  onSelect={(day) => {
-                    field.onChange(day ? toISODate(day) : "");
-                    close();
-                  }}
-                  disabled={submitting}
-                />
-              )}
-            </AttrPill>
+              invalid={errors.startDate ? true : undefined}
+            />
           )}
         />
         <Controller
           control={control}
           name="endDate"
           render={({ field }) => (
-            <AttrPill
+            <DatePill
+              id={`${testIdPrefix}-end-date`}
               testid={`${testIdPrefix}-end-pill`}
-              icon={<CalendarPlusIcon className="size-3.5" aria-hidden="true" />}
               label={t("endDate")}
-              value={field.value ? field.value : t("notSet")}
+              value={field.value ?? ""}
+              onChange={field.onChange}
               disabled={submitting}
-            >
-              {(close) => (
-                <Calendar
-                  mode="single"
-                  selected={parseISODate(field.value ?? "")}
-                  onSelect={(day) => {
-                    field.onChange(day ? toISODate(day) : "");
-                    close();
-                  }}
-                  disabled={submitting}
-                />
-              )}
-            </AttrPill>
+              invalid={errors.endDate ? true : undefined}
+            />
           )}
         />
         <AttrPillMenu
@@ -643,11 +610,15 @@ export function ProjectForm({
         <Textarea
           data-testid={`${testIdPrefix}-description-input`}
           placeholder={t("descriptionHint")}
-          maxLength={500}
+          maxLength={PROJECT_DESCRIPTION_MAX_LENGTH}
           aria-invalid={errors.description ? true : undefined}
           disabled={submitting}
           className="min-h-[160px] flex-1 resize-none border-none bg-transparent px-0 text-[14px] leading-relaxed shadow-none focus-visible:ring-0 dark:bg-transparent"
           {...register("description")}
+        />
+        <CharCounter
+          value={descriptionValue ?? ""}
+          max={PROJECT_DESCRIPTION_MAX_LENGTH}
         />
       </div>
       {errors.description ? (
@@ -757,6 +728,11 @@ export function ProjectForm({
       ) : null}
 
       <div className="mt-4 flex justify-end gap-2">
+        {onCancel ? (
+          <Button type="button" variant="outline" disabled={submitting} onClick={onCancel}>
+            {tCommon("cancel")}
+          </Button>
+        ) : null}
         <Button
           type="submit"
           disabled={submitting}
@@ -765,11 +741,6 @@ export function ProjectForm({
           {submitting ? <Loader2Icon className="animate-spin" aria-hidden="true" /> : null}
           {isEdit ? tCommon("save") : t("submitCreate")}
         </Button>
-        {onCancel ? (
-          <Button type="button" variant="outline" disabled={submitting} onClick={onCancel}>
-            {tCommon("cancel")}
-          </Button>
-        ) : null}
       </div>
     </form>
   );

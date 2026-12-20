@@ -13,8 +13,10 @@ import { NICKNAME_MAX_LENGTH } from "./constants";
 import {
   getProfile,
   getReminderPrefs,
+  getUserImage,
   toDomainUser,
   updateProfile,
+  updateUserImage,
   updateUserLanguage,
   updateReminderPrefs,
   type UserProfile,
@@ -210,6 +212,7 @@ async function createProfileUser(
     gender: null,
     email: null,
     phone: null,
+    image: null,
   },
 ) {
   const id = crypto.randomUUID();
@@ -246,6 +249,7 @@ describe.skipIf(!hasTestDatabase)("个人资料读写", () => {
       gender: "female",
       email: "lan@example.com",
       phone: "13800138000",
+      image: null,
     });
 
     await expect(getProfile(user.id, db)).resolves.toEqual({
@@ -253,6 +257,7 @@ describe.skipIf(!hasTestDatabase)("个人资料读写", () => {
       gender: "female",
       email: "lan@example.com",
       phone: "13800138000",
+      image: null,
     });
   });
 
@@ -276,6 +281,7 @@ describe.skipIf(!hasTestDatabase)("个人资料读写", () => {
       gender: "female",
       email: "lan@example.com",
       phone: "+86-13800138000",
+      image: null,
     });
 
     // 空字符串（等价于表单清空）= 归一化为 null；昵称空串不改变当前值。
@@ -296,6 +302,7 @@ describe.skipIf(!hasTestDatabase)("个人资料读写", () => {
       gender: null,
       email: "lan@example.com",
       phone: null,
+      image: null,
     });
   });
 
@@ -344,6 +351,7 @@ describe.skipIf(!hasTestDatabase)("个人资料读写", () => {
       gender: null,
       email: "taken@example.com",
       phone: null,
+      image: null,
     });
     const user = await createProfileUser(db, "林夏");
 
@@ -362,6 +370,7 @@ describe.skipIf(!hasTestDatabase)("个人资料读写", () => {
       gender: null,
       email: user.fallbackEmail,
       phone: null,
+      image: null,
     });
   });
 
@@ -371,6 +380,7 @@ describe.skipIf(!hasTestDatabase)("个人资料读写", () => {
       gender: "secret",
       email: "lan@example.com",
       phone: "13800138000",
+      image: null,
     };
     const user = await createProfileUser(db, "林夏", current);
 
@@ -382,6 +392,38 @@ describe.skipIf(!hasTestDatabase)("个人资料读写", () => {
       name: "UserError",
       field: "form",
     });
+  });
+
+  it("⑦ getProfile 返回 image（新用户为 null）", async () => {
+    const user = await createUser(db, "阿岚");
+    await expect(getProfile(user.id, db)).resolves.toEqual({
+      nickname: "阿岚",
+      gender: null,
+      email: `${user.id}@test.local`,
+      phone: null,
+      image: null,
+    });
+  });
+
+  it("⑧ updateUserImage 写入并返回 previous，再次更新 previous 为上一次值", async () => {
+    const user = await createUser(db, "阿岚");
+    await expect(
+      updateUserImage({ userId: user.id, image: "/avatars/presets/cat.svg" }, db),
+    ).resolves.toEqual({ previous: null });
+    await expect(getUserImage(user.id, db)).resolves.toBe(
+      "/avatars/presets/cat.svg",
+    );
+    await expect(updateUserImage({ userId: user.id, image: null }, db)).resolves.toEqual({
+      previous: "/avatars/presets/cat.svg",
+    });
+    await expect(getUserImage(user.id, db)).resolves.toBeNull();
+  });
+
+  it("⑨ updateUserImage 用户不存在抛 DomainError；getUserImage 返回 null", async () => {
+    await expect(
+      updateUserImage({ userId: MISSING_USER_ID, image: null }, db),
+    ).rejects.toMatchObject({ message: "user not found" });
+    await expect(getUserImage(MISSING_USER_ID, db)).resolves.toBeNull();
   });
 });
 

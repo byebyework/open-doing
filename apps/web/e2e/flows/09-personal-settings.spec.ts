@@ -39,6 +39,17 @@ test.describe("flow 9: 个人空间设置", () => {
 
     // 个人设置入口在顶栏用户菜单（个人空间导航已不再渲染「设置」项）。
     await page.getByTestId(TEST_IDS.shell.userMenuButton).click();
+    await expect(page.getByTestId(TEST_IDS.shell.userMenuUid)).toBeVisible();
+    const uid = (
+      await page.getByTestId(TEST_IDS.shell.userMenuUidValue).innerText()
+    ).trim();
+    expect(uid).toMatch(/^doing_[a-z0-9]+$/);
+    await page
+      .context()
+      .grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.getByTestId(TEST_IDS.shell.userMenuUidCopy).click();
+    await expect(page.getByText("已复制")).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(uid);
     await page.getByTestId(TEST_IDS.shell.userMenuSettings).click();
     await expect(page).toHaveURL(/\/settings$/, {
       timeout: 30_000,
@@ -121,7 +132,7 @@ test.describe("flow 9: 个人空间设置", () => {
 
     // ③ 登出（顶栏用户菜单）。
     await page.getByTestId(TEST_IDS.shell.userMenuButton).click();
-    await page.getByRole("menuitem", { name: "退出登录" }).click();
+    await page.getByTestId(TEST_IDS.shell.userMenuLogout).click();
     await expect(page).toHaveURL(/\/login$/, { timeout: 30_000 });
 
     // ④ 旧密码登录失败：恒定文案「帐号或密码错误」（表单级 alert）。
@@ -228,6 +239,61 @@ test.describe("flow 9: 个人空间设置", () => {
     // 刷新后顺序变化：A 置顶，证明排序消费的是「最近活动」而非创建时间。
     await page.goto("/space/personal/tasks");
     await expectProjectOrder(page, [projectA, projectB]);
+  });
+
+  test("头像：选预置、刷新保留、上传图片、恢复默认", async ({ page }) => {
+    await registerUser(page, uniqueUsername("e2e_av1"));
+    await page.goto("/settings");
+
+    const previewImg = page.getByTestId(TEST_IDS.settings.avatarPreviewImg);
+    const changeButton = page.getByTestId(TEST_IDS.settings.avatarChangeButton);
+    const resetButton = page.getByTestId(TEST_IDS.settings.avatarResetButton);
+
+    await expect(previewImg).toHaveCount(0);
+    await expect(resetButton).toHaveCount(0);
+    await expect(
+      page.locator('[data-testid="settings-avatar-preview"]'),
+    ).toContainText(/./);
+
+    // 默认头像下解析路由返回透明占位图，顶栏 img 也必须加载成功（不出现破图占位）。
+    const topbarAvatar = page.locator('img[src^="/api/avatars/u/"]').first();
+    await expect
+      .poll(() => topbarAvatar.evaluate((el) => (el as HTMLImageElement).naturalWidth))
+      .toBeGreaterThan(0);
+
+    await changeButton.click();
+    await page.getByTestId("settings-avatar-preset-cat").click();
+    await expect(previewImg).toHaveAttribute("src", "/avatars/presets/cat.svg");
+    await expect(resetButton).toBeVisible();
+
+    await page.reload();
+    await expect(previewImg).toHaveAttribute("src", "/avatars/presets/cat.svg");
+
+    const png = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+      "base64",
+    );
+    await changeButton.click();
+    await page.getByTestId(TEST_IDS.settings.avatarFileInput).setInputFiles({
+      name: "avatar.png",
+      mimeType: "image/png",
+      buffer: png,
+    });
+    await expect(previewImg).toHaveAttribute(
+      "src",
+      /^\/api\/avatars\/i\/[0-9a-f-]+\.png$/,
+    );
+    await expect
+      .poll(() => previewImg.evaluate((el) => (el as HTMLImageElement).naturalWidth))
+      .toBeGreaterThan(0);
+
+    await page.reload();
+    await expect(previewImg).toHaveAttribute("src", /^\/api\/avatars\/i\//);
+
+    await resetButton.click();
+    await expect(previewImg).toHaveCount(0);
+    await page.reload();
+    await expect(resetButton).toHaveCount(0);
   });
 });
 

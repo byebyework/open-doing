@@ -9,11 +9,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppLocale } from "@open-doing/core/i18n/config";
 import zh from "@/i18n/messages/zh.json";
 
-import { listTeamProjectMilestonesAction } from "@/features/projects/actions";
-
-vi.mock("@/features/projects/actions", () => ({
-  listTeamProjectMilestonesAction: vi.fn(),
-}));
 vi.mock("../actions", () => ({
   createTeamTaskAction: vi.fn(),
 }));
@@ -29,10 +24,6 @@ describe("NewTeamTaskModal 空标签池", () => {
   let root: Root;
 
   beforeEach(() => {
-    vi.mocked(listTeamProjectMilestonesAction).mockResolvedValue({
-      ok: true,
-      data: [],
-    } as never);
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
@@ -44,7 +35,9 @@ describe("NewTeamTaskModal 空标签池", () => {
     vi.resetAllMocks();
   });
 
-  function render() {
+  function render(
+    milestoneOptionsByProject: Record<string, { id: string; name: string }[]> = {},
+  ) {
     act(() => {
       root.render(
         <NextIntlClientProvider locale={"zh" as AppLocale} messages={zh}>
@@ -58,6 +51,7 @@ describe("NewTeamTaskModal 空标签池", () => {
             onSuccess={() => {}}
             onCancel={() => {}}
             tagPool={[]}
+            milestoneOptionsByProject={milestoneOptionsByProject}
           />
         </NextIntlClientProvider>,
       );
@@ -80,22 +74,53 @@ describe("NewTeamTaskModal 空标签池", () => {
     expect(document.body.textContent).toContain(zh.tags.emptyPool);
   });
 
-  it("空里程碑选项：里程碑下拉仍渲染，展开只有「无里程碑」", () => {
+  it("空里程碑选项：不渲染里程碑下拉", () => {
     render();
 
-    const select = document.querySelector('[data-testid="task-milestone-select"]');
-    expect(select, "milestone select hidden with empty options").not.toBeNull();
+    expect(
+      document.querySelector('[data-testid="task-milestone-select"]'),
+      "milestone select shown with empty options",
+    ).toBeNull();
+  });
 
+  it("有项目且里程碑选项非空时渲染里程碑 pill，顺序位于项目与责任人之间", () => {
+    render({ p1: [{ id: "m1", name: "里程碑一" }] });
+
+    const ids = [
+      "task-project-select",
+      "task-milestone-select",
+      "task-assignee-select",
+      "task-priority-select",
+      "task-tag-picker-trigger",
+      "task-start-date-input",
+      "task-due-date-input",
+    ];
+    const nodes = ids.map((id) =>
+      document.body.querySelector(`[data-testid="${id}"]`),
+    );
+    nodes.forEach((node, index) => {
+      expect(node, ids[index]).not.toBeNull();
+    });
+    for (let index = 1; index < nodes.length; index += 1) {
+      expect(
+        nodes[index - 1]!.compareDocumentPosition(nodes[index]!) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    }
+
+    const select = document.querySelector<HTMLButtonElement>(
+      '[data-testid="task-milestone-select"]',
+    )!;
     act(() => {
-      select!.dispatchEvent(
+      select.dispatchEvent(
         new MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0 }),
       );
     });
     const items = document.body.querySelectorAll(
       '[data-testid^="task-milestone-option-"]',
     );
-    expect(items).toHaveLength(1);
-    expect(items[0].textContent).toContain(zh.tasks.milestoneNone);
+    expect(items).toHaveLength(2);
+    expect(document.body.textContent).toContain("里程碑一");
   });
 
   it("结构对齐项目弹窗：900px 壳、内联大标题、属性胶囊行、footer 右对齐", () => {
@@ -114,7 +139,6 @@ describe("NewTeamTaskModal 空标签池", () => {
       "task-project-select",
       "task-assignee-select",
       "task-priority-select",
-      "task-milestone-select",
       "task-tag-picker-trigger",
       "task-start-date-input",
       "task-due-date-input",
@@ -127,7 +151,7 @@ describe("NewTeamTaskModal 空标签池", () => {
     )!;
     const footer = submit.closest("div")!;
     expect(footer.className).toContain("justify-end");
-    expect(footer.className).toContain("mt-4");
+    expect(footer.className).not.toMatch(/\bmt-/);
 
     // 责任人胶囊值镜像旧 Select 的 memberSelf 语义（默认责任人显示「（我）」）。
     const assigneePill = document.body.querySelector(

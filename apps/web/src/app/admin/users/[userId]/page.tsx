@@ -1,7 +1,7 @@
 import { PageContainer } from "@/components/ui/PageContainer";
+import { Breadcrumb } from "@/components/ui/Breadcrumb";
 import { displayName } from "@open-doing/types";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 
@@ -70,23 +70,14 @@ export default async function AdminUserDetailPage({
 
   return (
     <PageContainer width="admin">
-      <nav
-        aria-label={tCommon("breadcrumb")}
-        className="flex min-w-0 items-center gap-2 text-[13px] text-[var(--ink-400)]"
-      >
-        <span className="shrink-0">{t("consoleTitle")}</span>
-        <span aria-hidden="true">/</span>
-        <Link
-          href="/admin/users"
-          className="shrink-0 text-[var(--ink-400)] no-underline hover:text-[var(--purple-600)]"
-        >
-          {t("detailBreadcrumbUsers")}
-        </Link>
-        <span aria-hidden="true">/</span>
-        <strong className="truncate font-semibold text-[var(--ink-900)]">
-          {name}
-        </strong>
-      </nav>
+      <Breadcrumb
+        ariaLabel={tCommon("breadcrumb")}
+        items={[
+          { label: t("consoleTitle") },
+          { label: t("detailBreadcrumbUsers"), href: "/admin/users" },
+          { label: name },
+        ]}
+      />
 
       <UserIdentityHeader user={detail.user} />
 

@@ -75,6 +75,8 @@ describe("ProjectForm", () => {
   let root: Root;
 
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 1));
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
@@ -83,6 +85,7 @@ describe("ProjectForm", () => {
   afterEach(() => {
     act(() => root.unmount());
     container.remove();
+    vi.useRealTimers();
     vi.resetAllMocks();
   });
 
@@ -117,6 +120,21 @@ describe("ProjectForm", () => {
     });
   }
 
+  function setTextarea(testid: string, value: string) {
+    const textarea = document.body.querySelector<HTMLTextAreaElement>(
+      `[data-testid="${testid}"]`,
+    );
+    if (!textarea) throw new Error(`missing textarea ${testid}`);
+    const setter = Object.getOwnPropertyDescriptor(
+      window.HTMLTextAreaElement.prototype,
+      "value",
+    )!.set!;
+    act(() => {
+      setter.call(textarea, value);
+      textarea.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  }
+
   function click(testid: string) {
     const button = document.body.querySelector<HTMLButtonElement>(
       `[data-testid="${testid}"]`,
@@ -124,6 +142,16 @@ describe("ProjectForm", () => {
     if (!button) throw new Error(`missing button ${testid}`);
     act(() => {
       button.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+  }
+
+  function pickDay(isoDate: string) {
+    const day = document.body.querySelector<HTMLButtonElement>(
+      `[data-day="${isoDate}"] button`,
+    );
+    if (!day) throw new Error(`missing calendar day ${isoDate}`);
+    act(() => {
+      day.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
   }
 
@@ -198,16 +226,27 @@ describe("ProjectForm", () => {
     });
   });
 
-  it("日期 pill 缺省显示「未设置」；payload 携带空起止", async () => {
+  it("项目起止日期使用 DatePill 原生 date input：缺省为空，payload 携带空起止", async () => {
     mockTeamCreate.mockResolvedValue({ ok: true, data: fakeProjectResult() });
     renderForm();
 
+    const startInput = document.body.querySelector<HTMLInputElement>(
+      '[data-testid="test-project-start-pill"]',
+    );
+    const endInput = document.body.querySelector<HTMLInputElement>(
+      '[data-testid="test-project-end-pill"]',
+    );
+    expect(startInput?.type).toBe("date");
+    expect(startInput?.value).toBe("");
+    expect(endInput?.type).toBe("date");
+    expect(endInput?.value).toBe("");
+
     expect(
-      document.body.querySelector('[data-testid="test-project-start-pill"]')!.textContent,
-    ).toContain("未设置");
+      document.body.querySelector('label[for="test-project-start-date"]')?.textContent,
+    ).toContain(zh.projects.startDate);
     expect(
-      document.body.querySelector('[data-testid="test-project-end-pill"]')!.textContent,
-    ).toContain("未设置");
+      document.body.querySelector('label[for="test-project-end-date"]')?.textContent,
+    ).toContain(zh.projects.endDate);
 
     setInput("test-project-name-input", "Dates Project");
     submit();
@@ -217,6 +256,23 @@ describe("ProjectForm", () => {
     expect(mockTeamCreate.mock.calls[0]![0]).toMatchObject({
       startDate: null,
       endDate: null,
+    });
+  });
+
+  it("项目起止日期可经原生 date input 输入并随 payload 提交", async () => {
+    mockTeamCreate.mockResolvedValue({ ok: true, data: fakeProjectResult() });
+    renderForm();
+
+    setInput("test-project-name-input", "Dates Project");
+    setInput("test-project-start-pill", "2026-12-01");
+    setInput("test-project-end-pill", "2026-12-20");
+    submit();
+    await act(async () => {});
+    await act(async () => {});
+
+    expect(mockTeamCreate.mock.calls[0]![0]).toMatchObject({
+      startDate: "2026-12-01",
+      endDate: "2026-12-20",
     });
   });
 
@@ -241,22 +297,9 @@ describe("ProjectForm", () => {
     setInput("test-project-milestone-name-input", "上线");
     expect(add().disabled).toBe(false);
 
-    // 打开日期 Popover，在 popover 内的原生日期输入填值
+    // 打开日期 Popover，点击日历日选择
     click("test-project-milestone-due-date");
-    await act(async () => {});
-    const dateInput = document.body.querySelector<HTMLInputElement>(
-      '[data-testid="test-project-milestone-due-date-input"]',
-    );
-    if (!dateInput) throw new Error("missing milestone date popover input");
-    act(() => {
-      const setter = Object.getOwnPropertyDescriptor(
-        window.HTMLInputElement.prototype,
-        "value",
-      )!.set!;
-      setter.call(dateInput, "2026-12-20");
-      dateInput.dispatchEvent(new Event("input", { bubbles: true }));
-      dateInput.dispatchEvent(new Event("change", { bubbles: true }));
-    });
+    pickDay("2026-12-20");
     expect(add().disabled).toBe(false);
 
     click("test-project-milestone-add-button");
@@ -282,19 +325,7 @@ describe("ProjectForm", () => {
     setInput("test-project-milestone-name-input", "节点");
     setInput("test-project-milestone-description-input", "首个交付");
     click("test-project-milestone-due-date");
-    await act(async () => {});
-    const dateInput = document.body.querySelector<HTMLInputElement>(
-      '[data-testid="test-project-milestone-due-date-input"]',
-    )!;
-    act(() => {
-      const setter = Object.getOwnPropertyDescriptor(
-        window.HTMLInputElement.prototype,
-        "value",
-      )!.set!;
-      setter.call(dateInput, "2026-12-05");
-      dateInput.dispatchEvent(new Event("input", { bubbles: true }));
-      dateInput.dispatchEvent(new Event("change", { bubbles: true }));
-    });
+    pickDay("2026-12-05");
     click("test-project-milestone-add-button");
 
     click("test-project-milestone-remove-0");
@@ -408,18 +439,9 @@ describe("ProjectForm", () => {
     click("test-project-milestone-add-trigger");
     setInput("test-project-name-input", "Toggle Project");
     setInput("test-project-milestone-name-input", "节点一");
-    // 打开日期 Popover，在 popover 内的原生日期输入填值
+    // 打开日期 Popover，点击日历日选择
     click("test-project-milestone-due-date");
-    await act(async () => {});
-    const dateInput = document.body.querySelector<HTMLInputElement>(
-      '[data-testid="test-project-milestone-due-date-input"]',
-    )!;
-    act(() => {
-      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")!.set!;
-      setter.call(dateInput, "2026-12-01");
-      dateInput.dispatchEvent(new Event("input", { bubbles: true }));
-      dateInput.dispatchEvent(new Event("change", { bubbles: true }));
-    });
+    pickDay("2026-12-01");
     click("test-project-milestone-add-button");
     expect(
       document.body.querySelectorAll('[data-testid="test-project-milestone-item"]'),
@@ -451,18 +473,9 @@ describe("ProjectForm", () => {
     click("test-project-milestone-add-trigger");
     setInput("test-project-name-input", "Edit Draft Project");
     setInput("test-project-milestone-name-input", "旧名");
-    // 打开日期 Popover，在 popover 内的原生日期输入填值
+    // 打开日期 Popover，点击日历日选择
     click("test-project-milestone-due-date");
-    await act(async () => {});
-    const dateInput = document.body.querySelector<HTMLInputElement>(
-      '[data-testid="test-project-milestone-due-date-input"]',
-    )!;
-    act(() => {
-      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")!.set!;
-      setter.call(dateInput, "2026-12-01");
-      dateInput.dispatchEvent(new Event("input", { bubbles: true }));
-      dateInput.dispatchEvent(new Event("change", { bubbles: true }));
-    });
+    pickDay("2026-12-01");
     click("test-project-milestone-add-button");
 
     // 点击行 → 编辑器预填
@@ -673,5 +686,55 @@ describe("ProjectForm", () => {
     click("test-project-dependencies-blockedby-sub");
 
     expect(document.body.textContent).toContain(zh.projects.dependenciesEmpty);
+  });
+
+  it("footer 按钮顺序：取消(outline) 在左、提交主按钮在右", () => {
+    renderForm({ onCancel: () => {} });
+
+    const submitButton = document.body.querySelector<HTMLButtonElement>(
+      '[data-testid="test-project-submit-button"]',
+    );
+    const cancelButton = Array.from(document.body.querySelectorAll("button")).find(
+      (button) => button.textContent?.trim() === zh.common.cancel,
+    );
+    expect(submitButton, "submit button").not.toBeNull();
+    expect(cancelButton, "cancel button").toBeDefined();
+
+    expect(
+      cancelButton!.compareDocumentPosition(submitButton!) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(cancelButton!.className).toContain("bg-card");
+    expect(submitButton!.className).toContain("bg-primary");
+  });
+
+  it("表单级错误使用 Alert role=alert（variant=destructive）", async () => {
+    mockTeamCreate.mockResolvedValue({
+      ok: false,
+      errors: { form: "表单级错误" },
+    });
+    renderForm();
+
+    setInput("test-project-name-input", "Error Project");
+    submit();
+    await act(async () => {});
+    await act(async () => {});
+
+    const alert = document.body.querySelector(
+      '[data-testid="test-project-form-error"]',
+    );
+    expect(alert, "form error alert").not.toBeNull();
+    expect(alert!.getAttribute("role")).toBe("alert");
+    expect(alert!.getAttribute("data-slot")).toBe("alert");
+    expect(alert!.className).toContain("bg-[var(--error-bg)]");
+    expect(alert!.textContent).toContain("表单级错误");
+  });
+
+  it("描述字段渲染 CharCounter", () => {
+    renderForm();
+
+    expect(document.body.textContent).toContain("0 / 500");
+    setTextarea("test-project-description-input", "abc");
+    expect(document.body.textContent).toContain("3 / 500");
   });
 });

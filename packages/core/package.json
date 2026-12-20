@@ -10,6 +10,7 @@
     "db:migrate": "drizzle-kit migrate"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1193.0",
     "@open-doing/types": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "postgres": "^4.1.0"

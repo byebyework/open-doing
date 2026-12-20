@@ -52,4 +52,14 @@ describe("UserAvatar：底色按 userId 哈希，文字取展示名首字", () =
       expect(ACCENT_COLORS).toContain(color);
     }
   });
+
+  it("叠层请求解析路由，字母与 aria-label 保留作兜底", () => {
+    const html = renderToStaticMarkup(
+      <UserAvatar userId="user-a" name="甲" size={30} />,
+    );
+    expect(html).toContain('src="/api/avatars/u/user-a"');
+    expect(html).toContain('alt=""');
+    expect(html).toContain(">甲<");
+    expect(html).toContain('aria-label="甲"');
+  });
 });

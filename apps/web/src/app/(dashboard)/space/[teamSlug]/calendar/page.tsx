@@ -9,7 +9,7 @@ import { requireUser } from "@/features/auth/session";
 import { listTags } from "@open-doing/core/features/tags/service";
 import { SpaceCalendar } from "@/features/calendar/components/SpaceCalendar";
 import { getTeamSpaceCalendar } from "@/features/calendar/service";
-import { listTeamProjects } from "@open-doing/core/features/projects/service";
+import { listTeamProjectMilestones, listTeamProjects } from "@open-doing/core/features/projects/service";
 import { getMembership } from "@open-doing/core/features/teams/permissions";
 import { getTeamBySlug, listMembers } from "@open-doing/core/features/teams/service";
 import { moduleHref, teamTaskHref } from "@open-doing/core/lib/routes";
@@ -67,9 +67,20 @@ export default async function TeamCalendarPage(
   // 卡片只有 projectId；href 需要 project slug，用当前项目列表反查。
   const projects = await listTeamProjects(team.id);
   // 格子「+」新建任务入口：项目选项 + 可指派成员（默认当前用户）。
-  const [memberList, tagPool] = await Promise.all([
+  const [memberList, tagPool, milestoneOptionsByProject] = await Promise.all([
     listMembers(team.id),
     listTags({ teamId: team.id }),
+    Promise.all(
+      projects.map(
+        async (project) =>
+          [
+            project.id,
+            (await listTeamProjectMilestones(team.id, project.id)).map(
+              ({ id, name }) => ({ id, name }),
+            ),
+          ] as const,
+      ),
+    ).then((entries) => Object.fromEntries(entries)),
   ]);
   const taskTagPool = tagPool.filter((tag) => tag.type === "task");
   const projectSlugById = new Map(
@@ -100,6 +111,7 @@ export default async function TeamCalendarPage(
           createTask={{
             projects: projects.map(({ id, name }) => ({ id, name })),
             tagPool: taskTagPool,
+            milestoneOptionsByProject,
             teamId: team.id,
             members: memberList.map(({ user: member }) => ({
               id: member.id,

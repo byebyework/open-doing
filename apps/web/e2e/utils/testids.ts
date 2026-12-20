@@ -42,13 +42,15 @@ export const TEST_IDS = {
     createSubmitButton: "task-create-submit-button",
     statusToggle: "task-status-toggle",
     editOpenButton: "task-edit-open",
+    /** 编辑弹窗标题输入。 */
+    editTaskTitleInput: "task-edit-title",
     subtaskHeading: "subtask-heading",
     subtaskInput: "subtask-input",
     subtaskAddButton: "subtask-add-button",
     /** 新建 / 编辑弹窗里的优先级 Select 触发器。 */
     prioritySelect: "task-priority-select",
-    /** 编辑弹窗里的项目 Select 触发器。 */
-    editTaskProjectSelect: "edit-task-project-select",
+    /** 新建 / 编辑弹窗里的项目 pill 触发器（选项为 `task-project-option-<id>`）。 */
+    editTaskProjectSelect: "task-project-select",
     /** 列表页优先级 chip（含 data-priority 档位）。 */
     priorityChip: "priority-chip",
     /** 看板卡优先级色点（含 data-priority 档位）。 */
@@ -140,6 +142,10 @@ export const TEST_IDS = {
     languageSelect: "language-select",
     dueSoonSwitch: "settings-due-soon-switch",
     overdueSwitch: "settings-overdue-switch",
+    avatarChangeButton: "settings-avatar-change",
+    avatarResetButton: "settings-avatar-reset",
+    avatarFileInput: "settings-avatar-file-input",
+    avatarPreviewImg: "settings-avatar-preview-img",
   },
   teams: {
     createTeamHeading: "create-team-heading",
@@ -186,6 +192,10 @@ export const TEST_IDS = {
     notificationBellButton: "notification-bell-button",
     userMenuButton: "user-menu-button",
     userMenuSettings: "user-menu-settings",
+    userMenuUid: "user-menu-uid",
+    userMenuUidValue: "user-menu-uid-value",
+    userMenuUidCopy: "user-menu-uid-copy",
+    userMenuLogout: "user-menu-logout",
   },
   landing: {
     hero: "landing-hero",
@@ -204,6 +214,41 @@ export const TEST_IDS = {
     registerCta: "landing-register-cta",
     /** 旧定位：区块作用域内的注册链接 CSS 选择器（避免依赖界面文案）。 */
     registerLinks: 'a[href="/register"]',
+  },
+  documents: {
+    newButton: "docs-new-button",
+    pinEmpty: "docs-pin-empty",
+    pinChoose: "docs-pin-choose",
+    tab: (tab: "recent" | "mine" | "shared") => `docs-tab-${tab}`,
+    search: "docs-search",
+    filterTrigger: "docs-filter-trigger",
+    filterOptionPrivate: "docs-filter-option-private",
+    settingsTrigger: "docs-settings-trigger",
+    groupMode: (mode: "time" | "location" | "none") => `docs-group-${mode}`,
+    groupRow: "docs-group-row",
+    empty: "docs-empty",
+    /** 索引页文档行（组件侧硬编码 `docs-row-<id>`）。 */
+    rowPrefix: "docs-row-",
+    /** 编辑器标题输入（无标题占位「无标题文档」）。 */
+    titleInput: "doc-title-input",
+    saveChip: "doc-save-chip",
+    addChild: "doc-add-child",
+    /** 父编辑页子文档行（`doc-child-row-<id>`）。 */
+    childRowPrefix: "doc-child-row-",
+    more: "doc-more",
+    menuDelete: "doc-menu-delete",
+    deleteConfirm: "doc-delete-confirm",
+    imageInput: "doc-image-input",
+    /** 详情页文档卡片：挂靠入口 / 选取弹窗 / 升级确认。 */
+    linkOpen: "documents-link-open",
+    linkSearch: "link-doc-search",
+    linkOptionPrefix: "link-doc-option-",
+    linkConfirm: "link-doc-confirm",
+    upgradeConfirm: "link-upgrade-confirm",
+    /** 卡片已挂文档行 / 锁图标 / 解除按钮（`…-<id>`）。 */
+    cardRowPrefix: "documents-row-",
+    cardLockPrefix: "documents-row-lock-",
+    cardUnlinkPrefix: "documents-unlink-",
   },
   misc: {
     notFoundMessage: "not-found-message",

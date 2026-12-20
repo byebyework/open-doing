@@ -6,15 +6,9 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
+import { DialogShell } from "@/components/ui/DialogShell";
 import { Alert } from "@/components/ui/shadcn/alert";
 import { Button } from "@/components/ui/shadcn/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/shadcn/dialog";
 import { Input } from "@/components/ui/shadcn/input";
 import { Label } from "@/components/ui/shadcn/label";
 
@@ -115,87 +109,83 @@ export function CreateCodeDialog() {
         {t("codesCreate")}
       </Button>
 
-      <Dialog
+      <DialogShell
         open={open}
         onOpenChange={(next) => {
           if (!next) close();
         }}
+        size="form"
+        title={t("codesCreateTitle")}
+        onSubmit={onSubmit}
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              data-testid="create-code-cancel"
+              disabled={loading}
+              onClick={close}
+            >
+              {t("cancel")}
+            </Button>
+            <Button
+              type="submit"
+              data-testid="create-code-submit"
+              disabled={loading}
+            >
+              {loading ? (
+                <Loader2Icon className="animate-spin" aria-hidden="true" />
+              ) : null}
+              {t("codesCreateSubmit")}
+            </Button>
+          </>
+        }
       >
-        <DialogContent className="sm:max-w-[440px]">
-          <DialogHeader>
-            <DialogTitle>{t("codesCreateTitle")}</DialogTitle>
-          </DialogHeader>
+        {formError ? (
+          <Alert variant="destructive" role="alert">
+            {formError}
+          </Alert>
+        ) : null}
 
-          {formError ? (
-            <Alert variant="destructive" role="alert">
-              {formError}
-            </Alert>
-          ) : null}
-
-          <form onSubmit={onSubmit} noValidate>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="create-code-max-uses">
-                {t("codesMaxUsesLabel")}
-              </Label>
-              <Input
-                id="create-code-max-uses"
-                data-testid="code-max-uses-input"
-                type="number"
-                min={MAX_USES_MIN}
-                max={MAX_USES_MAX}
-                value={maxUses}
-                onChange={(event) => setMaxUses(event.target.value)}
-                aria-invalid={fieldError ? true : undefined}
-                aria-describedby={
-                  fieldError
-                    ? "create-code-max-uses-error"
-                    : "create-code-max-uses-hint"
-                }
-                disabled={loading}
-                autoFocus
-              />
-              {fieldError ? (
-                <p
-                  id="create-code-max-uses-error"
-                  data-testid="code-max-uses-error"
-                  className="text-[13px] text-[var(--error)]"
-                >
-                  {fieldError}
-                </p>
-              ) : (
-                <p
-                  id="create-code-max-uses-hint"
-                  className="text-[13px] text-[var(--ink-400)]"
-                >
-                  {t("codesMaxUsesHint")}
-                </p>
-              )}
-            </div>
-
-            <DialogFooter className="mt-6">
-              <Button
-                type="button"
-                variant="outline"
-                data-testid="create-code-cancel"
-                disabled={loading}
-                onClick={close}
-              >
-                {t("cancel")}
-              </Button>
-              <Button
-                type="submit"
-                data-testid="create-code-submit"
-                disabled={loading}
-              >
-                {loading ? (
-                  <Loader2Icon className="animate-spin" aria-hidden="true" />
-                ) : null}
-                {t("codesCreateSubmit")}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="create-code-max-uses">
+            {t("codesMaxUsesLabel")}
+          </Label>
+          <Input
+            id="create-code-max-uses"
+            data-testid="code-max-uses-input"
+            type="number"
+            min={MAX_USES_MIN}
+            max={MAX_USES_MAX}
+            value={maxUses}
+            onChange={(event) => setMaxUses(event.target.value)}
+            aria-invalid={fieldError ? true : undefined}
+            aria-describedby={
+              fieldError
+                ? "create-code-max-uses-error"
+                : "create-code-max-uses-hint"
+            }
+            disabled={loading}
+            autoFocus
+          />
+          {fieldError ? (
+            <p
+              id="create-code-max-uses-error"
+              data-testid="code-max-uses-error"
+              className="text-[13px] text-[var(--error)]"
+            >
+              {fieldError}
+            </p>
+          ) : (
+            <p
+              id="create-code-max-uses-hint"
+              className="text-[13px] text-[var(--ink-400)]"
+            >
+              {t("codesMaxUsesHint")}
+            </p>
+          )}
+        </div>
+      </DialogShell>
     </>
   );
 }

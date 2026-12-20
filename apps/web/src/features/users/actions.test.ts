@@ -1,14 +1,18 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import zhMessages from "@/i18n/messages/zh.json";
 import { getCurrentUser } from "@/features/auth/session";
 
 import {
+  updateAvatarAction,
   updateLanguageAction,
   updateProfileAction,
   updateReminderPrefsAction,
 } from "./actions";
+import { removeUploadedAvatarObject } from "./avatar-storage";
 import {
   updateProfile,
+  updateUserImage,
   updateUserLanguage,
   UserError,
   type UserProfile,
@@ -34,12 +38,23 @@ vi.mock("@/features/auth/session", async (importOriginal) => {
 
 vi.mock("@open-doing/core/features/users/service", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@open-doing/core/features/users/service")>();
-  return { ...actual, updateUserLanguage: vi.fn(), updateProfile: vi.fn() };
+  return {
+    ...actual,
+    updateUserLanguage: vi.fn(),
+    updateProfile: vi.fn(),
+    updateUserImage: vi.fn(),
+  };
 });
+
+vi.mock("./avatar-storage", () => ({
+  removeUploadedAvatarObject: vi.fn(async () => {}),
+}));
 
 const mockGetCurrentUser = vi.mocked(getCurrentUser);
 const mockUpdateUserLanguage = vi.mocked(updateUserLanguage);
 const mockUpdateProfile = vi.mocked(updateProfile);
+const mockUpdateUserImage = vi.mocked(updateUserImage);
+const mockRemoveUploadedAvatarObject = vi.mocked(removeUploadedAvatarObject);
 
 const currentUser = {
   id: "user-id",
@@ -107,6 +122,7 @@ const updatedProfile: UserProfile = {
   gender: "female",
   email: "lan@example.com",
   phone: "13800138000",
+  image: null,
 };
 
 describe("更新个人资料 action", () => {
@@ -168,5 +184,80 @@ describe("更新个人资料 action", () => {
       ok: false,
       errors: { email: "邮箱已被使用" },
     });
+  });
+});
+
+describe("更新头像 action", () => {
+  const previousUpload = "/api/avatars/i/11111111-2222-4333-8444-555555555555.png";
+
+  beforeEach(() => {
+    mockRemoveUploadedAvatarObject.mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    vi.resetAllMocks();
+    vi.restoreAllMocks();
+  });
+
+  it("未登录：返回「请先登录」，不触达 service", async () => {
+    mockGetCurrentUser.mockResolvedValue(null);
+
+    expect(await updateAvatarAction({ presetId: "cat" })).toEqual({
+      ok: false,
+      errors: { form: "请先登录" },
+    });
+    expect(mockUpdateUserImage).not.toHaveBeenCalled();
+  });
+
+  it("非法 presetId：拒绝且不触达 service", async () => {
+    mockGetCurrentUser.mockResolvedValue(currentUser);
+
+    expect(await updateAvatarAction({ presetId: "../evil" })).toEqual({
+      ok: false,
+      errors: { form: zhMessages.users.avatar.saveFailed },
+    });
+    expect(mockUpdateUserImage).not.toHaveBeenCalled();
+  });
+
+  it("选择预置头像：写入预置 URL 并清理 previous", async () => {
+    mockGetCurrentUser.mockResolvedValue(currentUser);
+    mockUpdateUserImage.mockResolvedValue({ previous: null });
+
+    expect(await updateAvatarAction({ presetId: "cat" })).toEqual({
+      ok: true,
+      data: { image: "/avatars/presets/cat.svg" },
+    });
+    expect(mockUpdateUserImage).toHaveBeenCalledWith({
+      userId: currentUser.id,
+      image: "/avatars/presets/cat.svg",
+    });
+    expect(mockRemoveUploadedAvatarObject).toHaveBeenCalledWith(null);
+  });
+
+  it("恢复默认头像：写入 null 并用 previous 清理旧上传对象", async () => {
+    mockGetCurrentUser.mockResolvedValue(currentUser);
+    mockUpdateUserImage.mockResolvedValue({ previous: previousUpload });
+
+    expect(await updateAvatarAction({ presetId: null })).toEqual({
+      ok: true,
+      data: { image: null },
+    });
+    expect(mockUpdateUserImage).toHaveBeenCalledWith({
+      userId: currentUser.id,
+      image: null,
+    });
+    expect(mockRemoveUploadedAvatarObject).toHaveBeenCalledWith(previousUpload);
+  });
+
+  it("service 失败：返回 saveFailed 文案", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mockGetCurrentUser.mockResolvedValue(currentUser);
+    mockUpdateUserImage.mockRejectedValue(new Error("db down"));
+
+    expect(await updateAvatarAction({ presetId: "cat" })).toEqual({
+      ok: false,
+      errors: { form: zhMessages.users.avatar.saveFailed },
+    });
+    expect(mockRemoveUploadedAvatarObject).not.toHaveBeenCalled();
   });
 });

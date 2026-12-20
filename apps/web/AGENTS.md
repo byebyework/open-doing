@@ -14,7 +14,7 @@ The Next.js web app of the monorepo: pages + Server Actions + Route Handlers + U
 
 ## Quick facts
 
-- Next.js App Router, React Server Components by default; mutations go through Server Actions (no public REST API — Route Handlers exist only for cron).
+- Next.js App Router, React Server Components by default; mutations go through Server Actions (no public REST API — Route Handlers exist only for cron, notification polling (`api/notifications/`), and the document image upload/source endpoints `api/documents/images/`, which authenticate per request and stream multipart bodies / image bytes that Server Actions cannot carry).
 - PostgreSQL 16 via Drizzle ORM (`pg-core`); schema at `@open-doing/core` (`packages/core/src/server/db/schema.ts`), migrations in `packages/core/drizzle/` (drizzle-kit scripts live in `@open-doing/core`, invoked via root `pnpm db:generate` / `pnpm db:migrate`). Primary keys are native `uuid`s with `gen_random_uuid()`; timestamps are `timestamptz` (absolute instants, no custom timestamp type).
 - UI is the vendored shadcn/ui set (`src/components/ui/shadcn/`, Radix + cva) + Tailwind 4 (preflight enabled in `globals.css`); there is no runtime theme — colors come from design tokens in `src/app/tokens.css` (the sole visual baseline; see `docs/design-system.md`), and antd must not be reintroduced (a guard test pins this).
 - All UI animation is Motion (`motion/react`) — no CSS keyframes. Vendored overlays share the exit-hold bridge in `src/components/ui/overlay-motion.ts` (`createHeldOverlayRoot`: `onOpenChange` fires immediately, exiting content stays mounted 150–300ms; the pop family runs in immediate mode with a `forceMount` exit). Gate destructive/submit handlers on `open`/`loading` so they cannot double-fire during the exit window.
@@ -26,8 +26,15 @@ The Next.js web app of the monorepo: pages + Server Actions + Route Handlers + U
 
 ```
 app/            Routes: page.tsx (landing for anonymous / redirect for logged in),
-                (auth)/, (dashboard)/, api/cron/. (dashboard) is guarded by requireUser()
-features/       Domain modules: auth, users, teams, projects, tasks, kanban
+                (auth)/, (dashboard)/ (incl. the top-level documents module:
+                documents/page.tsx = /documents index + documents/[docId]/ = editor;
+                not a space module), api/cron/, api/notifications/ (badge/list
+                polling), api/documents/images/ (image upload POST ≤10MB allowlist +
+                [key]/ source GET; session-authenticated, immutable cache).
+                (dashboard) is guarded by requireUser()
+features/       Domain modules: auth, users, teams, projects, tasks, documents
+                (editor/index/share/link components + image upload helper),
+                kanban
                 (the tasks module's view implementation directory), calendar,
                 analysis, notifications, personal, dashboard, landing, mcp
                 (mcp integration page: actions.ts, McpIntegrationPanel,
@@ -87,5 +94,5 @@ pnpm --filter @open-doing/web exec playwright install chromium   # first e2e run
 - Business rules and data access live in feature `service.ts`, never in pages.
 - Radix-based interactive components (Dialog, AlertDialog, DropdownMenu, Popover, Select, Sheet) only inside `"use client"` components; pages pass serializable props. Optimistic updates use the "sync props → state during render" pattern with `router.refresh()`. `ConfirmModal` does not auto-close on confirm — the consumer closes in its success branch; `loading` disables Esc and the cancel button.
 - Domain errors: service throws `<X>Error(zh fallback, field, { key, params })`; never display the constructor's Chinese directly — it is translated per request locale.
-- Routes use slugs for teams/projects and opaque IDs for task details. `personal` is a reserved spaceRef.
+- Routes use slugs for teams/projects and opaque IDs for task details and documents (`/documents/[docId]`). `personal` is a reserved spaceRef.
 - Component interaction tests use jsdom (`@vitest-environment jsdom` pragma) + `createRoot` + React `act` + `vi.useFakeTimers` — there is no @testing-library in this repo; static components may use `renderToStaticMarkup`. Overlay tests assert the exit-hold contract (content present during the hold window, removed after `OD_MS.* + 50`).

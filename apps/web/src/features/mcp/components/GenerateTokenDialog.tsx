@@ -8,13 +8,6 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/shadcn/button";
 import { Checkbox } from "@/components/ui/shadcn/checkbox";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/shadcn/dialog";
 import { Input } from "@/components/ui/shadcn/input";
 import { Label } from "@/components/ui/shadcn/label";
 import {
@@ -28,6 +21,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/shadcn/select";
+import {
+  Sheet,
+  SheetContent,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/shadcn/sheet";
 import {
   MCP_TOOL_NAMES,
   READ_TOOLS,
@@ -207,139 +207,66 @@ export function GenerateTokenDialog({
   }
 
   return (
-    <Dialog
+    <Sheet
       open={open}
       onOpenChange={(next) => (!next ? closeDialog() : onOpenChange(true))}
     >
-      <DialogContent className="max-w-lg" data-testid="generate-token-dialog">
-        <DialogHeader>
-          <DialogTitle>{t("generateDialogTitle")}</DialogTitle>
-        </DialogHeader>
+      <SheetContent
+        side="right"
+        data-testid="generate-token-dialog"
+        className="gap-0 sm:max-w-[520px]"
+      >
+        <SheetHeader className="border-b border-[var(--border-subtle)] px-6 py-4">
+          <SheetTitle className="text-[16px] leading-none font-semibold">
+            {t("generateDialogTitle")}
+          </SheetTitle>
+        </SheetHeader>
+        <div
+          data-slot="generate-token-body"
+          className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 py-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="generate-token-name">{t("nameLabel")}</Label>
+            <Input
+              id="generate-token-name"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              placeholder={t("namePlaceholder")}
+              maxLength={64}
+              autoFocus
+              disabled={pending}
+              data-testid="generate-token-name-input"
+            />
+          </div>
 
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="generate-token-name">{t("nameLabel")}</Label>
-          <Input
-            id="generate-token-name"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            placeholder={t("namePlaceholder")}
-            maxLength={64}
-            autoFocus
-            disabled={pending}
-            data-testid="generate-token-name-input"
-          />
-        </div>
-
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="generate-team">{t("teamLabel")}</Label>
-          <Select
-            value={teamId}
-            onValueChange={(value) => void handleTeamChange(value)}
-            disabled={pending}
-          >
-            <SelectTrigger
-              id="generate-team"
-              className="w-full"
-              aria-describedby={
-                fieldError?.field === "team" ? "generate-error-team" : undefined
-              }
-              data-testid="generate-team-select"
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="generate-team">{t("teamLabel")}</Label>
+            <Select
+              value={teamId}
+              onValueChange={(value) => void handleTeamChange(value)}
+              disabled={pending}
             >
-              <SelectValue placeholder={t("teamPlaceholder")} />
-            </SelectTrigger>
-            <SelectContent>
-              {teams.map((team) => (
-                <SelectItem key={team.id} value={team.id}>
-                  {team.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {fieldError?.field === "team" ? (
-            <p
-              id="generate-error-team"
-              className="text-[12px] text-[var(--error)]"
-              role="alert"
-              data-testid="generate-error"
-            >
-              {fieldError.message}
-            </p>
-          ) : null}
-        </div>
-
-        <div className="flex flex-col gap-2">
-          <Label id="generate-preset-label">{t("presetLabel")}</Label>
-          <RadioGroup
-            value={preset ?? ""}
-            onValueChange={(value) => {
-              setPreset(value as Exclude<Preset, null>);
-              setSelectedTools(
-                value === "readonly"
-                  ? [...READ_TOOLS]
-                  : [...READ_TOOLS, ...WRITE_TOOLS],
-              );
-              clearFieldErrorOnEdit("tools");
-            }}
-            disabled={pending}
-            aria-labelledby="generate-preset-label"
-            className="flex flex-col gap-2"
-          >
-            {PRESETS.map((option) => (
-              <div key={option.value} className="flex items-center gap-2">
-                <RadioGroupItem
-                  id={`generate-preset-${option.value}`}
-                  value={option.value}
-                  data-testid={`generate-preset-${option.value}`}
-                />
-                <Label
-                  htmlFor={`generate-preset-${option.value}`}
-                  className="text-[13px] font-normal text-[var(--ink-700)]"
-                >
-                  {t(option.labelKey)}
-                </Label>
-              </div>
-            ))}
-          </RadioGroup>
-
-          <div
-            role="group"
-            aria-label={t("presetLabel")}
-            aria-describedby={
-              fieldError?.field === "tools" ? "generate-error-tools" : undefined
-            }
-            className="flex flex-col gap-2 pl-6"
-            data-testid="generate-tool-list"
-          >
-            {MCP_TOOL_NAMES.map((name) => (
-              <div key={name} className="flex items-center gap-2">
-                <Checkbox
-                  id={`generate-tool-${name}`}
-                  checked={selectedTools.includes(name)}
-                  disabled={pending}
-                  onCheckedChange={(checked) => {
-                    setSelectedTools((prev) =>
-                      checked === true
-                        ? prev.includes(name)
-                          ? prev
-                          : [...prev, name]
-                        : prev.filter((item) => item !== name),
-                    );
-                    setPreset(null);
-                    clearFieldErrorOnEdit("tools");
-                  }}
-                  data-testid={`generate-tool-${name}`}
-                />
-                <Label
-                  htmlFor={`generate-tool-${name}`}
-                  className="text-[13px] font-normal text-[var(--ink-700)]"
-                >
-                  {t(`toolDesc_${name}`)}
-                </Label>
-              </div>
-            ))}
-            {fieldError?.field === "tools" ? (
+              <SelectTrigger
+                id="generate-team"
+                className="w-full"
+                aria-describedby={
+                  fieldError?.field === "team" ? "generate-error-team" : undefined
+                }
+                data-testid="generate-team-select"
+              >
+                <SelectValue placeholder={t("teamPlaceholder")} />
+              </SelectTrigger>
+              <SelectContent>
+                {teams.map((team) => (
+                  <SelectItem key={team.id} value={team.id}>
+                    {team.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {fieldError?.field === "team" ? (
               <p
-                id="generate-error-tools"
+                id="generate-error-team"
                 className="text-[12px] text-[var(--error)]"
                 role="alert"
                 data-testid="generate-error"
@@ -348,126 +275,208 @@ export function GenerateTokenDialog({
               </p>
             ) : null}
           </div>
-        </div>
 
-        <div className="flex flex-col gap-2">
-          <Label id="generate-project-scope-label">
-            {t("projectScopeLabel")}
-          </Label>
-          <RadioGroup
-            value={projectScope}
-            onValueChange={(value) => {
-              setProjectScope(value as ProjectScope);
-              clearFieldErrorOnEdit("projects");
-            }}
-            disabled={pending}
-            aria-labelledby="generate-project-scope-label"
-            aria-describedby={
-              fieldError?.field === "projects"
-                ? "generate-error-projects"
-                : undefined
-            }
-            className="flex flex-col gap-2"
-          >
-            <div className="flex items-center gap-2">
-              <RadioGroupItem
-                id="generate-project-scope-all"
-                value="all"
-                data-testid="generate-project-scope-all"
-              />
-              <Label
-                htmlFor="generate-project-scope-all"
-                className="text-[13px] font-normal text-[var(--ink-700)]"
-              >
-                {t("projectsAll")}
-              </Label>
-            </div>
-            {/* WHY: 选项恒在、仅禁用态切换——随团队项目数出没会让弹窗内容
-                高度跳变（切换团队时抖动）。 */}
-            <div className="flex items-center gap-2">
-              <RadioGroupItem
-                id="generate-project-scope-selected"
-                value="selected"
-                disabled={teamProjects.length === 0}
-                data-testid="generate-project-scope-selected"
-              />
-              <Label
-                htmlFor="generate-project-scope-selected"
-                className="text-[13px] font-normal text-[var(--ink-700)]"
-              >
-                {t("projectScopeSelected")}
-              </Label>
-            </div>
-          </RadioGroup>
-
-          {projectScope === "selected" && teamProjects.length > 0 ? (
-            <div
-              className="max-h-40 space-y-1.5 overflow-y-auto rounded-[var(--radius-8)] border border-[var(--border-default)] p-2"
-              data-testid="generate-project-list"
+          <div className="flex flex-col gap-2">
+            <Label id="generate-preset-label">{t("presetLabel")}</Label>
+            <RadioGroup
+              value={preset ?? ""}
+              onValueChange={(value) => {
+                setPreset(value as Exclude<Preset, null>);
+                setSelectedTools(
+                  value === "readonly"
+                    ? [...READ_TOOLS]
+                    : [...READ_TOOLS, ...WRITE_TOOLS],
+                );
+                clearFieldErrorOnEdit("tools");
+              }}
+              disabled={pending}
+              aria-labelledby="generate-preset-label"
+              className="flex flex-col gap-2"
             >
-              {teamProjects.map((project) => (
-                <div key={project.id} className="flex items-center gap-2">
-                  <Checkbox
-                    id={`generate-project-${project.id}`}
-                    checked={selectedProjectIds.includes(project.id)}
-                    disabled={pending}
-                    onCheckedChange={(checked) => {
-                      setSelectedProjectIds((prev) =>
-                        checked === true
-                          ? [...prev, project.id]
-                          : prev.filter((id) => id !== project.id),
-                      );
-                      clearFieldErrorOnEdit("projects");
-                    }}
-                    data-testid={`generate-project-${project.id}`}
+              {PRESETS.map((option) => (
+                <div key={option.value} className="flex items-center gap-2">
+                  <RadioGroupItem
+                    id={`generate-preset-${option.value}`}
+                    value={option.value}
+                    data-testid={`generate-preset-${option.value}`}
                   />
                   <Label
-                    htmlFor={`generate-project-${project.id}`}
-                    className="truncate text-[13px] font-normal text-[var(--ink-700)]"
+                    htmlFor={`generate-preset-${option.value}`}
+                    className="text-[13px] font-normal text-[var(--ink-700)]"
                   >
-                    {project.name}
+                    {t(option.labelKey)}
                   </Label>
                 </div>
               ))}
-            </div>
-          ) : null}
-          {fieldError?.field === "projects" ? (
-            <p
-              id="generate-error-projects"
-              className="text-[12px] text-[var(--error)]"
-              role="alert"
-              data-testid="generate-error"
-            >
-              {fieldError.message}
-            </p>
-          ) : null}
-        </div>
+            </RadioGroup>
 
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="generate-expiry">{t("expiryLabel")}</Label>
-          <Select
-            value={expiry}
-            onValueChange={(value) => setExpiry(value as ExpiryValue)}
-            disabled={pending}
-          >
-            <SelectTrigger
-              id="generate-expiry"
-              className="w-full"
-              data-testid="generate-expiry-select"
+            <div
+              role="group"
+              aria-label={t("presetLabel")}
+              aria-describedby={
+                fieldError?.field === "tools" ? "generate-error-tools" : undefined
+              }
+              className="flex flex-col gap-2 pl-6"
+              data-testid="generate-tool-list"
             >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {EXPIRY_OPTIONS.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  {t(option.labelKey)}
-                </SelectItem>
+              {MCP_TOOL_NAMES.map((name) => (
+                <div key={name} className="flex items-center gap-2">
+                  <Checkbox
+                    id={`generate-tool-${name}`}
+                    checked={selectedTools.includes(name)}
+                    disabled={pending}
+                    onCheckedChange={(checked) => {
+                      setSelectedTools((prev) =>
+                        checked === true
+                          ? prev.includes(name)
+                            ? prev
+                            : [...prev, name]
+                          : prev.filter((item) => item !== name),
+                      );
+                      setPreset(null);
+                      clearFieldErrorOnEdit("tools");
+                    }}
+                    data-testid={`generate-tool-${name}`}
+                  />
+                  <Label
+                    htmlFor={`generate-tool-${name}`}
+                    className="text-[13px] font-normal text-[var(--ink-700)]"
+                  >
+                    {t(`toolDesc_${name}`)}
+                  </Label>
+                </div>
               ))}
-            </SelectContent>
-          </Select>
-        </div>
+              {fieldError?.field === "tools" ? (
+                <p
+                  id="generate-error-tools"
+                  className="text-[12px] text-[var(--error)]"
+                  role="alert"
+                  data-testid="generate-error"
+                >
+                  {fieldError.message}
+                </p>
+              ) : null}
+            </div>
+          </div>
 
-        <DialogFooter>
+          <div className="flex flex-col gap-2">
+            <Label id="generate-project-scope-label">
+              {t("projectScopeLabel")}
+            </Label>
+            <RadioGroup
+              value={projectScope}
+              onValueChange={(value) => {
+                setProjectScope(value as ProjectScope);
+                clearFieldErrorOnEdit("projects");
+              }}
+              disabled={pending}
+              aria-labelledby="generate-project-scope-label"
+              aria-describedby={
+                fieldError?.field === "projects"
+                  ? "generate-error-projects"
+                  : undefined
+              }
+              className="flex flex-col gap-2"
+            >
+              <div className="flex items-center gap-2">
+                <RadioGroupItem
+                  id="generate-project-scope-all"
+                  value="all"
+                  data-testid="generate-project-scope-all"
+                />
+                <Label
+                  htmlFor="generate-project-scope-all"
+                  className="text-[13px] font-normal text-[var(--ink-700)]"
+                >
+                  {t("projectsAll")}
+                </Label>
+              </div>
+              {/* WHY: 选项恒在、仅禁用态切换——随团队项目数出没会让弹窗内容
+                  高度跳变（切换团队时抖动）。 */}
+              <div className="flex items-center gap-2">
+                <RadioGroupItem
+                  id="generate-project-scope-selected"
+                  value="selected"
+                  disabled={teamProjects.length === 0}
+                  data-testid="generate-project-scope-selected"
+                />
+                <Label
+                  htmlFor="generate-project-scope-selected"
+                  className="text-[13px] font-normal text-[var(--ink-700)]"
+                >
+                  {t("projectScopeSelected")}
+                </Label>
+              </div>
+            </RadioGroup>
+
+            {projectScope === "selected" && teamProjects.length > 0 ? (
+              <div
+                className="max-h-40 space-y-1.5 overflow-y-auto rounded-[var(--radius-8)] border border-[var(--border-default)] p-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                data-testid="generate-project-list"
+              >
+                {teamProjects.map((project) => (
+                  <div key={project.id} className="flex items-center gap-2">
+                    <Checkbox
+                      id={`generate-project-${project.id}`}
+                      checked={selectedProjectIds.includes(project.id)}
+                      disabled={pending}
+                      onCheckedChange={(checked) => {
+                        setSelectedProjectIds((prev) =>
+                          checked === true
+                            ? [...prev, project.id]
+                            : prev.filter((id) => id !== project.id),
+                        );
+                        clearFieldErrorOnEdit("projects");
+                      }}
+                      data-testid={`generate-project-${project.id}`}
+                    />
+                    <Label
+                      htmlFor={`generate-project-${project.id}`}
+                      className="truncate text-[13px] font-normal text-[var(--ink-700)]"
+                    >
+                      {project.name}
+                    </Label>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+            {fieldError?.field === "projects" ? (
+              <p
+                id="generate-error-projects"
+                className="text-[12px] text-[var(--error)]"
+                role="alert"
+                data-testid="generate-error"
+              >
+                {fieldError.message}
+              </p>
+            ) : null}
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="generate-expiry">{t("expiryLabel")}</Label>
+            <Select
+              value={expiry}
+              onValueChange={(value) => setExpiry(value as ExpiryValue)}
+              disabled={pending}
+            >
+              <SelectTrigger
+                id="generate-expiry"
+                className="w-full"
+                data-testid="generate-expiry-select"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {EXPIRY_OPTIONS.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {t(option.labelKey)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+        <SheetFooter className="flex-row justify-end gap-2 border-t border-[var(--border-subtle)] px-6 py-4">
           <Button
             type="button"
             variant="outline"
@@ -487,8 +496,8 @@ export function GenerateTokenDialog({
             ) : null}
             {t("submit")}
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
   );
 }

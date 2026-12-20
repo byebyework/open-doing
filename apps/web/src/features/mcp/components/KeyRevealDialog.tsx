@@ -3,14 +3,8 @@
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 
+import { DialogShell } from "@/components/ui/DialogShell";
 import { Button } from "@/components/ui/shadcn/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/shadcn/dialog";
 
 interface KeyRevealDialogProps {
   open: boolean;
@@ -33,20 +27,14 @@ export function KeyRevealDialog({
   const tCommon = useTranslations("common");
 
   return (
-    <Dialog
+    <DialogShell
       open={open}
       onOpenChange={(next) => (next ? onOpenChange(true) : onOpenChange(false))}
-    >
-      <DialogContent className="max-w-lg" data-testid="mcp-key-reveal">
-        <DialogHeader>
-          <DialogTitle>{t("revealTitle")}</DialogTitle>
-        </DialogHeader>
-
-        <code className="block break-all rounded-[var(--radius-8)] border border-[var(--border-default)] bg-[var(--surface-subtle)] p-3 font-mono text-[13px] text-[var(--ink-900)]">
-          {apiKey}
-        </code>
-
-        <DialogFooter>
+      size="form"
+      title={t("revealTitle")}
+      contentProps={{ "data-testid": "mcp-key-reveal" }}
+      footer={
+        <>
           <Button
             variant="outline"
             type="button"
@@ -69,8 +57,12 @@ export function KeyRevealDialog({
           >
             {t("copyKey")}
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </>
+      }
+    >
+      <code className="block break-all rounded-[var(--radius-8)] border border-[var(--border-default)] bg-[var(--surface-subtle)] p-3 font-mono text-[13px] text-[var(--ink-900)]">
+        {apiKey}
+      </code>
+    </DialogShell>
   );
 }

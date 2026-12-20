@@ -102,21 +102,69 @@ brand-gradient styles. Decorative (non-clickable) gradient surfaces may use
 popovers, tooltips and select panels use `shadow-[var(--shadow-popover)]`; dialogs,
 alert dialogs and sheets use `shadow-[var(--shadow-modal)]` (Tailwind built-in
 `shadow-md/lg/xl` are banned in overlay files — enforced by
-`apps/web/src/design/overlay-shadow-guard.test.ts`). Radius tiers: menus/bubbles 8px,
-dialogs/sheets 12px. Hover is two-tier: **menu items** (DropdownMenu/Select semantics)
-use `focus:bg-accent` (the violet surface-cool tint); **rows** (notification lists,
-table rows) use `var(--color-surface-hover)`. Menu-like pill pickers go through
+`apps/web/src/design/overlay-shadow-guard.test.ts`). Radius tiers: floating panels
+(menus, select panels, popovers) 12px (white surface, 1px `--border-subtle`; menus
+and select panels `p-1.5`, popovers keep their own padding), tooltips 8px,
+dialogs/sheets 12px. DropdownMenu/Select/Popover content suppress the browser focus
+outline with `outline-hidden` (enforced by
+`apps/web/src/design/menu-surface-guard.test.ts`);
+menu rows are 13px, `--radius-8`, `min-h-[34px]`, labels 12px muted, separators
+`--border-subtle` inset. Hover is two-tier: **menu items** (DropdownMenu/Select
+semantics use `focus:bg-accent`; list rows inside popovers — docs filter, account
+card, share panel — use `hover:bg-accent`) changing only the background (the violet
+surface-cool tint) — text stays `--ink-900`; selected items use `--primary-bg` +
+`--primary` text (DropdownMenu via `data-selected`, SpaceSwitcher renders a check;
+popover rows via `aria-pressed` / `aria-checked`); **rows**
+(notification lists, table rows) use `var(--color-surface-hover)`. Menu-like pill pickers go through
 `AttrPillMenu` (vendored DropdownMenu base — keyboard navigation for free, multi-select
 via `DropdownMenuCheckboxItem` with `onSelect` preventDefault); pills hosting a Calendar
 stay on the `AttrPill` Popover shell (kept-bubble class). Self-drawn panels must never
 re-introduce a third hover color or hand-written overlay shadows.
 
-**Dialogs** — Content uses `--radius-12` + `shadow-[var(--shadow-modal)]` + `p-6 gap-4`;
-the footer spacing is carried by `DialogFooter` itself (no caller `mt-*`). Width is
-per-content with three named tiers: 440px (confirm dialogs), 520px (form modals),
-900px (structured task/project forms). Task-modal inline title inputs at h2 (22px)
-are a named exception (Linear-style inline titles, the in-dialog counterpart of the
-page-H1 tier); compact task forms may use `flex-col gap-3` as a documented variant.
+**Dialogs** — `DialogShell` (`components/ui/DialogShell.tsx`) is the only dialog shell;
+business code must not mount `DialogContent` / `AlertDialogContent` directly. It
+carries `--radius-12` + `shadow-[var(--shadow-modal)]` + `p-6 gap-4` and three width
+tiers mapped by **purpose** (width follows purpose): `confirm` 440px (confirmation /
+short prompt dialogs, including `ConfirmModal`, whose `AlertDialogContent` mirrors the
+440 width), `form` 520px (simple forms / settings / link pickers), and `structured`
+900px (structured project / task forms, with the fixed `min(90dvh,880px)` shell). The
+900px shell class string lives only inside `DialogShell`; callers pass `size` plus
+`title` / `footer` / `onSubmit`. Footer spacing is owned by `DialogFooter` (and
+`DialogShell`'s footer) — callers must not add `mt-*` to it. In submit-style form
+dialogs (`TaskFormDialog`, `ProjectForm`), footer order is secondary left → primary
+right: cancel (`variant="outline"`) first, submit (`default`) last; while submitting,
+the primary submit button is disabled and shows `Loader2Icon` spinning.
+Long forms that would overflow the dialog height cap may use a vendored Sheet drawer
+on the right instead (full height, 520px, pinned header and footer, scrolling body with
+hidden scrollbar); `GenerateTokenDialog` is the only one today, and `DialogShell`
+remains the only shell for centered dialogs.
+Confirm/action dialogs (e.g. `ConfirmModal`, the `DocsIndex` pin picker,
+`KeyRevealDialog`) keep their own footer layouts and may simply disable their confirm
+button without a spinner. Task-modal inline title inputs at h2 (22px) are a named
+exception (Linear-style inline titles, the in-dialog counterpart of the page-H1
+tier); compact task forms may use `flex-col gap-3` as a documented variant.
+
+**Forms** — Field labels depend on the tier: 900px structured forms use
+placeholder-as-label for the 22px inline title and description, while attribute
+labels are carried by the pill row (`AttrPill` / `AttrPillMenu` / `DatePill`); 520px
+compact forms use `Label` above the control (`gap-2`). In structured task/project
+forms (`TaskFormDialog`, `ProjectForm`), form-level errors render as
+`<Alert variant="destructive" role="alert">`; 520px narrow forms keep their local
+error element (e.g. `TagFormDialog`'s `<p role="alert">`). Field errors are 13px
+`--error` copy tight below the field; in `TaskFormDialog`, pill-row field errors
+stack as a 13px `--error` list below the pill row. Task and project description
+fields (`TaskFormDialog`, `ProjectForm`) carry `CharCounter` (right-aligned
+`value / max` below the textarea); existing title counters stay unchanged.
+
+**Date components** — one family only, exported from
+`components/ui/date-picker.tsx`: `DatePicker` (native input + Popover calendar, for
+520px label-above forms), `DatePill` (compact pill date field, for structured
+attribute rows such as task forms), and `LocalizedCalendar` (the only direct calendar
+wrapper, for `AttrPill`-hosted date pickers and calendar views). Locale follows
+next-intl `useLocale()` (`en` → `enUS`, otherwise `zhCN`), the week always starts on
+Monday, and prev/next-month aria labels come from `date.*` message keys. Business
+code must not render bare `<Calendar>` or native `type="date"` inputs — enforced by
+`date-guard`.
 
 **Segmented control** — one spec only: `components/ui/SegmentedControl.tsx`
 (pill track `bg-(--ink-900)/[0.04] p-[3px]`, sliding white active pill via Motion
@@ -178,3 +226,12 @@ design (consumed via numeric equivalence, not `var()`).
 Tailwind built-in `shadow-md/lg/xl/2xl` in the overlay family (vendored popovers/
 dropdowns/selects/tooltips/dialogs/alert-dialogs/sheets + the kept self-drawn panels)
 and pins each vendored file to `--shadow-popover` / `--shadow-modal`.
+
+**Date guard** — `apps/web/src/design/date-guard.test.ts` forbids bare `<Calendar>`
+and native `type="date"` in business `.tsx` files; the only exemptions are
+`components/ui/date-picker.tsx`, `components/ui/shadcn/calendar.tsx` and tests.
+
+**Dialog guard** — `apps/web/src/design/dialog-guard.test.ts` forbids direct
+`DialogContent` / `AlertDialogContent` usage in business `.tsx` files (exempt:
+`DialogShell.tsx`, `ConfirmModal.tsx`, the vendored `dialog.tsx` /
+`alert-dialog.tsx`, and tests) and forbids caller `mt-*` classes on `DialogFooter`.

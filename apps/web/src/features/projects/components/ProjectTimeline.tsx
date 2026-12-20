@@ -8,6 +8,7 @@ import {
   Link2Icon,
   Loader2Icon,
   MessageCircleIcon,
+  PaperclipIcon,
   SignalIcon,
   SparklesIcon,
   TagIcon,
@@ -61,6 +62,10 @@ const TYPE_ICON: Record<ProjectActivityType, LucideIcon> = {
   milestone_updated: DiamondIcon,
   dependency_added: Link2Icon,
   dependency_removed: Link2Icon,
+  attachment_added: PaperclipIcon,
+  attachment_removed: PaperclipIcon,
+  document_linked: FileTextIcon,
+  document_unlinked: FileTextIcon,
 };
 
 const STATUS_LABEL_KEY = {
@@ -272,6 +277,14 @@ export function ProjectTimeline({
           from: payload.from ?? t("notSet"),
           to: payload.to ?? t("notSet"),
         });
+      case "attachment_added":
+        return t("activityAttachmentAdded", { name: payload.name });
+      case "attachment_removed":
+        return t("activityAttachmentRemoved", { name: payload.name });
+      case "document_linked":
+        return t("activityDocumentLinked", { name: payload.name });
+      case "document_unlinked":
+        return t("activityDocumentUnlinked", { name: payload.name });
       default:
         return "";
     }

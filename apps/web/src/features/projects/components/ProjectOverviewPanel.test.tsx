@@ -403,4 +403,31 @@ describe("ProjectOverviewPanel", () => {
       targetId: "c2",
     });
   });
+
+  it("目标日期行使用 DatePill 原生 date input：回填、手填与清空均保存 endDate", async () => {
+    render(projectFixture({ endDate: "2026-12-20" }));
+
+    const input = document.body.querySelector<HTMLInputElement>(
+      '[data-testid="overview-target-pill"]',
+    );
+    expect(input?.type).toBe("date");
+    expect(input?.value).toBe("2026-12-20");
+    expect(
+      document.body.querySelector('label[for="overview-target-date"]')?.textContent,
+    ).toContain(zh.projects.endDate);
+
+    setInput('[data-testid="overview-target-pill"]', "2026-12-31");
+    await act(async () => {});
+    await act(async () => {});
+    expect(mockUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ endDate: "2026-12-31" }),
+    );
+
+    setInput('[data-testid="overview-target-pill"]', "");
+    await act(async () => {});
+    await act(async () => {});
+    expect(mockUpdate).toHaveBeenLastCalledWith(
+      expect.objectContaining({ endDate: null }),
+    );
+  });
 });

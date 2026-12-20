@@ -9,12 +9,14 @@ import type {
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import type { ReactNode } from "react";
 
 import { TaskDetailView } from "@/components/ui/task-detail/TaskDetailView";
 import type { ActionResult } from "@/features/auth/actions";
 import { TaskTagsCell } from "@/features/tags/components/TaskTagsCell";
 import { teamTaskHref } from "@open-doing/core/lib/routes";
 
+import type { TaskFormSubmitValues } from "./TaskFormDialog";
 import {
   addTeamCommentAction,
   addTeamSubtaskAction,
@@ -63,10 +65,14 @@ export interface TeamTaskDetailClientProps {
   tagPool?: Tag[];
   /** 项目里程碑选项（详情内联选择）。 */
   milestoneOptions?: { id: string; name: string }[];
+  /** 各项目里程碑选项（编辑弹窗按项目切换）。 */
+  milestoneOptionsByProject: Record<string, { id: string; name: string }[]>;
   /** 项目选择器选项（编辑弹窗；含 slug 供换项目导航）。 */
   projectOptions: { id: string; name: string; slug: string }[];
   /** 团队 slug（换项目后重建详情 URL 用）。 */
   teamSlug: string;
+  /** 文档卡片插槽（页面组装 DocumentsCard；缺省不渲染）。 */
+  documents?: ReactNode;
 }
 
 /**
@@ -86,8 +92,10 @@ export function TeamTaskDetailClient({
   assigneeOptions,
   tagPool,
   milestoneOptions,
+  milestoneOptionsByProject,
   projectOptions,
   teamSlug,
+  documents,
 }: TeamTaskDetailClientProps) {
   const router = useRouter();
   const tErrors = useTranslations("errors");
@@ -188,13 +196,48 @@ export function TeamTaskDetailClient({
     router.refresh();
   }
 
+  async function handleSaveTask(
+    values: TaskFormSubmitValues,
+  ): Promise<ActionResult<unknown>> {
+    const result = await updateTeamTaskAction(task.id, {
+      teamId,
+      title: values.title,
+      description: values.description,
+      priority: values.priority,
+      dueDate: values.dueDate,
+      startDate: values.startDate,
+      projectId: values.projectId ?? task.projectId ?? "",
+      milestoneId: values.milestoneId,
+      assigneeId: values.assigneeId ?? undefined,
+      tagIds: values.tagIds,
+    });
+    if (result.ok) {
+      const target =
+        values.projectId && values.projectId !== task.projectId
+          ? projectOptions.find((option) => option.id === values.projectId)
+          : undefined;
+      if (target) {
+        router.replace(
+          `${teamTaskHref(teamSlug, target.slug, task.id)}${window.location.search}`,
+        );
+      } else {
+        router.refresh();
+      }
+    }
+    return result;
+  }
+
   return (
     <TaskDetailView
       task={task}
       space="team"
+      teamId={teamId}
+      tagPool={tagPool}
       milestoneOptions={milestoneOptions}
+      milestoneOptionsByProject={milestoneOptionsByProject}
       permissions={permissions}
       onAction={onAction}
+      onSaveTask={handleSaveTask}
       backHref={backHref}
       backLabel={backLabel}
       currentUserId={currentUserId}
@@ -213,6 +256,7 @@ export function TeamTaskDetailClient({
           />
         ) : undefined
       }
+      documents={documents}
     />
   );
 }

@@ -98,11 +98,22 @@ export default async function TeamTasksPage(
   const activeProject = projects.find(
     (project) => project.slug === requestedSlug,
   );
+  const milestoneOptionsByProject = Object.fromEntries(
+    await Promise.all(
+      projects.map(
+        async (project) =>
+          [
+            project.id,
+            (await listTeamProjectMilestones(team.id, project.id)).map(
+              ({ id, name }) => ({ id, name }),
+            ),
+          ] as const,
+      ),
+    ),
+  );
   // 里程碑筛选选项：仅项目上下文（方案 A）；未选项目传空 → 下拉不渲染。
   const milestoneOptions = activeProject
-    ? (
-        await listTeamProjectMilestones(team.id, activeProject.id)
-      ).map(({ id, name }) => ({ id, name }))
+    ? (milestoneOptionsByProject[activeProject.id] ?? [])
     : [];
   const unassignedOnly = assigneeValue === "unassigned";
 
@@ -185,6 +196,7 @@ export default async function TeamTasksPage(
             }))}
             defaultAssigneeId={user.id}
             tagPool={taskTagPool}
+            milestoneOptionsByProject={milestoneOptionsByProject}
           />
         }
       />

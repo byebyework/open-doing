@@ -1,65 +1,20 @@
 "use client";
 
-import { displayName, type User } from "@open-doing/types";
-import Link from "next/link";
+import type { User } from "@open-doing/types";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 
 import { BrandMark } from "@/components/ui/BrandMark";
 import { useState, type ReactNode } from "react";
 
-import { UserAvatar } from "@/components/ui/UserAvatar";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/shadcn/dropdown-menu";
 import { logoutAction } from "@/features/auth/actions";
 import { NotificationBell } from "@/features/notifications/components/NotificationBell";
-import { personalSettingsHref } from "@open-doing/core/lib/routes";
 
 import {
   toggleSidebarCollapsed,
   useSidebarCollapsed,
 } from "./SidebarShell";
-
-/** 个人设置图标（齿轮，与空间导航的同款图标一致）。 */
-function SettingsIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.9"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <circle cx="12" cy="12" r="3" />
-      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9c.15.35.23.72.23 1.09" />
-    </svg>
-  );
-}
-
-/** 退出登录图标（原型 log-out：门 + 外指箭头，与齿轮同款描边风格）。 */
-function LogoutIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.9"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-      <path d="M16 17l5-5-5-5" />
-      <path d="M21 12H9" />
-    </svg>
-  );
-}
+import { UserMenu } from "./UserMenu";
 
 /** Topbar 入参。 */
 export interface TopbarProps {
@@ -148,41 +103,13 @@ export function Topbar({ user, mobileNav }: TopbarProps) {
         <NotificationBell />
       </div>
 
-      {/* 用户头像区：点击打开用户菜单（个人设置 / 退出登录） */}
+      {/* 用户头像区：点击打开账户卡片（Doing ID / 个人设置 / 退出登录） */}
       {user ? (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild disabled={loggingOut}>
-            <button
-              type="button"
-              data-testid="user-menu-button"
-              aria-label={t("currentUserAria", { name: displayName(user) })}
-              className="cursor-pointer rounded-full border-0 bg-transparent p-0"
-            >
-              <UserAvatar userId={user.id} name={displayName(user)} size={30} />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            {/* 个人设置入口（系统级 /settings，与退出登录并列）。 */}
-            <DropdownMenuItem asChild>
-              <Link
-                href={personalSettingsHref()}
-                data-testid="user-menu-settings"
-              >
-                <SettingsIcon />
-                {t("personalSettings")}
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              className="text-destructive"
-              onSelect={() => {
-                void handleLogout();
-              }}
-            >
-              <LogoutIcon />
-              {t("logout")}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <UserMenu
+          user={user}
+          loggingOut={loggingOut}
+          onLogout={() => void handleLogout()}
+        />
       ) : (
         <span
           className="h-[30px] w-[30px] shrink-0 rounded-full bg-[var(--surface-inset)]"

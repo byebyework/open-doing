@@ -382,21 +382,29 @@ export function SpaceTaskTable({
     },
   ];
 
-  // WHY: 容器查询按所在列的实际宽度决定是否放开裁剪——列 ≥ 表格最小宽时
-  // 吸顶相对页面滚动生效；不足时保留内滚，页面不产生横向溢出。旧视口断点
-  // `xl:` 感知不到所在列宽（项目详情主列 976px 也是"桌面端"），是详情页
-  // 表格右溢的根因。阈值 = 该上下文列最小宽加总留余量（976 / 1160）。
-  // 吸顶与门控必须同源：门关时 th 在 overflow-x-auto 滚动容器内，sticky
-  // 会被容器的约束矩形钳到容器顶 +60px、盖住首行——所以门关时 th 必须 static。
-  const gate =
-    taskOrigin === "project" || variant === "personal"
-      ? "@min-[976px]"
-      : "@min-[1160px]";
+  // WHY: th 吸顶要求它不在任何 overflow 滚动容器内——overflow-x-auto 会成为
+  // sticky 的 scrollport，把 th 钳在容器顶 +60px、盖住首行且不随页面吸顶，
+  // 所以门关时 th 必须 static，门开时才同时放开裁剪与吸顶（两类必须同源）。
+  // 阈值取所在上下文能安全放开裁剪的最小宽：任务模块容器即主内容区，桌面
+  // 断点（861px）起放开——表格 min-w 920 在 861~920 容器的少量溢出交给页面
+  // 级横向滚动，换取桌面任意宽度下表头都能吸顶（976/1160 旧阈值留下大片
+  // 「表格装得下却永不吸顶」的死区，窄窗口用户必现）。项目详情主列旁有属性
+  // 卡片且列宽可能远窄于 920，放开裁剪会让表格压到属性卡上，保持 976 门控。
+  // 变体类必须整串字面量出现在源码里（Tailwind 只提取字面量候选类，
+  // `${gate}:top-[60px]` 这类拼接会进 DOM 却没有 CSS 规则，曾致表头
+  // sticky 无 top 值而吸顶失效；守卫见 design/tailwind-candidate-guard）。
+  const isProjectContext = taskOrigin === "project";
+  const stickyGate = isProjectContext
+    ? "@min-[976px]:sticky @min-[976px]:top-[60px]"
+    : "@min-[861px]:sticky @min-[861px]:top-[60px]";
+  const overflowGate = isProjectContext
+    ? "@min-[976px]:overflow-visible"
+    : "@min-[861px]:overflow-visible";
 
   return (
     <>
       <div className="@container">
-        <div className={`overflow-x-auto ${gate}:overflow-visible`}>
+        <div className={`overflow-x-auto ${overflowGate}`}>
         <table
           data-testid="space-task-table"
           className="[&_td]:overflow-hidden w-full min-w-[920px] table-fixed border-collapse text-left text-[13px]"
@@ -406,7 +414,7 @@ export function SpaceTaskTable({
               {columns.map(({ label, className }) => (
                 <th
                   key={label}
-                  className={`${gate}:sticky ${gate}:top-[60px] z-10 whitespace-nowrap border-b border-[var(--border-default)] bg-[var(--card)] px-3 pb-3 pt-3 text-[12px] font-semibold uppercase tracking-[0.04em] text-[var(--ink-400)] ${className}`}
+                  className={`${stickyGate} z-10 whitespace-nowrap border-b border-[var(--border-default)] bg-[var(--card)] px-3 pb-3 pt-3 text-[12px] font-semibold uppercase tracking-[0.04em] text-[var(--ink-400)] ${className}`}
                 >
                   {label}
                 </th>

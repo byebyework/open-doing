@@ -19,8 +19,13 @@ import { TodayTaskList } from "@/features/dashboard/personal-dashboard/component
 import { MomentsWidget } from "@/features/moments/components/MomentsWidget";
 import { listMoments } from "@/features/moments/service";
 import { NewPersonalProjectButton } from "@/features/personal/projects/components/NewPersonalProjectButton";
-import { listPersonalProjects } from "@open-doing/core/features/personal/projects/service";
+import {
+  listPersonalProjectMilestones,
+  listPersonalProjects,
+} from "@open-doing/core/features/personal/projects/service";
+import { listTeamProjectMilestones } from "@open-doing/core/features/projects/service";
 import { listTags } from "@open-doing/core/features/tags/service";
+import { listMembers, listTeamsForUser } from "@open-doing/core/features/teams/service";
 import { todayInShanghai } from "@open-doing/core/lib/today";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -56,17 +61,53 @@ export default async function PersonalDashboardPage() {
   const today = todayInShanghai();
   const weekStart = getWeekStart(today);
 
-  const [stats, board, projects, moments, projectTagPool, personalProjects] =
+  const [stats, board, projects, moments, personalTags, personalProjects, teams] =
     await Promise.all([
       getMyTaskStats({ userId: user.id, today, weekStart }),
       getTodayBoard({ userId: user.id, today }),
       listCrossSpaceProjects(user.id),
       listMoments({ userId: user.id, today, limit: 3 }),
-      listTags({ ownerId: user.id }).then((tags) =>
-        tags.filter((tag) => tag.type === "project"),
-      ),
+      listTags({ ownerId: user.id }),
       listPersonalProjects(user.id),
+      listTeamsForUser(user.id),
     ]);
+
+  const [teamOptionsEntries, milestoneEntries] = await Promise.all([
+    Promise.all(
+      teams.map(async (team) => {
+        const [memberList, teamTags] = await Promise.all([
+          listMembers(team.id),
+          listTags({ teamId: team.id }),
+        ]);
+        return [
+          team.id,
+          {
+            members: memberList.map(({ user: member }) => ({
+              id: member.id,
+              name: displayName(member),
+            })),
+            tagPool: teamTags.filter((tag) => tag.type === "task"),
+          },
+        ] as const;
+      }),
+    ),
+    Promise.all(
+      projects.map(async (project) => {
+        const milestones =
+          project.teamId === null
+            ? await listPersonalProjectMilestones(user.id, project.projectId)
+            : await listTeamProjectMilestones(project.teamId, project.projectId);
+        return [
+          project.projectId,
+          milestones.map(({ id, name }) => ({ id, name })),
+        ] as const;
+      }),
+    ),
+  ]);
+  const teamOptions = Object.fromEntries(teamOptionsEntries);
+  const milestoneOptionsByProject = Object.fromEntries(milestoneEntries);
+  const projectTagPool = personalTags.filter((tag) => tag.type === "project");
+  const personalTaskTagPool = personalTags.filter((tag) => tag.type === "task");
 
   const dependencyPool = personalProjects
     .map(({ id, name, slug }) => ({ id, name, slug, mine: true }))
@@ -98,7 +139,13 @@ export default async function PersonalDashboardPage() {
               projectTagPool={projectTagPool}
               dependencyPool={dependencyPool}
             />
-            <NewTaskButton projects={projects} />
+            <NewTaskButton
+              projects={projects}
+              teamOptions={teamOptions}
+              milestoneOptionsByProject={milestoneOptionsByProject}
+              tagPool={personalTaskTagPool}
+              defaultAssigneeId={user.id}
+            />
           </>
         }
       />
