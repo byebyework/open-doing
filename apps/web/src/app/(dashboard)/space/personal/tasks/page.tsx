@@ -71,11 +71,22 @@ export default async function PersonalTasksPage(
   const activeProject = projects.find(
     (project) => project.slug === requestedSlug,
   );
+  const milestoneOptionsByProject = Object.fromEntries(
+    await Promise.all(
+      projects.map(
+        async (project) =>
+          [
+            project.id,
+            (await listPersonalProjectMilestones(user.id, project.id)).map(
+              ({ id, name }) => ({ id, name }),
+            ),
+          ] as const,
+      ),
+    ),
+  );
   // 里程碑筛选选项：仅项目上下文（方案 A）；未选项目传空 → 下拉不渲染。
   const milestoneOptions = activeProject
-    ? (
-        await listPersonalProjectMilestones(user.id, activeProject.id)
-      ).map(({ id, name }) => ({ id, name }))
+    ? (milestoneOptionsByProject[activeProject.id] ?? [])
     : [];
 
   const filter = {
@@ -115,6 +126,7 @@ export default async function PersonalTasksPage(
             projects={projects.map(({ id, name }) => ({ id, name }))}
             defaultProjectId={activeProject?.id}
             tagPool={tagPool.filter((tag) => tag.type === "task")}
+            milestoneOptionsByProject={milestoneOptionsByProject}
           />
         }
       />

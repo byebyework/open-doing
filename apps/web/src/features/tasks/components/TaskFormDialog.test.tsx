@@ -1,0 +1,231 @@
+/**
+ * @vitest-environment jsdom
+ */
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { NextIntlClientProvider } from "next-intl";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { Tag } from "@open-doing/types";
+import type { AppLocale } from "@open-doing/core/i18n/config";
+import zh from "@/i18n/messages/zh.json";
+
+import { TaskFormDialog, type TaskFormDialogProps } from "./TaskFormDialog";
+
+/** Radix Popper 在 layout 阶段无条件 new ResizeObserver（jsdom 未实现）。 */
+class ResizeObserverStub {
+  observe(): void {}
+  unobserve(): void {}
+  disconnect(): void {}
+}
+globalThis.ResizeObserver = globalThis.ResizeObserver ?? (ResizeObserverStub as never);
+
+const teamTag: Tag = {
+  id: "tag-team",
+  teamId: "team-1",
+  ownerId: null,
+  name: "团队标签",
+  color: "purple",
+  type: "task",
+  createdAt: "",
+  updatedAt: "",
+};
+
+const baseProps: TaskFormDialogProps = {
+  open: true,
+  onOpenChange: () => {},
+  mode: "create",
+  space: "team",
+  teamId: "team-1",
+  projects: [
+    { id: "p1", name: "项目一" },
+    { id: "p2", name: "项目二" },
+  ],
+  allowNoProject: false,
+  defaultProjectId: "p1",
+  defaultAssigneeId: "u1",
+  members: [
+    { id: "u1", name: "甲" },
+    { id: "u2", name: "乙" },
+  ],
+  tagPool: [teamTag],
+  milestoneOptionsByProject: {
+    p1: [{ id: "m1", name: "里程碑一" }],
+    p2: [{ id: "m2", name: "里程碑二" }],
+  },
+  onSubmit: vi.fn(),
+  onSuccess: vi.fn(),
+};
+
+describe("TaskFormDialog", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+
+  beforeEach(() => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+    vi.resetAllMocks();
+  });
+
+  function render(overrides: Partial<TaskFormDialogProps> = {}) {
+    const props = { ...baseProps, ...overrides };
+    act(() => {
+      root.render(
+        <NextIntlClientProvider locale={"zh" as AppLocale} messages={zh}>
+          <TaskFormDialog {...props} />
+        </NextIntlClientProvider>,
+      );
+    });
+  }
+
+  function click(testid: string) {
+    const button = document.body.querySelector<HTMLButtonElement>(
+      `[data-testid="${testid}"]`,
+    );
+    if (!button) throw new Error(`missing button ${testid}`);
+    act(() => {
+      button.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+  }
+
+  /** Radix DropdownMenuTrigger 由 pointerdown 打开（同 ProjectForm 探针）。 */
+  function openMenu(testid: string) {
+    const trigger = document.body.querySelector(`[data-testid="${testid}"]`);
+    if (!trigger) throw new Error(`missing trigger ${testid}`);
+    act(() => {
+      trigger.dispatchEvent(
+        new MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0 }),
+      );
+    });
+  }
+
+  it("团队形态渲染责任人 pill，个人形态不渲染", () => {
+    render();
+    expect(
+      document.body.querySelector('[data-testid="task-assignee-select"]'),
+    ).not.toBeNull();
+
+    act(() => {
+      root.render(
+        <NextIntlClientProvider locale={"zh" as AppLocale} messages={zh}>
+          <TaskFormDialog
+            {...baseProps}
+            space="personal"
+            teamId={undefined}
+            allowNoProject
+            members={[]}
+            projects={[{ id: "p1", name: "项目一" }]}
+          />
+        </NextIntlClientProvider>,
+      );
+    });
+    expect(
+      document.body.querySelector('[data-testid="task-assignee-select"]'),
+    ).toBeNull();
+  });
+
+  it("提交成功回调 onSuccess 一次；退出保持窗口内再次提交被忽略", async () => {
+    const onSubmit = vi.fn().mockResolvedValue({ ok: true, data: null });
+    const onSuccess = vi.fn();
+    render({ initialValues: { title: "已有标题" }, onSubmit, onSuccess });
+
+    await act(async () => {
+      click("task-submit-button");
+    });
+
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: "已有标题",
+        projectId: "p1",
+        assigneeId: "u1",
+        milestoneId: null,
+      }),
+    );
+    expect(onSuccess).toHaveBeenCalledTimes(1);
+
+    // 退出保持窗口：open=false 后内容仍在 DOM，迟到提交必须被忽略。
+    act(() => {
+      root.render(
+        <NextIntlClientProvider locale={"zh" as AppLocale} messages={zh}>
+          <TaskFormDialog
+            {...baseProps}
+            open={false}
+            initialValues={{ title: "已有标题" }}
+            onSubmit={onSubmit}
+            onSuccess={onSuccess}
+          />
+        </NextIntlClientProvider>,
+      );
+    });
+    const form = document.body.querySelector<HTMLFormElement>(
+      '[role="dialog"] form',
+    );
+    expect(form).not.toBeNull();
+    await act(async () => {
+      form!.dispatchEvent(
+        new Event("submit", { bubbles: true, cancelable: true }),
+      );
+    });
+
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(onSuccess).toHaveBeenCalledTimes(1);
+  });
+
+  it("Server Action 返回字段错误时错误内联到对应字段且弹窗保持打开", async () => {
+    const onSubmit = vi.fn().mockResolvedValue({
+      ok: false,
+      errors: {
+        title: "标题校验失败",
+        description: "描述校验失败",
+        form: "整体失败",
+      },
+    });
+    render({ initialValues: { title: "标题" }, onSubmit });
+
+    await act(async () => {
+      click("task-submit-button");
+    });
+
+    const dialog = document.body.querySelector('[role="dialog"]');
+    expect(dialog).not.toBeNull();
+    expect(dialog!.textContent).toContain("标题校验失败");
+    expect(dialog!.textContent).toContain("描述校验失败");
+    expect(dialog!.textContent).toContain("整体失败");
+    expect(
+      document.body.querySelector('[role="alert"]')?.textContent,
+    ).toContain("整体失败");
+  });
+
+  it("切换项目时重置 milestoneId 并回调 onProjectChange", async () => {
+    const onSubmit = vi.fn().mockResolvedValue({ ok: true, data: null });
+    const onProjectChange = vi.fn();
+    render({
+      initialValues: { title: "带里程碑", milestoneId: "m1" },
+      onSubmit,
+      onProjectChange,
+    });
+
+    openMenu("task-project-select");
+    click("task-project-option-p2");
+
+    expect(onProjectChange).toHaveBeenCalledWith("p2");
+    const milestonePill = document.body.querySelector(
+      '[data-testid="task-milestone-select"]',
+    );
+    expect(milestonePill?.textContent).toContain(zh.tasks.milestoneNone);
+
+    await act(async () => {
+      click("task-submit-button");
+    });
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ projectId: "p2", milestoneId: null }),
+    );
+  });
+});

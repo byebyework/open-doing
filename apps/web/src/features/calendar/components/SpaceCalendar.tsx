@@ -67,6 +67,8 @@ export interface SpaceCalendarCreateTask {
   projects: { id: string; name: string }[];
   /** 本空间 task 标签池（必传——缺省空池会渲染假空态）。 */
   tagPool: Tag[];
+  /** 按项目预加载的里程碑选项。 */
+  milestoneOptionsByProject: Record<string, { id: string; name: string }[]>;
   /** 团队空间专用：团队 ID（variant=team 时必填）。 */
   teamId?: string;
   /** 团队空间专用：可指派成员。 */
@@ -1080,6 +1082,7 @@ export function SpaceCalendar({
             open={createDate !== null}
             projects={createTask.projects}
             tagPool={createTask.tagPool}
+            milestoneOptionsByProject={createTask.milestoneOptionsByProject}
             defaultDueDate={createDate}
             onSuccess={() => {
               setCreateDate(null);
@@ -1095,6 +1098,7 @@ export function SpaceCalendar({
             teamId={createTask.teamId ?? ""}
             projects={createTask.projects}
             tagPool={createTask.tagPool}
+            milestoneOptionsByProject={createTask.milestoneOptionsByProject}
             members={createTask.members ?? []}
             defaultAssigneeId={createTask.defaultAssigneeId ?? null}
             defaultDueDate={createDate}

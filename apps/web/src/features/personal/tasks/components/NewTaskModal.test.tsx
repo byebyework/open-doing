@@ -9,11 +9,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppLocale } from "@open-doing/core/i18n/config";
 import zh from "@/i18n/messages/zh.json";
 
-import { listPersonalProjectMilestonesAction } from "@/features/personal/projects/actions";
-
-vi.mock("@/features/personal/projects/actions", () => ({
-  listPersonalProjectMilestonesAction: vi.fn(),
-}));
 vi.mock("../actions", () => ({
   createPersonalTaskAction: vi.fn(),
 }));
@@ -29,10 +24,6 @@ describe("NewTaskModal（个人）空标签池", () => {
   let root: Root;
 
   beforeEach(() => {
-    vi.mocked(listPersonalProjectMilestonesAction).mockResolvedValue({
-      ok: true,
-      data: [],
-    } as never);
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
@@ -55,6 +46,7 @@ describe("NewTaskModal（个人）空标签池", () => {
             onSuccess={() => {}}
             onCancel={() => {}}
             tagPool={[]}
+            milestoneOptionsByProject={{}}
           />
         </NextIntlClientProvider>,
       );

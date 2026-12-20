@@ -21,7 +21,10 @@ import { ProjectMilestonesPanel } from "@/features/projects/components/ProjectMi
 import { ProjectProgressPanel } from "@/features/projects/components/ProjectProgressPanel";
 import { ProjectOverviewPanel } from "@/features/projects/components/ProjectOverviewPanel";
 import { ProjectPropertiesPanel } from "@/features/projects/components/ProjectPropertiesPanel";
-import { listPersonalProjectMilestonesWithProgress } from "@open-doing/core/features/personal/projects/service";
+import {
+  listPersonalProjectMilestones,
+  listPersonalProjectMilestonesWithProgress,
+} from "@open-doing/core/features/personal/projects/service";
 import { buildProjectProgressPercent } from "@open-doing/core/features/projects/service";
 import { PersonalProjectPageActions } from "@/features/personal/tasks/components/TaskRowActions";
 import { SpaceTaskTable } from "@/features/kanban/components/SpaceTaskTable";
@@ -78,6 +81,24 @@ export default async function PersonalProjectPage({
     listProjectDependencies(project.id),
   ]);
   const milestoneProgress = await listPersonalProjectMilestonesWithProgress(user.id, project.id);
+  const milestoneOptionsByProject = Object.fromEntries(
+    await Promise.all(
+      projects.map(
+        async (item) =>
+          [
+            item.id,
+            item.id === project.id
+              ? milestoneProgress.map(({ milestone }) => ({
+                  id: milestone.id,
+                  name: milestone.name,
+                }))
+              : (await listPersonalProjectMilestones(user.id, item.id)).map(
+                  ({ id, name }) => ({ id, name }),
+                ),
+          ] as const,
+      ),
+    ),
+  );
   const projectTagPool = tagPool.filter((tag) => tag.type === "project");
   const taskTagPool = tagPool.filter((tag) => tag.type === "task");
   // 文档卡片只属于概览 tab；tasks / activity tab 不取数。
@@ -182,6 +203,7 @@ export default async function PersonalProjectPage({
               tags: project.tags,
             }}
             projects={projectOptions}
+            milestoneOptionsByProject={milestoneOptionsByProject}
           />
         }
       />

@@ -16,6 +16,7 @@ export function TeamTasksNewTaskButton({
   members,
   defaultAssigneeId,
   tagPool,
+  milestoneOptionsByProject,
 }: {
   teamId: string;
   /** 可选的团队项目（当前空间可见范围）。 */
@@ -28,6 +29,8 @@ export function TeamTasksNewTaskButton({
   defaultAssigneeId?: string | null;
   /** 本团队任务类型标签池（RSC 注入；为空时弹窗不渲染标签选择区）。 */
   tagPool: Tag[];
+  /** 按项目预加载的里程碑选项。 */
+  milestoneOptionsByProject: Record<string, { id: string; name: string }[]>;
 }) {
   const router = useRouter();
   const t = useTranslations("kanban");
@@ -45,6 +48,7 @@ export function TeamTasksNewTaskButton({
         members={members}
         defaultAssigneeId={defaultAssigneeId}
         tagPool={tagPool}
+        milestoneOptionsByProject={milestoneOptionsByProject}
         onSuccess={() => {
           setOpen(false);
           router.refresh();

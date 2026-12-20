@@ -11,6 +11,7 @@ import { DocumentsCard } from "@/features/documents/components/DocumentsCard";
 import { listProjectDocuments } from "@open-doing/core/features/documents/service";
 import {
   getTeamProjectBySlug,
+  listTeamProjectMilestones,
   listTeamProjects,
 } from "@open-doing/core/features/projects/service";
 import { ProjectDetailLayout } from "@/features/projects/components/ProjectDetailLayout";
@@ -88,8 +89,28 @@ export default async function TeamProjectPage({
     listProjectDependencies(project.id),
   ]);
   // 类型分流：任务打标入口只列 task 标签，项目编辑弹层只列 project 标签。
-  const milestoneProgress = await listProjectMilestonesWithProgress(team.id, project.id);
-  const projectMembers = await listTeamProjectMembers(team.id, project.id);
+  const [milestoneProgress, projectMembers] = await Promise.all([
+    listProjectMilestonesWithProgress(team.id, project.id),
+    listTeamProjectMembers(team.id, project.id),
+  ]);
+  const milestoneOptionsByProject = Object.fromEntries(
+    await Promise.all(
+      projectList.map(
+        async (item) =>
+          [
+            item.id,
+            item.id === project.id
+              ? milestoneProgress.map(({ milestone }) => ({
+                  id: milestone.id,
+                  name: milestone.name,
+                }))
+              : (await listTeamProjectMilestones(team.id, item.id)).map(
+                  ({ id, name }) => ({ id, name }),
+                ),
+          ] as const,
+      ),
+    ),
+  );
   // 编辑弹层的成员池 = 团队名册（可添加未入项目的成员）；meta 行展示用项目当前成员
   const memberRoster = (await listMembers(team.id)).map((view) => ({
     id: view.user.id,
@@ -220,6 +241,7 @@ export default async function TeamProjectPage({
             members={members}
             actorId={user.id}
             tagPool={taskTagPool}
+            milestoneOptionsByProject={milestoneOptionsByProject}
           />
         }
       />

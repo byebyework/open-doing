@@ -58,6 +58,7 @@ describe("PersonalKanbanNewTaskButton 标签池透传", () => {
           <PersonalKanbanNewTaskButton
             projects={[{ id: "p1", name: "Proj" }]}
             tagPool={pool}
+            milestoneOptionsByProject={{}}
           />
         </NextIntlClientProvider>,
       );

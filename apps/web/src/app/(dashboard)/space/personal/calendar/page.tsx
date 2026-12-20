@@ -7,7 +7,7 @@ import { requireUser } from "@/features/auth/session";
 import { listTags } from "@open-doing/core/features/tags/service";
 import { SpaceCalendar } from "@/features/calendar/components/SpaceCalendar";
 import { getPersonalSpaceCalendar } from "@/features/calendar/service";
-import { listPersonalProjects } from "@open-doing/core/features/personal/projects/service";
+import { listPersonalProjectMilestones, listPersonalProjects } from "@open-doing/core/features/personal/projects/service";
 import { moduleHref, personalTaskHref, spaceDashboardHref } from "@open-doing/core/lib/routes";
 import { todayInShanghai } from "@open-doing/core/lib/today";
 
@@ -46,6 +46,19 @@ export default async function PersonalCalendarPage(
     listTags({ ownerId: user.id }),
   ]);
   const taskTagPool = tagPool.filter((tag) => tag.type === "task");
+  const milestoneOptionsByProject = Object.fromEntries(
+    await Promise.all(
+      projects.map(
+        async (project) =>
+          [
+            project.id,
+            (await listPersonalProjectMilestones(user.id, project.id)).map(
+              ({ id, name }) => ({ id, name }),
+            ),
+          ] as const,
+      ),
+    ),
+  );
 
   const taskHrefs = Object.fromEntries(
     [...data.items, ...data.weekItems, ...data.monthUpcoming].map((card) => [
@@ -70,6 +83,7 @@ export default async function PersonalCalendarPage(
           createTask={{
             projects: projects.map(({ id, name }) => ({ id, name })),
             tagPool: taskTagPool,
+            milestoneOptionsByProject,
           }}
         />
       </div>

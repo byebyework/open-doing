@@ -9,11 +9,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppLocale } from "@open-doing/core/i18n/config";
 import zh from "@/i18n/messages/zh.json";
 
-import { listTeamProjectMilestonesAction } from "@/features/projects/actions";
-
-vi.mock("@/features/projects/actions", () => ({
-  listTeamProjectMilestonesAction: vi.fn(),
-}));
 vi.mock("../actions", () => ({
   createTeamTaskAction: vi.fn(),
 }));
@@ -29,10 +24,6 @@ describe("NewTeamTaskModal 空标签池", () => {
   let root: Root;
 
   beforeEach(() => {
-    vi.mocked(listTeamProjectMilestonesAction).mockResolvedValue({
-      ok: true,
-      data: [],
-    } as never);
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
@@ -58,6 +49,7 @@ describe("NewTeamTaskModal 空标签池", () => {
             onSuccess={() => {}}
             onCancel={() => {}}
             tagPool={[]}
+            milestoneOptionsByProject={{}}
           />
         </NextIntlClientProvider>,
       );
@@ -127,7 +119,7 @@ describe("NewTeamTaskModal 空标签池", () => {
     )!;
     const footer = submit.closest("div")!;
     expect(footer.className).toContain("justify-end");
-    expect(footer.className).toContain("mt-4");
+    expect(footer.className).not.toMatch(/\bmt-/);
 
     // 责任人胶囊值镜像旧 Select 的 memberSelf 语义（默认责任人显示「（我）」）。
     const assigneePill = document.body.querySelector(
