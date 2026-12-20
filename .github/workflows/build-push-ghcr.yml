@@ -11,7 +11,11 @@ env:
   WEB_IMAGE: ghcr.io/${{ github.repository }}
   NGINX_IMAGE: ghcr.io/${{ github.repository }}-nginx
   MCP_IMAGE: ghcr.io/${{ github.repository }}-mcp
+  MINIO_IMAGE: ghcr.io/${{ github.repository }}-minio
+  MC_IMAGE: ghcr.io/${{ github.repository }}-mc
   NGINX_SRC: nginx:1.27-alpine
+  MINIO_SRC: minio/minio:RELEASE.2025-09-07T16-13-09Z
+  MC_SRC: minio/mc:RELEASE.2025-08-13T08-35-41Z
 
 jobs:
   web:
@@ -63,6 +67,29 @@ jobs:
           docker pull "$NGINX_SRC"
           docker tag "$NGINX_SRC" "${NGINX_IMAGE}:1.27-alpine"
           docker push "${NGINX_IMAGE}:1.27-alpine"
+
+  # 与 nginx 同款搬运：内地服务器拉不到 Docker Hub，compose 只走 ghcr.io。
+  minio:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Mirror minio server image to GHCR
+        run: |
+          docker pull "$MINIO_SRC"
+          docker tag "$MINIO_SRC" "$MINIO_IMAGE:RELEASE.2025-09-07T16-13-09Z"
+          docker push "$MINIO_IMAGE:RELEASE.2025-09-07T16-13-09Z"
+      - name: Mirror minio mc image to GHCR
+        run: |
+          docker pull "$MC_SRC"
+          docker tag "$MC_SRC" "$MC_IMAGE:RELEASE.2025-08-13T08-35-41Z"
+          docker push "$MC_IMAGE:RELEASE.2025-08-13T08-35-41Z"
 
   mcp:
     runs-on: ubuntu-latest

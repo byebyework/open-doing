@@ -175,7 +175,7 @@ docker compose -f docker-compose.hk-pg.yml start web
 |------|------|
 | `docker compose up` 报 `set POSTGRES_PASSWORD in .env` | 仓库根（部署目录）缺 `.env` 或键缺失，按 §2 补齐 |
 | 拉镜像 403 / denied | GHCR 包私有：先按旧文档 §1.4 用 PAT `docker login ghcr.io` |
-| pull `minio/minio` / `minio/mc` 报 404 not found | 走 docker.1ms.run 镜像加速的机器拉不到钉死的这两个 tag：在能直连 Docker Hub 的机器上 `docker pull` 原镜像，`docker tag` 改回原名（或 `docker save` / `docker load` 导入服务器）后再 `up` |
+| pull `open-doing-minio` / `open-doing-mc` 报 404 not found | 这两个包由 `build-push-ghcr` 的 `minio` job 搬运生成：main 分支跑过一次 CI 后再 `up`；若仍 404 检查包可见性与 PAT 权限（同上一行） |
 | web 反复重启、日志 `BETTER_AUTH_SECRET` 报错 | `.env` 缺该键或为空 |
 | 迁移报错（首次启动） | 看 `logs web`；旧 Supabase 数据未灌前表是空的，迁移只建表，报错多为连接/权限问题 |
 | 443 被占用 | 与宿主机已有 nginx 冲突：停用宿主机 nginx 或改 `docker-compose.hk-pg.yml` 的端口映射 |
