@@ -184,6 +184,7 @@ export function TaskFormDialog({
         key={generation}
         open={open}
         onOpenChange={onOpenChange}
+        mode={mode}
         space={space}
         teamId={teamId}
         projects={projects}
@@ -208,11 +209,12 @@ export function TaskFormDialog({
   );
 }
 
-type TaskFormBodyProps = Omit<TaskFormDialogProps, "mode">;
+type TaskFormBodyProps = TaskFormDialogProps;
 
 function TaskFormBody({
   open,
   onOpenChange,
+  mode,
   space,
   teamId,
   projects,
@@ -340,6 +342,10 @@ function TaskFormBody({
   const milestoneOptions = milestoneProjectKey
     ? (milestoneOptionsByProject[milestoneProjectKey] ?? [])
     : [];
+  const showMilestone =
+    milestoneProjectKey !== null &&
+    (milestoneOptions.length > 0 ||
+      (mode === "edit" && Boolean(milestoneValue)));
 
   const showAssignee = space === "team" && members.length > 0;
 
@@ -592,6 +598,53 @@ function TaskFormBody({
           )}
         </AttrPillMenu>
 
+        {showMilestone ? (
+          <AttrPillMenu
+            testid={`${testIdPrefix}-milestone-select`}
+            icon={<DiamondIcon className="size-3.5" aria-hidden="true" />}
+            label={t("milestoneLabel")}
+            value={
+              milestoneOptions.find((milestone) => milestone.id === milestoneValue)
+                ?.name ?? t("milestoneNone")
+            }
+            disabled={submitting}
+          >
+            <DropdownMenuItem
+              data-testid={`${testIdPrefix}-milestone-option-none`}
+              onSelect={() => {
+                setValue("milestoneId", "");
+              }}
+            >
+              <DiamondIcon
+                className="size-3.5 text-[var(--color-text-muted)]"
+                aria-hidden="true"
+              />
+              {t("milestoneNone")}
+            </DropdownMenuItem>
+            {milestoneOptions.map((milestone) => (
+              <DropdownMenuItem
+                key={milestone.id}
+                data-testid={`${testIdPrefix}-milestone-option-${milestone.id}`}
+                onSelect={() => {
+                  setValue("milestoneId", milestone.id);
+                }}
+              >
+                <DiamondIcon
+                  className="size-3.5 text-[var(--color-text-muted)]"
+                  aria-hidden="true"
+                />
+                <span className="flex-1">{milestone.name}</span>
+                {milestoneValue === milestone.id ? (
+                  <CheckIcon
+                    className="size-3.5 text-[var(--color-text)]"
+                    aria-hidden="true"
+                  />
+                ) : null}
+              </DropdownMenuItem>
+            ))}
+          </AttrPillMenu>
+        ) : null}
+
         {showAssignee ? (
           <AttrPillMenu
             testid={`${testIdPrefix}-assignee-select`}
@@ -646,51 +699,6 @@ function TaskFormBody({
                 aria-hidden="true"
               />
               {t(priorityLabelKey(candidate))}
-            </DropdownMenuItem>
-          ))}
-        </AttrPillMenu>
-
-        <AttrPillMenu
-          testid={`${testIdPrefix}-milestone-select`}
-          icon={<DiamondIcon className="size-3.5" aria-hidden="true" />}
-          label={t("milestoneLabel")}
-          value={
-            milestoneOptions.find((milestone) => milestone.id === milestoneValue)
-              ?.name ?? t("milestoneNone")
-          }
-          disabled={submitting}
-        >
-          <DropdownMenuItem
-            data-testid={`${testIdPrefix}-milestone-option-none`}
-            onSelect={() => {
-              setValue("milestoneId", "");
-            }}
-          >
-            <DiamondIcon
-              className="size-3.5 text-[var(--color-text-muted)]"
-              aria-hidden="true"
-            />
-            {t("milestoneNone")}
-          </DropdownMenuItem>
-          {milestoneOptions.map((milestone) => (
-            <DropdownMenuItem
-              key={milestone.id}
-              data-testid={`${testIdPrefix}-milestone-option-${milestone.id}`}
-              onSelect={() => {
-                setValue("milestoneId", milestone.id);
-              }}
-            >
-              <DiamondIcon
-                className="size-3.5 text-[var(--color-text-muted)]"
-                aria-hidden="true"
-              />
-              <span className="flex-1">{milestone.name}</span>
-              {milestoneValue === milestone.id ? (
-                <CheckIcon
-                  className="size-3.5 text-[var(--color-text)]"
-                  aria-hidden="true"
-                />
-              ) : null}
             </DropdownMenuItem>
           ))}
         </AttrPillMenu>

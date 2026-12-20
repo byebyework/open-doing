@@ -237,7 +237,7 @@ export function DocsIndex({
   }
 
   async function handlePinConfirm() {
-    if (pinning) return;
+    if (!pickOpen || pinning) return;
     setPinning(true);
     try {
       const pinnedIds = new Set(pinnedDocuments.map((doc) => doc.id));

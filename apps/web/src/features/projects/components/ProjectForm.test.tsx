@@ -226,16 +226,27 @@ describe("ProjectForm", () => {
     });
   });
 
-  it("日期 pill 缺省显示「未设置」；payload 携带空起止", async () => {
+  it("项目起止日期使用 DatePill 原生 date input：缺省为空，payload 携带空起止", async () => {
     mockTeamCreate.mockResolvedValue({ ok: true, data: fakeProjectResult() });
     renderForm();
 
+    const startInput = document.body.querySelector<HTMLInputElement>(
+      '[data-testid="test-project-start-pill"]',
+    );
+    const endInput = document.body.querySelector<HTMLInputElement>(
+      '[data-testid="test-project-end-pill"]',
+    );
+    expect(startInput?.type).toBe("date");
+    expect(startInput?.value).toBe("");
+    expect(endInput?.type).toBe("date");
+    expect(endInput?.value).toBe("");
+
     expect(
-      document.body.querySelector('[data-testid="test-project-start-pill"]')!.textContent,
-    ).toContain("未设置");
+      document.body.querySelector('label[for="test-project-start-date"]')?.textContent,
+    ).toContain(zh.projects.startDate);
     expect(
-      document.body.querySelector('[data-testid="test-project-end-pill"]')!.textContent,
-    ).toContain("未设置");
+      document.body.querySelector('label[for="test-project-end-date"]')?.textContent,
+    ).toContain(zh.projects.endDate);
 
     setInput("test-project-name-input", "Dates Project");
     submit();
@@ -245,6 +256,23 @@ describe("ProjectForm", () => {
     expect(mockTeamCreate.mock.calls[0]![0]).toMatchObject({
       startDate: null,
       endDate: null,
+    });
+  });
+
+  it("项目起止日期可经原生 date input 输入并随 payload 提交", async () => {
+    mockTeamCreate.mockResolvedValue({ ok: true, data: fakeProjectResult() });
+    renderForm();
+
+    setInput("test-project-name-input", "Dates Project");
+    setInput("test-project-start-pill", "2026-12-01");
+    setInput("test-project-end-pill", "2026-12-20");
+    submit();
+    await act(async () => {});
+    await act(async () => {});
+
+    expect(mockTeamCreate.mock.calls[0]![0]).toMatchObject({
+      startDate: "2026-12-01",
+      endDate: "2026-12-20",
     });
   });
 

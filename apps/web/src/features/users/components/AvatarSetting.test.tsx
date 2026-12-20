@@ -246,4 +246,21 @@ describe("AvatarSetting", () => {
       "/api/avatars/i/x.png",
     );
   });
+
+  it("退出保持窗口内重复点击预置头像不重复提交", async () => {
+    updateAvatarAction.mockResolvedValue({
+      ok: true,
+      data: { image: "/avatars/presets/cat.svg" },
+    });
+    renderAvatarSetting();
+    await clickAsync(q("settings-avatar-change")!);
+
+    await clickAsync(q("settings-avatar-preset-cat")!);
+    expect(updateAvatarAction).toHaveBeenCalledTimes(1);
+
+    const bear = q("settings-avatar-preset-bear");
+    expect(bear, "preset grid kept mounted during exit hold").not.toBeNull();
+    await clickAsync(bear!);
+    expect(updateAvatarAction).toHaveBeenCalledTimes(1);
+  });
 });

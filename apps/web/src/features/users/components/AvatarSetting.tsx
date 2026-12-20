@@ -54,8 +54,12 @@ export function AvatarSetting({ userId, name, image }: AvatarSettingProps) {
     setOpen(next);
   }
 
-  async function applyPreset(presetId: string | null) {
-    if (pending) return;
+  async function applyPreset(
+    presetId: string | null,
+    options: { requireOpen?: boolean } = {},
+  ) {
+    const requireOpen = options.requireOpen ?? true;
+    if ((requireOpen && !open) || pending) return;
     setPending(true);
     setError(null);
     try {
@@ -77,6 +81,7 @@ export function AvatarSetting({ userId, name, image }: AvatarSettingProps) {
   }
 
   async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
+    if (!open) return;
     const input = event.target;
     const file = input.files?.[0] ?? null;
     input.value = "";
@@ -158,7 +163,7 @@ export function AvatarSetting({ userId, name, image }: AvatarSettingProps) {
             variant="ghost"
             data-testid="settings-avatar-reset"
             disabled={pending}
-            onClick={() => void applyPreset(null)}
+            onClick={() => void applyPreset(null, { requireOpen: false })}
           >
             {t("reset")}
           </Button>

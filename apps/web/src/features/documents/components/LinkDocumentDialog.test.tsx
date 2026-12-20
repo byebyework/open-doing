@@ -240,4 +240,19 @@ describe("LinkDocumentDialog", () => {
     });
     expect(document.body.querySelector('[data-testid="link-upgrade-confirm"]')).toBeNull();
   });
+
+  it("退出保持窗口内重复点击确认不重复挂靠", async () => {
+    renderLinkDocumentDialog();
+
+    await clickAsync(q('[data-testid="link-dialog-trigger"]')!);
+    await waitForPortal('[data-testid="link-doc-option-doc-a"]');
+    await clickAsync(q('[data-testid="link-doc-option-doc-a"]')!);
+    await clickAsync(q('[data-testid="link-doc-confirm"]')!);
+    expect(linkDocumentAction).toHaveBeenCalledTimes(1);
+
+    const confirm = q('[data-testid="link-doc-confirm"]');
+    expect(confirm, "link dialog kept mounted during exit hold").not.toBeNull();
+    await clickAsync(confirm!);
+    expect(linkDocumentAction).toHaveBeenCalledTimes(1);
+  });
 });

@@ -111,7 +111,7 @@ export function LinkDocumentDialog({
   }
 
   function confirmPick() {
-    if (picked.length === 0 || submitting) return;
+    if (!open || picked.length === 0 || submitting) return;
     if (needsUpgrade()) {
       setUpgradeOpen(true);
       return;
@@ -120,6 +120,7 @@ export function LinkDocumentDialog({
   }
 
   async function link(allowShareUpgrade: boolean) {
+    if (!open || submitting) return;
     setSubmitting(true);
     try {
       for (const documentId of picked) {

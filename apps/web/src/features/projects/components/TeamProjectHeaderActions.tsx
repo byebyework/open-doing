@@ -65,6 +65,7 @@ export function TeamProjectHeaderActions({
           projectTagPool={projectTagPool}
           memberPool={memberPool}
           dependencyPool={dependencyPool}
+          open={editOpen}
           onCancel={() => setEditOpen(false)}
           onSuccess={() => {
             toast.success(t("saved"));

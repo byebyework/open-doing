@@ -57,6 +57,8 @@ export interface DatePickerProps {
   describedby?: string;
   /** → data-testid。 */
   testid?: string;
+  /** → aria-label（无外部 label 时提供可访问名）。 */
+  ariaLabel?: string;
   /** 透传到 input（保留现有宽度类）。 */
   className?: string;
 }
@@ -164,6 +166,7 @@ export function DatePicker({
   invalid,
   describedby,
   testid,
+  ariaLabel,
   className,
 }: DatePickerProps): ReactNode {
   const [open, setOpen] = useState(false);
@@ -186,6 +189,7 @@ export function DatePicker({
           disabled={disabled}
           aria-invalid={invalid ? true : undefined}
           aria-describedby={describedby}
+          aria-label={ariaLabel}
           data-testid={testid}
           className={cn(
             "[&::-webkit-calendar-picker-indicator]:hidden",
@@ -219,13 +223,18 @@ export interface DatePillProps {
   id: string;
   /** → data-testid（e2e `.fill()` 契约打在原生 input 上）。 */
   testid?: string;
-  label: string;
+  /** 胶囊内标签；省略时仅图标 + 日期（外部行已有 label 的面板）。 */
+  label?: string;
+  /** 无可见标签时的可访问名。 */
+  ariaLabel?: string;
   /** 受控值：YYYY-MM-DD 或空串。 */
   value: string;
   onChange: (value: string) => void;
   disabled?: boolean;
   /** → 胶囊红边 + input aria-invalid。 */
   invalid?: boolean;
+  /** 安静样式：无边框透明底（Linear 属性行口径）。 */
+  quiet?: boolean;
 }
 
 /**
@@ -240,10 +249,12 @@ export function DatePill({
   id,
   testid,
   label,
+  ariaLabel,
   value,
   onChange,
   disabled,
   invalid,
+  quiet = false,
 }: DatePillProps): ReactNode {
   return (
     <label
@@ -251,17 +262,18 @@ export function DatePill({
       className={cn(
         // Label 元素 hosting 内嵌 Input：外壳与 AttrPill 同源（attrPillTriggerClass），
         // 禁用/错误态在此叠加；错误态 ring 对齐表单 aria-invalid 规格。
-        attrPillTriggerClass(false),
+        attrPillTriggerClass(quiet),
         disabled && "cursor-not-allowed opacity-50",
         invalid &&
           "border-[var(--error)] ring-[3px] ring-[var(--error)]/25",
       )}
     >
       <CalendarPlusIcon className="size-3.5 text-[var(--color-text-muted)]" aria-hidden />
-      <span>{label}</span>
+      {label ? <span>{label}</span> : null}
       <DatePicker
         id={id}
         testid={testid}
+        ariaLabel={ariaLabel}
         value={value}
         onChange={onChange}
         disabled={disabled}

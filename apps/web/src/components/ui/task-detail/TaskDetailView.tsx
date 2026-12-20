@@ -573,7 +573,7 @@ export function TaskDetailView({
                     <SelectTrigger
                       className="h-8 w-[170px]"
                       aria-label={t("assigneeLabel")}
-                      data-testid="task-assignee-select"
+                      data-testid="detail-assignee-select"
                     >
                       <SelectValue placeholder={t("unassigned")} />
                     </SelectTrigger>

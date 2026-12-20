@@ -325,6 +325,21 @@ describe("DocsIndex", () => {
     expect(toastSuccess).toHaveBeenCalledWith("已取消置顶");
   });
 
+  it("退出保持窗口内重复点击确认不重复置顶", async () => {
+    renderDocsIndex();
+    toggleDocumentPinAction.mockResolvedValue({ ok: true, data: { pinned: true } });
+
+    await clickAsync(q('[data-testid="docs-pin-choose"]')!);
+    await clickPortal('[data-testid="docs-pick-option-doc-a"]');
+    await clickPortal('[data-testid="docs-pick-confirm"]');
+    expect(toggleDocumentPinAction).toHaveBeenCalledTimes(1);
+
+    const confirm = q('[data-testid="docs-pick-confirm"]');
+    expect(confirm, "pick dialog kept mounted during exit hold").not.toBeNull();
+    await clickAsync(confirm!);
+    expect(toggleDocumentPinAction).toHaveBeenCalledTimes(1);
+  });
+
   it("齿轮：分组切到按位置重算分组行；排序切名称 + 升序首行变化", async () => {
     renderDocsIndex();
 

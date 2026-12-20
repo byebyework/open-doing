@@ -13,20 +13,14 @@ import type {
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CharCounter } from "@/components/ui/CharCounter";
-import {
-  formatISODate,
-  LocalizedCalendar,
-  parseISODate,
-} from "@/components/ui/date-picker";
+import { DatePill } from "@/components/ui/date-picker";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { TaskTagPicker, TagOptionList } from "@/features/tags/components/TaskTagPicker";
 import { DropdownMenuCheckboxItem, DropdownMenuItem } from "@/components/ui/shadcn/dropdown-menu";
 
-import { AttrPill } from "./AttrPill";
 import { AttrPillMenu } from "./AttrPillMenu";
 import { DependencyMenu } from "./DependencyMenu";
 import {
-  CalendarPlusIcon,
   CheckIcon,
   ChevronRightIcon,
   FlagIcon,
@@ -532,50 +526,30 @@ export function ProjectForm({
           control={control}
           name="startDate"
           render={({ field }) => (
-            <AttrPill
+            <DatePill
+              id={`${testIdPrefix}-start-date`}
               testid={`${testIdPrefix}-start-pill`}
-              icon={<CalendarPlusIcon className="size-3.5" aria-hidden="true" />}
               label={t("startDate")}
-              value={field.value ? field.value : t("notSet")}
+              value={field.value ?? ""}
+              onChange={field.onChange}
               disabled={submitting}
-            >
-              {(close) => (
-                <LocalizedCalendar
-                  mode="single"
-                  selected={parseISODate(field.value ?? "")}
-                  onSelect={(day) => {
-                    field.onChange(day ? formatISODate(day) : "");
-                    close();
-                  }}
-                  disabled={submitting}
-                />
-              )}
-            </AttrPill>
+              invalid={errors.startDate ? true : undefined}
+            />
           )}
         />
         <Controller
           control={control}
           name="endDate"
           render={({ field }) => (
-            <AttrPill
+            <DatePill
+              id={`${testIdPrefix}-end-date`}
               testid={`${testIdPrefix}-end-pill`}
-              icon={<CalendarPlusIcon className="size-3.5" aria-hidden="true" />}
               label={t("endDate")}
-              value={field.value ? field.value : t("notSet")}
+              value={field.value ?? ""}
+              onChange={field.onChange}
               disabled={submitting}
-            >
-              {(close) => (
-                <LocalizedCalendar
-                  mode="single"
-                  selected={parseISODate(field.value ?? "")}
-                  onSelect={(day) => {
-                    field.onChange(day ? formatISODate(day) : "");
-                    close();
-                  }}
-                  disabled={submitting}
-                />
-              )}
-            </AttrPill>
+              invalid={errors.endDate ? true : undefined}
+            />
           )}
         />
         <AttrPillMenu

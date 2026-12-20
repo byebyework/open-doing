@@ -38,6 +38,8 @@ export interface TeamProjectFormProps {
   memberPool?: ProjectMemberRef[];
   /** 依赖候选池（RSC 注入；同空间全量项目）。 */
   dependencyPool?: ProjectDependencyCandidate[];
+  /** Radix exit-hold 幂等闸：弹窗关闭（含退出保持窗口）时为 false。 */
+  open?: boolean;
 }
 
 /**
@@ -52,6 +54,7 @@ export function TeamProjectForm({
   projectTagPool = [],
   memberPool,
   dependencyPool,
+  open = true,
 }: TeamProjectFormProps) {
   return (
     <ProjectForm
@@ -63,6 +66,7 @@ export function TeamProjectForm({
       onSuccess={onSuccess}
       onCancel={onCancel}
       testIdPrefix="team-project"
+      open={open}
     />
   );
 }

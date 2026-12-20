@@ -2,7 +2,6 @@
 
 import type { Project, ProjectMemberRef, TaskPriority } from "@open-doing/types";
 import {
-  CalendarPlusIcon,
   CheckIcon,
   ChevronRightIcon,
   MoreHorizontalIcon,
@@ -27,11 +26,7 @@ import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { Button } from "@/components/ui/shadcn/button";
 import { Input } from "@/components/ui/shadcn/input";
 import { Textarea } from "@/components/ui/shadcn/textarea";
-import {
-  formatISODate,
-  LocalizedCalendar,
-  parseISODate,
-} from "@/components/ui/date-picker";
+import { DatePill } from "@/components/ui/date-picker";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { addPersonalProjectMilestoneAction } from "@/features/personal/projects/actions";
 import { addTeamProjectMilestoneAction } from "../actions";
@@ -52,7 +47,6 @@ import { MilestoneDatePopover } from "./MilestoneDatePopover";
 import { ProjectStatusPill } from "./ProjectStatusPill";
 import { TagPill } from "@/features/tags/components/TagPill";
 
-import { AttrPill } from "./AttrPill";
 import { AttrPillMenu } from "./AttrPillMenu";
 import { DependencyRows, type DependencyRowsProps } from "./DependencyRows";
 import { type ProjectFormSpace } from "./ProjectForm";
@@ -430,27 +424,18 @@ export function ProjectOverviewPanel({
             </DropdownMenuItem>
           ))}
         </AttrPillMenu>
-        <AttrPill
+        <DatePill
+          id="overview-target-date"
           testid="overview-target-pill"
-          icon={<CalendarPlusIcon className="size-3.5" aria-hidden="true" />}
-          label={endDate ? endDate : t("notSet")}
+          label={t("endDate")}
+          value={endDate}
+          onChange={(next) => {
+            setEndDate(next);
+            void saveField({ endDate: next || null });
+          }}
           disabled={!canManage || saving}
           quiet
-        >
-          {(close) => (
-            <LocalizedCalendar
-              mode="single"
-              selected={parseISODate(endDate)}
-              onSelect={(day) => {
-                const next = day ? formatISODate(day) : "";
-                setEndDate(next);
-                void saveField({ endDate: next || null });
-                close();
-              }}
-              disabled={!canManage || saving}
-            />
-          )}
-        </AttrPill>
+        />
         {space.kind === "team" && displayLead ? (
           <span className="inline-flex items-center gap-1.5 text-[var(--color-text-secondary)]">
             <UserAvatar userId={displayLead.id} name={displayLead.name} size={22} />

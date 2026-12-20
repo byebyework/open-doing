@@ -245,4 +245,50 @@ describe("TaskFormDialog", () => {
       expect.objectContaining({ projectId: "p2", milestoneId: null }),
     );
   });
+
+  it("里程碑 pill 只在所选项目有选项时显示，顺序位于项目与责任人之间", () => {
+    render();
+
+    const ids = [
+      "task-project-select",
+      "task-milestone-select",
+      "task-assignee-select",
+      "task-priority-select",
+      "task-tag-picker-trigger",
+      "task-start-date-input",
+      "task-due-date-input",
+    ];
+    const nodes = ids.map((id) =>
+      document.body.querySelector(`[data-testid="${id}"]`),
+    );
+    nodes.forEach((node, index) => {
+      expect(node, ids[index]).not.toBeNull();
+    });
+    for (let index = 1; index < nodes.length; index += 1) {
+      expect(
+        nodes[index - 1]!.compareDocumentPosition(nodes[index]!) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    }
+  });
+
+  it("里程碑选项为空时隐藏里程碑 pill", () => {
+    render({ milestoneOptionsByProject: {} });
+
+    expect(
+      document.body.querySelector('[data-testid="task-milestone-select"]'),
+    ).toBeNull();
+  });
+
+  it("编辑态已有里程碑值：选项为空时仍保留里程碑 pill", () => {
+    render({
+      mode: "edit",
+      initialValues: { title: "带里程碑", projectId: "p1", milestoneId: "m1" },
+      milestoneOptionsByProject: {},
+    });
+
+    expect(
+      document.body.querySelector('[data-testid="task-milestone-select"]'),
+    ).not.toBeNull();
+  });
 });
