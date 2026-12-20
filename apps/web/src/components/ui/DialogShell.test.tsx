@@ -100,4 +100,16 @@ describe("DialogShell", () => {
     expect(footer?.className).not.toMatch(/\bmt-/);
     harness.unmount();
   });
+
+  it("contentProps 的 data-testid 透传到 DialogContent", () => {
+    const harness = renderShell({
+      children: "body",
+      contentProps: { "data-testid": "shell-dialog" },
+    });
+
+    expect(
+      harness.content?.getAttribute("data-testid"),
+    ).toBe("shell-dialog");
+    harness.unmount();
+  });
 });

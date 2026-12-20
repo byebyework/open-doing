@@ -12,14 +12,8 @@ import {
 import { toast } from "sonner";
 
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
+import { DialogShell } from "@/components/ui/DialogShell";
 import { Button } from "@/components/ui/shadcn/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/shadcn/dialog";
 import { Input } from "@/components/ui/shadcn/input";
 import {
   linkDocumentAction,
@@ -162,78 +156,15 @@ export function LinkDocumentDialog({
   return (
     <>
       {cloneElement(trigger, { onClick: () => handleOpenChange(true) })}
-      <Dialog open={open} onOpenChange={handleOpenChange}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>{t("linkDocuments")}</DialogTitle>
-          </DialogHeader>
-          <div className="relative">
-            <Search
-              aria-hidden
-              className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-[var(--ink-400)]"
-            />
-            <Input
-              data-testid="link-doc-search"
-              value={q}
-              placeholder={t("searchPlaceholder")}
-              className="pl-8"
-              onChange={(event) => setQ(event.target.value)}
-            />
-          </div>
-          <div className="flex max-h-72 flex-col overflow-y-auto">
-            {loading ? (
-              <div className="flex items-center justify-center py-6 text-[var(--ink-400)]">
-                <Loader2Icon aria-hidden className="size-4 animate-spin" />
-              </div>
-            ) : options.length === 0 ? (
-              <div className="px-2 py-6 text-center text-[13px] text-[var(--ink-500)]">
-                {t("emptyState")}
-              </div>
-            ) : (
-              options.map((doc) => {
-                const on = picked.includes(doc.id);
-                return (
-                  <button
-                    key={doc.id}
-                    type="button"
-                    role="checkbox"
-                    aria-checked={on}
-                    data-testid={`link-doc-option-${doc.id}`}
-                    className="flex items-center gap-2.5 rounded-lg px-2 py-2 text-left text-[13px] text-[var(--ink-900)] transition-colors hover:bg-[var(--surface-subtle)]"
-                    onClick={() => togglePick(doc.id)}
-                  >
-                    <span
-                      aria-hidden
-                      className={`grid size-4 shrink-0 place-items-center rounded-[var(--radius-xs)] border ${
-                        on
-                          ? "border-[var(--primary)] bg-[var(--primary)] text-white"
-                          : "border-[var(--border-default)]"
-                      }`}
-                    >
-                      {on ? <Check className="size-3" /> : null}
-                    </span>
-                    {doc.locationType === "private" ? (
-                      <Lock
-                        aria-hidden
-                        className="size-3.5 shrink-0 text-[var(--ink-400)]"
-                      />
-                    ) : (
-                      <FileText
-                        aria-hidden
-                        className="size-3.5 shrink-0 text-[var(--ink-400)]"
-                      />
-                    )}
-                    <span className="truncate">
-                      {displayDocTitle(doc, untitled)}
-                    </span>
-                  </button>
-                );
-              })
-            )}
-          </div>
-          <DialogFooter>
+      <DialogShell
+        open={open}
+        onOpenChange={handleOpenChange}
+        size="form"
+        title={t("linkDocuments")}
+        footer={
+          <>
             <Button
-              variant="ghost"
+              variant="outline"
               disabled={submitting}
               onClick={() => handleOpenChange(false)}
             >
@@ -249,9 +180,74 @@ export function LinkDocumentDialog({
               ) : null}
               {t("linkConfirm")}
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </>
+        }
+      >
+        <div className="relative">
+          <Search
+            aria-hidden
+            className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-[var(--ink-400)]"
+          />
+          <Input
+            data-testid="link-doc-search"
+            value={q}
+            placeholder={t("searchPlaceholder")}
+            className="pl-8"
+            onChange={(event) => setQ(event.target.value)}
+          />
+        </div>
+        <div className="flex max-h-72 flex-col overflow-y-auto">
+          {loading ? (
+            <div className="flex items-center justify-center py-6 text-[var(--ink-400)]">
+              <Loader2Icon aria-hidden className="size-4 animate-spin" />
+            </div>
+          ) : options.length === 0 ? (
+            <div className="px-2 py-6 text-center text-[13px] text-[var(--ink-500)]">
+              {t("emptyState")}
+            </div>
+          ) : (
+            options.map((doc) => {
+              const on = picked.includes(doc.id);
+              return (
+                <button
+                  key={doc.id}
+                  type="button"
+                  role="checkbox"
+                  aria-checked={on}
+                  data-testid={`link-doc-option-${doc.id}`}
+                  className="flex items-center gap-2.5 rounded-lg px-2 py-2 text-left text-[13px] text-[var(--ink-900)] transition-colors hover:bg-[var(--surface-subtle)]"
+                  onClick={() => togglePick(doc.id)}
+                >
+                  <span
+                    aria-hidden
+                    className={`grid size-4 shrink-0 place-items-center rounded-[var(--radius-xs)] border ${
+                      on
+                        ? "border-[var(--primary)] bg-[var(--primary)] text-white"
+                        : "border-[var(--border-default)]"
+                    }`}
+                  >
+                    {on ? <Check className="size-3" /> : null}
+                  </span>
+                  {doc.locationType === "private" ? (
+                    <Lock
+                      aria-hidden
+                      className="size-3.5 shrink-0 text-[var(--ink-400)]"
+                    />
+                  ) : (
+                    <FileText
+                      aria-hidden
+                      className="size-3.5 shrink-0 text-[var(--ink-400)]"
+                    />
+                  )}
+                  <span className="truncate">
+                    {displayDocTitle(doc, untitled)}
+                  </span>
+                </button>
+              );
+            })
+          )}
+        </div>
+      </DialogShell>
 
       <ConfirmModal
         open={upgradeOpen}

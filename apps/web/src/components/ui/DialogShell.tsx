@@ -12,6 +12,12 @@ import {
 
 export type DialogShellSize = "confirm" | "form" | "structured";
 
+export type DialogShellContentProps = Omit<
+  ComponentProps<typeof DialogContent>,
+  "className" | "children"
+> &
+  Record<`data-${string}`, string | undefined>;
+
 export interface DialogShellProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -20,10 +26,7 @@ export interface DialogShellProps {
   children: ReactNode;
   footer?: ReactNode;
   onSubmit?: (event: FormEvent<HTMLFormElement>) => void;
-  contentProps?: Omit<
-    ComponentProps<typeof DialogContent>,
-    "className" | "children"
-  >;
+  contentProps?: DialogShellContentProps;
   showCloseButton?: boolean;
 }
 

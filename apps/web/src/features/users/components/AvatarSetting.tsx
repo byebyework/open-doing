@@ -6,15 +6,10 @@ import { useTranslations } from "next-intl";
 import { useRef, useState, type ChangeEvent } from "react";
 import { toast } from "sonner";
 
+import { DialogShell } from "@/components/ui/DialogShell";
 import { UserAvatar, bumpAvatarVersion } from "@/components/ui/UserAvatar";
 import { Alert } from "@/components/ui/shadcn/alert";
 import { Button } from "@/components/ui/shadcn/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/shadcn/dialog";
 import {
   AVATAR_EXTENSION_CONTENT_TYPES,
   AVATAR_PRESETS,
@@ -170,79 +165,78 @@ export function AvatarSetting({ userId, name, image }: AvatarSettingProps) {
         ) : null}
       </div>
 
-      <Dialog open={open} onOpenChange={handleOpenChange}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t("dialogTitle")}</DialogTitle>
-          </DialogHeader>
+      <DialogShell
+        open={open}
+        onOpenChange={handleOpenChange}
+        size="form"
+        title={t("dialogTitle")}
+      >
+        <div className="flex flex-col gap-2">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/png,image/jpeg,image/gif,image/webp"
+            className="hidden"
+            data-testid="settings-avatar-file-input"
+            onChange={(event) => void handleFileChange(event)}
+          />
+          <Button
+            type="button"
+            variant="outline"
+            className="w-fit"
+            data-testid="settings-avatar-upload"
+            disabled={pending}
+            onClick={() => fileInputRef.current?.click()}
+          >
+            {pending ? (
+              <Loader2Icon className="animate-spin" aria-hidden="true" />
+            ) : null}
+            {t("uploadAction")}
+          </Button>
+        </div>
 
-          <div className="flex flex-col gap-2">
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/png,image/jpeg,image/gif,image/webp"
-              className="hidden"
-              data-testid="settings-avatar-file-input"
-              onChange={(event) => void handleFileChange(event)}
-            />
-            <Button
-              type="button"
-              variant="outline"
-              className="w-fit"
-              data-testid="settings-avatar-upload"
-              disabled={pending}
-              onClick={() => fileInputRef.current?.click()}
-            >
-              {pending ? (
-                <Loader2Icon className="animate-spin" aria-hidden="true" />
-              ) : null}
-              {t("uploadAction")}
-            </Button>
+        <div className="flex flex-col gap-2">
+          <span className="text-[13px] font-medium text-[var(--ink-700)]">
+            {t("presetsLabel")}
+          </span>
+          <div className="grid grid-cols-6 gap-2">
+            {AVATAR_PRESETS.map((id) => {
+              const url = presetImageUrl(id);
+              const selected = current === url;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  data-testid={`settings-avatar-preset-${id}`}
+                  aria-label={id}
+                  aria-pressed={selected}
+                  disabled={pending}
+                  onClick={() => void applyPreset(id)}
+                  className={cn(
+                    "rounded-full p-0.5 transition-shadow focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40 disabled:opacity-60",
+                    selected
+                      ? "ring-2 ring-[var(--purple-600)] ring-offset-2 ring-offset-[var(--card)]"
+                      : "",
+                  )}
+                >
+                  <img
+                    src={url}
+                    alt=""
+                    className="size-11 rounded-full"
+                    draggable={false}
+                  />
+                </button>
+              );
+            })}
           </div>
+        </div>
 
-          <div className="flex flex-col gap-2">
-            <span className="text-[13px] font-medium text-[var(--ink-700)]">
-              {t("presetsLabel")}
-            </span>
-            <div className="grid grid-cols-6 gap-2">
-              {AVATAR_PRESETS.map((id) => {
-                const url = presetImageUrl(id);
-                const selected = current === url;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    data-testid={`settings-avatar-preset-${id}`}
-                    aria-label={id}
-                    aria-pressed={selected}
-                    disabled={pending}
-                    onClick={() => void applyPreset(id)}
-                    className={cn(
-                      "rounded-full p-0.5 transition-shadow focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40 disabled:opacity-60",
-                      selected
-                        ? "ring-2 ring-[var(--purple-600)] ring-offset-2 ring-offset-[var(--card)]"
-                        : "",
-                    )}
-                  >
-                    <img
-                      src={url}
-                      alt=""
-                      className="size-11 rounded-full"
-                      draggable={false}
-                    />
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {error ? (
-            <Alert variant="destructive" role="alert" data-testid="settings-avatar-error">
-              {error}
-            </Alert>
-          ) : null}
-        </DialogContent>
-      </Dialog>
+        {error ? (
+          <Alert variant="destructive" role="alert" data-testid="settings-avatar-error">
+            {error}
+          </Alert>
+        ) : null}
+      </DialogShell>
     </div>
   );
 }

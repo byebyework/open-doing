@@ -7,13 +7,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { DialogShell } from "@/components/ui/DialogShell";
 import { Button } from "@/components/ui/shadcn/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/shadcn/dialog";
 
 import type { ProjectDependencyCandidate, ProjectMemberRef } from "@open-doing/types";
 import { ProjectForm, type ProjectFormSpace } from "./ProjectForm";
@@ -63,36 +58,30 @@ export function ProjectCreateDialog({
         {triggerLabel ?? t("newProjectButton")}
       </Button>
 
-      <Dialog
+      <DialogShell
         open={open}
         onOpenChange={(next) => {
           if (!next) setOpen(false);
         }}
+        size="structured"
+        title={t("dialogTitleCreate")}
+        contentProps={{ "data-testid": `${testIdPrefix}-create-dialog` }}
       >
-        <DialogContent
-          className="flex h-[min(90dvh,880px)] w-full flex-col gap-3 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:max-w-[900px]"
-          data-testid={`${testIdPrefix}-create-dialog`}
-        >
-          <DialogHeader>
-            <DialogTitle>{t("dialogTitleCreate")}</DialogTitle>
-          </DialogHeader>
-
-          <ProjectForm
-            space={space}
-            projectTagPool={projectTagPool}
-            memberPool={memberPool}
-            dependencyPool={dependencyPool}
-            onSuccess={() => {
-              toast.success(t("projectCreated"));
-              setOpen(false);
-              router.refresh();
-            }}
-            onCancel={() => setOpen(false)}
-            testIdPrefix={testIdPrefix}
-            open={open}
-          />
-        </DialogContent>
-      </Dialog>
+        <ProjectForm
+          space={space}
+          projectTagPool={projectTagPool}
+          memberPool={memberPool}
+          dependencyPool={dependencyPool}
+          onSuccess={() => {
+            toast.success(t("projectCreated"));
+            setOpen(false);
+            router.refresh();
+          }}
+          onCancel={() => setOpen(false)}
+          testIdPrefix={testIdPrefix}
+          open={open}
+        />
+      </DialogShell>
     </>
   );
 }

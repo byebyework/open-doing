@@ -24,14 +24,8 @@ import { toast } from "sonner";
 
 import { CARD_SHELL } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { DialogShell } from "@/components/ui/DialogShell";
 import { Button } from "@/components/ui/shadcn/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/shadcn/dialog";
 import { Input } from "@/components/ui/shadcn/input";
 import {
   Popover,
@@ -682,55 +676,15 @@ export function DocsIndex({
         )}
       </section>
 
-      <Dialog open={pickOpen} onOpenChange={setPickOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>{t("chooseDocuments")}</DialogTitle>
-          </DialogHeader>
-          <Input
-            data-testid="docs-pick-search"
-            value={pickQ}
-            placeholder={t("searchPlaceholder")}
-            onChange={(event) => setPickQ(event.target.value)}
-          />
-          <div className="flex max-h-72 flex-col overflow-y-auto">
-            {pickableDocuments.map((doc) => {
-              const on = picked.includes(doc.id);
-              return (
-                <button
-                  key={doc.id}
-                  type="button"
-                  role="checkbox"
-                  aria-checked={on}
-                  data-testid={`docs-pick-option-${doc.id}`}
-                  className="flex items-center gap-2.5 rounded-lg px-2 py-2 text-left text-[13px] text-[var(--ink-900)] transition-colors hover:bg-[var(--surface-subtle)]"
-                  onClick={() =>
-                    setPicked((current) =>
-                      current.includes(doc.id)
-                        ? current.filter((id) => id !== doc.id)
-                        : [...current, doc.id],
-                    )
-                  }
-                >
-                  <span
-                    aria-hidden
-                    className={`grid size-4 shrink-0 place-items-center rounded-[var(--radius-xs)] border ${
-                      on
-                        ? "border-[var(--primary)] bg-[var(--primary)] text-white"
-                        : "border-[var(--border-default)]"
-                    }`}
-                  >
-                    {on ? <Check className="size-3" /> : null}
-                  </span>
-                  <FileText aria-hidden className="size-3.5 shrink-0 text-[var(--ink-400)]" />
-                  <span className="truncate">{displayDocTitle(doc, untitled)}</span>
-                </button>
-              );
-            })}
-          </div>
-          <DialogFooter>
+      <DialogShell
+        open={pickOpen}
+        onOpenChange={setPickOpen}
+        size="form"
+        title={t("chooseDocuments")}
+        footer={
+          <>
             <Button
-              variant="ghost"
+              variant="outline"
               disabled={pinning}
               onClick={() => setPickOpen(false)}
             >
@@ -743,9 +697,51 @@ export function DocsIndex({
             >
               {t("pickConfirm")}
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </>
+        }
+      >
+        <Input
+          data-testid="docs-pick-search"
+          value={pickQ}
+          placeholder={t("searchPlaceholder")}
+          onChange={(event) => setPickQ(event.target.value)}
+        />
+        <div className="flex max-h-72 flex-col overflow-y-auto">
+          {pickableDocuments.map((doc) => {
+            const on = picked.includes(doc.id);
+            return (
+              <button
+                key={doc.id}
+                type="button"
+                role="checkbox"
+                aria-checked={on}
+                data-testid={`docs-pick-option-${doc.id}`}
+                className="flex items-center gap-2.5 rounded-lg px-2 py-2 text-left text-[13px] text-[var(--ink-900)] transition-colors hover:bg-[var(--surface-subtle)]"
+                onClick={() =>
+                  setPicked((current) =>
+                    current.includes(doc.id)
+                      ? current.filter((id) => id !== doc.id)
+                      : [...current, doc.id],
+                  )
+                }
+              >
+                <span
+                  aria-hidden
+                  className={`grid size-4 shrink-0 place-items-center rounded-[var(--radius-xs)] border ${
+                    on
+                      ? "border-[var(--primary)] bg-[var(--primary)] text-white"
+                      : "border-[var(--border-default)]"
+                  }`}
+                >
+                  {on ? <Check className="size-3" /> : null}
+                </span>
+                <FileText aria-hidden className="size-3.5 shrink-0 text-[var(--ink-400)]" />
+                <span className="truncate">{displayDocTitle(doc, untitled)}</span>
+              </button>
+            );
+          })}
+        </div>
+      </DialogShell>
     </div>
   );
 }

@@ -4,16 +4,10 @@ import { Loader2Icon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState, type FormEvent } from "react";
 
+import { DialogShell } from "@/components/ui/DialogShell";
 import { Alert } from "@/components/ui/shadcn/alert";
 import { Button } from "@/components/ui/shadcn/button";
 import { Checkbox } from "@/components/ui/shadcn/checkbox";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/shadcn/dialog";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/shadcn/input";
 import { Label } from "@/components/ui/shadcn/label";
@@ -188,301 +182,298 @@ export function MomentFormModal({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[460px]">
-        <DialogHeader>
-          <DialogTitle>
-            {initial ? t("form.editTitle") : t("form.createTitle")}
-          </DialogTitle>
-        </DialogHeader>
-
-        {errors.form ? (
-          <Alert variant="destructive" role="alert">
-            {errors.form}
-          </Alert>
-        ) : null}
-
-        <form onSubmit={handleSubmit} noValidate>
-          <div className="mb-4 flex flex-col gap-2">
-            <Label htmlFor="moment-form-title">{t("form.titleLabel")}</Label>
-            <Input
-              id="moment-form-title"
-              data-testid="moment-form-title"
-              type="text"
-              placeholder={t("form.titlePlaceholder")}
-              maxLength={50}
-              autoFocus
-              value={form.title}
-              disabled={submitting}
-              aria-invalid={errors.title ? true : undefined}
-              aria-describedby={
-                errors.title ? "moment-form-title-error" : undefined
-              }
-              onChange={(event) => patchForm({ title: event.target.value })}
-            />
-            {errors.title ? (
-              <p
-                id="moment-form-title-error"
-                className="text-[13px] text-[var(--error)]"
-              >
-                {errors.title}
-              </p>
+    <DialogShell
+      open={open}
+      onOpenChange={onOpenChange}
+      size="form"
+      title={initial ? t("form.editTitle") : t("form.createTitle")}
+      onSubmit={handleSubmit}
+      footer={
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={submitting}
+            onClick={() => onOpenChange(false)}
+          >
+            {tCommon("cancel")}
+          </Button>
+          <Button
+            type="submit"
+            data-testid="moment-form-submit"
+            disabled={submitting}
+          >
+            {submitting ? (
+              <Loader2Icon className="animate-spin" aria-hidden="true" />
             ) : null}
-          </div>
+            {initial ? t("form.save") : t("form.saveAndPin")}
+          </Button>
+        </>
+      }
+    >
+      {errors.form ? (
+        <Alert variant="destructive" role="alert">
+          {errors.form}
+        </Alert>
+      ) : null}
 
-          <div className="mb-4">
-            <Label id="moment-form-mode-label" className="mb-2 block">
-              {t("form.modeLabel")}
-            </Label>
-            <div className="grid grid-cols-3 gap-2" role="group" aria-labelledby="moment-form-mode-label">
-              {(
-                [
-                  ["count_up", "moment-form-mode-up", "form.modeUp"],
-                  ["countdown", "moment-form-mode-down", "form.modeDown"],
-                  ["periodic", "moment-form-mode-periodic", "form.modePeriodic"],
-                ] as const
-              ).map(([mode, testId, labelKey]) => (
-                <Button
-                  key={mode}
-                  type="button"
-                  variant="outline"
-                  data-testid={testId}
-                  aria-pressed={form.mode === mode}
-                  disabled={submitting}
-                  className={cn(
-                    "h-10 w-full",
-                    form.mode === mode ? ACTIVE_TOGGLE_CLASS : undefined,
-                  )}
-                  onClick={() => patchForm({ mode })}
-                >
-                  {t(labelKey)}
-                </Button>
-              ))}
-            </div>
-          </div>
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="moment-form-title">{t("form.titleLabel")}</Label>
+        <Input
+          id="moment-form-title"
+          data-testid="moment-form-title"
+          type="text"
+          placeholder={t("form.titlePlaceholder")}
+          maxLength={50}
+          autoFocus
+          value={form.title}
+          disabled={submitting}
+          aria-invalid={errors.title ? true : undefined}
+          aria-describedby={
+            errors.title ? "moment-form-title-error" : undefined
+          }
+          onChange={(event) => patchForm({ title: event.target.value })}
+        />
+        {errors.title ? (
+          <p
+            id="moment-form-title-error"
+            className="text-[13px] text-[var(--error)]"
+          >
+            {errors.title}
+          </p>
+        ) : null}
+      </div>
 
-          {form.mode === "count_up" ? (
-            <div className="mt-4 rounded-xl border border-[var(--border-default)] bg-[var(--surface-subtle)] p-4">
-              <Label htmlFor="moment-form-date" className="mb-3 block">
-                {t("form.upPanelLabel")}
-              </Label>
-              <DatePicker
-                id="moment-form-date"
-                testid="moment-form-date"
-                value={form.anchorDate}
-                disabled={submitting}
-                invalid={dateErrorFor("shared") ? true : undefined}
-                describedby={
-                  dateErrorFor("shared") ? "moment-form-date-error" : undefined
-                }
-                onChange={(value) => patchForm({ anchorDate: value })}
-              />
-              {dateErrorFor("shared") ? (
-                <p
-                  id="moment-form-date-error"
-                  className="mt-2 text-[13px] text-[var(--error)]"
-                >
-                  {dateErrorFor("shared")}
-                </p>
-              ) : null}
-              <p className="mt-2 text-[11px] text-[var(--ink-400)]">
-                {t("form.upHint")}
-              </p>
-            </div>
-          ) : null}
-
-          {form.mode === "countdown" ? (
-            <div className="mt-4 rounded-xl border border-[var(--border-default)] bg-[var(--surface-subtle)] p-4">
-              <Label htmlFor="moment-form-date" className="mb-3 block">
-                {t("form.downPanelLabel")}
-              </Label>
-              <DatePicker
-                id="moment-form-date"
-                testid="moment-form-date"
-                value={form.anchorDate}
-                disabled={submitting}
-                invalid={dateErrorFor("shared") ? true : undefined}
-                describedby={
-                  dateErrorFor("shared") ? "moment-form-date-error" : undefined
-                }
-                onChange={(value) => patchForm({ anchorDate: value })}
-              />
-              {dateErrorFor("shared") ? (
-                <p
-                  id="moment-form-date-error"
-                  className="mt-2 text-[13px] text-[var(--error)]"
-                >
-                  {dateErrorFor("shared")}
-                </p>
-              ) : null}
-              <p className="mt-2 text-[11px] text-[var(--ink-400)]">
-                {t("form.downHint")}
-              </p>
-            </div>
-          ) : null}
-
-          {form.mode === "periodic" ? (
-            <div className="mt-4 rounded-xl border border-[var(--border-default)] bg-[var(--surface-subtle)] p-4">
-              <Label className="mb-3 block">{t("form.cycleLabel")}</Label>
-              <SegmentedControl
-                size="sm"
-                ariaLabel={t("form.cycleLabel")}
-                options={(
-                  [
-                    ["daily", "moment-form-cycle-daily", "form.cycleDaily"],
-                    ["weekly", "moment-form-cycle-weekly", "form.cycleWeekly"],
-                    ["monthly", "moment-form-cycle-monthly", "form.cycleMonthly"],
-                    ["yearly", "moment-form-cycle-yearly", "form.cycleYearly"],
-                  ] as const
-                ).map(([cycle, testId, labelKey]) => ({
-                  value: cycle,
-                  label: t(labelKey),
-                  testId,
-                }))}
-                value={form.cycle}
-                onValueChange={(next) => patchForm({ cycle: next as Cycle })}
-              />
-
-              {form.cycle === "daily" ? (
-                <p className="mt-4 text-[13px] text-[var(--ink-500)]">
-                  {t("form.dailyHint")}
-                </p>
-              ) : null}
-
-              {form.cycle === "weekly" ? (
-                <div className="mt-4 flex items-center gap-2">
-                  <Label id="moment-form-weekday-label">
-                    {t("form.cycleWeekly")}
-                  </Label>
-                  <Select
-                    value={form.weekday}
-                    onValueChange={(value) => patchForm({ weekday: value })}
-                    disabled={submitting}
-                  >
-                    <SelectTrigger
-                      data-testid="moment-form-weekday"
-                      className="w-[120px]"
-                      aria-labelledby="moment-form-weekday-label"
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {WEEKDAY_KEYS.map((key, index) => (
-                        <SelectItem key={key} value={String(index)}>
-                          {tDate(key)}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              ) : null}
-
-              {form.cycle === "monthly" ? (
-                <div className="mt-4 flex flex-wrap items-center gap-2 text-[13px] text-[var(--ink-500)]">
-                  <Label htmlFor="moment-form-monthday">
-                    {t("form.cycleMonthly")}
-                  </Label>
-                  <Input
-                    id="moment-form-monthday"
-                    data-testid="moment-form-monthday"
-                    type="number"
-                    min={1}
-                    max={31}
-                    className="w-[90px] text-center"
-                    value={form.monthDay}
-                    disabled={submitting}
-                    onChange={(event) =>
-                      patchForm({ monthDay: event.target.value })
-                    }
-                  />
-                  <span>{t("form.monthlyNote")}</span>
-                </div>
-              ) : null}
-
-              {form.cycle === "yearly" ? (
-                <div className="mt-4">
-                  <Label htmlFor="moment-form-yearly-date" className="mb-2 block">
-                    {t("form.cycleYearly")}
-                  </Label>
-                  <DatePicker
-                    id="moment-form-yearly-date"
-                    testid="moment-form-yearly-date"
-                    value={form.yearlyDate}
-                    disabled={submitting}
-                    invalid={dateErrorFor("yearly") ? true : undefined}
-                    describedby={
-                      dateErrorFor("yearly")
-                        ? "moment-form-yearly-date-error"
-                        : undefined
-                    }
-                    onChange={(value) => patchForm({ yearlyDate: value })}
-                  />
-                  {dateErrorFor("yearly") ? (
-                    <p
-                      id="moment-form-yearly-date-error"
-                      className="mt-2 text-[13px] text-[var(--error)]"
-                    >
-                      {dateErrorFor("yearly")}
-                    </p>
-                  ) : null}
-                  <p className="mt-2 text-[11px] text-[var(--ink-400)]">
-                    {t("form.yearlyHint")}
-                  </p>
-                </div>
-              ) : null}
-
-              {dateErrorFor("other") ? (
-                <p className="mt-2 text-[13px] text-[var(--error)]">
-                  {dateErrorFor("other")}
-                </p>
-              ) : null}
-
-              <p className="mt-3 text-[11px] text-[var(--ink-400)]">
-                {t("form.occurrenceHint")}
-              </p>
-            </div>
-          ) : null}
-
-          {initial ? (
-            <div className="mb-4 mt-4 flex items-center gap-2">
-              <Checkbox
-                id="moment-form-pinned"
-                data-testid="moment-form-pinned"
-                checked={form.pinned}
-                disabled={submitting}
-                aria-labelledby="moment-form-pinned-label"
-                onCheckedChange={(checked) =>
-                  patchForm({ pinned: checked === true })
-                }
-              />
-              <Label id="moment-form-pinned-label" htmlFor="moment-form-pinned">
-                {t("form.pinnedLabel")}
-              </Label>
-            </div>
-          ) : null}
-
-          <DialogFooter>
+      <div>
+        <Label id="moment-form-mode-label" className="mb-2 block">
+          {t("form.modeLabel")}
+        </Label>
+        <div className="grid grid-cols-3 gap-2" role="group" aria-labelledby="moment-form-mode-label">
+          {(
+            [
+              ["count_up", "moment-form-mode-up", "form.modeUp"],
+              ["countdown", "moment-form-mode-down", "form.modeDown"],
+              ["periodic", "moment-form-mode-periodic", "form.modePeriodic"],
+            ] as const
+          ).map(([mode, testId, labelKey]) => (
             <Button
+              key={mode}
               type="button"
-              variant="ghost"
+              variant="outline"
+              data-testid={testId}
+              aria-pressed={form.mode === mode}
               disabled={submitting}
-              onClick={() => onOpenChange(false)}
+              className={cn(
+                "h-10 w-full",
+                form.mode === mode ? ACTIVE_TOGGLE_CLASS : undefined,
+              )}
+              onClick={() => patchForm({ mode })}
             >
-              {tCommon("cancel")}
+              {t(labelKey)}
             </Button>
-            <Button
-              type="submit"
-              data-testid="moment-form-submit"
-              disabled={submitting}
+          ))}
+        </div>
+      </div>
+
+      {form.mode === "count_up" ? (
+        <div className="rounded-xl border border-[var(--border-default)] bg-[var(--surface-subtle)] p-4">
+          <Label htmlFor="moment-form-date" className="mb-3 block">
+            {t("form.upPanelLabel")}
+          </Label>
+          <DatePicker
+            id="moment-form-date"
+            testid="moment-form-date"
+            value={form.anchorDate}
+            disabled={submitting}
+            invalid={dateErrorFor("shared") ? true : undefined}
+            describedby={
+              dateErrorFor("shared") ? "moment-form-date-error" : undefined
+            }
+            onChange={(value) => patchForm({ anchorDate: value })}
+          />
+          {dateErrorFor("shared") ? (
+            <p
+              id="moment-form-date-error"
+              className="mt-2 text-[13px] text-[var(--error)]"
             >
-              {submitting ? (
-                <Loader2Icon className="animate-spin" aria-hidden="true" />
+              {dateErrorFor("shared")}
+            </p>
+          ) : null}
+          <p className="mt-2 text-[11px] text-[var(--ink-400)]">
+            {t("form.upHint")}
+          </p>
+        </div>
+      ) : null}
+
+      {form.mode === "countdown" ? (
+        <div className="rounded-xl border border-[var(--border-default)] bg-[var(--surface-subtle)] p-4">
+          <Label htmlFor="moment-form-date" className="mb-3 block">
+            {t("form.downPanelLabel")}
+          </Label>
+          <DatePicker
+            id="moment-form-date"
+            testid="moment-form-date"
+            value={form.anchorDate}
+            disabled={submitting}
+            invalid={dateErrorFor("shared") ? true : undefined}
+            describedby={
+              dateErrorFor("shared") ? "moment-form-date-error" : undefined
+            }
+            onChange={(value) => patchForm({ anchorDate: value })}
+          />
+          {dateErrorFor("shared") ? (
+            <p
+              id="moment-form-date-error"
+              className="mt-2 text-[13px] text-[var(--error)]"
+            >
+              {dateErrorFor("shared")}
+            </p>
+          ) : null}
+          <p className="mt-2 text-[11px] text-[var(--ink-400)]">
+            {t("form.downHint")}
+          </p>
+        </div>
+      ) : null}
+
+      {form.mode === "periodic" ? (
+        <div className="rounded-xl border border-[var(--border-default)] bg-[var(--surface-subtle)] p-4">
+          <Label className="mb-3 block">{t("form.cycleLabel")}</Label>
+          <SegmentedControl
+            size="sm"
+            ariaLabel={t("form.cycleLabel")}
+            options={(
+              [
+                ["daily", "moment-form-cycle-daily", "form.cycleDaily"],
+                ["weekly", "moment-form-cycle-weekly", "form.cycleWeekly"],
+                ["monthly", "moment-form-cycle-monthly", "form.cycleMonthly"],
+                ["yearly", "moment-form-cycle-yearly", "form.cycleYearly"],
+              ] as const
+            ).map(([cycle, testId, labelKey]) => ({
+              value: cycle,
+              label: t(labelKey),
+              testId,
+            }))}
+            value={form.cycle}
+            onValueChange={(next) => patchForm({ cycle: next as Cycle })}
+          />
+
+          {form.cycle === "daily" ? (
+            <p className="mt-4 text-[13px] text-[var(--ink-500)]">
+              {t("form.dailyHint")}
+            </p>
+          ) : null}
+
+          {form.cycle === "weekly" ? (
+            <div className="mt-4 flex items-center gap-2">
+              <Label id="moment-form-weekday-label">
+                {t("form.cycleWeekly")}
+              </Label>
+              <Select
+                value={form.weekday}
+                onValueChange={(value) => patchForm({ weekday: value })}
+                disabled={submitting}
+              >
+                <SelectTrigger
+                  data-testid="moment-form-weekday"
+                  className="w-[120px]"
+                  aria-labelledby="moment-form-weekday-label"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {WEEKDAY_KEYS.map((key, index) => (
+                    <SelectItem key={key} value={String(index)}>
+                      {tDate(key)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          ) : null}
+
+          {form.cycle === "monthly" ? (
+            <div className="mt-4 flex flex-wrap items-center gap-2 text-[13px] text-[var(--ink-500)]">
+              <Label htmlFor="moment-form-monthday">
+                {t("form.cycleMonthly")}
+              </Label>
+              <Input
+                id="moment-form-monthday"
+                data-testid="moment-form-monthday"
+                type="number"
+                min={1}
+                max={31}
+                className="w-[90px] text-center"
+                value={form.monthDay}
+                disabled={submitting}
+                onChange={(event) =>
+                  patchForm({ monthDay: event.target.value })
+                }
+              />
+              <span>{t("form.monthlyNote")}</span>
+            </div>
+          ) : null}
+
+          {form.cycle === "yearly" ? (
+            <div className="mt-4">
+              <Label htmlFor="moment-form-yearly-date" className="mb-2 block">
+                {t("form.cycleYearly")}
+              </Label>
+              <DatePicker
+                id="moment-form-yearly-date"
+                testid="moment-form-yearly-date"
+                value={form.yearlyDate}
+                disabled={submitting}
+                invalid={dateErrorFor("yearly") ? true : undefined}
+                describedby={
+                  dateErrorFor("yearly")
+                    ? "moment-form-yearly-date-error"
+                    : undefined
+                }
+                onChange={(value) => patchForm({ yearlyDate: value })}
+              />
+              {dateErrorFor("yearly") ? (
+                <p
+                  id="moment-form-yearly-date-error"
+                  className="mt-2 text-[13px] text-[var(--error)]"
+                >
+                  {dateErrorFor("yearly")}
+                </p>
               ) : null}
-              {initial ? t("form.save") : t("form.saveAndPin")}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+              <p className="mt-2 text-[11px] text-[var(--ink-400)]">
+                {t("form.yearlyHint")}
+              </p>
+            </div>
+          ) : null}
+
+          {dateErrorFor("other") ? (
+            <p className="mt-2 text-[13px] text-[var(--error)]">
+              {dateErrorFor("other")}
+            </p>
+          ) : null}
+
+          <p className="mt-3 text-[11px] text-[var(--ink-400)]">
+            {t("form.occurrenceHint")}
+          </p>
+        </div>
+      ) : null}
+
+      {initial ? (
+        <div className="flex items-center gap-2">
+          <Checkbox
+            id="moment-form-pinned"
+            data-testid="moment-form-pinned"
+            checked={form.pinned}
+            disabled={submitting}
+            aria-labelledby="moment-form-pinned-label"
+            onCheckedChange={(checked) =>
+              patchForm({ pinned: checked === true })
+            }
+          />
+          <Label id="moment-form-pinned-label" htmlFor="moment-form-pinned">
+            {t("form.pinnedLabel")}
+          </Label>
+        </div>
+      ) : null}
+    </DialogShell>
   );
 }

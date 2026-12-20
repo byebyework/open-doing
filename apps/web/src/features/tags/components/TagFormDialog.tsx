@@ -8,14 +8,8 @@ import { useState } from "react";
 import type { Tag, TagColor, TagType, TagWithUsage } from "@open-doing/types";
 import { TAG_COLORS } from "@open-doing/types";
 
+import { DialogShell } from "@/components/ui/DialogShell";
 import { Button } from "@/components/ui/shadcn/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/shadcn/dialog";
 import { Input } from "@/components/ui/shadcn/input";
 import { Label } from "@/components/ui/shadcn/label";
 import { Textarea } from "@/components/ui/shadcn/textarea";
@@ -175,94 +169,14 @@ export function TagFormDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={(next) => (!next ? closeDialog() : onOpenChange(true))}>
-      <DialogContent className="max-w-lg" data-testid="tag-form-dialog">
-        <DialogHeader>
-          <DialogTitle>{isEdit ? t("editTitle") : t("createTitle")}</DialogTitle>
-        </DialogHeader>
-
-        {/* 实时预览区 */}
-        <div className="flex min-h-14 items-center justify-center rounded-lg border border-[var(--border-default)] bg-[var(--surface-cool)] py-3">
-          <TagPill name={name.trim() || t("previewFallback")} color={color} size="md" />
-        </div>
-
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="tag-form-name">{t("nameLabel")} *</Label>
-          <Input
-            id="tag-form-name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            maxLength={TAG_NAME_MAX_LENGTH}
-            placeholder={tTags("tagNamePlaceholder")}
-            autoFocus
-            aria-invalid={fieldError ? true : undefined}
-            data-testid="tagform-name-input"
-          />
-        </div>
-
-        <div className="flex flex-col gap-2">
-          <Label>{t("typeLabel")}</Label>
-          <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={t("typeLabel")}>
-            {(
-              [
-                { value: "project" as TagType, label: t("typeProject"), Icon: FolderIcon },
-                { value: "task" as TagType, label: t("typeTask"), Icon: SquareCheckIcon },
-              ]
-            ).map(({ value, label, Icon }) => {
-              const active = type === value;
-              return (
-                <button
-                  key={value}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  disabled={isEdit}
-                  onClick={() => setType(value)}
-                  data-testid={`tagform-type-${value}`}
-                  className={`flex items-center justify-center gap-2 rounded-lg border px-3 py-2.5 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--color-focus-ring)] disabled:cursor-not-allowed disabled:opacity-60 ${
-                    active
-                      ? "border-[var(--purple-600)] bg-[var(--purple-08)] text-[var(--purple-600)]"
-                      : "border-[var(--border-default)] text-[var(--ink-900)] hover:border-[var(--purple-30)]"
-                  }`}
-                >
-                  <Icon className="size-4" aria-hidden />
-                  {label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="tag-form-description">{t("descriptionLabel")}</Label>
-          <Textarea
-            id="tag-form-description"
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            maxLength={TAG_DESCRIPTION_MAX_LENGTH}
-            rows={2}
-            placeholder={t("descriptionPlaceholder")}
-            data-testid="tagform-description-input"
-          />
-        </div>
-
-        <div className="flex flex-col gap-2">
-          <Label>{tTags("tagColorLabel")}</Label>
-          <ColorDots
-            value={color}
-            onChange={setColor}
-            withRandom={!isEdit}
-            disabled={pending}
-          />
-        </div>
-
-        {fieldError ? (
-          <p className="text-[12px] text-[var(--error)]" role="alert" data-testid="tagform-error">
-            {fieldError}
-          </p>
-        ) : null}
-
-        <DialogFooter>
+    <DialogShell
+      open={open}
+      onOpenChange={(next) => (!next ? closeDialog() : onOpenChange(true))}
+      size="form"
+      title={isEdit ? t("editTitle") : t("createTitle")}
+      contentProps={{ "data-testid": "tag-form-dialog" }}
+      footer={
+        <>
           <Button type="button" variant="outline" disabled={pending} onClick={closeDialog}>
             {tCommon("cancel")}
           </Button>
@@ -275,9 +189,91 @@ export function TagFormDialog({
             {pending ? <Loader2Icon className="size-4 animate-spin" aria-hidden /> : null}
             {isEdit ? tCommon("save") : t("newTag")}
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </>
+      }
+    >
+
+      {/* 实时预览区 */}
+      <div className="flex min-h-14 items-center justify-center rounded-lg border border-[var(--border-default)] bg-[var(--surface-cool)] py-3">
+        <TagPill name={name.trim() || t("previewFallback")} color={color} size="md" />
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="tag-form-name">{t("nameLabel")} *</Label>
+        <Input
+          id="tag-form-name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          maxLength={TAG_NAME_MAX_LENGTH}
+          placeholder={tTags("tagNamePlaceholder")}
+          autoFocus
+          aria-invalid={fieldError ? true : undefined}
+          data-testid="tagform-name-input"
+        />
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <Label>{t("typeLabel")}</Label>
+        <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={t("typeLabel")}>
+          {(
+            [
+              { value: "project" as TagType, label: t("typeProject"), Icon: FolderIcon },
+              { value: "task" as TagType, label: t("typeTask"), Icon: SquareCheckIcon },
+            ]
+          ).map(({ value, label, Icon }) => {
+            const active = type === value;
+            return (
+              <button
+                key={value}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                disabled={isEdit}
+                onClick={() => setType(value)}
+                data-testid={`tagform-type-${value}`}
+                className={`flex items-center justify-center gap-2 rounded-lg border px-3 py-2.5 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--color-focus-ring)] disabled:cursor-not-allowed disabled:opacity-60 ${
+                  active
+                    ? "border-[var(--purple-600)] bg-[var(--purple-08)] text-[var(--purple-600)]"
+                    : "border-[var(--border-default)] text-[var(--ink-900)] hover:border-[var(--purple-30)]"
+                }`}
+              >
+                <Icon className="size-4" aria-hidden />
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="tag-form-description">{t("descriptionLabel")}</Label>
+        <Textarea
+          id="tag-form-description"
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          maxLength={TAG_DESCRIPTION_MAX_LENGTH}
+          rows={2}
+          placeholder={t("descriptionPlaceholder")}
+          data-testid="tagform-description-input"
+        />
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <Label>{tTags("tagColorLabel")}</Label>
+        <ColorDots
+          value={color}
+          onChange={setColor}
+          withRandom={!isEdit}
+          disabled={pending}
+        />
+      </div>
+
+      {fieldError ? (
+        <p className="text-[12px] text-[var(--error)]" role="alert" data-testid="tagform-error">
+          {fieldError}
+        </p>
+      ) : null}
+    </DialogShell>
   );
 }
 

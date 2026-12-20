@@ -6,13 +6,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { DialogShell } from "@/components/ui/DialogShell";
 import { Button } from "@/components/ui/shadcn/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/shadcn/dialog";
 
 import type { ProjectFormProject } from "./ProjectForm";
 import { TeamProjectForm } from "./TeamProjectForm";
@@ -58,26 +53,26 @@ export function TeamProjectHeaderActions({
 
       {/* Radix Dialog 在退出保持窗口（OD_MS.modalOut）结束后才卸载内容，
           编辑表单每次打开按 project 重建。 */}
-      <Dialog open={editOpen} onOpenChange={setEditOpen}>
-        <DialogContent className="sm:max-w-[520px]">
-          <DialogHeader>
-            <DialogTitle>{t("editProject")}</DialogTitle>
-          </DialogHeader>
-          <TeamProjectForm
-            teamId={teamId}
-            project={project}
-            projectTagPool={projectTagPool}
-            memberPool={memberPool}
-            dependencyPool={dependencyPool}
-            onCancel={() => setEditOpen(false)}
-            onSuccess={() => {
-              toast.success(t("saved"));
-              setEditOpen(false);
-              router.refresh();
-            }}
-          />
-        </DialogContent>
-      </Dialog>
+      <DialogShell
+        open={editOpen}
+        onOpenChange={setEditOpen}
+        size="form"
+        title={t("editProject")}
+      >
+        <TeamProjectForm
+          teamId={teamId}
+          project={project}
+          projectTagPool={projectTagPool}
+          memberPool={memberPool}
+          dependencyPool={dependencyPool}
+          onCancel={() => setEditOpen(false)}
+          onSuccess={() => {
+            toast.success(t("saved"));
+            setEditOpen(false);
+            router.refresh();
+          }}
+        />
+      </DialogShell>
     </div>
   );
 }
