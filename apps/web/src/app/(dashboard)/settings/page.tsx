@@ -88,6 +88,21 @@ export default async function PersonalSettingsPage() {
             image={profile.image}
           />
 
+          <div
+            className="mb-4 flex items-center justify-between gap-4 border-b border-[var(--border-default)] pb-4"
+            data-testid="settings-username-row"
+          >
+            <span className="text-[13px] font-semibold text-[var(--ink-900)]">
+              {tProfile("usernameLabel")}
+            </span>
+            <span
+              data-testid="settings-username-value"
+              className="min-w-0 truncate font-mono text-[13px] text-[var(--ink-500)]"
+            >
+              {user.username}
+            </span>
+          </div>
+
           {/* Doing ID 只读展示：邀请页文案承诺「在个人资料中可随时查看 UID」，在此兑现。 */}
           <UidCopyField uid={user.uid} />
 

@@ -259,6 +259,7 @@
     "profile": {
       "title": "个人资料",
       "description": "昵称、性别与联系方式，帮助队友更好地了解你。",
+      "usernameLabel": "帐号",
       "uidLabel": "Doing ID",
       "uidCopy": "复制 Doing ID",
       "uidCopied": "已复制",

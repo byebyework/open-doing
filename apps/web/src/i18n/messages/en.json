@@ -259,6 +259,7 @@
     "profile": {
       "title": "Profile",
       "description": "Nickname, gender and contact details help teammates get to know you.",
+      "usernameLabel": "Username",
       "uidLabel": "Doing ID",
       "uidCopy": "Copy Doing ID",
       "uidCopied": "Copied",
