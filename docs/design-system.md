@@ -102,10 +102,20 @@ brand-gradient styles. Decorative (non-clickable) gradient surfaces may use
 popovers, tooltips and select panels use `shadow-[var(--shadow-popover)]`; dialogs,
 alert dialogs and sheets use `shadow-[var(--shadow-modal)]` (Tailwind built-in
 `shadow-md/lg/xl` are banned in overlay files — enforced by
-`apps/web/src/design/overlay-shadow-guard.test.ts`). Radius tiers: menus/bubbles 8px,
-dialogs/sheets 12px. Hover is two-tier: **menu items** (DropdownMenu/Select semantics)
-use `focus:bg-accent` (the violet surface-cool tint); **rows** (notification lists,
-table rows) use `var(--color-surface-hover)`. Menu-like pill pickers go through
+`apps/web/src/design/overlay-shadow-guard.test.ts`). Radius tiers: floating panels
+(menus, select panels, popovers) 12px (white surface, 1px `--border-subtle`; menus
+and select panels `p-1.5`, popovers keep their own padding), tooltips 8px,
+dialogs/sheets 12px. DropdownMenu/Select/Popover content suppress the browser focus
+outline with `outline-hidden` (enforced by
+`apps/web/src/design/menu-surface-guard.test.ts`);
+menu rows are 13px, `--radius-8`, `min-h-[34px]`, labels 12px muted, separators
+`--border-subtle` inset. Hover is two-tier: **menu items** (DropdownMenu/Select
+semantics use `focus:bg-accent`; list rows inside popovers — docs filter, account
+card, share panel — use `hover:bg-accent`) changing only the background (the violet
+surface-cool tint) — text stays `--ink-900`; selected items use `--primary-bg` +
+`--primary` text (DropdownMenu via `data-selected`, SpaceSwitcher renders a check;
+popover rows via `aria-pressed` / `aria-checked`); **rows**
+(notification lists, table rows) use `var(--color-surface-hover)`. Menu-like pill pickers go through
 `AttrPillMenu` (vendored DropdownMenu base — keyboard navigation for free, multi-select
 via `DropdownMenuCheckboxItem` with `onSelect` preventDefault); pills hosting a Calendar
 stay on the `AttrPill` Popover shell (kept-bubble class). Self-drawn panels must never

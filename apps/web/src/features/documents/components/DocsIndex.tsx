@@ -106,7 +106,7 @@ const DOCS_ICON_BUTTON =
   "grid size-8 shrink-0 place-items-center rounded-lg border border-[var(--border-default)] transition-colors data-[active=true]:text-[var(--purple-600)] text-[var(--ink-500)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-900)]";
 
 const DOCS_FILTER_OPTION =
-  "flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-[13px] text-[var(--ink-700)] transition-colors hover:bg-[var(--surface-subtle)] aria-[pressed=true]:bg-[var(--surface-subtle)]";
+  "flex min-h-[34px] w-full items-center gap-2 rounded-[var(--radius-8)] px-2.5 py-1.5 text-left text-[13px] text-[var(--ink-900)] transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40 aria-[pressed=true]:bg-[var(--primary-bg)] aria-[pressed=true]:font-medium aria-[pressed=true]:text-[var(--primary)]";
 
 /** location -> 行首图标（模块级静态映射，避免渲染期取组件）。 */
 const LOCATION_ICONS = {
@@ -457,10 +457,10 @@ export function DocsIndex({
               </button>
             </PopoverTrigger>
             <PopoverContent align="end" className="w-56 p-3">
-              <div className="mb-2 text-[12.5px] font-semibold text-[var(--ink-900)]">
+              <div className="px-2.5 pt-1 pb-1 text-[12px] font-medium text-[color:var(--color-text-muted)]">
                 {t("filterAria")}
               </div>
-              <div className="flex flex-col gap-1">
+              <div className="flex flex-col">
                 <button
                   type="button"
                   data-testid="docs-filter-option-private"
@@ -471,7 +471,7 @@ export function DocsIndex({
                   <Lock aria-hidden className="size-3.5 shrink-0 text-[var(--ink-400)]" />
                   <span className="flex-1 text-left">{t("locationPrivate")}</span>
                   {settings.loc.includes("private") ? (
-                    <Check aria-hidden className="size-3.5 text-[var(--purple-600)]" />
+                    <Check aria-hidden className="size-3.5 text-[var(--primary)]" />
                   ) : null}
                 </button>
                 <button
@@ -484,7 +484,7 @@ export function DocsIndex({
                   <Users aria-hidden className="size-3.5 shrink-0 text-[var(--ink-400)]" />
                   <span className="flex-1 text-left">{t("locationTeam")}</span>
                   {settings.loc.includes("team") ? (
-                    <Check aria-hidden className="size-3.5 text-[var(--purple-600)]" />
+                    <Check aria-hidden className="size-3.5 text-[var(--primary)]" />
                   ) : null}
                 </button>
                 {projectIdsInDocs.map((projectId) => {
@@ -506,7 +506,7 @@ export function DocsIndex({
                         })}
                       </span>
                       {on ? (
-                        <Check aria-hidden className="size-3.5 text-[var(--purple-600)]" />
+                        <Check aria-hidden className="size-3.5 text-[var(--primary)]" />
                       ) : null}
                     </button>
                   );

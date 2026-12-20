@@ -104,7 +104,7 @@ export function UserAccountCard({
           href={personalSettingsHref()}
           data-testid="user-menu-settings"
           onClick={onNavigate}
-          className="flex items-center justify-between rounded-[var(--radius-8)] px-2 py-2 text-[13px] font-medium text-[var(--ink-900)] transition-colors hover:bg-[var(--surface-subtle)] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40"
+          className="flex min-h-[34px] items-center justify-between rounded-[var(--radius-8)] px-2.5 py-1.5 text-[13px] font-medium text-[var(--ink-900)] transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40"
         >
           {tNav("personalSettings")}
           <ChevronRightIcon
@@ -117,7 +117,7 @@ export function UserAccountCard({
           data-testid="user-menu-logout"
           disabled={loggingOut}
           onClick={onLogout}
-          className="flex items-center rounded-[var(--radius-8)] px-2 py-2 text-left text-[13px] font-medium text-[var(--error)] transition-colors hover:bg-[var(--error-bg)] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40 disabled:opacity-60"
+          className="flex min-h-[34px] items-center rounded-[var(--radius-8)] px-2.5 py-1.5 text-left text-[13px] font-medium text-[var(--error)] transition-colors hover:bg-[var(--error-bg)] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40 disabled:opacity-60"
         >
           {tNav("logout")}
         </button>
@@ -145,7 +145,7 @@ export function UserMenu({ user, loggingOut, onLogout }: UserMenuProps) {
       <PopoverContent
         align="end"
         sideOffset={8}
-        className="w-80 rounded-[var(--radius-12)] p-3"
+        className="w-80 p-3"
       >
         <UserAccountCard
           user={user}

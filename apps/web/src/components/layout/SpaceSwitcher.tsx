@@ -1,5 +1,6 @@
 "use client";
 
+import { CheckIcon } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useTransition } from "react";
@@ -143,6 +144,9 @@ export function SpaceSwitcher({ teams }: SpaceSwitcherProps) {
           }
         >
           {t("personalSpace")}
+          {selectedMenuKey === "personal" ? (
+            <CheckIcon className="ml-auto size-4" aria-hidden="true" />
+          ) : null}
         </DropdownMenuItem>
         {/* 无团队时省略分组标题，避免出现空分组。 */}
         {teams.length > 0 ? (
@@ -160,10 +164,13 @@ export function SpaceSwitcher({ teams }: SpaceSwitcherProps) {
                   )
                 }
               >
-                <span className="flex items-center gap-2">
+                <span className="flex min-w-0 flex-1 items-center gap-2">
                   <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--accent-lavender)]" />
-                  {team.name}
+                  <span className="truncate">{team.name}</span>
                 </span>
+                {selectedMenuKey === `team:${team.slug}` ? (
+                  <CheckIcon className="ml-auto size-4" aria-hidden="true" />
+                ) : null}
               </DropdownMenuItem>
             ))}
           </>

@@ -360,7 +360,7 @@ export function NotificationBell() {
 
       <PopoverContent
         align="end"
-        className="w-[360px] max-w-[calc(100vw-32px)] p-0"
+        className="w-[360px] max-w-[calc(100vw-32px)] overflow-hidden p-0"
       >
         <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-[13px]">
           <span className="text-[14px] font-bold text-[var(--ink-900)]">

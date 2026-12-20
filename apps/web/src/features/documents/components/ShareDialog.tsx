@@ -34,7 +34,7 @@ export interface ShareDialogProps {
 }
 
 const SHARE_OPTION =
-  "flex w-full items-center gap-2.5 rounded-[9px] border px-3 py-2 text-left text-[13px] font-medium transition-colors aria-checked:border-[var(--primary)] aria-checked:bg-[var(--purple-08)] aria-checked:text-[var(--primary)] aria-checked:font-semibold border-[var(--border-default)] text-[var(--ink-900)] hover:border-[var(--border-strong)]";
+  "flex min-h-[34px] w-full items-center gap-2.5 rounded-[var(--radius-8)] px-2.5 py-1.5 text-left text-[13px] text-[var(--ink-900)] transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40 aria-[checked=true]:bg-[var(--primary-bg)] aria-[checked=true]:font-medium aria-[checked=true]:text-[var(--primary)]";
 
 /**
  * Share 弹窗（照原型 SharePopover）：location 三选迁移 + Copy link。
@@ -98,12 +98,12 @@ export function ShareDialog({ doc, projectOptions, open, onOpenChange, trigger }
       <PopoverContent
         align="end"
         data-testid="doc-share-panel"
-        className="w-[300px] rounded-xl p-3.5"
+        className="w-[300px] p-3.5"
       >
-        <div className="mb-2 text-[11px] font-semibold text-[var(--ink-400)]">
+        <div className="px-2.5 pt-1 pb-1 text-[12px] font-medium text-[color:var(--color-text-muted)]">
           {t("shareLocationLabel")}
         </div>
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col">
           <button
             type="button"
             data-testid="share-option-private"

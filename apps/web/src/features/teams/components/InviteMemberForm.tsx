@@ -46,6 +46,7 @@ export function InviteMemberForm({ teamId }: { teamId: string }) {
     resolver: zodResolver(schema),
     defaultValues: { uid: "" },
   });
+  const { ref: uidRef, ...uidField } = register("uid");
 
   const onSubmit = handleSubmit(async (values) => {
     setSubmitting(true);
@@ -100,11 +101,15 @@ export function InviteMemberForm({ teamId }: { teamId: string }) {
               placeholder={t("uidPlaceholder")}
               maxLength={6}
               data-testid="invite-uid-input"
-              autoFocus
               aria-invalid={errors.uid ? true : undefined}
               aria-describedby={errors.uid ? "invite-uid-error" : undefined}
               disabled={submitting}
-              {...register("uid")}
+              {...uidField}
+              ref={(node) => {
+                uidRef(node);
+                // WHY: 设置页内容流式晚于用户操作挂载时，autoFocus 会把焦点从已打开的菜单里抢走（非 modal 菜单遇焦点外移即关闭）；仅在无人持有焦点时聚焦。
+                if (node && document.activeElement === document.body) node.focus();
+              }}
             />
           </div>
           {errors.uid ? (
