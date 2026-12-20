@@ -39,6 +39,17 @@ test.describe("flow 9: 个人空间设置", () => {
 
     // 个人设置入口在顶栏用户菜单（个人空间导航已不再渲染「设置」项）。
     await page.getByTestId(TEST_IDS.shell.userMenuButton).click();
+    await expect(page.getByTestId(TEST_IDS.shell.userMenuUid)).toBeVisible();
+    const uid = (
+      await page.getByTestId(TEST_IDS.shell.userMenuUidValue).innerText()
+    ).trim();
+    expect(uid).toMatch(/^doing_[a-z0-9]+$/);
+    await page
+      .context()
+      .grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.getByTestId(TEST_IDS.shell.userMenuUidCopy).click();
+    await expect(page.getByText("已复制")).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(uid);
     await page.getByTestId(TEST_IDS.shell.userMenuSettings).click();
     await expect(page).toHaveURL(/\/settings$/, {
       timeout: 30_000,
@@ -121,7 +132,7 @@ test.describe("flow 9: 个人空间设置", () => {
 
     // ③ 登出（顶栏用户菜单）。
     await page.getByTestId(TEST_IDS.shell.userMenuButton).click();
-    await page.getByRole("menuitem", { name: "退出登录" }).click();
+    await page.getByTestId(TEST_IDS.shell.userMenuLogout).click();
     await expect(page).toHaveURL(/\/login$/, { timeout: 30_000 });
 
     // ④ 旧密码登录失败：恒定文案「帐号或密码错误」（表单级 alert）。

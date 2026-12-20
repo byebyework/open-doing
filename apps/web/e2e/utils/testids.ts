@@ -192,6 +192,10 @@ export const TEST_IDS = {
     notificationBellButton: "notification-bell-button",
     userMenuButton: "user-menu-button",
     userMenuSettings: "user-menu-settings",
+    userMenuUid: "user-menu-uid",
+    userMenuUidValue: "user-menu-uid-value",
+    userMenuUidCopy: "user-menu-uid-copy",
+    userMenuLogout: "user-menu-logout",
   },
   landing: {
     hero: "landing-hero",
