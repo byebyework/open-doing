@@ -163,6 +163,30 @@ describe("GenerateTokenDialog", () => {
     });
   }
 
+  it("渲染在右侧抽屉里：标题与底部按钮在滚动主体之外", () => {
+    renderDialog();
+
+    const sheet = find('[data-slot="sheet-content"]');
+    expect(sheet).not.toBeNull();
+    expect(sheet?.getAttribute("data-testid")).toBe("generate-token-dialog");
+
+    const body = sheet?.querySelector('[data-slot="generate-token-body"]');
+    expect(body).not.toBeNull();
+    expect(
+      body?.querySelector('[data-testid="generate-token-name-input"]'),
+    ).not.toBeNull();
+    expect(body?.querySelector('[data-testid="generate-submit"]')).toBeNull();
+
+    const title = sheet?.querySelector('[data-slot="sheet-title"]');
+    expect(title?.textContent).toBe(zh.mcpPage.generateDialogTitle);
+    expect(body?.contains(title ?? null)).toBe(false);
+    expect(
+      sheet?.querySelector(
+        '[data-slot="sheet-footer"] [data-testid="generate-submit"]',
+      ),
+    ).not.toBeNull();
+  });
+
   it("打开时默认只读：8 个读工具勾选、2 个写工具未勾选", () => {
     renderDialog();
 

@@ -134,6 +134,10 @@ short prompt dialogs, including `ConfirmModal`, whose `AlertDialogContent` mirro
 dialogs (`TaskFormDialog`, `ProjectForm`), footer order is secondary left → primary
 right: cancel (`variant="outline"`) first, submit (`default`) last; while submitting,
 the primary submit button is disabled and shows `Loader2Icon` spinning.
+Long forms that would overflow the dialog height cap may use a vendored Sheet drawer
+on the right instead (full height, 520px, pinned header and footer, scrolling body with
+hidden scrollbar); `GenerateTokenDialog` is the only one today, and `DialogShell`
+remains the only shell for centered dialogs.
 Confirm/action dialogs (e.g. `ConfirmModal`, the `DocsIndex` pin picker,
 `KeyRevealDialog`) keep their own footer layouts and may simply disable their confirm
 button without a spinner. Task-modal inline title inputs at h2 (22px) are a named
