@@ -80,6 +80,7 @@ export function ConfirmModal({
       {/* Radix 默认 role="alertdialog";e2e 契约按通用 dialog 查询,显式覆盖(frozen 断言不改)。 */}
       <AlertDialogContent
         role="dialog"
+        className="sm:max-w-[440px]"
         onEscapeKeyDown={(event) => {
           if (loading) event.preventDefault();
         }}
