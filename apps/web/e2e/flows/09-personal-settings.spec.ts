@@ -229,6 +229,60 @@ test.describe("flow 9: 个人空间设置", () => {
     await page.goto("/space/personal/tasks");
     await expectProjectOrder(page, [projectA, projectB]);
   });
+
+  test("头像：选预置、刷新保留、上传图片、恢复默认", async ({ page }) => {
+    await registerUser(page, uniqueUsername("e2e_av1"));
+    await page.goto("/settings");
+
+    const previewImg = page.getByTestId(TEST_IDS.settings.avatarPreviewImg);
+    const changeButton = page.getByTestId(TEST_IDS.settings.avatarChangeButton);
+    const resetButton = page.getByTestId(TEST_IDS.settings.avatarResetButton);
+
+    await expect(previewImg).toHaveCount(0);
+    await expect(resetButton).toHaveCount(0);
+    await expect(
+      page.locator('[data-testid="settings-avatar-preview"]'),
+    ).toContainText(/./);
+
+    await changeButton.click();
+    await page.getByTestId("settings-avatar-preset-cat").click();
+    await expect(previewImg).toHaveAttribute("src", "/avatars/presets/cat.svg");
+    await expect(resetButton).toBeVisible();
+
+    const topbarAvatar = page.locator('img[src^="/api/avatars/u/"]').first();
+    await expect
+      .poll(() => topbarAvatar.evaluate((el) => (el as HTMLImageElement).naturalWidth))
+      .toBeGreaterThan(0);
+
+    await page.reload();
+    await expect(previewImg).toHaveAttribute("src", "/avatars/presets/cat.svg");
+
+    const png = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+      "base64",
+    );
+    await changeButton.click();
+    await page.getByTestId(TEST_IDS.settings.avatarFileInput).setInputFiles({
+      name: "avatar.png",
+      mimeType: "image/png",
+      buffer: png,
+    });
+    await expect(previewImg).toHaveAttribute(
+      "src",
+      /^\/api\/avatars\/i\/[0-9a-f-]+\.png$/,
+    );
+    await expect
+      .poll(() => previewImg.evaluate((el) => (el as HTMLImageElement).naturalWidth))
+      .toBeGreaterThan(0);
+
+    await page.reload();
+    await expect(previewImg).toHaveAttribute("src", /^\/api\/avatars\/i\//);
+
+    await resetButton.click();
+    await expect(previewImg).toHaveCount(0);
+    await page.reload();
+    await expect(resetButton).toHaveCount(0);
+  });
 });
 
 /**

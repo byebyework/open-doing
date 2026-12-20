@@ -140,6 +140,10 @@ export const TEST_IDS = {
     languageSelect: "language-select",
     dueSoonSwitch: "settings-due-soon-switch",
     overdueSwitch: "settings-overdue-switch",
+    avatarChangeButton: "settings-avatar-change",
+    avatarResetButton: "settings-avatar-reset",
+    avatarFileInput: "settings-avatar-file-input",
+    avatarPreviewImg: "settings-avatar-preview-img",
   },
   teams: {
     createTeamHeading: "create-team-heading",
