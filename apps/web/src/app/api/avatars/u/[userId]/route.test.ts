@@ -27,6 +27,16 @@ async function resolveRequest(userId: string): Promise<Response> {
   });
 }
 
+async function expectTransparentPlaceholder(response: Response): Promise<void> {
+  expect(response.status).toBe(200);
+  expect(response.headers.get("content-type")).toBe("image/gif");
+  expect(response.headers.get("cache-control")).toBe("no-store");
+  expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+  expect(response.headers.get("location")).toBeNull();
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  expect(new TextDecoder().decode(bytes.slice(0, 6))).toBe("GIF89a");
+}
+
 describe("GET /api/avatars/u/[userId]", () => {
   beforeEach(() => {
     mockGetCurrentUser.mockReset();
@@ -48,22 +58,19 @@ describe("GET /api/avatars/u/[userId]", () => {
     expect(mockGetUserImage).not.toHaveBeenCalled();
   });
 
-  it("非 UUID 的 userId 稳定返回 404（不触达数据库）", async () => {
+  it("非 UUID 的 userId 返回透明占位图（不触达数据库）", async () => {
     const response = await resolveRequest("team-1");
 
-    expect(response.status).toBe(404);
-    expect(response.headers.get("cache-control")).toBe("no-store");
+    await expectTransparentPlaceholder(response);
     expect(mockGetUserImage).not.toHaveBeenCalled();
   });
 
-  it("用户无头像（null）返回 404 且 no-store", async () => {
+  it("用户无头像（null）返回透明占位图且 no-store", async () => {
     mockGetUserImage.mockResolvedValue(null);
 
     const response = await resolveRequest(UUID);
 
-    expect(response.status).toBe(404);
-    expect(await response.json()).toEqual({ ok: false });
-    expect(response.headers.get("cache-control")).toBe("no-store");
+    await expectTransparentPlaceholder(response);
   });
 
   it("预置头像 302 到静态路径且 no-store", async () => {
@@ -94,23 +101,20 @@ describe("GET /api/avatars/u/[userId]", () => {
     "//evil.example/x.png",
     "/avatars/presets/dragon.svg",
     `/api/avatars/i/${UUID}.svg`,
-  ])("被篡改的存储值 %s 返回 404 且不带 location", async (stored) => {
+  ])("被篡改的存储值 %s 返回透明占位图且不重定向", async (stored) => {
     mockGetUserImage.mockResolvedValue(stored);
 
     const response = await resolveRequest(UUID);
 
-    expect(response.status).toBe(404);
-    expect(response.headers.get("location")).toBeNull();
-    expect(response.headers.get("cache-control")).toBe("no-store");
+    await expectTransparentPlaceholder(response);
   });
 
-  it("查库异常降级为 404 且 no-store", async () => {
+  it("查库异常降级为透明占位图且 no-store", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     mockGetUserImage.mockRejectedValue(new Error("db down"));
 
     const response = await resolveRequest(UUID);
 
-    expect(response.status).toBe(404);
-    expect(response.headers.get("cache-control")).toBe("no-store");
+    await expectTransparentPlaceholder(response);
   });
 });

@@ -244,15 +244,16 @@ test.describe("flow 9: 个人空间设置", () => {
       page.locator('[data-testid="settings-avatar-preview"]'),
     ).toContainText(/./);
 
-    await changeButton.click();
-    await page.getByTestId("settings-avatar-preset-cat").click();
-    await expect(previewImg).toHaveAttribute("src", "/avatars/presets/cat.svg");
-    await expect(resetButton).toBeVisible();
-
+    // 默认头像下解析路由返回透明占位图，顶栏 img 也必须加载成功（不出现破图占位）。
     const topbarAvatar = page.locator('img[src^="/api/avatars/u/"]').first();
     await expect
       .poll(() => topbarAvatar.evaluate((el) => (el as HTMLImageElement).naturalWidth))
       .toBeGreaterThan(0);
+
+    await changeButton.click();
+    await page.getByTestId("settings-avatar-preset-cat").click();
+    await expect(previewImg).toHaveAttribute("src", "/avatars/presets/cat.svg");
+    await expect(resetButton).toBeVisible();
 
     await page.reload();
     await expect(previewImg).toHaveAttribute("src", "/avatars/presets/cat.svg");
