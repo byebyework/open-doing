@@ -3,12 +3,15 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 
+import { displayName } from "@open-doing/types";
+
 import { CARD_SHELL } from "@/components/ui/card";
 import { HintBadge } from "@/components/ui/HintBadge";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Alert } from "@/components/ui/shadcn/alert";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { requireUser } from "@/features/auth/session";
+import { AvatarSetting } from "@/features/users/components/AvatarSetting";
 import { ChangePasswordForm } from "@/features/users/components/ChangePasswordForm";
 import { LanguageSetting } from "@/features/users/components/LanguageSetting";
 import { ProfileForm } from "@/features/users/components/ProfileForm";
@@ -77,6 +80,12 @@ export default async function PersonalSettingsPage() {
           <SettingsCardHeader
             title={tProfile("title")}
             caption={tProfile("description")}
+          />
+
+          <AvatarSetting
+            userId={user.id}
+            name={displayName(user)}
+            image={profile.image}
           />
 
           {/* Doing ID 只读展示：邀请页文案承诺「在个人资料中可随时查看 UID」，在此兑现。 */}

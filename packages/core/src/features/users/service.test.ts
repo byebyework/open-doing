@@ -249,6 +249,7 @@ describe.skipIf(!hasTestDatabase)("个人资料读写", () => {
       gender: "female",
       email: "lan@example.com",
       phone: "13800138000",
+      image: null,
     });
 
     await expect(getProfile(user.id, db)).resolves.toEqual({
@@ -350,6 +351,7 @@ describe.skipIf(!hasTestDatabase)("个人资料读写", () => {
       gender: null,
       email: "taken@example.com",
       phone: null,
+      image: null,
     });
     const user = await createProfileUser(db, "林夏");
 
