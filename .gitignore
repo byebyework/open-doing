@@ -54,3 +54,7 @@ docs/archive/prototypes/
 docs/superpowers/
 
 .hallmark/
+
+.agents/
+
+skills-lock.json
