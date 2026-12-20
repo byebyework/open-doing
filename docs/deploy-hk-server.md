@@ -111,11 +111,10 @@ sudo systemctl enable --now docker
 docker compose version   # 判定：输出 compose 版本号
 ```
 
-> 编排里钉死的 `minio/minio:RELEASE.2025-09-07T16-13-09Z` 与
-> `minio/mc:RELEASE.2025-08-13T08-35-41Z` 两个 tag 通过 docker.1ms.run
-> 镜像加速会 404：使用该加速器的机器需在能直连 Docker Hub 的环境
-> `docker pull` 后 `docker tag` 改回原名（或 `docker save` / `docker load`
-> 导入），再 `up`。
+> 编排里 minio 相关镜像全部来自 GHCR 搬运（`open-doing-minio` /
+> `open-doing-mc`，由 `build-push-ghcr` 的 `minio` job 从 Docker Hub
+> 拉取后重推），compose 不直接引用 Docker Hub——内地服务器与 GHCR
+> 私有包一样走 PAT `docker login ghcr.io` 即可拉齐。
 
 Ubuntu/Debian 系改用 `apt-get`（官方源 `download.docker.com/linux/ubuntu`）。
 

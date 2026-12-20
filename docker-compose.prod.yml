@@ -52,7 +52,7 @@ services:
   # 从宿主机访问，可在运行时 docker compose exec minio mc ... 操作。
   # 运维备份直接拷宿主机 minio_data 卷（见 docs/ARCHITECTURE.md 部署节）。
   minio:
-    image: minio/minio:RELEASE.2025-09-07T16-13-09Z
+    image: ghcr.io/byebyework/open-doing-minio:RELEASE.2025-09-07T16-13-09Z
     restart: unless-stopped
     command: server /data --console-address ":9001"
     environment:
@@ -70,7 +70,7 @@ services:
 
   # 一次性初始化：确保 open-doing-attachments bucket 存在（幂等）。
   minio-init:
-    image: minio/mc:RELEASE.2025-08-13T08-35-41Z
+    image: ghcr.io/byebyework/open-doing-mc:RELEASE.2025-08-13T08-35-41Z
     restart: "no"
     depends_on:
       minio:
