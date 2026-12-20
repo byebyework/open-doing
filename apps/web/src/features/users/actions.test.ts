@@ -107,6 +107,7 @@ const updatedProfile: UserProfile = {
   gender: "female",
   email: "lan@example.com",
   phone: "13800138000",
+  image: null,
 };
 
 describe("更新个人资料 action", () => {
