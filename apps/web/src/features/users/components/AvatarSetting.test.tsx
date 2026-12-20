@@ -25,8 +25,10 @@ vi.mock("../actions", () => ({
   updateAvatarAction,
 }));
 
+import type { ReactNode } from "react";
 import type { AppLocale } from "@open-doing/core/i18n/config";
 import { MAX_AVATAR_BYTES } from "@open-doing/core/features/users/avatar";
+import { UserAvatar } from "@/components/ui/UserAvatar";
 import zhMessages from "@/i18n/messages/zh.json";
 
 const { AvatarSetting } = await import("./AvatarSetting");
@@ -39,11 +41,13 @@ const fetchMock = vi.fn();
 
 function renderAvatarSetting(
   props: Partial<AvatarSettingProps> = {},
+  sibling?: ReactNode,
 ): void {
   act(() => {
     root!.render(
       <NextIntlClientProvider locale={"zh" as AppLocale} messages={zhMessages}>
         <AvatarSetting userId="user-1" name="林夏" image={null} {...props} />
+        {sibling}
       </NextIntlClientProvider>,
     );
   });
@@ -192,6 +196,29 @@ describe("AvatarSetting", () => {
       zhMessages.users.avatar.typeNotAllowed,
     );
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("更新成功后已挂载的其他 UserAvatar 重新请求解析地址", async () => {
+    updateAvatarAction.mockResolvedValue({
+      ok: true,
+      data: { image: "/avatars/presets/cat.svg" },
+    });
+    renderAvatarSetting(
+      {},
+      <UserAvatar userId="user-2" name="其他" size={30} />,
+    );
+    const siblingSrc = () =>
+      document.body
+        .querySelector('img[src^="/api/avatars/u/user-2"]')
+        ?.getAttribute("src");
+    const before = siblingSrc();
+
+    await clickAsync(q("settings-avatar-change")!);
+    await clickAsync(q("settings-avatar-preset-cat")!);
+
+    const after = siblingSrc();
+    expect(after).not.toBe(before);
+    expect(after).toMatch(/^\/api\/avatars\/u\/user-2\?v=\d+$/);
   });
 
   it("上传合法图片：POST /api/avatars 并更新预览、refresh", async () => {

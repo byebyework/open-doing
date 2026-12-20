@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { useRef, useState, type ChangeEvent } from "react";
 import { toast } from "sonner";
 
-import { UserAvatar } from "@/components/ui/UserAvatar";
+import { UserAvatar, bumpAvatarVersion } from "@/components/ui/UserAvatar";
 import { Alert } from "@/components/ui/shadcn/alert";
 import { Button } from "@/components/ui/shadcn/button";
 import {
@@ -70,6 +70,7 @@ export function AvatarSetting({ userId, name, image }: AvatarSettingProps) {
         return;
       }
       setCurrent(result.data.image);
+      bumpAvatarVersion();
       toast.success(t("saved"));
       setOpen(false);
       router.refresh();
@@ -114,6 +115,7 @@ export function AvatarSetting({ userId, name, image }: AvatarSettingProps) {
         return;
       }
       setCurrent(body.data.image);
+      bumpAvatarVersion();
       toast.success(t("saved"));
       setOpen(false);
       router.refresh();

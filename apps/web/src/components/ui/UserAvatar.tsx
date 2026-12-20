@@ -1,4 +1,34 @@
+"use client";
+
+import { useSyncExternalStore } from "react";
+
 import { cn } from "@/lib/utils";
+
+const avatarVersionListeners = new Set<() => void>();
+let avatarVersion = 0;
+
+/** 头像变更后通知所有已挂载的 `UserAvatar` 重新请求解析路由（同 src 不会自动重取）。 */
+export function bumpAvatarVersion(): void {
+  avatarVersion += 1;
+  for (const listener of avatarVersionListeners) {
+    listener();
+  }
+}
+
+function subscribeAvatarVersion(callback: () => void): () => void {
+  avatarVersionListeners.add(callback);
+  return () => {
+    avatarVersionListeners.delete(callback);
+  };
+}
+
+function getAvatarVersion(): number {
+  return avatarVersion;
+}
+
+function getServerAvatarVersion(): number {
+  return 0;
+}
 
 /** UserAvatar 入参。 */
 export interface UserAvatarProps {
@@ -57,6 +87,13 @@ export function UserAvatar({
 }: UserAvatarProps) {
   const firstChar = Array.from(name.trim())[0] ?? "?";
   const backgroundColor = avatarColor(userId);
+  const version = useSyncExternalStore(
+    subscribeAvatarVersion,
+    getAvatarVersion,
+    getServerAvatarVersion,
+  );
+  const baseSrc = `/api/avatars/u/${encodeURIComponent(userId)}`;
+  const src = version === 0 ? baseSrc : `${baseSrc}?v=${version}`;
 
   return (
     <span
@@ -76,7 +113,7 @@ export function UserAvatar({
     >
       {firstChar}
       <img
-        src={`/api/avatars/u/${encodeURIComponent(userId)}`}
+        src={src}
         alt=""
         draggable={false}
         className="absolute inset-0 h-full w-full rounded-[inherit] object-cover"
