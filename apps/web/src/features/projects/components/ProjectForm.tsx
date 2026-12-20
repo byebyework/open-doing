@@ -43,6 +43,7 @@ import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
 
 import { Button } from "@/components/ui/shadcn/button";
+import { Alert } from "@/components/ui/shadcn/alert";
 import { Input } from "@/components/ui/shadcn/input";
 import { Textarea } from "@/components/ui/shadcn/textarea";
 import {
@@ -418,13 +419,14 @@ export function ProjectForm({
   return (
     <form onSubmit={onSubmit} noValidate className="flex h-full flex-col">
       {formError ? (
-        <div
+        <Alert
+          variant="destructive"
           role="alert"
           data-testid={`${testIdPrefix}-form-error`}
-          className="mb-3 rounded-[var(--radius-8)] border border-[var(--error)] bg-[var(--error-bg)] px-3 py-2 text-[13px] text-[var(--error)]"
+          className="mb-3"
         >
           {formError}
-        </div>
+        </Alert>
       ) : null}
 
       {/* 大标题内联输入（占位即标签；必填在提交层校验）。 */}
@@ -634,11 +636,15 @@ export function ProjectForm({
         <Textarea
           data-testid={`${testIdPrefix}-description-input`}
           placeholder={t("descriptionHint")}
-          maxLength={500}
+          maxLength={PROJECT_DESCRIPTION_MAX_LENGTH}
           aria-invalid={errors.description ? true : undefined}
           disabled={submitting}
           className="min-h-[160px] flex-1 resize-none border-none bg-transparent px-0 text-[14px] leading-relaxed shadow-none focus-visible:ring-0 dark:bg-transparent"
           {...register("description")}
+        />
+        <CharCounter
+          value={descriptionValue ?? ""}
+          max={PROJECT_DESCRIPTION_MAX_LENGTH}
         />
       </div>
       {errors.description ? (
@@ -748,6 +754,11 @@ export function ProjectForm({
       ) : null}
 
       <div className="mt-4 flex justify-end gap-2">
+        {onCancel ? (
+          <Button type="button" variant="outline" disabled={submitting} onClick={onCancel}>
+            {tCommon("cancel")}
+          </Button>
+        ) : null}
         <Button
           type="submit"
           disabled={submitting}
@@ -756,11 +767,6 @@ export function ProjectForm({
           {submitting ? <Loader2Icon className="animate-spin" aria-hidden="true" /> : null}
           {isEdit ? tCommon("save") : t("submitCreate")}
         </Button>
-        {onCancel ? (
-          <Button type="button" variant="outline" disabled={submitting} onClick={onCancel}>
-            {tCommon("cancel")}
-          </Button>
-        ) : null}
       </div>
     </form>
   );

@@ -111,12 +111,41 @@ via `DropdownMenuCheckboxItem` with `onSelect` preventDefault); pills hosting a 
 stay on the `AttrPill` Popover shell (kept-bubble class). Self-drawn panels must never
 re-introduce a third hover color or hand-written overlay shadows.
 
-**Dialogs** — Content uses `--radius-12` + `shadow-[var(--shadow-modal)]` + `p-6 gap-4`;
-the footer spacing is carried by `DialogFooter` itself (no caller `mt-*`). Width is
-per-content with three named tiers: 440px (confirm dialogs), 520px (form modals),
-900px (structured task/project forms). Task-modal inline title inputs at h2 (22px)
-are a named exception (Linear-style inline titles, the in-dialog counterpart of the
-page-H1 tier); compact task forms may use `flex-col gap-3` as a documented variant.
+**Dialogs** — `DialogShell` (`components/ui/DialogShell.tsx`) is the only dialog shell;
+business code must not mount `DialogContent` / `AlertDialogContent` directly. It
+carries `--radius-12` + `shadow-[var(--shadow-modal)]` + `p-6 gap-4` and three width
+tiers mapped by **purpose** (width follows purpose): `confirm` 440px (confirmation /
+short prompt dialogs, including `ConfirmModal`, whose `AlertDialogContent` mirrors the
+440 width), `form` 520px (simple forms / settings / link pickers), and `structured`
+900px (structured project / task forms, with the fixed `min(90dvh,880px)` shell). The
+900px shell class string lives only inside `DialogShell`; callers pass `size` plus
+`title` / `footer` / `onSubmit`. Footer spacing is owned by `DialogFooter` (and
+`DialogShell`'s footer) — callers must not add `mt-*` to it. Footer button order is
+always secondary left → primary right: cancel (`variant="outline"`) first, submit
+(`default`) last; while submitting, the primary button is disabled and shows
+`Loader2Icon` spinning. Task-modal inline title inputs at h2 (22px) are a named
+exception (Linear-style inline titles, the in-dialog counterpart of the page-H1
+tier); compact task forms may use `flex-col gap-3` as a documented variant.
+
+**Forms** — Field labels depend on the tier: 900px structured forms use
+placeholder-as-label for the 22px inline title and description, while attribute
+labels are carried by the pill row (`AttrPill` / `AttrPillMenu` / `DatePill`); 520px
+compact forms use `Label` above the control (`gap-2`). Form-level errors render as
+`<Alert variant="destructive" role="alert">`; field errors are 13px `--error` copy
+tight below the field, and pill-row field errors stack below the pill row (one shared
+implementation in the form base). Every dialog form's description field carries
+`CharCounter` (right-aligned `value / max` below the textarea); existing title
+counters stay unchanged.
+
+**Date components** — one family only, exported from
+`components/ui/date-picker.tsx`: `DatePicker` (native input + Popover calendar, for
+520px label-above forms), `DatePill` (compact pill date field, for structured
+attribute rows such as task forms), and `LocalizedCalendar` (the only direct calendar
+wrapper, for `AttrPill`-hosted date pickers and calendar views). Locale follows
+next-intl `useLocale()` (`en` → `enUS`, otherwise `zhCN`), the week always starts on
+Monday, and prev/next-month aria labels come from `date.*` message keys. Business
+code must not render bare `<Calendar>` or native `type="date"` inputs — enforced by
+`date-guard`.
 
 **Segmented control** — one spec only: `components/ui/SegmentedControl.tsx`
 (pill track `bg-(--ink-900)/[0.04] p-[3px]`, sliding white active pill via Motion
@@ -178,3 +207,12 @@ design (consumed via numeric equivalence, not `var()`).
 Tailwind built-in `shadow-md/lg/xl/2xl` in the overlay family (vendored popovers/
 dropdowns/selects/tooltips/dialogs/alert-dialogs/sheets + the kept self-drawn panels)
 and pins each vendored file to `--shadow-popover` / `--shadow-modal`.
+
+**Date guard** — `apps/web/src/design/date-guard.test.ts` forbids bare `<Calendar>`
+and native `type="date"` in business `.tsx` files; the only exemptions are
+`components/ui/date-picker.tsx`, `components/ui/shadcn/calendar.tsx` and tests.
+
+**Dialog guard** — `apps/web/src/design/dialog-guard.test.ts` forbids direct
+`DialogContent` / `AlertDialogContent` usage in business `.tsx` files (exempt:
+`DialogShell.tsx`, `ConfirmModal.tsx`, the vendored `dialog.tsx` /
+`alert-dialog.tsx`, and tests) and forbids caller `mt-*` classes on `DialogFooter`.

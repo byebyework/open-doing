@@ -120,6 +120,21 @@ describe("ProjectForm", () => {
     });
   }
 
+  function setTextarea(testid: string, value: string) {
+    const textarea = document.body.querySelector<HTMLTextAreaElement>(
+      `[data-testid="${testid}"]`,
+    );
+    if (!textarea) throw new Error(`missing textarea ${testid}`);
+    const setter = Object.getOwnPropertyDescriptor(
+      window.HTMLTextAreaElement.prototype,
+      "value",
+    )!.set!;
+    act(() => {
+      setter.call(textarea, value);
+      textarea.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  }
+
   function click(testid: string) {
     const button = document.body.querySelector<HTMLButtonElement>(
       `[data-testid="${testid}"]`,
@@ -643,5 +658,55 @@ describe("ProjectForm", () => {
     click("test-project-dependencies-blockedby-sub");
 
     expect(document.body.textContent).toContain(zh.projects.dependenciesEmpty);
+  });
+
+  it("footer 按钮顺序：取消(outline) 在左、提交主按钮在右", () => {
+    renderForm({ onCancel: () => {} });
+
+    const submitButton = document.body.querySelector<HTMLButtonElement>(
+      '[data-testid="test-project-submit-button"]',
+    );
+    const cancelButton = Array.from(document.body.querySelectorAll("button")).find(
+      (button) => button.textContent?.trim() === zh.common.cancel,
+    );
+    expect(submitButton, "submit button").not.toBeNull();
+    expect(cancelButton, "cancel button").toBeDefined();
+
+    expect(
+      cancelButton!.compareDocumentPosition(submitButton!) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(cancelButton!.className).toContain("bg-card");
+    expect(submitButton!.className).toContain("bg-primary");
+  });
+
+  it("表单级错误使用 Alert role=alert（variant=destructive）", async () => {
+    mockTeamCreate.mockResolvedValue({
+      ok: false,
+      errors: { form: "表单级错误" },
+    });
+    renderForm();
+
+    setInput("test-project-name-input", "Error Project");
+    submit();
+    await act(async () => {});
+    await act(async () => {});
+
+    const alert = document.body.querySelector(
+      '[data-testid="test-project-form-error"]',
+    );
+    expect(alert, "form error alert").not.toBeNull();
+    expect(alert!.getAttribute("role")).toBe("alert");
+    expect(alert!.getAttribute("data-slot")).toBe("alert");
+    expect(alert!.className).toContain("bg-[var(--error-bg)]");
+    expect(alert!.textContent).toContain("表单级错误");
+  });
+
+  it("描述字段渲染 CharCounter", () => {
+    renderForm();
+
+    expect(document.body.textContent).toContain("0 / 500");
+    setTextarea("test-project-description-input", "abc");
+    expect(document.body.textContent).toContain("3 / 500");
   });
 });
