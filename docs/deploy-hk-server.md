@@ -112,9 +112,11 @@ docker compose version   # 判定：输出 compose 版本号
 ```
 
 > 编排里 minio 相关镜像全部来自 GHCR 搬运（`open-doing-minio` /
-> `open-doing-mc`，由 `build-push-ghcr` 的 `minio` job 从 Docker Hub
-> 拉取后重推），compose 不直接引用 Docker Hub——内地服务器与 GHCR
-> 私有包一样走 PAT `docker login ghcr.io` 即可拉齐。
+> `open-doing-mc`，由 `build-push-ghcr` 的 `minio` job 从 `pgsty/minio`
+> 拉取后重推；MinIO 官方 Docker Hub / quay 命名空间已于 2026-09 下架，
+> pgsty 是 Pigsty 维护的活跃转存渠道），compose 不直接引用 Docker
+> Hub——内地服务器与 GHCR 私有包一样走 PAT `docker login ghcr.io`
+> 即可拉齐。
 
 Ubuntu/Debian 系改用 `apt-get`（官方源 `download.docker.com/linux/ubuntu`）。
 
