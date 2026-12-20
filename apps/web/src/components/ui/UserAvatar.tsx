@@ -43,7 +43,9 @@ export function avatarColor(userId: string): string {
 }
 
 /**
- * 用户头像：展示名首字 + 由 userId 哈希决定的点缀色圆形背景。
+ * 用户头像：展示名首字 + 由 userId 哈希决定的点缀色圆形背景，上面叠一层
+ * 走解析路由（`/api/avatars/u/{userId}`）的自定义头像图；未设置或加载
+ * 失败时自然露出下面的字母头像。
  *
  * 纯展示组件（无交互），可在服务端组件中直接使用。
  */
@@ -62,7 +64,7 @@ export function UserAvatar({
       aria-label={name}
       title={name}
       className={cn(
-        "inline-grid shrink-0 select-none place-items-center rounded-full font-bold text-white",
+        "relative inline-grid shrink-0 select-none place-items-center overflow-hidden rounded-full font-bold text-white",
         className,
       )}
       style={{
@@ -73,6 +75,12 @@ export function UserAvatar({
       }}
     >
       {firstChar}
+      <img
+        src={`/api/avatars/u/${encodeURIComponent(userId)}`}
+        alt=""
+        draggable={false}
+        className="absolute inset-0 h-full w-full rounded-[inherit] object-cover"
+      />
     </span>
   );
 }
