@@ -120,22 +120,27 @@ short prompt dialogs, including `ConfirmModal`, whose `AlertDialogContent` mirro
 900px (structured project / task forms, with the fixed `min(90dvh,880px)` shell). The
 900px shell class string lives only inside `DialogShell`; callers pass `size` plus
 `title` / `footer` / `onSubmit`. Footer spacing is owned by `DialogFooter` (and
-`DialogShell`'s footer) — callers must not add `mt-*` to it. Footer button order is
-always secondary left → primary right: cancel (`variant="outline"`) first, submit
-(`default`) last; while submitting, the primary button is disabled and shows
-`Loader2Icon` spinning. Task-modal inline title inputs at h2 (22px) are a named
+`DialogShell`'s footer) — callers must not add `mt-*` to it. In submit-style form
+dialogs (`TaskFormDialog`, `ProjectForm`), footer order is secondary left → primary
+right: cancel (`variant="outline"`) first, submit (`default`) last; while submitting,
+the primary submit button is disabled and shows `Loader2Icon` spinning.
+Confirm/action dialogs (e.g. `ConfirmModal`, the `DocsIndex` pin picker,
+`KeyRevealDialog`) keep their own footer layouts and may simply disable their confirm
+button without a spinner. Task-modal inline title inputs at h2 (22px) are a named
 exception (Linear-style inline titles, the in-dialog counterpart of the page-H1
 tier); compact task forms may use `flex-col gap-3` as a documented variant.
 
 **Forms** — Field labels depend on the tier: 900px structured forms use
 placeholder-as-label for the 22px inline title and description, while attribute
 labels are carried by the pill row (`AttrPill` / `AttrPillMenu` / `DatePill`); 520px
-compact forms use `Label` above the control (`gap-2`). Form-level errors render as
-`<Alert variant="destructive" role="alert">`; field errors are 13px `--error` copy
-tight below the field, and pill-row field errors stack below the pill row (one shared
-implementation in the form base). Every dialog form's description field carries
-`CharCounter` (right-aligned `value / max` below the textarea); existing title
-counters stay unchanged.
+compact forms use `Label` above the control (`gap-2`). In structured task/project
+forms (`TaskFormDialog`, `ProjectForm`), form-level errors render as
+`<Alert variant="destructive" role="alert">`; 520px narrow forms keep their local
+error element (e.g. `TagFormDialog`'s `<p role="alert">`). Field errors are 13px
+`--error` copy tight below the field; in `TaskFormDialog`, pill-row field errors
+stack as a 13px `--error` list below the pill row. Task and project description
+fields (`TaskFormDialog`, `ProjectForm`) carry `CharCounter` (right-aligned
+`value / max` below the textarea); existing title counters stay unchanged.
 
 **Date components** — one family only, exported from
 `components/ui/date-picker.tsx`: `DatePicker` (native input + Popover calendar, for
