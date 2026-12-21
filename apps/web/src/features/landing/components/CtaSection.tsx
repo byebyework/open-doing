@@ -55,11 +55,11 @@ export function CtaSection() {
           className="pointer-events-none absolute inset-y-0 -left-[20%] w-[140%]"
         />
 
-        <h2 className="relative text-[clamp(1.35rem,2.4vw,1.75rem)] font-extrabold tracking-[-0.02em] text-(--surface-white)">
+        <h2 className="relative text-balance text-[clamp(2rem,4vw,3.25rem)] font-extrabold tracking-[-0.02em] text-(--surface-white)">
           {t("cta.title")}
         </h2>
-        <p className="relative mt-3 text-[14px] leading-[1.6] text-(--surface-white)/80">
-          {t("cta.subtitle")}
+        <p className="relative mx-auto mt-4 max-w-[620px] text-[15px] leading-[1.7] text-(--surface-white)/80">
+          {t("cta.copy")}
         </p>
 
         <div className="relative mt-7 flex flex-wrap items-center justify-center gap-3">

@@ -8,8 +8,8 @@ import { useState, type KeyboardEvent } from "react";
 import { OD_EASE } from "../../../components/ui/overlay-motion";
 import { fadeUp, staggerContainer } from "../motion-presets";
 
-/** 三条问答与 `landing.faq.items` 的键一一对应（free / solo / install）。 */
-const FAQ_KEYS = ["free", "solo", "install"] as const;
+/** 四条问答与 `landing.faq.items` 的键一一对应。 */
+const FAQ_KEYS = ["free", "solo", "install", "ai"] as const;
 
 type FaqKey = (typeof FAQ_KEYS)[number];
 

@@ -28,7 +28,7 @@ class StubIntersectionObserver {
   }
 }
 
-const FAQ_KEYS = ["free", "solo", "install"] as const;
+const FAQ_KEYS = ["free", "solo", "install", "ai"] as const;
 
 let container: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
@@ -100,7 +100,7 @@ describe("FaqSection", () => {
     expect(section?.className).toContain("scroll-mt-16");
   });
 
-  it("renders the title and all three questions from the landing catalog", () => {
+  it("renders the title and all four questions from the landing catalog", () => {
     renderFaq();
 
     // 组件只渲染 h2 标题、不渲染 eyebrow：faq 没有 label 键（原与 title
@@ -128,8 +128,20 @@ describe("FaqSection", () => {
 
     expect(isExpanded("solo")).toBe(false);
     expect(isExpanded("install")).toBe(false);
+    expect(isExpanded("ai")).toBe(false);
     expect(answer("solo")).toBeNull();
     expect(answer("install")).toBeNull();
+    expect(answer("ai")).toBeNull();
+  });
+
+  it("opens the AI permissions answer from the catalog", () => {
+    renderFaq();
+
+    act(() => trigger("ai").click());
+
+    expect(isExpanded("ai")).toBe(true);
+    expect(answer("ai")?.textContent).toBe(zh.landing.faq.items.ai.a);
+    expect(isExpanded("free")).toBe(false);
   });
 
   it("moves the open state to the second question when it is clicked", () => {
