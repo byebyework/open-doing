@@ -120,7 +120,7 @@ features/                       # domain directory, present in both packages as 
 ├── analysis/   Space-level Analysis: one unified panel for both spaces (stat cards / completion trend / project overview / backlog flow / due distribution / zombie tasks); team-only member load, personal-only tag stats
 ├── personal/   Personal space: personal tasks (kanban/detail) and personal projects
 ├── dashboard/  Personal Dashboard (personal-dashboard / my-tasks) and team Dashboard (team-dashboard / team-overview)
-├── landing/    Anonymous landing page at `/`: nav/hero/features/audiences/faq/cta/footer, anonymous locale action (cookie only)
+├── landing/    Anonymous landing page at `/`: AI + project-management narrative — hero, workflow, system, documents, MCP, virtual teams, FAQ, CTA
 ├── mcp/        API-key management for the MCP server: core service (packages/core/src/features/mcp/api-keys.ts) + /mcp-integration page Server Actions / McpIntegrationPanel (apps/web)
 └── notifications/ Notifications, read state, due-date scan
 ```

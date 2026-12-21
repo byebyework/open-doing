@@ -41,7 +41,8 @@ with tiers and are legal.
 
 | tier | px | use |
 |---|---|---|
-| hero | 40 | landing hero, not-found 404 glyph |
+| hero | 40 | not-found 404 glyph |
+| landing display | 46–76 | landing hero only |
 | h1 | 30 | page-level H1 via `PageHeader`, stat numbers |
 | h2 | 22 | section headings on dashboards, auth H1 (named exception) |
 | h3 | 16 | block headings (settings/MCP/legal sections), dialog titles |
@@ -52,8 +53,12 @@ with tiers and are legal.
 | tag | 11 | pills, chips, dense micro-labels (calendar cells, gantt) |
 
 Named exceptions (inline H1 allowed, documented): auth login/register at h2 (22px,
-centered card layout), landing hero at hero. `text-[0px]` in `SpaceNavMenu` is a
-collapsed-badge layout hack, not typography.
+centered card layout), landing hero at landing display. The landing display uses
+natural `text-wrap: balance`, Chinese tracking `-0.018em`, English tracking
+`-0.036em`, and line-height 1.07. The landing hero's second clause may use
+`--brand-gradient` clipped to text, matching the approved prototype; MCP commands
+use `--font-mono` at 12px with 1.75 line-height. `text-[0px]` in `SpaceNavMenu` is
+a collapsed-badge layout hack, not typography.
 
 ## Spacing
 

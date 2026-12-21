@@ -1,281 +1,455 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Bell, Target } from "lucide-react";
-import { useRef } from "react";
+import { ArrowDown, ArrowRight } from "lucide-react";
 import type { Variants } from "motion/react";
-import { motion, useReducedMotion, useScroll, useTransform } from "motion/react";
+import {
+  motion,
+  useMotionValue,
+  useMotionValueEvent,
+  useReducedMotion,
+  useScroll,
+} from "motion/react";
+import type { AppLocale } from "@open-doing/core/i18n/config";
 
 import { Button } from "@/components/ui/shadcn/button";
 
-import calendarShot from "../assets/calendar.png";
-import kanbanShot from "../assets/kanban.png";
+import dashboardShot from "../assets/dashboard.png";
 import { fadeUp, staggerContainer } from "../motion-presets";
 
-/** 首屏文案（RSC 外壳从 `landing.hero` 读取后以可序列化 props 传入）。 */
+/** 首屏文案（RSC 外壳从 `landing.*` 读取后以可序列化 props 传入）。 */
 export interface HeroCopy {
   badge: string;
-  titleLine1: string;
-  titleLine2: string;
+  title: string;
   subtitle: string;
   ctaStart: string;
-  ctaLogin: string;
+  ctaWorkflow: string;
   trust: string;
+  mcpReady: string;
+  command: string;
+  dashboardAlt: string;
   reminderCard: string;
+  aiCard: string;
+  consoleTitle: string;
+  metricProjects: string;
+  metricProjectsValue: string;
+  metricDue: string;
+  metricDueValue: string;
+  metricDone: string;
+  metricDoneValue: string;
+  taskLabel: string;
+  taskStatus: string;
+  taskDue: string;
+  aiViaMcp: string;
+  aiTools: string;
+  aiBounds: string;
+  hudTeamLoad: string;
+  hudTeamLoadValue: string;
+  hudDocuments: string;
+  hudDocumentsValue: string;
+  hudVirtualTeam: string;
+  hudVirtualValue: string;
 }
 
 export interface HeroAnimatedProps {
   copy: HeroCopy;
+  locale: AppLocale;
 }
 
-/**
- * 首屏双屏拼贴的入场 variants（仅桌面 lg 使用，移动端静态堆叠）。
- * 日历在后、看板在前：先带额外旋转从偏移位漂移，再 spring 收敛到
- * mockup 规定的 2deg / −2.5deg 静态倾角。缓动走 Task 2 的 OD_EASE。
- */
-const calendarEnter: Variants = {
-  hidden: { opacity: 0, y: 32, rotate: 5 },
+const deckEnter: Variants = {
+  hidden: { opacity: 0, y: 36 },
   visible: {
     opacity: 1,
     y: 0,
-    rotate: 2,
-    transition: { type: "spring", stiffness: 110, damping: 15, delay: 0.15 },
+    transition: { type: "spring", stiffness: 90, damping: 18, delay: 0.16 },
   },
 };
 
-const kanbanEnter: Variants = {
-  hidden: { opacity: 0, y: -32, rotate: -5.5 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    rotate: -2.5,
-    transition: { type: "spring", stiffness: 110, damping: 15, delay: 0.3 },
-  },
-};
-
-/** 提醒卡最后弹入（排在双屏之后）。 */
-const reminderEnter: Variants = {
-  hidden: { opacity: 0, scale: 0.85 },
+const cardEnter: Variants = {
+  hidden: { opacity: 0, scale: 0.86, y: 14 },
   visible: {
     opacity: 1,
     scale: 1,
-    transition: { type: "spring", stiffness: 220, damping: 18, delay: 0.6 },
+    y: 0,
+    transition: { type: "spring", stiffness: 190, damping: 17, delay: 0.52 },
   },
 };
 
-/** 品牌渐变文字（135° 紫 → 青，端点取 tokens.css 变量）。 */
-const GRADIENT_TEXT_STYLE = {
-  backgroundImage:
-    "linear-gradient(135deg, var(--purple-600), var(--cyan-500))",
-} as const;
-
-/** 首屏氛围光：左上青、右侧紫，均取品牌色 token 的极低透明度。 */
 const SECTION_GLOW_STYLE = {
   backgroundImage:
-    "radial-gradient(500px 260px at 8% -60px, color-mix(in srgb, var(--cyan-500) 10%, transparent), transparent 70%), radial-gradient(500px 280px at 96% 40%, var(--purple-08), transparent 70%)",
+    "radial-gradient(circle at 5% 0%, color-mix(in srgb, var(--purple-600) 12%, transparent), transparent 30%), radial-gradient(circle at 90% 15%, color-mix(in srgb, var(--cyan-500) 12%, transparent), transparent 32%)",
 } as const;
 
+/** 命令保持原始字符串；仅给命令名和授权参数上色，不插入额外字符。 */
+function CommandText({ command }: { command: string }) {
+  const commandEnd = command.indexOf(" ");
+  const headerStart = command.indexOf("--header");
+
+  if (commandEnd < 1 || headerStart <= commandEnd) return command;
+
+  return (
+    <>
+      <span className="font-bold text-[var(--purple-100)]">
+        {command.slice(0, commandEnd)}
+      </span>
+      {command.slice(commandEnd, headerStart)}
+      <span className="text-[var(--cyan-500)]">
+        {command.slice(headerStart)}
+      </span>
+    </>
+  );
+}
+
 /**
- * 首屏（B 方案：左文右双屏拼贴）。
- *
- * 左列按 80ms 间隔逐项淡入上移；右列日历 / 看板错峰弹簧落位、提醒卡
- * 最后弹入并无限上下浮动，整列随页面滚动做 ±24px 视差。全部动效由
- * `motion/react` 承担；根布局的 `MotionConfig reducedMotion="user"` 只停用
- * transform / 位置类动画（旋转、位移、缩放、浮动），透明度淡入在系统
- * 「减弱动态效果」下仍会播放（设计上把 opacity 视为非运动反馈）。滚动视差
- * 不属于 Motion 动画，故这里用 `useReducedMotion()` 显式归零。lg 以下拼贴
- * 改为无旋转的纵向堆叠，因此桌面拼贴单独渲染（`hidden lg:block`），
- * 移动端保持静态。
+ * 原型中的 AI 指挥台：双栏排版、渐变下半句、透视产品 console、两张工作卡
+ * 和三个数据 HUD。移动端收起 HUD 与倾斜，浮卡回到安全布局。
  */
-export function HeroAnimated({ copy }: HeroAnimatedProps) {
-  const rootRef = useRef<HTMLElement>(null);
+export function HeroAnimated({ copy, locale }: HeroAnimatedProps) {
+  const facts = copy.trust.split(" · ");
+  const titleMatch = copy.title.match(/^(.*?[，,])(\s*)(.*)$/);
+  const titleLead = titleMatch?.[1] ?? copy.title;
+  const titleSpace = titleMatch?.[2] ?? "";
+  const titleAccent = titleMatch?.[3];
+
+  const deckRef = useRef<HTMLDivElement>(null);
+  const reduceMotion = useReducedMotion();
   const { scrollYProgress } = useScroll({
-    target: rootRef,
+    target: deckRef,
     offset: ["start start", "end start"],
   });
-  const parallaxY = useTransform(scrollYProgress, [0, 1], [24, -24]);
-  // useScroll/useTransform 产出的 MotionValue 直接驱动 style，MotionConfig 的
-  // reducedMotion 只作用于动画，不会停用该风格；这里显式归零以尊重系统设置。
-  const reduceMotion = useReducedMotion();
+  const parallaxY = useMotionValue(0);
+
+  useMotionValueEvent(scrollYProgress, "change", (progress) => {
+    if (!reduceMotion) parallaxY.set(20 - progress * 40);
+  });
+
+  useEffect(() => {
+    if (reduceMotion) parallaxY.set(0);
+  }, [parallaxY, reduceMotion]);
+
+  const metrics = [
+    { label: copy.metricProjects, value: copy.metricProjectsValue },
+    { label: copy.metricDue, value: copy.metricDueValue },
+    { label: copy.metricDone, value: copy.metricDoneValue },
+  ];
+
+  const huds = [
+    {
+      key: "load",
+      label: copy.hudTeamLoad,
+      value: copy.hudTeamLoadValue,
+      className: "left-[-20px] top-10",
+      delay: 0.4,
+      barWidth: "82%",
+    },
+    {
+      key: "documents",
+      label: copy.hudDocuments,
+      value: copy.hudDocumentsValue,
+      className: "bottom-5 left-[-10px]",
+      delay: 0.8,
+      barWidth: "66%",
+    },
+    {
+      key: "virtual",
+      label: copy.hudVirtualTeam,
+      value: copy.hudVirtualValue,
+      className: "bottom-[-14px] left-[24%]",
+      delay: 1.2,
+      barWidth: "42%",
+    },
+  ];
 
   return (
     <section
       id="hero"
-      ref={rootRef}
       data-testid="landing-hero"
       className="relative overflow-hidden bg-[var(--surface-white)]"
       style={SECTION_GLOW_STYLE}
     >
-      <div className="mx-auto grid max-w-[1120px] gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[1fr_1.15fr] lg:items-center lg:gap-8 lg:py-20">
-        {/* 左列：文案依次淡入上移 */}
+      <div className="relative mx-auto grid max-w-[1120px] gap-12 px-4 pb-16 pt-12 sm:px-6 sm:pb-20 sm:pt-16 lg:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)] lg:items-center lg:gap-[42px] lg:pb-[76px] lg:pt-[92px]">
         <motion.div
+          data-testid="hero-offer"
           variants={staggerContainer}
           initial="hidden"
           animate="visible"
-          className="max-w-[520px]"
+          className="relative z-20 max-w-[540px]"
         >
           <motion.span
             variants={fadeUp}
-            className="inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] bg-[var(--purple-08)] px-3 py-1.5 text-[13px] font-semibold text-[var(--purple-600)]"
+            className="inline-flex items-center gap-2 rounded-[var(--radius-pill)] bg-[var(--purple-100)] px-3 py-1.5 text-[11px] font-extrabold tracking-[0.06em] text-[var(--purple-700)]"
           >
-            <Target aria-hidden="true" className="size-3.5" />
+            <span
+              aria-hidden="true"
+              className="size-1.5 rounded-full bg-[var(--cyan-500)]"
+            />
             {copy.badge}
           </motion.span>
 
           <motion.h1
             variants={fadeUp}
-            className="mt-4 text-[clamp(2.15rem,4.6vw,3.35rem)] font-extrabold leading-[1.16] tracking-[-0.03em] text-[var(--ink-900)]"
+            className={`mt-5 text-balance text-[clamp(2.875rem,5.6vw,4.75rem)] font-extrabold leading-[1.07] text-[var(--ink-900)] ${
+              locale === "zh"
+                ? "tracking-[-0.018em]"
+                : "tracking-[-0.036em]"
+            }`}
           >
-            <span className="block">{copy.titleLine1}</span>
-            <span
-              className="block bg-clip-text text-transparent"
-              style={GRADIENT_TEXT_STYLE}
-            >
-              {copy.titleLine2}
-            </span>
+            {titleAccent ? (
+              <>
+                <span className="block">{titleLead}</span>
+                {titleSpace ? " " : null}
+                <span
+                  data-hero-title-accent
+                  className="block bg-[image:var(--brand-gradient)] bg-clip-text text-transparent"
+                >
+                  {titleAccent}
+                </span>
+              </>
+            ) : (
+              titleLead
+            )}
           </motion.h1>
 
           <motion.p
             variants={fadeUp}
-            className="mt-5 max-w-[30rem] text-[15px] leading-[1.7] text-[var(--ink-500)] sm:text-base"
+            className="mt-5 max-w-[440px] text-base leading-[1.72] text-[var(--ink-500)]"
           >
             {copy.subtitle}
           </motion.p>
 
           <motion.div
             variants={fadeUp}
-            className="mt-7 flex flex-wrap items-center gap-3"
+            className="mt-[30px] flex flex-wrap items-center gap-2.5"
           >
             <Button
               asChild
               variant="gradient"
               size="lg"
-              className="h-11 px-6 text-[14px] font-semibold"
+              className="h-[50px] rounded-[var(--radius-pill)] px-6 text-[15px] font-bold shadow-[0_16px_34px_color-mix(in_srgb,var(--purple-600)_22%,transparent)]"
             >
               <Link href="/register" data-testid="landing-register-hero">
                 {copy.ctaStart}
+                <ArrowRight aria-hidden="true" className="size-4" />
               </Link>
             </Button>
             <Button
               asChild
               variant="outline"
               size="lg"
-              className="h-11 border-[var(--border-default)] bg-[var(--surface-white)] px-6 text-[14px] text-[var(--ink-700)]"
+              className="h-[50px] rounded-[var(--radius-pill)] border-[var(--border-strong)] bg-[var(--surface-white)] px-5 text-[15px] font-semibold text-[var(--ink-700)]"
             >
-              <Link href="/login">{copy.ctaLogin}</Link>
+              <Link href="#workflow">
+                <ArrowDown aria-hidden="true" className="size-4" />
+                {copy.ctaWorkflow}
+              </Link>
             </Button>
           </motion.div>
 
-          <motion.p
+          <motion.ul
             variants={fadeUp}
-            className="mt-5 text-[12px] leading-[1.6] text-[var(--ink-500)]"
+            className="mt-7 flex flex-wrap gap-2"
+            aria-label={copy.trust}
           >
-            {copy.trust}
-          </motion.p>
+            {facts.map((fact) => (
+              <li
+                key={fact}
+                className="rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--surface-white)] px-3 py-1.5 text-[12px] font-medium text-[var(--ink-500)]"
+              >
+                {fact}
+              </li>
+            ))}
+          </motion.ul>
         </motion.div>
 
-        {/* 移动端（<lg）：双屏纵向堆叠、无旋转、无动效 */}
-        <div className="grid gap-4 lg:hidden">
-          <div className="overflow-hidden rounded-[var(--radius-btn)] border border-[var(--border-default)] bg-[var(--surface-white)] shadow-[var(--shadow-card-hover)]">
-            <Image
-              src={calendarShot}
-              alt=""
-              sizes="100vw"
-              loading="eager"
-              className="h-auto w-full"
-            />
-          </div>
-          <div className="overflow-hidden rounded-[var(--radius-btn)] border border-[var(--border-default)] bg-[var(--surface-white)] shadow-[var(--shadow-modal)]">
-            <Image
-              src={kanbanShot}
-              alt=""
-              sizes="100vw"
-              loading="eager"
-              className="h-auto w-full"
-            />
-          </div>
-          <div
-            data-testid="hero-reminder-mobile"
-            className="inline-flex items-center gap-2 self-start rounded-[var(--radius-btn)] border border-[var(--border-default)] bg-[var(--surface-white)] px-3.5 py-2.5 text-[13px] font-medium text-[var(--ink-700)] shadow-[var(--shadow-card-hover)]"
-          >
-            <Bell
-              aria-hidden="true"
-              className="size-4 text-[var(--accent-tangerine)]"
-            />
-            <span>{copy.reminderCard}</span>
-          </div>
-        </div>
-
-        {/* 桌面（≥lg）：双屏绝对定位拼贴 + 入场漂移 + 滚动视差 */}
-        <div className="relative hidden lg:block lg:h-[480px]">
+        <motion.div
+          ref={deckRef}
+          data-testid="hero-command-deck"
+          style={{ y: parallaxY }}
+          className="relative z-10 mt-2 lg:mt-0 lg:h-[520px] lg:[perspective:1000px]"
+        >
           <motion.div
-            style={{ y: reduceMotion ? 0 : parallaxY }}
-            className="absolute inset-0"
+            variants={deckEnter}
+            initial="hidden"
+            animate="visible"
+            className="relative lg:absolute lg:inset-0"
           >
-            <motion.div
-              variants={calendarEnter}
-              initial="hidden"
-              animate="visible"
-              className="absolute right-0 top-0 w-[74%] origin-center"
-            >
-              <div className="overflow-hidden rounded-[var(--radius-btn)] border border-[var(--border-default)] bg-[var(--surface-white)] shadow-[var(--shadow-card-hover)]">
-                <Image
-                  src={calendarShot}
-                  alt=""
-                  sizes="(min-width: 1024px) 440px, 100vw"
-                  priority
-                  className="h-auto w-full"
-                />
-              </div>
-            </motion.div>
-
-            <motion.div
-              variants={kanbanEnter}
-              initial="hidden"
-              animate="visible"
-              className="absolute bottom-0 left-0 w-[72%] origin-center"
-            >
-              <div className="overflow-hidden rounded-[var(--radius-btn)] border border-[var(--border-default)] bg-[var(--surface-white)] shadow-[var(--shadow-modal)]">
-                <Image
-                  src={kanbanShot}
-                  alt=""
-                  sizes="(min-width: 1024px) 430px, 100vw"
-                  priority
-                  className="h-auto w-full"
-                />
-              </div>
-            </motion.div>
-
-            <motion.div
-              variants={reminderEnter}
-              initial="hidden"
-              animate="visible"
-              className="absolute bottom-10 left-[26%] z-[7]"
-            >
-              <motion.div
-                animate={{ y: [0, -6, 0] }}
-                transition={{
-                  duration: 2.6,
-                  repeat: Infinity,
-                  ease: "easeInOut",
-                  delay: 0.9,
-                }}
+            <div className="pointer-events-none lg:absolute lg:right-0 lg:top-0 lg:w-[76%]">
+              <div
+                data-testid="hero-visual-frame"
+                className="relative aspect-[16/9] w-full overflow-hidden rounded-[var(--radius-panel)] border border-[var(--border-default)] bg-[var(--surface-subtle)] shadow-[var(--shadow-modal)] lg:[transform:perspective(1000px)_rotateY(-12deg)_rotateX(6deg)]"
               >
-                <div
-                  data-testid="hero-reminder-desktop"
-                  className="inline-flex items-center gap-2 rounded-[var(--radius-btn)] border border-[var(--border-default)] bg-[var(--surface-white)] px-3.5 py-2.5 text-[13px] font-medium text-[var(--ink-700)] shadow-[var(--shadow-card-hover)]"
-                >
-                  <Bell
-                    aria-hidden="true"
-                    className="size-4 text-[var(--accent-tangerine)]"
-                  />
-                  <span>{copy.reminderCard}</span>
+                <Image
+                  src={dashboardShot}
+                  alt={copy.dashboardAlt}
+                  fill
+                  priority
+                  loading="eager"
+                  sizes="(min-width: 1024px) 440px, 92vw"
+                  className="object-cover object-top"
+                />
+              </div>
+            </div>
+
+            <div className="mt-4 lg:absolute lg:left-[5%] lg:top-[25%] lg:mt-0 lg:w-[78%]">
+              <div
+                data-testid="hero-console"
+                className="rounded-[var(--radius-panel)] border border-[var(--border-default)] bg-[var(--surface-white)] p-4 shadow-[var(--shadow-modal)] sm:p-[18px] lg:[transform:perspective(1000px)_rotateY(-12deg)_rotateX(6deg)]"
+              >
+                <div className="flex items-center justify-between gap-3 text-[9px] font-extrabold tracking-[0.07em] text-[var(--ink-500)] sm:text-[11px]">
+                  <span className="min-w-0 truncate">{copy.consoleTitle}</span>
+                  <span className="inline-flex shrink-0 items-center gap-1.5 text-[var(--success-600)]">
+                    <span
+                      aria-hidden="true"
+                      className="size-1.5 rounded-full bg-[var(--success-500)]"
+                    />
+                    {copy.mcpReady}
+                  </span>
                 </div>
-              </motion.div>
-            </motion.div>
+
+                <div className="my-[15px] grid grid-cols-3 gap-2">
+                  {metrics.map((metric) => (
+                    <div
+                      key={metric.label}
+                      data-hero-metric={metric.label}
+                      className="rounded-[var(--radius-card)] bg-[var(--surface-subtle)] px-2.5 py-2.5 sm:px-3"
+                    >
+                      <span className="block truncate text-[9px] font-medium text-[var(--ink-500)] sm:text-[10px]">
+                        {metric.label}
+                      </span>
+                      <strong className="mt-0.5 block text-[20px] font-extrabold leading-tight tracking-[-0.03em] text-[var(--ink-900)] [font-variant-numeric:tabular-nums] sm:text-[25px]">
+                        {metric.value}
+                      </strong>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="rounded-[var(--radius-card)] bg-[var(--ink-900)] px-3 py-3 text-[var(--surface-white)]">
+                  <code
+                    data-testid="hero-mcp-command"
+                    className="block whitespace-pre-wrap break-words font-mono text-[10px] leading-[1.75] sm:text-[12px]"
+                  >
+                    <CommandText command={copy.command} />
+                  </code>
+                </div>
+              </div>
+            </div>
           </motion.div>
-        </div>
+
+          <div className="pointer-events-none relative z-20 mt-4 grid gap-3 sm:grid-cols-2 lg:absolute lg:inset-0 lg:mt-0 lg:block">
+            <motion.div
+              data-hero-float="task"
+              variants={cardEnter}
+              initial="hidden"
+              animate="visible"
+              className="lg:absolute lg:-right-[14px] lg:-top-[6px] lg:w-[190px]"
+            >
+              <div className="lg:rotate-[8deg]">
+                <motion.div
+                  animate={{ y: [0, -10, 0] }}
+                  transition={{
+                    duration: 5.4,
+                    repeat: Infinity,
+                    ease: "easeInOut",
+                  }}
+                  className="rounded-[15px] border border-[var(--border-default)] bg-[var(--surface-white)] p-3.5 shadow-[var(--shadow-modal)]"
+                >
+                  <span className="block text-[9px] font-extrabold tracking-[0.08em] text-[var(--purple-600)]">
+                    {copy.taskLabel}
+                  </span>
+                  <strong
+                    data-testid="hero-reminder"
+                    className="mt-1 block text-[14px] leading-snug tracking-[-0.01em] text-[var(--ink-900)]"
+                  >
+                    {copy.reminderCard}
+                  </strong>
+                  <div className="mt-2 flex flex-wrap gap-1">
+                    <span className="rounded-[var(--radius-pill)] bg-[var(--purple-100)] px-2 py-0.5 text-[8px] font-extrabold text-[var(--purple-700)]">
+                      {copy.taskStatus}
+                    </span>
+                    <span className="rounded-[var(--radius-pill)] bg-[var(--info-bg)] px-2 py-0.5 text-[8px] font-extrabold text-[var(--info-600)]">
+                      {copy.taskDue}
+                    </span>
+                  </div>
+                </motion.div>
+              </div>
+            </motion.div>
+
+            <motion.div
+              data-hero-float="ai"
+              variants={cardEnter}
+              initial="hidden"
+              animate="visible"
+              className="lg:absolute lg:-right-1 lg:bottom-[6px] lg:w-[190px]"
+            >
+              <div className="lg:rotate-[-6deg]">
+                <motion.div
+                  animate={{ y: [0, 10, 0] }}
+                  transition={{
+                    duration: 6.1,
+                    repeat: Infinity,
+                    ease: "easeInOut",
+                  }}
+                  className="rounded-[15px] border border-[var(--border-default)] bg-[var(--surface-white)] p-3.5 shadow-[var(--shadow-modal)]"
+                >
+                  <span className="block text-[9px] font-extrabold tracking-[0.08em] text-[var(--purple-600)]">
+                    {copy.aiViaMcp}
+                  </span>
+                  <strong
+                    data-testid="hero-ai"
+                    className="mt-1 block text-[14px] leading-snug tracking-[-0.01em] text-[var(--ink-900)]"
+                  >
+                    {copy.aiCard}
+                  </strong>
+                  <div className="mt-2 flex flex-wrap gap-1">
+                    <span className="rounded-[var(--radius-pill)] bg-[var(--purple-100)] px-2 py-0.5 text-[8px] font-extrabold text-[var(--purple-700)]">
+                      {copy.aiTools}
+                    </span>
+                    <span className="rounded-[var(--radius-pill)] bg-[var(--info-bg)] px-2 py-0.5 text-[8px] font-extrabold text-[var(--info-600)]">
+                      {copy.aiBounds}
+                    </span>
+                  </div>
+                </motion.div>
+              </div>
+            </motion.div>
+
+            {huds.map((hud) => (
+              <motion.div
+                key={hud.key}
+                data-hero-hud={hud.key}
+                data-hero-float={hud.key}
+                variants={cardEnter}
+                initial="hidden"
+                animate="visible"
+                className={`absolute z-10 hidden w-[138px] rounded-[15px] border border-[var(--border-default)] bg-[var(--surface-white)] p-3 shadow-[var(--shadow-modal)] lg:block ${hud.className}`}
+              >
+                <motion.div
+                  animate={{ y: [0, -6, 0] }}
+                  transition={{
+                    duration: 5,
+                    repeat: Infinity,
+                    ease: "easeInOut",
+                    delay: hud.delay,
+                  }}
+                >
+                  <span className="block text-[9px] font-bold tracking-[0.08em] text-[var(--ink-500)]">
+                    {hud.label}
+                  </span>
+                  <strong className="mt-0.5 block text-[24px] font-extrabold leading-tight tracking-[-0.03em] text-[var(--ink-900)] [font-variant-numeric:tabular-nums]">
+                    {hud.value}
+                  </strong>
+                  <div className="mt-2 h-1.5 overflow-hidden rounded-[var(--radius-pill)] bg-[var(--surface-inset)]">
+                    <span
+                      className="block h-full rounded-[var(--radius-pill)] bg-[image:var(--brand-gradient)]"
+                      style={{ width: hud.barWidth }}
+                    />
+                  </div>
+                </motion.div>
+              </motion.div>
+            ))}
+          </div>
+        </motion.div>
       </div>
     </section>
   );
