@@ -1384,9 +1384,7 @@
       "brand": "Open Doing",
       "skipToContent": "跳到主要内容",
       "primaryNav": "站点导航",
-      "footerNav": "页脚导航",
-      "features": "功能",
-      "audiences": "个人 vs 团队"
+      "footerNav": "页脚导航"
     },
     "hero": {
       "badge": "AI + 项目管理",
@@ -1417,10 +1415,7 @@
       "hudVirtualValue": "即将上线",
       "dashboardAlt": "产品截图：项目健康与任务进度",
       "reminderCard": "完成登录页改版",
-      "aiCard": "更新任务并添加评论",
-      "titleLine1": "把想法,",
-      "titleLine2": "变成团队的每一天",
-      "ctaLogin": "登录"
+      "aiCard": "更新任务并添加评论"
     },
     "workflow": {
       "label": "LIVE WORKFLOW",
@@ -1614,53 +1609,10 @@
       "title": "成为早期用户",
       "copy": "注册 Open Doing，把项目管理系统和 AI 协作基础设施放进同一个工作台。",
       "start": "注册使用",
-      "login": "登录",
-      "subtitle": "免费创建账号,和团队一起把事做成"
+      "login": "登录"
     },
     "footer": {
       "copyright": "© 2026 Open Doing"
-    },
-    "features": {
-      "label": "功能",
-      "title": "一个入口,看清所有事",
-      "items": {
-        "dashboard": {
-          "tag": "仪表盘",
-          "title": "项目健康度,一眼见底",
-          "body": "在办项目、整体进度、临期与逾期任务自动聚合;每个项目的健康状态按任务完成度实时计算,不用追问、不用催。",
-          "alt": "仪表盘截图:项目健康度与重要节点"
-        },
-        "tasks": {
-          "tag": "任务",
-          "title": "拖一下,任务就动了",
-          "body": "看板、列表双视图,拖拽即流转;负责人、截止日、标签一目了然。",
-          "alt": "看板截图:三列任务看板"
-        },
-        "calendar": {
-          "tag": "日历",
-          "title": "截止日,不用记",
-          "body": "任务按日历铺开,临期自动提醒;今天该做什么、这周压着什么,打开日历就知道。",
-          "alt": "日历截图:月历视图与任务分布"
-        },
-        "analysis": {
-          "tag": "分析",
-          "title": "团队负载,数据说话",
-          "body": "完成趋势、成员负载、逾期分布自动成图;周会汇报,直接投这一页。",
-          "alt": "分析截图:趋势与负载图表"
-        }
-      }
-    },
-    "audiences": {
-      "label": "个人 vs 团队",
-      "title": "一个人用得起,一群人用得开",
-      "individual": {
-        "title": "独立工作者",
-        "body": "私人空间管理自己的待办与项目,想法不过夜;哪天拉上伙伴,邀请进团队空间即可,数据无缝延续。"
-      },
-      "team": {
-        "title": "小团队",
-        "body": "团队空间里按项目分工,任务协作、日历对齐、分析复盘;权限清清楚楚,成员只动自己的任务。"
-      }
     }
   },
   "admin": {

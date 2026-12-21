@@ -1384,9 +1384,7 @@
       "brand": "Open Doing",
       "skipToContent": "Skip to main content",
       "primaryNav": "Primary navigation",
-      "footerNav": "Footer navigation",
-      "features": "Features",
-      "audiences": "Personal vs team"
+      "footerNav": "Footer navigation"
     },
     "hero": {
       "badge": "AI + project management",
@@ -1417,10 +1415,7 @@
       "hudVirtualValue": "Soon",
       "dashboardAlt": "Product screenshot: project health and task progress",
       "reminderCard": "Finish the login redesign",
-      "aiCard": "Update tasks and add comments",
-      "titleLine1": "Turn ideas into",
-      "titleLine2": "your team's every day",
-      "ctaLogin": "Log in"
+      "aiCard": "Update tasks and add comments"
     },
     "workflow": {
       "label": "LIVE WORKFLOW",
@@ -1614,53 +1609,10 @@
       "title": "Become an early user",
       "copy": "Create an Open Doing account and put project management and AI collaboration infrastructure in one workspace.",
       "start": "Get started",
-      "login": "Log in",
-      "subtitle": "Create a free account and get things done with your team"
+      "login": "Log in"
     },
     "footer": {
       "copyright": "© 2026 Open Doing"
-    },
-    "features": {
-      "label": "Features",
-      "title": "One place to see everything",
-      "items": {
-        "dashboard": {
-          "tag": "Dashboard",
-          "title": "Project health at a glance",
-          "body": "Active projects, overall progress, due-soon and overdue tasks, aggregated automatically. Each project's health is computed live from task completion — no chasing, no nudging.",
-          "alt": "Dashboard screenshot: project health and milestones"
-        },
-        "tasks": {
-          "tag": "Tasks",
-          "title": "Drag it, and the task moves",
-          "body": "Board and list views — drag a card to move work along; assignees, due dates, and labels at a glance.",
-          "alt": "Kanban screenshot: three-column task board"
-        },
-        "calendar": {
-          "tag": "Calendar",
-          "title": "Deadlines you don't have to memorize",
-          "body": "Tasks laid out on the calendar with automatic due-soon reminders. Open the calendar to see what's due today and what's pressing this week.",
-          "alt": "Calendar screenshot: month view with tasks"
-        },
-        "analysis": {
-          "tag": "Analysis",
-          "title": "Team workload, in numbers",
-          "body": "Completion trends, member workload, and overdue distribution, charted automatically. For the weekly meeting, just project this page.",
-          "alt": "Analysis screenshot: trend and workload charts"
-        }
-      }
-    },
-    "audiences": {
-      "label": "Personal vs team",
-      "title": "Works for one, scales to many",
-      "individual": {
-        "title": "Solo workers",
-        "body": "Manage your own tasks and projects in your personal space. When you bring in partners, invite them to a team space — everything carries over seamlessly."
-      },
-      "team": {
-        "title": "Small teams",
-        "body": "Split work by project in the team space: collaborate on tasks, align on the calendar, review with analytics. Permissions stay clear — members only touch their own tasks."
-      }
     }
   },
   "admin": {
