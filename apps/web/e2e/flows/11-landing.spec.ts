@@ -2,18 +2,22 @@ import { expect, test } from "@playwright/test";
 
 import { TEST_IDS } from "../utils/testids";
 import { registerUser, uniqueUsername } from "../utils/flows";
+import enMessages from "../../src/i18n/messages/en.json";
+import zhMessages from "../../src/i18n/messages/zh.json";
 
 /**
  * 关键流 11：落地页冒烟（landing page smoke）。
  *
- * 覆盖（对照落地页计划 Task 10 的五条验收）：
- * 1. 匿名访问 `/`：hero / features / faq / cta 区块可见，首屏主 CTA 指向
- *    `/register`（默认匿名 locale 回落中文）；
+ * 覆盖：
+ * 1. 匿名访问 `/`：hero / workflow / features / documents / mcp / future /
+ *    faq / cta 区块可见，首屏注册 CTA 指向 `/register`（默认回落中文）；
  * 2. 点 EN：RSC 以英文重渲染；硬刷新仍是 EN（od_locale cookie 持久化）；
  *    点「中」切回并刷新仍是中文；
- * 3. 点主 CTA 落在 `/register` 且注册表单可见（到此为止，不断言注册成功）；
- * 4. 已登录用户访问 `/` 由服务端重定向到个人 Dashboard（不见落地页）；
- * 5. 系统「减弱动态效果」下首屏文案最终到达 opacity 1（transform 被抑制，
+ * 3. 390px 视口无横向溢出，Hero 命令与页脚链接的命中区互不遮挡；
+ * 4. 宽幅 Hero 产品台与核心模块 Tabs 可通过鼠标和键盘切换；
+ * 5. 点主 CTA 落在 `/register` 且注册表单可见（不断言注册成功）；
+ * 6. 已登录用户访问 `/` 由服务端重定向到个人 Dashboard（不见落地页）；
+ * 7. 系统「减弱动态效果」下首屏文案最终到达 opacity 1（transform 被抑制，
  *    opacity 仍补间；关键是真正可见而非「立刻可见」）。
  *
  * 不依赖 seed：用例 4 通过注册页自建账号（registration code 由 global-setup
@@ -33,17 +37,32 @@ test.describe("flow 11: landing page smoke", () => {
 
     for (const testId of [
       TEST_IDS.landing.hero,
+      TEST_IDS.landing.workflow,
       TEST_IDS.landing.features,
+      TEST_IDS.landing.documents,
+      TEST_IDS.landing.mcp,
+      TEST_IDS.landing.virtualTeams,
       TEST_IDS.landing.faq,
       TEST_IDS.landing.cta,
     ]) {
       await expect(page.getByTestId(testId)).toBeVisible();
     }
 
+    const mcp = page.getByTestId(TEST_IDS.landing.mcp);
+    await expect(mcp.getByTestId(TEST_IDS.landing.mcpCommand)).toContainText(
+      "<origin>",
+    );
+    await expect(mcp.getByTestId(TEST_IDS.landing.mcpCommand)).toContainText(
+      "<key>",
+    );
+    await expect(
+      page.getByTestId(TEST_IDS.landing.virtualTeamStatus),
+    ).toHaveText(zhMessages.landing.virtualTeams.status);
+
     // 无 od_locale cookie 时匿名请求回落 zh（与登录用户的账号语言无关）。
     await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
 
-    // 首屏左列的第一个链接即主 CTA；按钮文案随语言变化，按注册入口选择器
+    // 首屏主操作区的注册链接即主 CTA；按钮文案随语言变化，按注册入口选择器
     // （TEST_IDS.landing.registerLinks）断言，避免依赖链接渲染顺序。
     const hero = page.getByTestId(TEST_IDS.landing.hero);
     const primaryCta = hero.locator(TEST_IDS.landing.registerLinks);
@@ -80,11 +99,11 @@ test.describe("flow 11: landing page smoke", () => {
     await expect(
       features.getByRole("heading", {
         level: 2,
-        name: "One place to see everything",
+        name: enMessages.landing.system.title,
       }),
     ).toBeVisible();
     await expect(
-      hero.getByRole("link", { name: "Start for free" }),
+      hero.getByRole("link", { name: enMessages.landing.hero.ctaStart }),
     ).toBeVisible();
 
     // 硬刷新：locale cookie 持久化，仍是英文。
@@ -93,7 +112,7 @@ test.describe("flow 11: landing page smoke", () => {
     await expect(
       features.getByRole("heading", {
         level: 2,
-        name: "One place to see everything",
+        name: enMessages.landing.system.title,
       }),
     ).toBeVisible();
 
@@ -107,7 +126,7 @@ test.describe("flow 11: landing page smoke", () => {
     await expect(
       features.getByRole("heading", {
         level: 2,
-        name: "One place to see everything",
+        name: enMessages.landing.system.title,
       }),
     ).toHaveCount(0);
 
@@ -121,9 +140,139 @@ test.describe("flow 11: landing page smoke", () => {
     await expect(
       features.getByRole("heading", {
         level: 2,
-        name: "One place to see everything",
+        name: enMessages.landing.system.title,
       }),
     ).toHaveCount(0);
+  });
+
+  test("390px viewport keeps the document free of horizontal overflow", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+
+    await expect(page.getByTestId(TEST_IDS.landing.hero)).toBeVisible();
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+      )
+      .toBe(true);
+
+    // Walk the page so below-the-fold reveals and decorative cards participate
+    // in layout before the final document-width measurement.
+    for (const testId of [
+      TEST_IDS.landing.workflow,
+      TEST_IDS.landing.features,
+      TEST_IDS.landing.documents,
+      TEST_IDS.landing.mcp,
+      TEST_IDS.landing.virtualTeams,
+      TEST_IDS.landing.faq,
+      TEST_IDS.landing.cta,
+    ]) {
+      await page.getByTestId(testId).scrollIntoViewIfNeeded();
+    }
+
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+      )
+      .toBe(true);
+  });
+
+  test("hero command and wrapped footer links keep unobscured hit areas", async ({
+    page,
+  }) => {
+    await page.context().addCookies([
+      { name: "od_locale", value: "en", url: "http://127.0.0.1:3100" },
+    ]);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/");
+
+      const hero = page.getByTestId(TEST_IDS.landing.hero);
+      await expect(hero.getByRole("heading", { level: 1 })).toHaveCSS(
+        "opacity",
+        "1",
+      );
+
+      const command = hero.locator('[data-testid="hero-mcp-command"]');
+      await expect(command).toBeVisible();
+      await command.scrollIntoViewIfNeeded();
+      const obscuredPoints = await command.evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        const lineRects = [...range.getClientRects()].filter(
+          (rect) => rect.width > 0 && rect.height > 0,
+        );
+        const points = lineRects.flatMap((rect) =>
+          [0.1, 0.5, 0.9].map((fraction) => ({
+            x: rect.left + rect.width * fraction,
+            y: rect.top + rect.height / 2,
+          })),
+        );
+
+        return points
+          .map(({ x, y }) => {
+            const hit = document.elementFromPoint(x, y);
+            const commandSurface = element.parentElement;
+            const consolePanel = element.closest(
+              '[data-testid="hero-console"]',
+            );
+            const consolePositioner = consolePanel?.parentElement;
+            // A transformed code glyph can hit-test to its dark command
+            // surface or 3D-transformed console ancestor at its edges. Those
+            // are the panel behind the text, not an overlapping floating card.
+            const behindText =
+              hit === commandSurface ||
+              hit === consolePanel ||
+              hit === consolePositioner;
+            const obscured =
+              hit !== element &&
+              !element.contains(hit) &&
+              !behindText;
+            return {
+              x,
+              y,
+              obscured,
+              hit: obscured
+                ? hit?.getAttribute("data-testid") ??
+                  hit?.tagName ??
+                  "outside-viewport"
+                : null,
+            };
+          })
+          .filter((point) => point.obscured);
+      });
+      expect(obscuredPoints, `hero command obstruction at ${width}px`).toEqual(
+        [],
+      );
+    }
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    const overlappingLinks = await page
+      .locator("footer nav a")
+      .evaluateAll((links) => {
+        const rects = links.map((link) => link.getBoundingClientRect());
+        const overlaps: Array<[number, number]> = [];
+        for (let i = 0; i < rects.length; i += 1) {
+          for (let j = i + 1; j < rects.length; j += 1) {
+            const a = rects[i];
+            const b = rects[j];
+            const width = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+            const height =
+              Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+            if (width > 1 && height > 1) overlaps.push([i, j]);
+          }
+        }
+        return overlaps;
+      });
+    expect(overlappingLinks, "overlapping footer link targets").toEqual([]);
   });
 
   test("primary CTA opens the register page with a visible form", async ({
@@ -141,6 +290,50 @@ test.describe("flow 11: landing page smoke", () => {
 
     await expect(page).toHaveURL(/\/register$/, { timeout: 30_000 });
     await expect(page.getByTestId(TEST_IDS.auth.usernameInput)).toBeVisible();
+  });
+
+  test("hero restores the command deck and bento modules show every preview", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.goto("/");
+
+    const stageWidth = await page
+      .getByTestId("hero-command-deck")
+      .evaluate((element) => element.getBoundingClientRect().width);
+    expect(stageWidth).toBeGreaterThan(450);
+    await expect(page.locator("[data-hero-metric]")).toHaveCount(3);
+    await expect(page.locator("[data-hero-hud]")).toHaveCount(3);
+
+    const features = page.getByTestId(TEST_IDS.landing.features);
+    await expect(features.getByRole("tablist")).toHaveCount(0);
+
+    for (const key of [
+      "dashboard",
+      "tasks",
+      "calendar",
+      "analysis",
+    ] as const) {
+      const panel = features.locator(`[data-feature="${key}"]`);
+      await panel.scrollIntoViewIfNeeded();
+      await expect(panel).toBeVisible();
+      await expect(panel.getByRole("heading", { level: 3 })).toHaveText(
+        zhMessages.landing.system.items[key].title,
+      );
+      await expect(panel.locator("img")).toHaveAttribute(
+        "alt",
+        zhMessages.landing.system.items[key].alt,
+      );
+    }
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+      )
+      .toBe(true);
   });
 
   test("signed-in users are redirected from / to the personal dashboard", async ({
@@ -163,6 +356,11 @@ test.describe("flow 11: landing page smoke", () => {
     // opacity 仍会补间到 1。这里的关键断言是「最终真正可见」而非「立刻可见」。
     // toBeVisible 对 opacity 视而不见（opacity:0 也算 visible），所以必须用
     // toHaveCSS 钉住 opacity=1。
+    const consoleErrors: string[] = [];
+    page.on("console", (message) => {
+      if (message.type() === "error") consoleErrors.push(message.text());
+    });
+
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/");
 
@@ -172,12 +370,13 @@ test.describe("flow 11: landing page smoke", () => {
 
     await expect(hero).toBeVisible();
     await expect(title).toBeVisible();
-    // 标题确实带有文案（两行 span），不是空的占位元素。
+    // 标题确实带有文案，不是空的占位元素。
     await expect(title).toHaveText(/\S/);
 
     // fadeUp 的 opacity 挂在标题（motion.h1）与 CTA 行的 motion.div 上；
     // <a> 自身的 computed opacity 恒为 1，故 CTA 检查其直接父元素（动画行）。
     await expect(title).toHaveCSS("opacity", "1");
     await expect(primaryCta.locator("..")).toHaveCSS("opacity", "1");
+    await expect(consoleErrors).toEqual([]);
   });
 });

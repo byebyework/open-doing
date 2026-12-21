@@ -199,9 +199,15 @@ export const TEST_IDS = {
   },
   landing: {
     hero: "landing-hero",
+    workflow: "landing-workflow",
     features: "landing-features",
+    documents: "landing-documents",
+    mcp: "landing-mcp",
+    virtualTeams: "landing-virtual-teams",
     faq: "landing-faq",
     cta: "landing-cta",
+    mcpCommand: "mcp-command",
+    virtualTeamStatus: "virtual-team-status",
     langEn: "language-switch-en",
     langZh: "language-switch-zh",
     /**
