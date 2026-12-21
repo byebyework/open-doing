@@ -154,7 +154,7 @@ export function UserMenu({ user, loggingOut, onLogout }: UserMenuProps) {
         side="top"
         align="start"
         sideOffset={8}
-        className="w-80 p-3"
+        className="w-[264px] p-3"
       >
         <UserAccountCard
           user={user}
