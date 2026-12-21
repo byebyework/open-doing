@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 
+import type { User } from "@open-doing/types";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { Button } from "@/components/ui/shadcn/button";
 import {
@@ -15,6 +16,7 @@ import {
 } from "@/components/ui/shadcn/sheet";
 
 import type { SpaceNavData } from "./SpaceNavData";
+import { SidebarFooter } from "./SidebarFooter";
 import { SpaceNavMenu } from "./SpaceNavMenu";
 import { SpaceSwitcher } from "./SpaceSwitcher";
 
@@ -22,6 +24,8 @@ import { SpaceSwitcher } from "./SpaceSwitcher";
 export interface MobileNavProps {
   /** 布局层一次性取好的导航数据（与桌面侧栏同源）。 */
   data: SpaceNavData;
+  /** 当前登录用户；抽屉底部账户/通知区与桌面侧栏底部同源。 */
+  user: User | null;
 }
 
 /** 汉堡图标（三横线），尺寸与顶栏其它图标对齐。 */
@@ -51,7 +55,7 @@ function MenuIcon() {
  * 路由变化（点击任一导航项）时在渲染期同步关闭抽屉，
  * 沿用项目既有的「渲染期同步 props → state」写法，避免 effect 中 setState。
  */
-export function MobileNav({ data }: MobileNavProps) {
+export function MobileNav({ data, user }: MobileNavProps) {
   const t = useTranslations("nav");
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -91,11 +95,12 @@ export function MobileNav({ data }: MobileNavProps) {
             </div>
           </SheetTitle>
         </SheetHeader>
-        <div className="flex flex-col p-3">
+        <div className="flex min-h-0 flex-1 flex-col p-3">
           <SpaceSwitcher teams={data.teams} />
-          <nav className="flex flex-col gap-1">
+          <nav className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
             <SpaceNavMenu data={data} />
           </nav>
+          <SidebarFooter user={user} />
         </div>
       </SheetContent>
     </Sheet>

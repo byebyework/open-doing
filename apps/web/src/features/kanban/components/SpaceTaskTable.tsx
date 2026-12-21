@@ -383,7 +383,7 @@ export function SpaceTaskTable({
   ];
 
   // WHY: th 吸顶要求它不在任何 overflow 滚动容器内——overflow-x-auto 会成为
-  // sticky 的 scrollport，把 th 钳在容器顶 +60px、盖住首行且不随页面吸顶，
+  // sticky 的 scrollport，把 th 钳在容器顶、盖住首行且不随主内容区吸顶，
   // 所以门关时 th 必须 static，门开时才同时放开裁剪与吸顶（两类必须同源）。
   // 阈值取所在上下文能安全放开裁剪的最小宽：任务模块容器即主内容区，桌面
   // 断点（861px）起放开——表格 min-w 920 在 861~920 容器的少量溢出交给页面
@@ -391,12 +391,13 @@ export function SpaceTaskTable({
   // 「表格装得下却永不吸顶」的死区，窄窗口用户必现）。项目详情主列旁有属性
   // 卡片且列宽可能远窄于 920，放开裁剪会让表格压到属性卡上，保持 976 门控。
   // 变体类必须整串字面量出现在源码里（Tailwind 只提取字面量候选类，
-  // `${gate}:top-[60px]` 这类拼接会进 DOM 却没有 CSS 规则，曾致表头
+  // `${gate}:top-0` 这类拼接会进 DOM 却没有 CSS 规则，曾致表头
   // sticky 无 top 值而吸顶失效；守卫见 design/tailwind-candidate-guard）。
+  // 顶栏在画布内固定、<main> 是唯一滚动容器，吸顶表头贴滚动容器顶部（top-0）。
   const isProjectContext = taskOrigin === "project";
   const stickyGate = isProjectContext
-    ? "@min-[976px]:sticky @min-[976px]:top-[60px]"
-    : "@min-[861px]:sticky @min-[861px]:top-[60px]";
+    ? "@min-[976px]:sticky @min-[976px]:top-0"
+    : "@min-[861px]:sticky @min-[861px]:top-0";
   const overflowGate = isProjectContext
     ? "@min-[976px]:overflow-visible"
     : "@min-[861px]:overflow-visible";

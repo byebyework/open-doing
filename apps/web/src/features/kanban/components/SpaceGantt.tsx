@@ -702,7 +702,7 @@ export function SpaceGantt({
             内，该容器同时是纵向滚动容器，会吞掉纵向 sticky 且产生内滚双滑轨）；
             轴刻度经 scrollLeft 单向同步跟随主滚动器（同步目标 overflow-hidden，
             不可独立滚动，无反馈环）。 */}
-        <div className="sticky top-[60px] z-20 flex border-b border-(--ink-900)/[0.06] bg-[var(--surface-white)]">
+        <div className="sticky top-0 z-20 flex border-b border-(--ink-900)/[0.06] bg-[var(--surface-white)]">
           <div
             data-testid="gantt-left-header"
             className={cn(

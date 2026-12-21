@@ -440,7 +440,7 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
       "@min-[861px]:sticky",
     );
     expect(table.querySelector("th")!.className).toContain(
-      "@min-[861px]:top-[60px]",
+      "@min-[861px]:top-0",
     );
     expect(table.querySelector("th")!.className).not.toContain("sticky top");
   });
@@ -456,7 +456,7 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
       "@min-[976px]:sticky",
     );
     expect(table.querySelector("th")!.className).toContain(
-      "@min-[976px]:top-[60px]",
+      "@min-[976px]:top-0",
     );
   });
 
