@@ -2,9 +2,13 @@
 
 import Image from "next/image";
 import { useTranslations } from "next-intl";
+import {
+  CalendarDays,
+  ChartNoAxesCombined,
+  LayoutDashboard,
+  ListChecks,
+} from "lucide-react";
 import { motion } from "motion/react";
-
-import { cn } from "@/lib/utils";
 
 import analysisShot from "../assets/analysis.png";
 import calendarShot from "../assets/calendar.png";
@@ -12,26 +16,42 @@ import dashboardShot from "../assets/dashboard.png";
 import kanbanShot from "../assets/kanban.png";
 import { fadeUp, staggerContainer } from "../motion-presets";
 
-/**
- * 功能区四个模块：顺序与 mockup 一致（dashboard / tasks / calendar /
- * analysis）。偶数行图片在右、奇数行图片在左；移动端一律「文在上、图在下」。
- */
 const FEATURE_ITEMS = [
-  { key: "dashboard", shot: dashboardShot },
-  { key: "tasks", shot: kanbanShot },
-  { key: "calendar", shot: calendarShot },
-  { key: "analysis", shot: analysisShot },
+  {
+    key: "dashboard",
+    shot: dashboardShot,
+    icon: LayoutDashboard,
+    cardClassName: "lg:col-span-7",
+    frameClassName: "aspect-[16/10]",
+    titleClassName: "sm:text-[24px]",
+  },
+  {
+    key: "tasks",
+    shot: kanbanShot,
+    icon: ListChecks,
+    cardClassName: "lg:col-span-5 lg:mt-12",
+    frameClassName: "aspect-[16/10]",
+    titleClassName: "",
+  },
+  {
+    key: "calendar",
+    shot: calendarShot,
+    icon: CalendarDays,
+    cardClassName: "lg:col-span-5",
+    frameClassName: "aspect-[16/10]",
+    titleClassName: "",
+  },
+  {
+    key: "analysis",
+    shot: analysisShot,
+    icon: ChartNoAxesCombined,
+    cardClassName: "lg:col-span-7 lg:-mt-6",
+    frameClassName: "aspect-[21/10]",
+    titleClassName: "sm:text-[22px]",
+  },
 ] as const;
 
-/**
- * 功能区（#features）。
- *
- * 区块引言 + 4 行图文交替。每行进入视口时（`once: true`）由
- * `staggerContainer` 让文案与截图错峰淡入上移；截图是整页采集的高图，
- * 统一裁进 16:10 固定框并顶对齐（`object-cover object-top`），既防 CLS
- * 又保证每行构图一致。系统「减弱动态效果」由根布局的
- * `MotionConfig reducedMotion="user"` 统一静止。
- */
+/** 项目系统：用大小和位置错位的 bento 截图卡呈现四个核心模块。 */
 export function FeaturesSection() {
   const t = useTranslations("landing");
 
@@ -39,90 +59,95 @@ export function FeaturesSection() {
     <section
       id="features"
       data-testid="landing-features"
-      className="scroll-mt-16 bg-[var(--surface-white)]"
+      className="relative scroll-mt-16 overflow-hidden border-y border-[var(--border-subtle)] bg-[var(--surface-subtle)]"
     >
-      <div className="mx-auto max-w-[1120px] px-4 pb-4 pt-14 text-center sm:px-6 lg:pt-20">
-        <span className="text-[11px] font-bold tracking-[0.18em] text-[var(--purple-600)]">
-          {t("features.label")}
-        </span>
-        <h2 className="mt-2 text-[clamp(1.5rem,2.6vw,2rem)] font-extrabold tracking-[-0.02em] text-[var(--ink-900)]">
-          {t("features.title")}
-        </h2>
-      </div>
-
-      <div>
-        {FEATURE_ITEMS.map((item, index) => {
-          // mockup：dashboard / calendar 图在右，tasks / analysis 图在左。
-          const imageRight = index % 2 === 0;
-
-          return (
-            <div
-              key={item.key}
-              className={cn(
-                index % 2 === 1 && "bg-[var(--surface-subtle)]",
-              )}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-24 h-[480px] bg-[radial-gradient(ellipse_at_15%_20%,color-mix(in_srgb,var(--purple-600)_9%,transparent),transparent_60%),radial-gradient(ellipse_at_88%_60%,color-mix(in_srgb,var(--cyan-500)_9%,transparent),transparent_62%)]"
+      />
+      <div className="relative mx-auto max-w-[1120px] px-4 py-16 sm:px-6 sm:py-20 lg:py-24">
+        <motion.div
+          variants={staggerContainer}
+          initial="hidden"
+          whileInView="visible"
+          viewport={{ once: true, margin: "-80px" }}
+          className="grid gap-5 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:items-end lg:gap-12"
+        >
+          <div>
+            <motion.p
+              variants={fadeUp}
+              className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-[var(--purple-600)]"
             >
-              <motion.div
-                data-feature={item.key}
-                variants={staggerContainer}
-                initial="hidden"
-                whileInView="visible"
-                viewport={{ once: true, margin: "-80px" }}
-                className={cn(
-                  "mx-auto grid max-w-[1120px] items-center gap-8 px-4 py-10 sm:px-6 lg:gap-12 lg:py-14",
-                  // 模板随图片方向镜像：无论图在左还是右，截图始终占 1.3fr
-                  // 宽列、文案占 0.85fr 窄列（与 mockup 的 flex 比例一致）。
-                  imageRight
-                    ? "lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.3fr)]"
-                    : "lg:grid-cols-[minmax(0,1.3fr)_minmax(0,0.85fr)]",
-                )}
-              >
-                {/* 文案 */}
-                <motion.div
-                  variants={fadeUp}
-                  className={cn(
-                    "max-w-[480px]",
-                    imageRight ? "lg:order-1" : "lg:order-2",
-                  )}
-                >
-                  <span
-                    data-testid="feature-tag"
-                    className="inline-flex items-center rounded-[var(--radius-pill)] bg-[var(--purple-08)] px-2.5 py-1 text-[12px] font-semibold text-[var(--purple-600)]"
-                  >
-                    {t(`features.items.${item.key}.tag`)}
-                  </span>
-                  <h3 className="mt-3 text-[clamp(1.15rem,1.9vw,1.45rem)] font-extrabold tracking-[-0.02em] text-[var(--ink-900)]">
-                    {t(`features.items.${item.key}.title`)}
-                  </h3>
-                  <p
-                    data-testid="feature-body"
-                    className="mt-3 text-[15px] leading-[1.7] text-[var(--ink-500)]"
-                  >
-                    {t(`features.items.${item.key}.body`)}
-                  </p>
-                </motion.div>
+              {t("system.label")}
+            </motion.p>
+            <motion.h2
+              variants={fadeUp}
+              className="mt-3 max-w-[560px] text-balance text-[clamp(2rem,3.8vw,3.35rem)] font-extrabold leading-[1.1] tracking-[-0.03em] text-[var(--ink-900)]"
+            >
+              {t("system.title")}
+            </motion.h2>
+          </div>
+          <motion.p
+            variants={fadeUp}
+            className="max-w-[520px] text-base leading-[1.72] text-[var(--ink-500)] lg:justify-self-end"
+          >
+            {t("system.copy")}
+          </motion.p>
+        </motion.div>
 
-                {/* 截图：固定 16:10 框 + 顶部对齐裁切 */}
-                <motion.div
-                  variants={fadeUp}
-                  className={cn(imageRight ? "lg:order-2" : "lg:order-1")}
+        <motion.div
+          data-testid="features"
+          variants={staggerContainer}
+          initial="hidden"
+          whileInView="visible"
+          viewport={{ once: true, margin: "-60px" }}
+          className="mt-10 grid items-start gap-4 sm:gap-5 md:grid-cols-2 lg:mt-14 lg:grid-cols-12"
+        >
+          {FEATURE_ITEMS.map((item) => {
+            const Icon = item.icon;
+            return (
+              <motion.article
+                key={item.key}
+                variants={fadeUp}
+                whileHover={{ y: -6 }}
+                data-feature={item.key}
+                className={`h-full overflow-hidden rounded-[var(--radius-panel)] border border-[var(--border-default)] bg-[var(--surface-white)] shadow-[var(--shadow-card-hover)] md:col-span-1 ${item.cardClassName}`}
+              >
+                <div
+                  data-feature-frame={item.key}
+                  className={`relative overflow-hidden border-b border-[var(--border-subtle)] bg-[var(--surface-subtle)] ${item.frameClassName}`}
                 >
-                  <div className="overflow-hidden rounded-[var(--radius-btn)] border border-[var(--border-default)] bg-[var(--surface-white)] shadow-[var(--shadow-card-hover)]">
-                    <div className="relative aspect-[16/10]">
-                      <Image
-                        src={item.shot}
-                        alt={t(`features.items.${item.key}.alt`)}
-                        fill
-                        sizes="(min-width: 1024px) 620px, 100vw"
-                        className="object-cover object-top"
-                      />
-                    </div>
+                  <Image
+                    src={item.shot}
+                    alt={t(`system.items.${item.key}.alt`)}
+                    fill
+                    sizes="(min-width: 1024px) 620px, (min-width: 768px) 50vw, 100vw"
+                    className="object-cover object-top"
+                  />
+                </div>
+
+                <div className="p-5 sm:p-6">
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex size-8 shrink-0 items-center justify-center rounded-[var(--radius-pill)] bg-[var(--purple-08)] text-[var(--purple-600)]">
+                      <Icon aria-hidden="true" className="size-4" />
+                    </span>
+                    <span className="text-[10px] font-extrabold uppercase tracking-[0.1em] text-[var(--purple-600)]">
+                      {t(`system.items.${item.key}.tag`)}
+                    </span>
                   </div>
-                </motion.div>
-              </motion.div>
-            </div>
-          );
-        })}
+                  <h3
+                    className={`mt-4 text-[20px] font-extrabold leading-snug tracking-[-0.02em] text-[var(--ink-900)] ${item.titleClassName}`}
+                  >
+                    {t(`system.items.${item.key}.title`)}
+                  </h3>
+                  <p className="mt-2.5 text-[13px] leading-[1.7] text-[var(--ink-500)] sm:text-[14px]">
+                    {t(`system.items.${item.key}.body`)}
+                  </p>
+                </div>
+              </motion.article>
+            );
+          })}
+        </motion.div>
       </div>
     </section>
   );
