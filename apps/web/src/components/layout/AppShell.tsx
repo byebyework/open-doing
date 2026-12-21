@@ -1,6 +1,7 @@
 import type { User } from "@open-doing/types";
 import type { ReactNode } from "react";
 
+import { ShellCanvas } from "./ShellCanvas";
 import { Sidebar } from "./Sidebar";
 import { Topbar } from "./Topbar";
 
@@ -27,14 +28,11 @@ export interface AppShellProps {
  */
 export function AppShell({ nav, mobileNav, user, children }: AppShellProps) {
   return (
-    <div className="flex min-h-screen bg-[var(--surface-subtle)] text-[var(--ink-900)]">
+    <div className="flex h-screen w-full overflow-hidden bg-[var(--surface-subtle)] text-[var(--ink-900)]">
       <Sidebar nav={nav} />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <Topbar user={user} mobileNav={mobileNav} />
-        <main className="min-w-0 flex-1 px-4 py-6 min-[861px]:px-6">
-          {children}
-        </main>
-      </div>
+      <ShellCanvas topbar={<Topbar user={user} mobileNav={mobileNav} />}>
+        {children}
+      </ShellCanvas>
     </div>
   );
 }

@@ -52,7 +52,7 @@ export function Topbar({ user, mobileNav }: TopbarProps) {
   }
 
   return (
-    <header className="sticky top-0 z-20 flex h-[60px] items-center gap-3 border-b border-[var(--border-default)] bg-[var(--surface-glass)] px-4 backdrop-blur min-[861px]:gap-4 min-[861px]:px-6">
+    <header className="flex h-[60px] shrink-0 items-center gap-3 border-b border-[var(--border-subtle)] px-4 min-[861px]:gap-4 min-[861px]:px-6">
       {/* 移动端导航入口（<861px 显示，由 MobileNav 负责） */}
       {mobileNav}
 
