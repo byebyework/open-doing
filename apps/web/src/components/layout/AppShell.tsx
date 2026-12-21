@@ -29,8 +29,8 @@ export interface AppShellProps {
 export function AppShell({ nav, mobileNav, user, children }: AppShellProps) {
   return (
     <div className="flex h-screen w-full overflow-hidden bg-[var(--surface-subtle)] text-[var(--ink-900)]">
-      <Sidebar nav={nav} />
-      <ShellCanvas topbar={<Topbar user={user} mobileNav={mobileNav} />}>
+      <Sidebar nav={nav} user={user} />
+      <ShellCanvas topbar={<Topbar mobileNav={mobileNav} />}>
         {children}
       </ShellCanvas>
     </div>
