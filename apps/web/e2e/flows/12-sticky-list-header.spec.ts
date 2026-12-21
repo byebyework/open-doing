@@ -55,9 +55,10 @@ test.describe("flow 12: 列表吸顶表头", () => {
   });
 
   test("窄窗口（表格横向溢出）下表头依旧吸顶", async ({ page }) => {
-    // 复现用户窗口：收起侧栏 + ~990px 视口 → 容器 ≈874px，落在
-    // 「桌面断点已放开裁剪、表格 min-w 920 尚未装下」的区间——表格由页面级
-    // 横向滚动承接，吸顶必须照常生效（此前 976/1160 门控在此区间失效）。
+    // 复现用户窗口：收起侧栏 + ~1000px 视口 → 容器 ≈866px（内嵌画布外边距 /
+    // 描边 / 主区左右内边距计入后共 ~134px），落在「桌面断点已放开裁剪、表格
+    // min-w 920 尚未装下」的区间——表格由主区横向滚动承接，吸顶必须照常生效
+    // （此前 976/1160 门控在此区间失效）。
     await page.addInitScript(() => {
       localStorage.setItem("od-sidebar-collapsed", "1");
     });
@@ -72,7 +73,7 @@ test.describe("flow 12: 列表吸顶表头", () => {
       await createPersonalTask(page, { title: uniqueLabel("E2E sticky task") });
     }
 
-    await page.setViewportSize({ width: 990, height: 400 });
+    await page.setViewportSize({ width: 1000, height: 400 });
     await page.goto("/space/personal/tasks?view=list");
     const table = page.getByTestId("space-task-table");
     await expect(table).toBeVisible();

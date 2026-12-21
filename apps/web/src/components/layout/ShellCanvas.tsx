@@ -21,8 +21,8 @@ export function ShellCanvas({
       className={`${CANVAS_BASE} ${collapsed ? "ml-2" : "ml-2 min-[861px]:ml-0"}`}
     >
       {topbar}
-      <main className="min-w-0 flex-1 overflow-y-auto px-4 py-6 min-[861px]:px-6">
-        {children}
+      <main className="min-w-0 flex-1 overflow-y-auto">
+        <div className="px-4 py-6 min-[861px]:px-6">{children}</div>
       </main>
     </div>
   );
