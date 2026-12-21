@@ -22,7 +22,7 @@ const { setAnonymousLocaleAction } = vi.hoisted(() => ({
 
 vi.mock("../actions", () => ({ setAnonymousLocaleAction }));
 
-import { LandingNavView } from "./LandingNavView";
+import { LANDING_NAV_ITEMS, LandingNavView } from "./LandingNavView";
 
 let container: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
@@ -53,11 +53,10 @@ function renderView(): void {
           skipToContent={zh.landing.nav.skipToContent}
           brandLabel={zh.landing.nav.brand}
           primaryNavLabel={zh.landing.nav.primaryNav}
-          links={[
-            { href: "#features", label: zh.landing.nav.features },
-            { href: "#audiences", label: zh.landing.nav.audiences },
-            { href: "#faq", label: zh.landing.nav.faq },
-          ]}
+          links={LANDING_NAV_ITEMS.map((item) => ({
+            href: item.href,
+            label: zh.landing.nav[item.messageKey],
+          }))}
           loginLabel={zh.landing.nav.login}
           startLabel={zh.landing.nav.start}
           language={"zh" as AppLocale}
@@ -90,11 +89,26 @@ describe("LandingNavView（DOM 结构）", () => {
     expect(brand?.getAttribute("aria-label")).toBe(zh.landing.nav.brand);
   });
 
-  it("中部锚点挂在带 landing.nav.primaryNav aria-label 的 nav 地标内", () => {
+  it("renders the six section anchors in narrative order with catalog labels", () => {
     renderView();
 
+    const expected = [
+      ["#workflow", zh.landing.nav.workflow],
+      ["#features", zh.landing.nav.system],
+      ["#documents", zh.landing.nav.documents],
+      ["#mcp", zh.landing.nav.mcp],
+      ["#future", zh.landing.nav.virtualTeams],
+      ["#faq", zh.landing.nav.faq],
+    ];
     const nav = container.querySelector("nav");
     expect(nav?.getAttribute("aria-label")).toBe(zh.landing.nav.primaryNav);
-    expect(nav?.querySelectorAll("a")).toHaveLength(3);
+
+    const links = Array.from(nav?.querySelectorAll("a") ?? []);
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(
+      expected.map(([href]) => href),
+    );
+    expect(links.map((link) => link.textContent)).toEqual(
+      expected.map(([, label]) => label),
+    );
   });
 });
