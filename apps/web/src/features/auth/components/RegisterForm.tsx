@@ -303,7 +303,7 @@ export function RegisterForm() {
                 ) : (
                   <p
                     id="register-username-extra"
-                    className="min-w-0 flex-1 text-[11px] leading-[1.55] text-[var(--ink-400)]"
+                    className="min-w-0 flex-1 text-[11px] leading-[1.55] text-[var(--ink-500)]"
                   >
                     {t("usernameExtra")}
                   </p>
@@ -311,7 +311,7 @@ export function RegisterForm() {
                 <CharCounter
                   value={usernameValue}
                   max={USERNAME_MAX_LENGTH}
-                  className="mt-0 shrink-0 pl-1 text-[10px]"
+                  className="mt-0 shrink-0 pl-1 text-[10px] text-[var(--ink-500)]"
                 />
               </div>
             </div>
@@ -408,7 +408,7 @@ export function RegisterForm() {
             <h2 className="flex min-h-[18px] items-center gap-1.5 text-[10.5px] font-semibold tracking-[0.025em] text-[var(--ink-500)]">
               <span className="font-mono text-[8px] font-medium text-[var(--ink-400)]">02</span>
               {t("profileSection")}
-              <span className="ml-auto text-[9px] font-normal tracking-normal text-[var(--ink-400)]">
+              <span className="ml-auto text-[10px] font-normal tracking-normal text-[var(--ink-500)]">
                 {t("optionalProfile")}
               </span>
             </h2>
@@ -443,7 +443,7 @@ export function RegisterForm() {
                 <CharCounter
                   value={nicknameValue ?? ""}
                   max={NICKNAME_MAX_LENGTH}
-                  className="mt-0 shrink-0 pl-1 text-[10px]"
+                  className="mt-0 shrink-0 pl-1 text-[10px] text-[var(--ink-500)]"
                 />
               </div>
             </div>

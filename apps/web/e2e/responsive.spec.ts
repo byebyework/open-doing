@@ -704,6 +704,46 @@ test.describe("auth workspace layout", () => {
     }
   });
 
+  test("keeps registration helper and counter text above WCAG AA contrast", async ({
+    page,
+  }) => {
+    await page.goto("/register");
+    await expect(page.locator("#register-username-extra")).toBeVisible();
+
+    const contrasts = await page.evaluate(() => {
+      const parse = (value: string) =>
+        value.match(/[\d.]+/g)?.slice(0, 3).map(Number) ?? [0, 0, 0];
+      const luminance = (rgb: number[]) => {
+        const channels = rgb.map((channel) => {
+          const normalized = channel / 255;
+          return normalized <= 0.04045
+            ? normalized / 12.92
+            : ((normalized + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+      };
+      const selectors = [
+        "#register-username-extra",
+        '[data-auth-field="username"] .tabular-nums',
+        '[data-auth-field="nickname"] .tabular-nums',
+        '[data-auth-column="profile"] h2 span:last-child',
+      ];
+      return selectors.map((selector) => {
+        const element = document.querySelector<HTMLElement>(selector);
+        if (!element) throw new Error(`Missing ${selector}`);
+        const color = getComputedStyle(element).color;
+        // The panel is 84% white over the pale page; white is the conservative
+        // brightest backdrop for judging dark-text contrast.
+        const ratio = (1.05) / (luminance(parse(color)) + 0.05);
+        return { selector, color, ratio };
+      });
+    });
+
+    for (const result of contrasts) {
+      expect(result.ratio, `${result.selector}: ${result.color}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
   test("has no horizontal overflow and keeps submit reachable at every auth breakpoint", async ({
     page,
   }) => {
