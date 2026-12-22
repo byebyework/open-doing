@@ -2,6 +2,7 @@
 
 import { motion } from "motion/react";
 import { useTranslations } from "next-intl";
+import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 
 import type { AppLocale } from "@open-doing/core/i18n/config";
@@ -21,6 +22,8 @@ const LOCALE_OPTIONS = [
 export interface LanguageSwitchProps {
   /** 当前请求语言（RSC 从 getRequestLocale 读取后传入）。 */
   language: AppLocale;
+  /** 认证页没有落地页的 keyed 入场包裹，切换后主动刷新 RSC 文案。 */
+  refreshAfterSwitch?: boolean;
 }
 
 /**
@@ -41,15 +44,20 @@ const ACTIVE_PILL_LAYOUT_ID = "landing-language-active-pill";
  * `revalidatePath("/")` 让 RSC 以新语言重新渲染，切换后的整页淡入由
  * 落地页的 keyed 包裹承接。pending 期间两个按钮同时禁用，避免连点。
  */
-export function LanguageSwitch({ language }: LanguageSwitchProps) {
+export function LanguageSwitch({
+  language,
+  refreshAfterSwitch = false,
+}: LanguageSwitchProps) {
   const t = useTranslations("landing");
+  const router = useRouter();
   const [pending, startTransition] = useTransition();
 
   function handleSelect(next: AppLocale) {
     if (pending || next === language) return;
     startTransition(async () => {
       try {
-        await setAnonymousLocaleAction({ locale: next });
+        const result = await setAnonymousLocaleAction({ locale: next });
+        if (refreshAfterSwitch && result.ok) router.refresh();
       } catch {
         // 静默失败：按钮只会发送合法 locale（typed 失败走 { ok:false }），
         // 这里兜住意外抛出，避免 unhandled rejection 让 transition 卡在 pending。

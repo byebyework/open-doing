@@ -15,9 +15,14 @@ import zh from "@/i18n/messages/zh.json";
  * overlay-motion.test.tsx 的 jsdom + React 官方 act 最小探针写法：
  * 真实挂载到 DOM、点击原生按钮、读 disabled/className。
  */
-const { setAnonymousLocaleAction } = vi.hoisted(() => ({
+const { setAnonymousLocaleAction, refresh } = vi.hoisted(() => ({
   setAnonymousLocaleAction:
     vi.fn<(input: { locale: string }) => Promise<ActionResult<void>>>(),
+  refresh: vi.fn(),
+}));
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh }),
 }));
 
 vi.mock("../actions", () => ({ setAnonymousLocaleAction }));
@@ -39,7 +44,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-function renderSwitch(language: AppLocale): void {
+function renderSwitch(language: AppLocale, refreshAfterSwitch = false): void {
   act(() => {
     root.render(
       <NextIntlClientProvider
@@ -47,7 +52,7 @@ function renderSwitch(language: AppLocale): void {
         messages={zh}
         now={new Date("2026-11-11T00:00:00.000Z")}
       >
-        <LanguageSwitch language={language} />
+        <LanguageSwitch language={language} refreshAfterSwitch={refreshAfterSwitch} />
       </NextIntlClientProvider>,
     );
   });
@@ -72,6 +77,27 @@ describe("LanguageSwitch", () => {
 
     expect(setAnonymousLocaleAction).toHaveBeenCalledTimes(1);
     expect(setAnonymousLocaleAction).toHaveBeenCalledWith({ locale: "en" });
+  });
+
+
+  it("refreshes server content after switching only when requested", async () => {
+    setAnonymousLocaleAction.mockResolvedValue({ ok: true, data: undefined });
+    renderSwitch("zh", true);
+
+    await act(async () => {
+      button("en").click();
+    });
+
+    expect(refresh).toHaveBeenCalledTimes(1);
+
+    refresh.mockClear();
+    renderSwitch("zh");
+
+    await act(async () => {
+      button("en").click();
+    });
+
+    expect(refresh).not.toHaveBeenCalled();
   });
 
   it("disables both locale buttons while the change is pending", async () => {
