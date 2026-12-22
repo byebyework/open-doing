@@ -44,12 +44,14 @@ const ACTIVE_PILL_LAYOUT_ID = "landing-language-active-pill";
  * `revalidatePath("/")` 让 RSC 以新语言重新渲染，切换后的整页淡入由
  * 落地页的 keyed 包裹承接。pending 期间两个按钮同时禁用，避免连点。
  */
-export function LanguageSwitch({
+function LanguageSwitchContent({
   language,
-  refreshAfterSwitch = false,
-}: LanguageSwitchProps) {
+  onSwitched,
+}: {
+  language: AppLocale;
+  onSwitched?: () => void;
+}) {
   const t = useTranslations("landing");
-  const router = useRouter();
   const [pending, startTransition] = useTransition();
 
   function handleSelect(next: AppLocale) {
@@ -57,7 +59,7 @@ export function LanguageSwitch({
     startTransition(async () => {
       try {
         const result = await setAnonymousLocaleAction({ locale: next });
-        if (refreshAfterSwitch && result.ok) router.refresh();
+        if (result.ok) onSwitched?.();
       } catch {
         // 静默失败：按钮只会发送合法 locale（typed 失败走 { ok:false }），
         // 这里兜住意外抛出，避免 unhandled rejection 让 transition 卡在 pending。
@@ -102,4 +104,25 @@ export function LanguageSwitch({
       })}
     </div>
   );
+}
+
+/**
+ * 认证页显式开启 RSC 刷新；默认落地页不依赖 router context，保持原有
+ * 可独立渲染的导航组件契约。
+ */
+function RefreshableLanguageSwitch({ language }: { language: AppLocale }) {
+  const router = useRouter();
+  return (
+    <LanguageSwitchContent language={language} onSwitched={() => router.refresh()} />
+  );
+}
+
+export function LanguageSwitch({
+  language,
+  refreshAfterSwitch = false,
+}: LanguageSwitchProps) {
+  if (refreshAfterSwitch) {
+    return <RefreshableLanguageSwitch language={language} />;
+  }
+  return <LanguageSwitchContent language={language} />;
 }
