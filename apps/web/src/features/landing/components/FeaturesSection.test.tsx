@@ -97,22 +97,27 @@ describe("FeaturesSection", () => {
     const panel = container.querySelector<HTMLElement>(
       '[data-feature="dashboard"]',
     );
-    expect(panel?.querySelector("h3")?.textContent).toBe(item.title);
-    expect(panel?.textContent).toContain(item.tag);
-    expect(panel?.textContent).toContain(item.body);
+    const copy = container.querySelector<HTMLElement>(
+      '[data-feature-copy="dashboard"]',
+    );
+    expect(copy?.querySelector("h3")?.textContent).toBe(item.title);
+    expect(copy?.textContent).toContain(item.tag);
+    expect(copy?.textContent).toContain(item.body);
 
     const image = panel?.querySelector("img");
     expect(image?.getAttribute("alt")).toBe(item.alt);
     expect(image?.closest("[data-feature-frame]")?.className).toContain(
-      "aspect-[16/10]",
+      "lg:aspect-[16/9.2]",
     );
   });
 
-  it("uses an asymmetric bento layout with four visible previews", () => {
+  it("uses a layered dark theater with four current product previews", () => {
     renderFeatures();
 
     const grid = container.querySelector('[data-testid="features"]');
-    expect(grid?.className).toContain("lg:grid-cols-12");
+    expect(grid?.getAttribute("data-layout")).toBe("theater");
+    expect(grid?.className).toContain("lg:h-[680px]");
+    expect(grid?.className).toContain("lg:[perspective:1400px]");
     expect(container.querySelector('[role="tablist"]')).toBeNull();
 
     const frames = container.querySelectorAll("[data-feature-frame]");
@@ -121,8 +126,9 @@ describe("FeaturesSection", () => {
 
     const dashboard = container.querySelector('[data-feature="dashboard"]');
     const tasks = container.querySelector('[data-feature="tasks"]');
-    expect(dashboard?.className).toContain("lg:col-span-7");
-    expect(tasks?.className).toContain("lg:col-span-5");
-    expect(tasks?.className).toContain("lg:mt-12");
+    expect(dashboard?.className).toContain("lg:left-[13%]");
+    expect(dashboard?.className).toContain("lg:w-[74%]");
+    expect(tasks?.className).toContain("lg:-left-[2%]");
+    expect(tasks?.className).toContain("rotateY(7deg)");
   });
 });

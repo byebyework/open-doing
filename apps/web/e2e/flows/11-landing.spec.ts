@@ -351,7 +351,7 @@ test.describe("flow 11: landing page smoke", () => {
     await expect(page.getByTestId(TEST_IDS.auth.usernameInput)).toBeVisible();
   });
 
-  test("hero restores the command deck and bento modules show every preview", async ({
+  test("hero restores the command deck and theater modules show every preview", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 1000 });
@@ -365,7 +365,12 @@ test.describe("flow 11: landing page smoke", () => {
     await expect(page.locator("[data-hero-hud]")).toHaveCount(3);
 
     const features = page.getByTestId(TEST_IDS.landing.features);
+    const theater = features.getByTestId("features");
     await expect(features.getByRole("tablist")).toHaveCount(0);
+    await expect(theater).toHaveAttribute("data-layout", "theater");
+    await expect(
+      features.locator('[data-screen="dashboard"]'),
+    ).toHaveCSS("position", "absolute");
 
     for (const key of [
       "dashboard",
@@ -376,7 +381,12 @@ test.describe("flow 11: landing page smoke", () => {
       const panel = features.locator(`[data-feature="${key}"]`);
       await panel.scrollIntoViewIfNeeded();
       await expect(panel).toBeVisible();
-      await expect(panel.getByRole("heading", { level: 3 })).toHaveText(
+      await expect(
+        features.getByRole("heading", {
+          level: 3,
+          name: zhMessages.landing.system.items[key].title,
+        }),
+      ).toHaveText(
         zhMessages.landing.system.items[key].title,
       );
       await expect(panel.locator("img")).toHaveAttribute(
@@ -386,6 +396,20 @@ test.describe("flow 11: landing page smoke", () => {
     }
 
     await page.setViewportSize({ width: 390, height: 844 });
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+      )
+      .toBe(true);
+
+    await expect(theater).toHaveAttribute("data-layout", "theater");
+    await expect(
+      features.locator('[data-screen="dashboard"]'),
+    ).toHaveCSS("position", "relative");
+
+    await page.setViewportSize({ width: 320, height: 844 });
     await expect
       .poll(() =>
         page.evaluate(

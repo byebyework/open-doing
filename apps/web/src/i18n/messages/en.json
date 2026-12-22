@@ -1455,32 +1455,37 @@
       }
     },
     "system": {
-      "label": "Core modules",
-      "title": "One system for the whole project lifecycle",
-      "copy": "Projects, tasks, calendar, and analytics share one data model, so switching views never loses context.",
+    "label": "PROJECT SYSTEM / CORE MODULES",
+    "title": "Project progress, rendered as one readable map",
+    "copy": "From risk and tasks to dates and retrospectives, one dataset forms a complete view of every project.",
+    "windowTitle": "OPEN DOING / PROJECT HEALTH",
       "items": {
         "dashboard": {
-          "tag": "Dashboard",
+        "tag": "01 / Dashboard",
           "title": "Project health at a glance",
-          "body": "Active projects, progress, key milestones, due-soon, and overdue tasks aggregate automatically.",
+        "body": "Key metrics and risks, automatically aggregated.",
+        "stageLabel": "Project overview",
           "alt": "Dashboard screenshot: project health and task progress"
         },
         "tasks": {
-          "tag": "Tasks",
-          "title": "Board, list, and Gantt on one task model",
-          "body": "Switch owners, dates, tags, milestones, and filters without moving task data.",
+        "tag": "02 / Tasks",
+        "title": "One task model, multiple views",
+        "body": "Switch freely between board, list, and Gantt.",
+        "stageLabel": "Task execution",
           "alt": "Tasks screenshot: board view"
         },
         "calendar": {
-          "tag": "Calendar",
+        "tag": "03 / Calendar",
           "title": "See what the dates are carrying",
-          "body": "The month grid lays out tasks, with this week and this month pinned in the sidebar.",
+        "body": "Task distribution and upcoming schedules at a glance.",
+        "stageLabel": "Schedule",
           "alt": "Calendar screenshot: month view with tasks"
         },
         "analysis": {
-          "tag": "Analysis",
+        "tag": "04 / Analysis",
           "title": "Reviews without reformatting",
-          "body": "Completion trends, project overview, backlog flow, member load, and overdue distribution chart automatically.",
+        "body": "Trends, backlog, and workload charts automatically.",
+        "stageLabel": "Risk & workload",
           "alt": "Analysis screenshot: trend and workload charts"
         }
       }

@@ -77,7 +77,8 @@ the scale and are legal aliases. Buttons and tags are pill
 ## Color slots (semantic index)
 
 - Text: `--color-text`, `--color-text-secondary/muted/faint` (ink ramp)
-- Surfaces: `--color-surface`, `--surface-subtle/inset/cool`, `--surface-glass` (topbar blur)
+- Surfaces: `--color-surface`, `--surface-subtle/inset/cool`, `--surface-glass` (topbar blur),
+  `--surface-theater` (landing project-system dark stage)
 - Borders: `--border-default`, `--border-subtle` (row dividers), `--border-strong`
 - Status: `--status-todo/progress/done/overdue/due-soon` (+ `-bg`), `--warning-600/700`
   (due-soon text tiers), `--error-*`, `--success-*`, `--info-500/600`
@@ -87,8 +88,8 @@ the scale and are legal aliases. Buttons and tags are pill
   `--accent-mint-text`, `--accent-tangerine-text`)
 - Calendar: `--calendar-event-blue/pink` (assignee palette pairs with the accent tokens)
 - Brand: `--color-primary` (+ `-hover`, `-bg`), `--brand-gradient` (the only CTA
-  gradient source), `--purple-900` (auth brand surface), `--purple-55`/`--cyan-35`
-  (auth glow stops), `--overlay-bg` (dialog scrim)
+  gradient source), `--purple-900` (auth brand surface), `--purple-300` (dark-stage
+  accent text), `--purple-55`/`--cyan-35` (auth glow stops), `--overlay-bg` (dialog scrim)
 - Moments: `--moment-up/down/periodic-color`
 
 ## Component rules

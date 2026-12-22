@@ -13,6 +13,7 @@
   /* 品牌紫 */
   --purple-700: #6815d4;
   --purple-600: #7d2ae8;
+  --purple-300: #c6a8ff;
   --purple-100: #eef0fc;
   --purple-08: rgba(125, 42, 232, 0.08);
   --purple-14: rgba(125, 42, 232, 0.14);
@@ -110,6 +111,7 @@
   --shadow-card-hover: 0 8px 24px rgba(14, 19, 24, 0.08);
   --shadow-popover: 0 12px 32px rgba(14, 19, 24, 0.12);
   --shadow-modal: 0 24px 64px rgba(14, 19, 24, 0.18);
+  --shadow-theater: 0 36px 90px rgba(0, 0, 0, 0.48);
 
   /* 动效 —— Corporate 人格：干净、克制、专业
      签名缓动 cubic-bezier(0.4, 0, 0.2, 1) 覆盖 80% 场景 */
@@ -290,6 +292,7 @@
   --cyan-35: rgba(0, 196, 204, 0.35);
   --overlay-bg: rgba(14, 19, 24, 0.45);
   --surface-glass: rgba(255, 255, 255, 0.85); /* Topbar 毛玻璃底,配合 backdrop-blur */
+  --surface-theater: #0d0b12; /* Landing 项目系统深色数据剧场 */
 
   /* 页面容器档位（§5.1.4；landing 1120 不设档，见任务 9 文档） */
   --content-max-width-admin: 1080px;
