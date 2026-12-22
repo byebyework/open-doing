@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2Icon } from "lucide-react";
+import { ArrowRightIcon, Loader2Icon, SparklesIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -15,10 +15,16 @@ import { Button } from "@/components/ui/shadcn/button";
 import { Input } from "@/components/ui/shadcn/input";
 import { Label } from "@/components/ui/shadcn/label";
 import { spaceDashboardHref } from "@open-doing/core/lib/routes";
-import { BrandMark } from "@/components/ui/BrandMark";
 import { applyActionErrors } from "@/lib/action-form";
 
 import { loginAction } from "../actions";
+import {
+  authFieldClass,
+  authInputClass,
+  authLabelClass,
+  authMetaClass,
+  authSubmitClass,
+} from "./auth-styles";
 
 /**
  * 登录表单（客户端交互层）。
@@ -82,29 +88,41 @@ export function LoginForm() {
 
   return (
     <div>
-      <BrandMark className="h-10 w-10" />
+      <div className="mb-3.5 flex items-center gap-1.5 font-mono text-[8.5px] font-semibold tracking-[0.12em] text-[var(--ink-400)]">
+        <SparklesIcon className="size-3 text-[var(--purple-600)]" aria-hidden="true" />
+        {t("workspaceEyebrow")}
+      </div>
 
-      <h1 className="mb-2 mt-5 text-[22px] font-extrabold tracking-[-0.01em] text-[var(--ink-900)]">
+      <h1
+        id="auth-title"
+        className="text-[23px] font-bold leading-[1.28] tracking-[-0.04em] text-[var(--ink-900)] min-[480px]:text-[26px]"
+      >
         {t("welcomeBack")}
       </h1>
-      <p className="mb-7 text-[14px] text-[var(--ink-500)]">{t("loginSubtitle")}</p>
+      <p className="mb-5 mt-1.5 text-[12px] leading-[1.7] text-[var(--ink-500)] min-[768px]:mb-6 min-[768px]:text-[12.5px]">
+        {t("loginSubtitle")}
+      </p>
 
       {formError ? (
-        <Alert variant="destructive" role="alert" className="mb-5">
+        <Alert variant="destructive" role="alert" className="mb-4">
           {formError}
         </Alert>
       ) : null}
 
       <form onSubmit={onSubmit} noValidate>
-        <div className="mb-4 flex flex-col gap-2">
-          <Label htmlFor="login-username">{t("usernameLabel")}</Label>
+        <div className={`${authFieldClass} mb-4`}>
+          <Label htmlFor="login-username" className={`${authLabelClass} mb-1.5`}>
+            {t("usernameLabel")}
+          </Label>
           <Input
             id="login-username"
             type="text"
-            className="h-10"
+            className={authInputClass}
             placeholder={t("usernamePlaceholder")}
             data-testid="auth-username-input"
             autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
             autoFocus
             aria-invalid={errors.username ? true : undefined}
             aria-describedby={errors.username ? "login-username-error" : undefined}
@@ -112,18 +130,29 @@ export function LoginForm() {
             {...register("username")}
           />
           {errors.username ? (
-            <p id="login-username-error" className="text-[13px] text-[var(--error)]">
+            <p id="login-username-error" className={`${authMetaClass} text-[var(--error)]`}>
               {errors.username.message}
             </p>
           ) : null}
         </div>
 
-        <div className="mb-4 flex flex-col gap-2">
-          <Label htmlFor="login-password">{t("passwordLabel")}</Label>
+        <div className={`${authFieldClass} mb-4`}>
+          <div className="mb-1.5 flex min-h-[18px] items-center justify-between gap-2.5">
+            <Label htmlFor="login-password" className={authLabelClass}>
+              {t("passwordLabel")}
+            </Label>
+            <HintBadge
+              ariaLabel={t("noPasswordRecoveryAria")}
+              summary={t("noPasswordRecovery")}
+              title={t("noPasswordRecoveryTitle")}
+              items={[t("noPasswordRecoveryDetail")]}
+              className="-mr-1 min-h-[18px] px-1 text-[10px] text-[var(--ink-400)]"
+            />
+          </div>
           <Input
             id="login-password"
             type="password"
-            className="h-10"
+            className={authInputClass}
             placeholder={t("passwordPlaceholder")}
             data-testid="auth-password-input"
             autoComplete="current-password"
@@ -133,38 +162,36 @@ export function LoginForm() {
             {...register("password")}
           />
           {errors.password ? (
-            <p id="login-password-error" className="text-[13px] text-[var(--error)]">
+            <p id="login-password-error" className={`${authMetaClass} text-[var(--error)]`}>
               {errors.password.message}
             </p>
           ) : null}
         </div>
 
-        <div className="-mt-1 mb-4 flex justify-end">
-          {/* 密码找回说明收敛为 ⓘ 徽章：摘要常驻，明细点开可见。 */}
-          <HintBadge
-            ariaLabel={t("noPasswordRecoveryAria")}
-            summary={t("noPasswordRecovery")}
-            title={t("noPasswordRecoveryTitle")}
-            items={[t("noPasswordRecoveryDetail")]}
-          />
-        </div>
-
         <Button
           type="submit"
-          variant="gradient"
-          size="lg"
-          className="w-full font-semibold"
+          variant="default"
+          className={`${authSubmitClass} group`}
           disabled={submitting}
           data-testid="auth-submit-button"
         >
           {submitting ? <Loader2Icon className="animate-spin" aria-hidden="true" /> : null}
-          {t("signInButton")}
+          <span>{t("signInButton")}</span>
+          {!submitting ? (
+            <ArrowRightIcon
+              className="absolute right-3.5 size-3.5 opacity-65 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:opacity-100"
+              aria-hidden="true"
+            />
+          ) : null}
         </Button>
       </form>
 
-      <p className="mt-5 text-center text-[13px] text-[var(--ink-500)]">
-        {t("noAccount")}{" "}
-        <Link href="/register" className="font-semibold text-[var(--purple-600)]">
+      <p className="mt-3.5 text-center text-[11.5px] leading-relaxed text-[var(--ink-500)]">
+        {t("noAccount")}
+        <Link
+          href="/register"
+          className="ml-1 font-semibold text-[var(--purple-600)] underline-offset-4 hover:underline"
+        >
           {t("registerNow")}
         </Link>
       </p>
