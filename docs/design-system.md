@@ -54,8 +54,12 @@ with tiers and are legal.
 
 Named exceptions (inline H1 allowed, documented): auth login/register at h2 (22px,
 centered card layout), landing hero at landing display. The landing display uses
-natural `text-wrap: balance`, Chinese tracking `-0.018em`, English tracking
-`-0.036em`, and line-height 1.07. The landing hero's second clause may use
+natural `text-wrap: balance`; English keeps tracking `-0.036em` and line-height
+1.07, while Chinese uses tracking `-0.012em`, line-height 1.18, semantic line
+breaks from the message catalog, 15px intro copy at 1.85 line-height, and the
+shared rhythms in `features/landing/typography.ts`. Chinese section headings use
+1.18 line-height / `-0.02em` tracking; section intros use 1.82 line-height and
+24px top spacing. The landing hero's second clause may use
 `--brand-gradient` clipped to text, matching the approved prototype; MCP commands
 use `--font-mono` at 12px with 1.75 line-height. `text-[0px]` in `SpaceNavMenu` is
 a collapsed-badge layout hack, not typography.

@@ -80,12 +80,27 @@ describe("HeroAnimated", () => {
     ).not.toBeNull();
 
     const h1 = container.querySelector("h1");
-    expect(h1?.textContent).toBe(zh.landing.hero.title);
-    expect(h1?.className).toContain("tracking-[-0.018em]");
+    expect(h1?.getAttribute("aria-label")).toBe(
+      zh.landing.hero.title.replaceAll("\n", " "),
+    );
+    expect(h1?.textContent?.replaceAll(/\s/g, "")).toBe(
+      zh.landing.hero.title.replaceAll(/\s/g, ""),
+    );
+    expect(h1?.className).toContain("leading-[1.18]");
+    expect(h1?.className).toContain("tracking-[-0.012em]");
     expect(h1?.className).toContain("text-balance");
     expect(
+      [...(h1?.querySelectorAll("span span") ?? [])].map(
+        (line) => line.textContent,
+      ),
+    ).toEqual(["让 AI", "进入项目，", "而不是", "复制上下文"]);
+    expect(
       h1?.querySelector('[data-hero-title-accent]')?.textContent,
-    ).toBe(zh.landing.hero.title.split(/[，,]\s*/)[1]);
+    ).toBe(
+      zh.landing.hero.title
+        .split(/[，,]\s*/)[1]
+        ?.replaceAll("\n", ""),
+    );
   });
 
   it("switches to English display tracking", () => {

@@ -1,12 +1,13 @@
 "use client";
 
 import { Clock3, Sparkles } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { motion } from "motion/react";
 
 import { CARD_SHELL } from "@/components/ui/card";
 
 import { fadeUp, staggerContainer } from "../motion-presets";
+import { landingHeadingRhythm, landingIntroRhythm } from "../typography";
 
 const MEMBER_KEYS = ["human", "ai", "developer"] as const;
 
@@ -18,6 +19,7 @@ const SECTION_GLOW_STYLE = {
 /** 虚拟团队是明确标注“即将上线”的未来方向，不伪装成当前可用能力。 */
 export function VirtualTeamsSection() {
   const t = useTranslations("landing");
+  const locale = useLocale();
 
   return (
     <section
@@ -42,13 +44,13 @@ export function VirtualTeamsSection() {
             </motion.p>
             <motion.h2
               variants={fadeUp}
-              className="mt-3 max-w-[520px] text-balance text-[clamp(2rem,3.8vw,3.35rem)] font-extrabold leading-[1.1] tracking-[-0.03em] text-[var(--ink-900)]"
+              className={`mt-3 max-w-[520px] text-balance text-[clamp(2rem,3.8vw,3.35rem)] font-extrabold text-[var(--ink-900)] ${landingHeadingRhythm(locale, "leading-[1.1] tracking-[-0.03em]")}`}
             >
               {t("virtualTeams.title")}
             </motion.h2>
             <motion.p
               variants={fadeUp}
-              className="mt-5 max-w-[500px] text-base leading-[1.72] text-[var(--ink-500)]"
+              className={`max-w-[500px] text-base text-[var(--ink-500)] ${landingIntroRhythm(locale)}`}
             >
               {t("virtualTeams.copy")}
             </motion.p>

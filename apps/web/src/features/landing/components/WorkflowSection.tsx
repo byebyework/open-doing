@@ -9,10 +9,11 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { motion } from "motion/react";
 
 import { fadeUp, staggerContainer } from "../motion-presets";
+import { landingHeadingRhythm, landingIntroRhythm } from "../typography";
 
 const WORKFLOW_KEYS = [
   "task",
@@ -59,6 +60,7 @@ const CARD_VISUALS: Record<
 /** 同一项目数据在任务、里程碑、MCP、分析、文档和未来虚拟成员之间连续流动。 */
 export function WorkflowSection() {
   const t = useTranslations("landing");
+  const locale = useLocale();
 
   return (
     <section
@@ -83,14 +85,14 @@ export function WorkflowSection() {
             </motion.p>
             <motion.h2
               variants={fadeUp}
-              className="mt-3 max-w-[560px] text-balance text-[clamp(2rem,3.8vw,3.35rem)] font-extrabold leading-[1.1] tracking-[-0.03em] text-[var(--ink-900)]"
+              className={`mt-3 max-w-[560px] text-balance text-[clamp(2rem,3.8vw,3.35rem)] font-extrabold text-[var(--ink-900)] ${landingHeadingRhythm(locale, "leading-[1.1] tracking-[-0.03em]")}`}
             >
               {t("workflow.title")}
             </motion.h2>
           </div>
           <motion.p
             variants={fadeUp}
-            className="max-w-[520px] text-base leading-[1.72] text-[var(--ink-500)] lg:justify-self-end"
+            className={`max-w-[520px] text-base text-[var(--ink-500)] lg:justify-self-end ${landingIntroRhythm(locale)}`}
           >
             {t("workflow.copy")}
           </motion.p>

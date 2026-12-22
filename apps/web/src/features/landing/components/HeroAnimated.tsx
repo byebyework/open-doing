@@ -108,7 +108,7 @@ function CommandText({ command }: { command: string }) {
  */
 export function HeroAnimated({ copy, locale }: HeroAnimatedProps) {
   const facts = copy.trust.split(" · ");
-  const titleMatch = copy.title.match(/^(.*?[，,])(\s*)(.*)$/);
+  const titleMatch = copy.title.match(/^([\s\S]*?[，,])(\s*)([\s\S]*)$/);
   const titleLead = titleMatch?.[1] ?? copy.title;
   const titleSpace = titleMatch?.[2] ?? "";
   const titleAccent = titleMatch?.[3];
@@ -190,21 +190,32 @@ export function HeroAnimated({ copy, locale }: HeroAnimatedProps) {
 
           <motion.h1
             variants={fadeUp}
-            className={`mt-5 text-balance text-[clamp(2.875rem,5.6vw,4.75rem)] font-extrabold leading-[1.07] text-[var(--ink-900)] ${
+            aria-label={copy.title.replaceAll("\n", " ")}
+            className={`mt-5 text-balance text-[clamp(2.875rem,5.6vw,4.75rem)] font-extrabold text-[var(--ink-900)] ${
               locale === "zh"
-                ? "tracking-[-0.018em]"
-                : "tracking-[-0.036em]"
+                ? "leading-[1.18] tracking-[-0.012em]"
+                : "leading-[1.07] tracking-[-0.036em]"
             }`}
           >
             {titleAccent ? (
               <>
-                <span className="block">{titleLead}</span>
+                <span className="block">
+                  {titleLead.split("\n").map((line) => (
+                    <span key={line} className="block">
+                      {line}
+                    </span>
+                  ))}
+                </span>
                 {titleSpace ? " " : null}
                 <span
                   data-hero-title-accent
                   className="block bg-[image:var(--brand-gradient)] bg-clip-text text-transparent"
                 >
-                  {titleAccent}
+                  {titleAccent.split("\n").map((line) => (
+                    <span key={line} className="block">
+                      {line}
+                    </span>
+                  ))}
                 </span>
               </>
             ) : (
@@ -214,7 +225,11 @@ export function HeroAnimated({ copy, locale }: HeroAnimatedProps) {
 
           <motion.p
             variants={fadeUp}
-            className="mt-5 max-w-[440px] text-base leading-[1.72] text-[var(--ink-500)]"
+            className={`max-w-[440px] text-[var(--ink-500)] ${
+              locale === "zh"
+                ? "mt-6 text-[15px] leading-[1.85] tracking-[0.01em]"
+                : "mt-5 text-base leading-[1.72]"
+            }`}
           >
             {copy.subtitle}
           </motion.p>

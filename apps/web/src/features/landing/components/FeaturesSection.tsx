@@ -2,7 +2,7 @@
 
 import type { CSSProperties } from "react";
 import Image, { type StaticImageData } from "next/image";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import type { Variants } from "motion/react";
 import { motion } from "motion/react";
 
@@ -13,6 +13,7 @@ import calendarShot from "../assets/theater-calendar.png";
 import dashboardShot from "../assets/theater-dashboard.png";
 import tasksShot from "../assets/theater-tasks.png";
 import { fadeUp, staggerContainer } from "../motion-presets";
+import { landingHeadingRhythm, landingIntroRhythm } from "../typography";
 
 const FEATURE_ITEMS = [
   {
@@ -94,6 +95,7 @@ const screenEnter: Variants = {
 /** 项目系统：四块真实界面在深色透视剧场中层叠，底部保留可扫读的模块说明。 */
 export function FeaturesSection() {
   const t = useTranslations("landing");
+  const locale = useLocale();
   const title = t("system.title");
   const titleMatch = title.match(/^(.*?[，,])(\s*)(.*)$/);
   const titleLead = titleMatch?.[1] ?? title;
@@ -136,7 +138,7 @@ export function FeaturesSection() {
           <motion.h2
             variants={fadeUp}
             aria-label={title}
-            className="mt-4 max-w-[850px] text-balance text-[clamp(2.25rem,4.4vw,4rem)] font-extrabold leading-[1.07] tracking-[-0.045em] text-[var(--surface-white)]"
+            className={`mt-4 max-w-[850px] text-balance text-[clamp(2.25rem,4.4vw,4rem)] font-extrabold text-[var(--surface-white)] ${landingHeadingRhythm(locale, "leading-[1.07] tracking-[-0.045em]")}`}
           >
             {titleLead}
             {titleTail ? (
@@ -148,7 +150,7 @@ export function FeaturesSection() {
           </motion.h2>
           <motion.p
             variants={fadeUp}
-            className="mt-5 max-w-[620px] text-sm leading-[1.75] text-(--surface-white)/60 sm:text-base"
+            className={`max-w-[620px] text-sm text-(--surface-white)/60 sm:text-base ${landingIntroRhythm(locale, "mt-5 leading-[1.75]")}`}
           >
             {t("system.copy")}
           </motion.p>

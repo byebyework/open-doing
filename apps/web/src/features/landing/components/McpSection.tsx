@@ -9,10 +9,11 @@ import {
   Wrench,
   type LucideIcon,
 } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { motion } from "motion/react";
 
 import { fadeUp, staggerContainer } from "../motion-presets";
+import { landingHeadingRhythm, landingIntroRhythm } from "../typography";
 
 const POINT_KEYS = ["tools", "bounds", "documents"] as const;
 const WORKFLOW_KEYS = ["read", "act", "review"] as const;
@@ -38,6 +39,7 @@ const SECTION_GLOW_STYLE = {
 /** MCP 深紫高潮区：能力、连接命令与授权边界在同一叙事组中。 */
 export function McpSection() {
   const t = useTranslations("landing");
+  const locale = useLocale();
   const command = t.raw("mcp.command.value") as string;
 
   return (
@@ -66,13 +68,13 @@ export function McpSection() {
             </motion.p>
             <motion.h2
               variants={fadeUp}
-              className="mt-3 max-w-[580px] text-balance text-[clamp(2rem,3.8vw,3.5rem)] font-extrabold leading-[1.08] tracking-[-0.035em] text-[var(--surface-white)]"
+              className={`mt-3 max-w-[580px] text-balance text-[clamp(2rem,3.8vw,3.5rem)] font-extrabold text-[var(--surface-white)] ${landingHeadingRhythm(locale, "leading-[1.08] tracking-[-0.035em]")}`}
             >
               {t("mcp.title")}
             </motion.h2>
             <motion.p
               variants={fadeUp}
-              className="mt-5 max-w-[560px] text-base leading-[1.75] text-[var(--purple-100)] opacity-75"
+              className={`max-w-[560px] text-base text-[var(--purple-100)] opacity-75 ${landingIntroRhythm(locale, "mt-5 leading-[1.75]")}`}
             >
               {t("mcp.copy")}
             </motion.p>

@@ -10,12 +10,13 @@ import {
   Pin,
   type LucideIcon,
 } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { motion } from "motion/react";
 
 import { CARD_SHELL } from "@/components/ui/card";
 
 import { fadeUp, staggerContainer } from "../motion-presets";
+import { landingHeadingRhythm, landingIntroRhythm } from "../typography";
 
 const POINT_KEYS = ["location", "private", "links", "pins"] as const;
 
@@ -44,6 +45,7 @@ const POINT_VISUALS: Record<
 /** 文档知识区：位置模型、纯链接与个人置顶，不暗示实时协同或版本历史。 */
 export function DocumentsSection() {
   const t = useTranslations("landing");
+  const locale = useLocale();
 
   return (
     <section
@@ -70,13 +72,13 @@ export function DocumentsSection() {
             </motion.p>
             <motion.h2
               variants={fadeUp}
-              className="mt-3 text-balance text-[clamp(2rem,3.8vw,3.35rem)] font-extrabold leading-[1.1] tracking-[-0.03em] text-[var(--ink-900)]"
+              className={`mt-3 text-balance text-[clamp(2rem,3.8vw,3.35rem)] font-extrabold text-[var(--ink-900)] ${landingHeadingRhythm(locale, "leading-[1.1] tracking-[-0.03em]")}`}
             >
               {t("documents.title")}
             </motion.h2>
             <motion.p
               variants={fadeUp}
-              className="mt-5 max-w-[500px] text-base leading-[1.72] text-[var(--ink-500)]"
+              className={`max-w-[500px] text-base text-[var(--ink-500)] ${landingIntroRhythm(locale)}`}
             >
               {t("documents.copy")}
             </motion.p>
