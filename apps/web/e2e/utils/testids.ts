@@ -206,6 +206,8 @@ export const TEST_IDS = {
     virtualTeams: "landing-virtual-teams",
     faq: "landing-faq",
     cta: "landing-cta",
+    nav: "landing-nav",
+    navPill: "landing-nav-pill",
     mcpCommand: "mcp-command",
     virtualTeamStatus: "virtual-team-status",
     langEn: "language-switch-en",

@@ -5,7 +5,8 @@ import { getRequestLocale } from "@/i18n/server";
 import { LANDING_NAV_ITEMS, LandingNavView } from "./LandingNavView";
 
 /**
- * 落地页顶栏：白底毛玻璃 + 底部发丝线，sticky 吸顶。
+ * 落地页顶栏：sticky 吸顶；滚动越过阈值后由 LandingNavShell 切换为
+ * 悬浮毛玻璃胶囊，回到顶部恢复白底发丝线。
  *
  * 左侧品牌，中部锚点（<md 隐藏），右侧语言切换 / 登录 / 注册使用。
  * 锚点指向各区块自带的 `id` + `scroll-mt-16`（区块组件负责，避免被

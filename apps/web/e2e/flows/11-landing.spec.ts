@@ -183,6 +183,65 @@ test.describe("flow 11: landing page smoke", () => {
       .toBe(true);
   });
 
+  test("navigation condenses into a floating pill and keeps the register CTA compact", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/");
+
+    const header = page.getByTestId(TEST_IDS.landing.nav);
+    const pill = page.getByTestId(TEST_IDS.landing.navPill);
+    const register = page.getByTestId(TEST_IDS.landing.registerNav);
+
+    await expect(header).toHaveAttribute("data-scrolled", "false");
+    await expect(register).toHaveCSS("height", "36px");
+    await expect(pill).toHaveCSS("height", "64px");
+    await expect(pill).toHaveCSS("border-top-left-radius", "0px");
+    const expandedBox = await pill.boundingBox();
+    expect(expandedBox?.y).toBe(0);
+    expect(expandedBox?.width).toBe(1440);
+
+    await page.evaluate(() => window.scrollTo(0, 500));
+    await expect(header).toHaveAttribute("data-scrolled", "true");
+    await expect(pill).toHaveCSS("height", "48px");
+    await expect(pill).toHaveCSS("border-top-left-radius", "24px");
+
+    const desktopBox = await pill.boundingBox();
+    expect(desktopBox).not.toBeNull();
+    expect(desktopBox?.y).toBeCloseTo(8, 0);
+    expect(desktopBox?.width).toBeCloseTo(1120, 0);
+    await expect(register).toBeVisible();
+
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      await expect
+        .poll(async () => {
+          const box = await pill.boundingBox();
+          return box
+            ? box.x >= 8 && box.x + box.width <= width - 8
+            : false;
+        })
+        .toBe(true);
+      await expect(page.getByTestId(TEST_IDS.landing.langZh)).toBeVisible();
+      await expect(register).toBeVisible();
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () => document.documentElement.scrollWidth <= window.innerWidth,
+          ),
+        )
+        .toBe(true);
+    }
+
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(header).toHaveAttribute("data-scrolled", "false");
+    await expect(pill).toHaveCSS("height", "64px");
+    await expect(pill).toHaveCSS("border-top-left-radius", "0px");
+    await expect
+      .poll(async () => (await pill.boundingBox())?.width)
+      .toBe(320);
+  });
+
   test("hero command and wrapped footer links keep unobscured hit areas", async ({
     page,
   }) => {
@@ -377,6 +436,12 @@ test.describe("flow 11: landing page smoke", () => {
     // <a> 自身的 computed opacity 恒为 1，故 CTA 检查其直接父元素（动画行）。
     await expect(title).toHaveCSS("opacity", "1");
     await expect(primaryCta.locator("..")).toHaveCSS("opacity", "1");
+
+    await page.evaluate(() => window.scrollTo(0, 400));
+    const header = page.getByTestId(TEST_IDS.landing.nav);
+    const pill = page.getByTestId(TEST_IDS.landing.navPill);
+    await expect(header).toHaveAttribute("data-scrolled", "true");
+    await expect(pill).toHaveCSS("height", "48px");
     await expect(consoleErrors).toEqual([]);
   });
 });

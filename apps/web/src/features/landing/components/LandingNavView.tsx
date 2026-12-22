@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/shadcn/button";
 import type { AppLocale } from "@open-doing/core/i18n/config";
 
 import { LanguageSwitch } from "./LanguageSwitch";
+import { LandingNavShell } from "./LandingNavShell";
 
 /** 页面叙事顺序；RSC 导航与页脚共用，避免两处锚点漂移。 */
 export const LANDING_NAV_ITEMS = [
@@ -67,61 +68,59 @@ export function LandingNavView({
       >
         {skipToContent}
       </a>
-      <header className="sticky top-0 z-30 border-b border-[var(--border-default)] bg-(--surface-white)/80 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-[1120px] items-center gap-3 px-4 sm:gap-6 sm:px-6">
-          {/* 品牌：图标 + 字标（字标是专有名词，不翻译） */}
+      <LandingNavShell>
+        {/* 品牌：图标 + 字标（字标是专有名词，不翻译） */}
+        <Link
+          href="/"
+          aria-label={brandLabel}
+          className="inline-flex min-h-11 min-w-11 shrink-0 -my-1.5 items-center justify-center gap-2.5 rounded-[var(--radius-btn)] transition-opacity duration-150 hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
+        >
+          <BrandMark className="h-8 w-8" />
+          <span
+            translate="no"
+            className="hidden text-[15px] font-extrabold tracking-[-0.01em] text-[var(--ink-900)] sm:inline"
+          >
+            Open Doing
+          </span>
+        </Link>
+
+        {/* 中部锚点：移动端隐藏 */}
+        <nav
+          aria-label={primaryNavLabel}
+          className="hidden flex-1 items-center justify-center gap-5 lg:flex"
+        >
+          {links.map((link) => (
+            <a
+              key={link.href}
+              href={link.href}
+              className="inline-flex min-h-11 -my-4 items-center rounded px-2 -mx-2 py-4 text-[13px] font-medium text-[var(--ink-500)] transition-colors duration-150 hover:text-[var(--purple-600)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
+            >
+              {link.label}
+            </a>
+          ))}
+        </nav>
+
+        {/* 右侧操作区 */}
+        <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-4 md:ml-0">
+          <LanguageSwitch language={language} />
           <Link
-            href="/"
-            aria-label={brandLabel}
-            className="inline-flex min-h-11 min-w-11 shrink-0 -my-1.5 items-center justify-center gap-2.5 rounded-[var(--radius-btn)] transition-opacity duration-150 hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
+            href="/login"
+            className="hidden min-h-11 -my-4 items-center rounded px-2 -mx-2 py-4 text-[13px] font-medium text-[var(--ink-700)] transition-colors duration-150 hover:text-[var(--purple-600)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] sm:inline-flex"
           >
-            <BrandMark className="h-8 w-8" />
-            <span
-              translate="no"
-              className="hidden text-[15px] font-extrabold tracking-[-0.01em] text-[var(--ink-900)] sm:inline"
-            >
-              Open Doing
-            </span>
+            {loginLabel}
           </Link>
-
-          {/* 中部锚点：移动端隐藏 */}
-          <nav
-            aria-label={primaryNavLabel}
-            className="hidden flex-1 items-center justify-center gap-5 lg:flex"
+          <Button
+            asChild
+            variant="gradient"
+            size="default"
+            className="relative h-9 px-4 text-[13px] font-semibold before:absolute before:inset-x-0 before:-inset-y-1 before:content-['']"
           >
-            {links.map((link) => (
-              <a
-                key={link.href}
-                href={link.href}
-                className="inline-flex min-h-11 -my-4 items-center rounded px-2 -mx-2 py-4 text-[13px] font-medium text-[var(--ink-500)] transition-colors duration-150 hover:text-[var(--purple-600)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
-              >
-                {link.label}
-              </a>
-            ))}
-          </nav>
-
-          {/* 右侧操作区 */}
-          <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-4 md:ml-0">
-            <LanguageSwitch language={language} />
-            <Link
-              href="/login"
-              className="hidden min-h-11 -my-4 items-center rounded px-2 -mx-2 py-4 text-[13px] font-medium text-[var(--ink-700)] transition-colors duration-150 hover:text-[var(--purple-600)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] sm:inline-flex"
-            >
-              {loginLabel}
+            <Link href="/register" data-testid="landing-register-nav">
+              {startLabel}
             </Link>
-            <Button
-              asChild
-              variant="gradient"
-              size="lg"
-              className="h-11 text-[14px] font-semibold"
-            >
-              <Link href="/register" data-testid="landing-register-nav">
-                {startLabel}
-              </Link>
-            </Button>
-          </div>
+          </Button>
         </div>
-      </header>
+      </LandingNavShell>
     </>
   );
 }

@@ -28,6 +28,11 @@ let container: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 
 beforeEach(() => {
+  Object.defineProperty(window, "scrollY", {
+    configurable: true,
+    writable: true,
+    value: 0,
+  });
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -110,5 +115,38 @@ describe("LandingNavView（DOM 结构）", () => {
     expect(links.map((link) => link.textContent)).toEqual(
       expected.map(([, label]) => label),
     );
+  });
+
+  it("switches the header into its scrolled state only after leaving the top", () => {
+    renderView();
+
+    const header = container.querySelector("header");
+    expect(header?.getAttribute("data-scrolled")).toBe("false");
+
+    act(() => {
+      window.scrollY = 32;
+      window.dispatchEvent(new Event("scroll"));
+    });
+    expect(header?.getAttribute("data-scrolled")).toBe("true");
+
+    act(() => {
+      window.scrollY = 0;
+      window.dispatchEvent(new Event("scroll"));
+    });
+    expect(header?.getAttribute("data-scrolled")).toBe("false");
+  });
+
+  it("uses a compact register button while keeping an expanded pointer hit area", () => {
+    renderView();
+
+    const register = container.querySelector(
+      '[data-testid="landing-register-nav"]',
+    );
+    expect(register).not.toBeNull();
+    expect(register?.getAttribute("href")).toBe("/register");
+    expect(register?.className).toContain("h-9");
+    expect(register?.className).toContain("px-4");
+    expect(register?.className).toContain("text-[13px]");
+    expect(register?.className).toContain("before:-inset-y-1");
   });
 });
