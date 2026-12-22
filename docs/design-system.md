@@ -44,7 +44,7 @@ with tiers and are legal.
 | hero | 40 | not-found 404 glyph |
 | landing display | 46–76 | landing hero only |
 | h1 | 30 | page-level H1 via `PageHeader`, stat numbers |
-| h2 | 22 | section headings on dashboards, auth H1 (named exception) |
+| h2 | 22 | section headings on dashboards |
 | h3 | 16 | block headings (settings/MCP/legal sections), dialog titles |
 | lg | 15 | emphasized body text |
 | base | 14 | body text, button labels |
@@ -52,8 +52,9 @@ with tiers and are legal.
 | caption | 12 | badges, helper rows |
 | tag | 11 | pills, chips, dense micro-labels (calendar cells, gantt) |
 
-Named exceptions (inline H1 allowed, documented): auth login/register at h2 (22px,
-centered card layout), landing hero at landing display. The landing display uses
+Named exceptions (inline H1 allowed, documented): auth login uses 26px and register
+24px (both 23px below 480px) in the centered workspace panel; landing hero uses
+landing display. The landing display uses
 natural `text-wrap: balance`; English keeps tracking `-0.036em` and line-height
 1.07, while Chinese uses tracking `-0.012em`, line-height 1.18, semantic line
 breaks from the message catalog, 15px intro copy at 1.85 line-height, and the
@@ -92,11 +93,24 @@ the scale and are legal aliases. Buttons and tags are pill
   `--accent-mint-text`, `--accent-tangerine-text`)
 - Calendar: `--calendar-event-blue/pink` (assignee palette pairs with the accent tokens)
 - Brand: `--color-primary` (+ `-hover`, `-bg`), `--brand-gradient` (the only CTA
-  gradient source), `--purple-900` (auth brand surface), `--purple-300` (dark-stage
-  accent text), `--purple-55`/`--cyan-35` (auth glow stops), `--overlay-bg` (dialog scrim)
+  gradient source), `--purple-300` (dark-stage accent text), `--overlay-bg` (dialog scrim)
+- Auth workspace: `--auth-page-background`, `--auth-card-background/border/shadow`,
+  `--auth-context-background/border`, and `--auth-orbit(-accent)` own the shallow
+  violet/cyan glow, glass panel and orbit decoration; do not replace them with
+  component-local hex/rgba values
 - Moments: `--moment-up/down/periodic-color`
 
 ## Component rules
+
+**Auth workspace** — `/login` and `/register` share the lightweight `AuthShell`:
+a 400px login panel and 680px registration panel (both fluid below those widths),
+16px panel radius, and 40px desktop / 44px mobile inputs and primary buttons.
+Registration stays one page: two columns with shared `grid-template-rows: subgrid`
+tracks align the section heading and four field rows; field errors live inside their
+grid item so later rows move together. Below 768px the columns become one in DOM
+order: account → profile → invitation → consent/submit. Decorative orbit/context
+cards are hidden from assistive technology; entry and panel-size motion is short,
+one-shot and disabled by reduced-motion preferences.
 
 **Button** — every clickable button goes through `Button` (client) or
 `buttonVariants()` (importable from `shadcn/button-variants.ts`, no `"use client"`,

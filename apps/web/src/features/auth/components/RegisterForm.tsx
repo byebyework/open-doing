@@ -261,7 +261,7 @@ export function RegisterForm() {
         >
           <section
             data-auth-column="account"
-            className="flex min-w-0 flex-col gap-3.5 supports-[grid-template-rows:subgrid]:min-[768px]:grid supports-[grid-template-rows:subgrid]:min-[768px]:grid-row-[1/span_5] supports-[grid-template-rows:subgrid]:min-[768px]:grid-rows-subgrid"
+            className="flex min-w-0 flex-col gap-3.5 supports-[grid-template-rows:subgrid]:min-[768px]:grid supports-[grid-template-rows:subgrid]:min-[768px]:row-[1/span_5] supports-[grid-template-rows:subgrid]:min-[768px]:grid-rows-subgrid"
           >
             <h2 className="flex min-h-[18px] items-center gap-1.5 text-[10.5px] font-semibold tracking-[0.025em] text-[var(--ink-500)]">
               <span className="font-mono text-[8px] font-medium text-[var(--ink-400)]">01</span>
@@ -403,7 +403,7 @@ export function RegisterForm() {
 
           <section
             data-auth-column="profile"
-            className="flex min-w-0 flex-col gap-3.5 supports-[grid-template-rows:subgrid]:min-[768px]:grid supports-[grid-template-rows:subgrid]:min-[768px]:grid-row-[1/span_5] supports-[grid-template-rows:subgrid]:min-[768px]:grid-rows-subgrid"
+            className="flex min-w-0 flex-col gap-3.5 supports-[grid-template-rows:subgrid]:min-[768px]:grid supports-[grid-template-rows:subgrid]:min-[768px]:row-[1/span_5] supports-[grid-template-rows:subgrid]:min-[768px]:grid-rows-subgrid"
           >
             <h2 className="flex min-h-[18px] items-center gap-1.5 text-[10.5px] font-semibold tracking-[0.025em] text-[var(--ink-500)]">
               <span className="font-mono text-[8px] font-medium text-[var(--ink-400)]">02</span>

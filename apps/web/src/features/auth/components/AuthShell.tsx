@@ -200,7 +200,7 @@ export function AuthShell({
       style={{ background: "var(--auth-page-background)" }}
     >
       <motion.header
-        initial={reduceMotion ? false : { opacity: 0, y: -8 }}
+        initial={{ opacity: 0, y: -8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.45, ease: EASE_OUT }}
         className="relative z-20 mx-auto flex w-full max-w-[1440px] items-center justify-between px-[18px] py-4 min-[480px]:px-6 min-[768px]:px-10 min-[768px]:py-[27px]"
@@ -245,7 +245,7 @@ export function AuthShell({
         </div>
 
         <motion.div
-          initial={reduceMotion ? false : { opacity: 0, y: 10 }}
+          initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: mode === "login" ? 1 : 0, x: mode === "login" ? 0 : -10 }}
           transition={{ duration: 0.45, delay: 0.08, ease: EASE_OUT }}
           className="pointer-events-none absolute left-[calc(50%-474px)] top-[31%] z-0 hidden min-[1200px]:block"
@@ -259,7 +259,7 @@ export function AuthShell({
           />
         </motion.div>
         <motion.div
-          initial={reduceMotion ? false : { opacity: 0, y: 10 }}
+          initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: mode === "login" ? 1 : 0, x: mode === "login" ? 0 : 10 }}
           transition={{ duration: 0.45, delay: 0.14, ease: EASE_OUT }}
           className="pointer-events-none absolute bottom-[22%] left-[calc(50%+274px)] z-0 hidden min-[1200px]:block"
@@ -275,7 +275,7 @@ export function AuthShell({
 
         <motion.section
           data-auth-panel
-          initial={reduceMotion ? false : { opacity: 0, y: 14 }}
+          initial={{ opacity: 0, y: 14 }}
           animate={{ width: panelWidth, height: panelHeight, opacity: 1, y: 0 }}
           transition={{
             duration: reduceMotion ? 0 : 0.42,
@@ -299,7 +299,7 @@ export function AuthShell({
           <div ref={contentRef} className="px-6 py-6 min-[480px]:px-7 min-[768px]:px-8 min-[768px]:py-7">
             <motion.div
               key={mode}
-              initial={reduceMotion ? false : { opacity: 0, y: 6 }}
+              initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: reduceMotion ? 0 : 0.28, ease: EASE_OUT }}
             >
