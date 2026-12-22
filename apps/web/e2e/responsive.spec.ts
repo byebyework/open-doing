@@ -799,6 +799,22 @@ test.describe("auth workspace layout", () => {
     }
   });
 
+  test("does not let the auth orbit create vertical scrolling on login", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1134, height: 846 });
+    await page.goto("/login");
+    await expect(page.getByTestId("auth-submit-button")).toBeVisible();
+    await page.waitForTimeout(550);
+
+    const dimensions = await page.evaluate(() => ({
+      scrollHeight: document.documentElement.scrollHeight,
+      innerHeight: window.innerHeight,
+    }));
+
+    expect(dimensions.scrollHeight).toBeLessThanOrEqual(dimensions.innerHeight);
+  });
+
   test("keeps keyboard focus and the recovery popover usable", async ({ page }) => {
     const hydrationErrors: string[] = [];
     page.on("console", (message) => {

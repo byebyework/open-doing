@@ -196,7 +196,7 @@ export function AuthShell({
   return (
     <div
       data-auth-mode={mode}
-      className="relative isolate flex min-h-[100svh] flex-col overflow-x-clip"
+      className="relative isolate flex min-h-[100svh] flex-col overflow-clip"
       style={{ background: "var(--auth-page-background)" }}
     >
       <motion.header
