@@ -243,6 +243,20 @@ describe("DataTable", () => {
     expect(document.body.querySelectorAll("tbody tr").length).toBe(ROWS.length);
   });
 
+  it("allows a non-paginated table without pager info copy", () => {
+    render({
+      pagination: undefined,
+      pagerLabels: {
+        prev: "上一页",
+        next: "下一页",
+        selectAll: "全选",
+        pagination: "分页导航",
+      },
+    });
+
+    expect(document.body.querySelector('[data-testid="probe-pager"]')).toBeNull();
+  });
+
   it("applies shared column widths and alignment through colgroup and cells", () => {
     render({
       batch: undefined,

@@ -105,7 +105,8 @@ export interface DataTableProps<TData extends RowData> {
   pagerLabels: {
     prev: string;
     next: string;
-    info: (page: number, pageCount: number, total: number) => string;
+    /** 分页信息；不启用分页的表格无需提供。 */
+    info?: (page: number, pageCount: number, total: number) => string;
     pageSizeLabel?: (size: number) => string;
     selectAll: string;
     selectRow?: (row: TData) => string;
@@ -384,9 +385,11 @@ export function DataTable<TData extends RowData>({
           data-testid={`${testIdPrefix}-pager`}
           className="flex items-center justify-end gap-3 text-[13px] text-[var(--color-text-muted)]"
         >
-          <span data-testid={`${testIdPrefix}-page-info`}>
-            {pagerLabels.info(paginationState.pageIndex + 1, pageCount, data.length)}
-          </span>
+          {pagerLabels.info ? (
+            <span data-testid={`${testIdPrefix}-page-info`}>
+              {pagerLabels.info(paginationState.pageIndex + 1, pageCount, data.length)}
+            </span>
+          ) : null}
           {pageSizes.length > 1 ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
