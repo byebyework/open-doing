@@ -460,24 +460,24 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
     );
   });
 
-  it("列宽定界：table-fixed + 各列定宽，内容不再撑宽表格（门控健全的前提）", () => {
+  it("列宽定界：table-fixed + colgroup 定宽，内容不再撑宽表格", () => {
     renderTeamProject();
 
     const table = document.querySelector('[data-testid="space-task-table"]')!;
     expect(table.className).toContain("table-fixed");
     expect(table.className).toContain("[&_td]:overflow-hidden");
-    const widths = Array.from(table.querySelectorAll("th")).map(
-      (th) => /w-\[\d+px\]/.exec(th.className)?.[0] ?? "auto",
+    const widths = Array.from(table.querySelectorAll("colgroup col")).map(
+      (col) => (col as HTMLTableColElement).style.width || "auto",
     );
     expect(widths).toEqual([
       "auto",
-      "w-[90px]",
-      "w-[100px]",
-      "w-[72px]",
-      "w-[100px]",
-      "w-[120px]",
-      "w-[140px]",
-      "w-[116px]",
+      "90px",
+      "100px",
+      "72px",
+      "100px",
+      "120px",
+      "140px",
+      "116px",
     ]);
   });
 
@@ -486,7 +486,8 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
 
     const table = document.querySelector('[data-testid="space-task-table"]')!;
     const dueTh = table.querySelector("th:last-child")!;
-    expect(dueTh.className).toContain("w-[180px]");
+    const dueCol = table.querySelector("colgroup col:last-child") as HTMLTableColElement;
+    expect(dueCol.style.width).toBe("180px");
     // 全文仍在 DOM（紧凑只属于项目上下文）。
     expect(dueTh.textContent).toBe(zh.tasks.dueDateLabel);
   });

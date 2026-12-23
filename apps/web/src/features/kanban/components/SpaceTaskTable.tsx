@@ -2,24 +2,17 @@
 
 import type { TaskStatus } from "@open-doing/types";
 import { getTaskProgress } from "@open-doing/types";
-import {
-  CheckIcon,
-  ChevronDownIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  Loader2Icon,
-} from "lucide-react";
+import { CheckIcon, ChevronDownIcon, Loader2Icon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { EmptyState } from "@/components/ui/EmptyState";
+import { DataTable, type DataTableColumn } from "@/components/ui/DataTable";
 import { PriorityChip } from "@/components/ui/PriorityChip";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { UserAvatar } from "@/components/ui/UserAvatar";
-import { Button } from "@/components/ui/shadcn/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -321,13 +314,6 @@ export function SpaceTaskTable({
   // 页码越界渲染期收敛（不写回 state）：删任务 / 筛选收窄后不会停在空页。
   const totalPages = Math.max(1, Math.ceil(visibleRows.length / pageSize));
   const currentPage = Math.min(page, totalPages);
-  const pageRows = visibleRows.slice(
-    (currentPage - 1) * pageSize,
-    currentPage * pageSize,
-  );
-  // 条数超过最小页容量就保留分页行：否则每页切到 20/50 后控件会消失，
-  // 用户无法切回 10。
-  const showPagination = visibleRows.length > DEFAULT_TASK_PAGE_SIZE;
 
   /** 行标题链接：任务模块 / 项目任务 tab 来源时带返回所需的来源参数（含当前页）。 */
   function detailHref(taskId: string): string | undefined {
@@ -350,297 +336,230 @@ export function SpaceTaskTable({
     });
   }
 
-  if (visibleRows.length === 0) {
-    return (
-      <EmptyState
-        title={tKanban("listEmptyTitle")}
-        description={tKanban("listEmptyDescription")}
-      />
-    );
-  }
-
-  // 列序按任务页列表原型（无操作列）。项目上下文同表仅一个项目，所属项目列不渲染。
-  // 表格 table-fixed：各列定宽 px，标题列吃余量——表格宽恒等于容器宽，
-  // 长数据（用户名 / 标签名 / 里程碑名）不再撑破列宽与溢出门控。
+  // 项目上下文同表仅一个项目，所属项目列不渲染。
   const showProjectColumn = taskOrigin !== "project";
-  const columns: { label: string; className: string }[] = [
-    { label: t("colTask"), className: "" },
-    ...(showProjectColumn ? [{ label: t("projectLabel"), className: "w-[110px]" }] : []),
-    { label: t("colMilestone"), className: "w-[90px]" },
-    { label: tTags("tagNameLabel"), className: "w-[100px]" },
-    { label: t("priority"), className: "w-[72px]" },
-    { label: t("statusLabel"), className: "w-[100px]" },
-    ...(variant === "team"
-      ? [{ label: t("assigneeLabel"), className: "w-[120px]" }]
-      : []),
-    { label: t("colProgress"), className: "w-[140px]" },
-    // 项目上下文渲染紧凑日期（86px + padding 贴 110 会裁字，留 6px 余量）；
-    // 任务模块保持非紧凑全文，nowrap 全文 ~150px 需要 180。
-    {
-      label: t("dueDateLabel"),
-      className: taskOrigin === "project" ? "w-[116px]" : "w-[180px]",
-    },
-  ];
 
-  // WHY: th 吸顶要求它不在任何 overflow 滚动容器内——overflow-x-auto 会成为
-  // sticky 的 scrollport，把 th 钳在容器顶、盖住首行且不随主内容区吸顶，
-  // 所以门关时 th 必须 static，门开时才同时放开裁剪与吸顶（两类必须同源）。
-  // 阈值取所在上下文能安全放开裁剪的最小宽：任务模块容器即主内容区，桌面
-  // 断点（861px）起放开——表格 min-w 920 在 861~920 容器的少量溢出交给页面
-  // 级横向滚动，换取桌面任意宽度下表头都能吸顶（976/1160 旧阈值留下大片
-  // 「表格装得下却永不吸顶」的死区，窄窗口用户必现）。项目详情主列旁有属性
-  // 卡片且列宽可能远窄于 920，放开裁剪会让表格压到属性卡上，保持 976 门控。
-  // 变体类必须整串字面量出现在源码里（Tailwind 只提取字面量候选类，
-  // `${gate}:top-0` 这类拼接会进 DOM 却没有 CSS 规则，曾致表头
-  // sticky 无 top 值而吸顶失效；守卫见 design/tailwind-candidate-guard）。
-  // 顶栏在画布内固定、<main> 是唯一滚动容器，吸顶表头贴滚动容器顶部（top-0）。
+  // th 吸顶要求不在 overflow 滚动容器内；窄屏保留容器内横滚，桌面达到
+  // 对应断点后放开 overflow，让表头随应用主滚动区吸顶。类名必须保持完整
+  // 字面量，Tailwind 才能提取容器查询变体。
   const isProjectContext = taskOrigin === "project";
-  const stickyGate = isProjectContext
+  const stickyHeader = isProjectContext
     ? "@min-[976px]:sticky @min-[976px]:top-0"
     : "@min-[861px]:sticky @min-[861px]:top-0";
   const overflowGate = isProjectContext
     ? "@min-[976px]:overflow-visible"
     : "@min-[861px]:overflow-visible";
 
-  return (
-    <>
-      <div className="@container">
-        <div className={`overflow-x-auto ${overflowGate}`}>
-        <table
-          data-testid="space-task-table"
-          className="[&_td]:overflow-hidden w-full min-w-[920px] table-fixed border-collapse text-left text-[13px]"
-        >
-          <thead>
-            <tr>
-              {columns.map(({ label, className }) => (
-                <th
-                  key={label}
-                  className={`${stickyGate} z-10 whitespace-nowrap border-b border-[var(--border-default)] bg-[var(--card)] px-3 pb-3 pt-3 text-[12px] font-semibold uppercase tracking-[0.04em] text-[var(--ink-400)] ${className}`}
-                >
-                  {label}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="[&_tr:last-child_td]:border-b-0">
-            {pageRows.map((row) => {
-              const done = row.status === "done";
-              // 用「子任务计数」还原 getTaskProgress 入参，保持进度口径唯一
-              // （与团队看板项目进度的还原方式一致）。
-              const progress = getTaskProgress({
-                status: row.status,
-                subtasks: Array.from(
-                  { length: row.subtaskTotal },
-                  (_, index) => ({ completed: index < row.subtaskDone }),
-                ),
-              });
-
-              return (
-                <tr
-                  key={row.id}
-                  className={`transition-colors hover:bg-[var(--color-surface-hover)] ${
-                    done ? "opacity-[0.62]" : ""
-                  }`}
-                >
-                  <td className="border-b border-[var(--border-subtle)] px-3 py-3 align-middle">
-                    {detailHref(row.id) ? (
-                      <Link
-                        href={detailHref(row.id)!}
-                        className={`block truncate font-medium ${
-                          done
-                            ? "text-[var(--ink-400)] line-through"
-                            : "text-[var(--ink-900)] no-underline hover:underline"
-                        }`}
-                      >
-                        {row.title}
-                      </Link>
-                    ) : (
-                      <span
-                        className={`block truncate font-medium ${
-                          done
-                            ? "text-[var(--ink-400)] line-through"
-                            : "text-[var(--ink-900)]"
-                        }`}
-                      >
-                        {row.title}
-                      </span>
-                    )}
-                  </td>
-
-                  {showProjectColumn ? (
-                    <td className="border-b border-[var(--border-subtle)] px-3 py-3 align-middle">
-                      <ProjectTag variant={variant} projectName={row.projectName} />
-                    </td>
-                  ) : null}
-
-                  <td className="border-b border-[var(--border-subtle)] px-3 py-3 align-middle">
-                    {row.milestoneName ? (
-                      <span className="block truncate text-[13px] text-[var(--color-text-secondary)]">
-                        {row.milestoneName}
-                      </span>
-                    ) : (
-                      <span className="text-[13px] text-[var(--ink-400)]">—</span>
-                    )}
-                  </td>
-
-                  <td className="border-b border-[var(--border-subtle)] px-3 py-3 align-middle">
-                    {(row.tags ?? []).length > 0 ? (
-                      <TaskTags tags={row.tags ?? []} />
-                    ) : (
-                      <span className="text-[13px] text-[var(--ink-400)]">—</span>
-                    )}
-                  </td>
-
-                  <td className="border-b border-[var(--border-subtle)] px-3 py-3 align-middle">
-                    <PriorityChip priority={row.priority} />
-                  </td>
-
-                  <td className="border-b border-[var(--border-subtle)] px-3 py-3 align-middle">
-                    <TaskRowStatusPill
-                      row={row}
-                      editable={canEditRow(row)}
-                      pending={pending}
-                      onStatusChange={(target, status) => {
-                        void handleStatusChange(target, status);
-                      }}
-                    />
-                  </td>
-
-                  {variant === "team" ? (
-                    <td className="whitespace-nowrap border-b border-[var(--border-subtle)] px-3 py-3 align-middle">
-                      {row.assigneeName ? (
-                        <span className="flex items-center gap-2 text-[13px] text-[var(--ink-900)]">
-                          {/* Avatar color is keyed by user id; "" is a deterministic sentinel never seeded from the name. */}
-                          <UserAvatar
-                            userId={row.assigneeId ?? ""}
-                            name={row.assigneeName}
-                            size={26}
-                          />
-                          <span className="min-w-0 truncate">{row.assigneeName}</span>
-                        </span>
-                      ) : (
-                        <span className="text-[13px] text-[var(--ink-400)]">
-                          {t("unassigned")}
-                        </span>
-                      )}
-                    </td>
-                  ) : null}
-
-                  <td className="whitespace-nowrap border-b border-[var(--border-subtle)] px-3 py-3 align-middle">
-                    {done ? (
-                      <span className="text-[13px] text-[var(--ink-400)]">—</span>
-                    ) : row.subtaskTotal > 0 ? (
-                      <div>
-                        <div className="mb-1 w-[110px]">
-                          <ProgressBar value={progress} />
-                        </div>
-                        <span className="whitespace-normal text-[12px] text-[var(--ink-400)]">
-                          {t("tableSubtasksProgress", {
-                            completed: row.subtaskDone,
-                            total: row.subtaskTotal,
-                            percent: Math.round(progress * 100),
-                          })}
-                        </span>
-                      </div>
-                    ) : (
-                      <span className="whitespace-normal text-[12px] text-[var(--ink-400)]">
-                        {t("noSubtasksProgress", {
-                          percent: Math.round(progress * 100),
-                        })}
-                      </span>
-                    )}
-                  </td>
-
-                  <td className="whitespace-nowrap border-b border-[var(--border-subtle)] px-3 py-3 align-middle">
-                    <DueLabel card={row} today={today} compact={taskOrigin === "project"} />
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-        </div>
-      </div>
-
-      {/* 客户端分页：条数超过最小页容量才出现（每页条数 / 页码 / 上下一页）。 */}
-      {showPagination ? (
-        <div className="mt-3 flex items-center justify-end gap-3 text-[13px] text-[var(--color-text-muted)]">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                data-testid="task-list-page-size"
-                className="inline-flex cursor-pointer items-center gap-1 rounded-[var(--radius-sm)] px-1.5 py-0.5 transition-colors hover:text-[var(--ink-900)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--primary)]"
-              >
-                {t("pageSizeLabel", { count: pageSize })}
-                <ChevronDownIcon aria-hidden className="size-3 opacity-70" />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              {TASK_PAGE_SIZES.map((size) => (
-                <DropdownMenuItem
-                  key={size}
-                  data-testid={`task-list-page-size-${size}`}
-                  disabled={size === pageSize}
-                  onSelect={() => {
-                    setPageSize(size);
-                    setPage(1);
-                    syncPagingToUrl(1, size);
-                  }}
-                >
-                  <span className="flex-1">
-                    {t("pageSizeLabel", { count: size })}
-                  </span>
-                  {size === pageSize ? (
-                    <CheckIcon aria-hidden className="size-3.5" />
-                  ) : null}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-
-          <span data-testid="task-list-page-info">
-            {t("pageInfo", {
-              page: currentPage,
-              total: totalPages,
-              count: visibleRows.length,
+  const columns: DataTableColumn<TaskRow>[] = [
+    {
+      accessorKey: "title",
+      header: t("colTask"),
+      meta: { headerClassName: stickyHeader },
+      cell: ({ row: { original: row } }) =>
+        detailHref(row.id) ? (
+          <Link
+            href={detailHref(row.id)!}
+            className={`block truncate font-medium ${
+              row.status === "done"
+                ? "text-[var(--ink-400)] line-through"
+                : "text-[var(--ink-900)] no-underline hover:underline"
+            }`}
+          >
+            {row.title}
+          </Link>
+        ) : (
+          <span
+            className={`block truncate font-medium ${
+              row.status === "done"
+                ? "text-[var(--ink-400)] line-through"
+                : "text-[var(--ink-900)]"
+            }`}
+          >
+            {row.title}
+          </span>
+        ),
+    },
+    ...(showProjectColumn
+      ? [{
+          id: "project",
+          header: t("projectLabel"),
+          meta: { width: 110, headerClassName: stickyHeader },
+          cell: ({ row: { original: row } }: { row: { original: TaskRow } }) => (
+            <ProjectTag variant={variant} projectName={row.projectName} />
+          ),
+        } satisfies DataTableColumn<TaskRow>]
+      : []),
+    {
+      id: "milestone",
+      header: t("colMilestone"),
+      meta: { width: 90, headerClassName: stickyHeader },
+      cell: ({ row: { original: row } }) =>
+        row.milestoneName ? (
+          <span className="block truncate text-[13px] text-[var(--color-text-secondary)]">
+            {row.milestoneName}
+          </span>
+        ) : (
+          <span className="text-[13px] text-[var(--ink-400)]">—</span>
+        ),
+    },
+    {
+      id: "tags",
+      header: tTags("tagNameLabel"),
+      meta: { width: 100, headerClassName: stickyHeader },
+      cell: ({ row: { original: row } }) =>
+        (row.tags ?? []).length > 0 ? (
+          <TaskTags tags={row.tags ?? []} />
+        ) : (
+          <span className="text-[13px] text-[var(--ink-400)]">—</span>
+        ),
+    },
+    {
+      accessorKey: "priority",
+      header: t("priority"),
+      meta: { width: 72, headerClassName: stickyHeader },
+      cell: ({ row: { original: row } }) => <PriorityChip priority={row.priority} />,
+    },
+    {
+      accessorKey: "status",
+      header: t("statusLabel"),
+      meta: { width: 100, headerClassName: stickyHeader },
+      cell: ({ row: { original: row } }) => (
+        <TaskRowStatusPill
+          row={row}
+          editable={canEditRow(row)}
+          pending={pending}
+          onStatusChange={(target, status) => {
+            void handleStatusChange(target, status);
+          }}
+        />
+      ),
+    },
+    ...(variant === "team"
+      ? [{
+          id: "assignee",
+          header: t("assigneeLabel"),
+          meta: {
+            width: 120,
+            headerClassName: stickyHeader,
+            cellClassName: "whitespace-nowrap",
+          },
+          cell: ({ row: { original: row } }: { row: { original: TaskRow } }) =>
+            row.assigneeName ? (
+              <span className="flex items-center gap-2 text-[13px] text-[var(--ink-900)]">
+                {/* Avatar color is keyed by user id; "" is a deterministic sentinel never seeded from the name. */}
+                <UserAvatar
+                  userId={row.assigneeId ?? ""}
+                  name={row.assigneeName}
+                  size={26}
+                />
+                <span className="min-w-0 truncate">{row.assigneeName}</span>
+              </span>
+            ) : (
+              <span className="text-[13px] text-[var(--ink-400)]">
+                {t("unassigned")}
+              </span>
+            ),
+        } satisfies DataTableColumn<TaskRow>]
+      : []),
+    {
+      id: "progress",
+      header: t("colProgress"),
+      meta: {
+        width: 140,
+        headerClassName: stickyHeader,
+        cellClassName: "whitespace-nowrap",
+      },
+      cell: ({ row: { original: row } }) => {
+        const done = row.status === "done";
+        // 用「子任务计数」还原 getTaskProgress 入参，保持进度口径唯一
+        // （与团队看板项目进度的还原方式一致）。
+        const progress = getTaskProgress({
+          status: row.status,
+          subtasks: Array.from(
+            { length: row.subtaskTotal },
+            (_, index) => ({ completed: index < row.subtaskDone }),
+          ),
+        });
+        return done ? (
+          <span className="text-[13px] text-[var(--ink-400)]">—</span>
+        ) : row.subtaskTotal > 0 ? (
+          <div>
+            <div className="mb-1 w-[110px]">
+              <ProgressBar value={progress} />
+            </div>
+            <span className="whitespace-normal text-[12px] text-[var(--ink-400)]">
+              {t("tableSubtasksProgress", {
+                completed: row.subtaskDone,
+                total: row.subtaskTotal,
+                percent: Math.round(progress * 100),
+              })}
+            </span>
+          </div>
+        ) : (
+          <span className="whitespace-normal text-[12px] text-[var(--ink-400)]">
+            {t("noSubtasksProgress", {
+              percent: Math.round(progress * 100),
             })}
           </span>
+        );
+      },
+    },
+    {
+      accessorKey: "dueDate",
+      header: t("dueDateLabel"),
+      meta: {
+        width: taskOrigin === "project" ? 116 : 180,
+        headerClassName: stickyHeader,
+        cellClassName: "whitespace-nowrap",
+      },
+      cell: ({ row: { original: row } }) => (
+        <DueLabel card={row} today={today} compact={taskOrigin === "project"} />
+      ),
+    },
+  ];
 
-          <div className="flex items-center gap-1">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label={t("prevPageAria")}
-              data-testid="task-list-page-prev"
-              disabled={currentPage <= 1}
-              onClick={() => {
-                const next = Math.max(1, currentPage - 1);
-                setPage(next);
-                syncPagingToUrl(next, pageSize);
-              }}
-            >
-              <ChevronLeftIcon className="size-4" aria-hidden="true" />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label={t("nextPageAria")}
-              data-testid="task-list-page-next"
-              disabled={currentPage >= totalPages}
-              onClick={() => {
-                const next = Math.min(totalPages, currentPage + 1);
-                setPage(next);
-                syncPagingToUrl(next, pageSize);
-              }}
-            >
-              <ChevronRightIcon className="size-4" aria-hidden="true" />
-            </Button>
-          </div>
-        </div>
-      ) : null}
-    </>
+  function changePaging(nextPage: number, nextSize: number) {
+    const size = nextSize as TaskPageSize;
+    setPage(nextPage);
+    setPageSize(size);
+    syncPagingToUrl(nextPage, size);
+  }
+
+  return (
+    <DataTable
+      columns={columns}
+      data={visibleRows}
+      getRowId={(row) => row.id}
+      minWidth={920}
+      surface="bare"
+      stickyHeader={false}
+      className="@container"
+      scrollClassName={overflowGate}
+      tableClassName="[&_td]:overflow-hidden"
+      tableTestId="space-task-table"
+      rowClassName={(row) => (row.status === "done" ? "opacity-[0.62]" : undefined)}
+      empty={{
+        title: tKanban("listEmptyTitle"),
+        description: tKanban("listEmptyDescription"),
+      }}
+      pagination={{
+        page: currentPage,
+        size: pageSize,
+        pageSizes: [...TASK_PAGE_SIZES],
+      }}
+      onPageChange={({ page: nextPage, size: nextSize }) =>
+        changePaging(nextPage, nextSize)
+      }
+      pagerLabels={{
+        prev: t("prevPageAria"),
+        next: t("nextPageAria"),
+        info: (page, total, count) =>
+          t("pageInfo", { page, total, count }),
+        pageSizeLabel: (size) => t("pageSizeLabel", { count: size }),
+        selectAll: tCommon("selectAll"),
+        pagination: tCommon("pagination"),
+      }}
+      testIdPrefix="task-list"
+    />
   );
 }
