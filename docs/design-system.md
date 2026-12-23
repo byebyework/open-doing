@@ -211,9 +211,11 @@ rather than copying page-specific `<table>` markup. Columns own their layout thr
 `colgroup`, and `align: "right"` applies to both header and cells. Use `minWidth` for
 horizontal overflow, `empty.mode: "row"` for filtered empty results, and the shared
 pager labels for all pagination. One header spec applies everywhere: 12px, semibold,
-uppercase, `tracking-[0.04em]`, `--ink-400`, `pt-3 pb-3`; row separators on
-`--border-subtle` (headers keep `--border-default`), row hover
-`hover:bg-[var(--color-surface-hover)]`, cell padding `px-3 py-3 align-middle`.
+natural letter-spacing (do not uppercase or add tracking to localized Chinese labels),
+`--ink-400`, `pt-3 pb-3`; row separators on `--border-subtle` (headers keep
+`--border-default`), selected rows use `bg-[var(--purple-08)]` with
+`hover:bg-[var(--purple-14)]`, row hover `hover:bg-[var(--color-surface-hover)]`,
+cell padding `px-3 py-3 align-middle`.
 The component's card wrapper uses `CARD_SHELL`; the codes-table progress bar consumes
 `--progress-height/--progress-radius`. Existing specialized lists migrate to this
 shell incrementally instead of creating another table implementation.

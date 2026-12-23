@@ -227,7 +227,7 @@ export function DataTable<TData extends RowData>({
   const selectedIds = Object.keys(rowSelection).filter((id) => dataIds.has(id));
   const showBatchBar = batch !== undefined && batchUiLabels !== undefined && selectedIds.length > 0;
   const thClass = cn(
-    "whitespace-nowrap px-3 pb-3 pt-3 text-left text-[12px] font-semibold uppercase tracking-[0.04em] text-[var(--ink-400)]",
+    "whitespace-nowrap px-3 pb-3 pt-3 text-left text-[12px] font-semibold text-[var(--ink-400)]",
     stickyHeader && "sticky top-0 z-10 bg-[var(--card)]",
   );
   const tdClass = "border-b border-[var(--border-subtle)] px-3 py-3 align-middle";
@@ -279,7 +279,7 @@ export function DataTable<TData extends RowData>({
           <thead>
             <tr className="border-b border-[var(--border-default)]">
               {batch !== undefined ? (
-                <th className={cn(thClass, "w-10 pr-0")}>
+                <th className={cn(thClass, "w-10 pl-4 pr-0")}>
                   <input
                     type="checkbox"
                     data-testid={`${testIdPrefix}-select-all`}
@@ -342,11 +342,12 @@ export function DataTable<TData extends RowData>({
                 data-testid={getRowTestId?.(row.original, index)}
                 className={cn(
                   "border-b border-[var(--border-subtle)] transition-colors last:border-b-0 hover:bg-[var(--color-surface-hover)]",
+                  row.getIsSelected() && "bg-[var(--purple-08)] hover:bg-[var(--purple-14)]",
                   rowClassName?.(row.original),
                 )}
               >
                 {batch !== undefined ? (
-                  <td className={cn(tdClass, "w-10 pr-0")}>
+                  <td className={cn(tdClass, "w-10 pl-4 pr-0")}>
                     <input
                       type="checkbox"
                       data-testid={`${testIdPrefix}-row-select-${row.id}`}
