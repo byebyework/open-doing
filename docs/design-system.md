@@ -217,6 +217,11 @@ uppercase, `tracking-[0.04em]`, `--ink-400`, `pt-3 pb-3`; row separators on
 The component's card wrapper uses `CARD_SHELL`; the codes-table progress bar consumes
 `--progress-height/--progress-radius`. Existing specialized lists migrate to this
 shell incrementally instead of creating another table implementation.
+`SpaceTaskTable` is the specialized task-domain consumer: it keeps optimistic
+status editing, origin-aware links and task filtering in the feature layer,
+while DataTable owns pagination, column geometry, selection and batch UI.
+Embedded tabs may use `surface="bare"`; `scrollClassName` and
+`meta.headerClassName` preserve container-query sticky-header gates.
 
 **List filtering** — use `components/ui/FilterBar.tsx` for Linear-style list
 filters instead of a row of always-visible selects. The Filter entry opens
