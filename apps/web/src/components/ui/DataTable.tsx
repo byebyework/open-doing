@@ -100,7 +100,7 @@ export interface DataTableProps<TData extends RowData> {
   };
   batch?: { actions: BatchActionDef[] };
   /** 批量条文案由调用方传译文（组件保持 i18n 无关）。 */
-  batchUiLabels?: { selectedCount: string; cancel: string };
+  batchUiLabels?: { selectedCount: (count: number) => string; cancel: string };
   /** 分页器/全选文案由调用方传译文。 */
   pagerLabels: {
     prev: string;
@@ -108,10 +108,13 @@ export interface DataTableProps<TData extends RowData> {
     info: (page: number, pageCount: number, total: number) => string;
     pageSizeLabel?: (size: number) => string;
     selectAll: string;
+    selectRow?: (row: TData) => string;
     pagination: string;
   };
   /** 分页变化回调（SpaceTaskTable 的 ?page/?size 写回用）。 */
   onPageChange?: (pagination: { page: number; size: number }) => void;
+  /** 变化时清空勾选（例如筛选、搜索或排序改变了可见数据集）。 */
+  selectionResetKey?: string;
   testIdPrefix: string;
   className?: string;
   /** 表格横向滚动的最小宽度；不传时由列宽和容器共同决定。 */
@@ -135,6 +138,7 @@ export function DataTable<TData extends RowData>({
   batchUiLabels,
   pagerLabels,
   onPageChange,
+  selectionResetKey,
   testIdPrefix,
   className,
   minWidth,
@@ -143,6 +147,11 @@ export function DataTable<TData extends RowData>({
   rowClassName,
 }: DataTableProps<TData>) {
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
+  const [previousSelectionResetKey, setPreviousSelectionResetKey] = useState(selectionResetKey);
+  if (previousSelectionResetKey !== selectionResetKey) {
+    setPreviousSelectionResetKey(selectionResetKey);
+    setRowSelection({});
+  }
   const [internalPagination, setInternalPagination] = useState({
     pageIndex: 0,
     pageSize: pagination?.pageSizes?.[0] ?? 10,
@@ -292,7 +301,15 @@ export function DataTable<TData extends RowData>({
                   data-testid={empty.rowTestId}
                   className="px-4 py-10 text-center text-[var(--color-text-muted)]"
                 >
-                  {empty.title}
+                  <div className="flex flex-col items-center justify-center gap-1">
+                    <span>{empty.title}</span>
+                    {empty.description ? (
+                      <span className="text-[12px] text-[var(--color-text-faint)]">
+                        {empty.description}
+                      </span>
+                    ) : null}
+                    {empty.action ? <div className="mt-1">{empty.action}</div> : null}
+                  </div>
                 </td>
               </tr>
             ) : null}
@@ -310,6 +327,7 @@ export function DataTable<TData extends RowData>({
                     <input
                       type="checkbox"
                       data-testid={`${testIdPrefix}-row-select-${row.id}`}
+                      aria-label={pagerLabels.selectRow?.(row.original) ?? pagerLabels.selectAll}
                       className="size-3.5 cursor-pointer accent-[var(--purple-600)] disabled:opacity-50"
                       checked={row.getIsSelected()}
                       onChange={(event) => row.toggleSelected(event.target.checked)}
@@ -403,6 +421,7 @@ export function DataTable<TData extends RowData>({
           actions={batch.actions}
           selectedIds={selectedIds}
           labels={batchUiLabels}
+          selectedCount={selectedIds.length}
           onClear={() => setRowSelection({})}
           testIdPrefix={testIdPrefix}
         />

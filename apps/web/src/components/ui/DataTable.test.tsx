@@ -65,13 +65,14 @@ describe("DataTable", () => {
           pagination={{ pageSizes: [10, 20, 50] }}
           empty={{ title: "空空如也" }}
           batch={{ actions: EMPTY_BATCH }}
-          batchUiLabels={{ selectedCount: "已选 3 项", cancel: "取消" }}
+          batchUiLabels={{ selectedCount: (count) => `已选 ${count} 项`, cancel: "取消" }}
           pagerLabels={{
             prev: "上一页",
             next: "下一页",
             info: (page, pageCount, total) => `第 ${page} / ${pageCount} 页 · 共 ${total} 项`,
             pageSizeLabel: (size: number) => `每页 ${size} 条`,
             selectAll: "全选",
+            selectRow: () => "选择行",
             pagination: "分页导航",
           }}
           testIdPrefix="probe"
@@ -222,6 +223,15 @@ describe("DataTable", () => {
     render();
     click("probe-select-all");
     click("probe-batch-cancel");
+    expect(document.body.querySelector("[data-testid='probe-batch-bar']")).toBeNull();
+  });
+
+  it("clears selection when selectionResetKey changes", () => {
+    render({ selectionResetKey: "status=open" });
+    click("probe-select-all");
+    expect(document.body.querySelector("[data-testid='probe-batch-bar']")).not.toBeNull();
+
+    render({ selectionResetKey: "status=done" });
     expect(document.body.querySelector("[data-testid='probe-batch-bar']")).toBeNull();
   });
 
