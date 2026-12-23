@@ -229,7 +229,7 @@ export function AuthShell({
 
       <main
         id="auth-main"
-        className="relative z-10 mx-auto flex w-full max-w-[1240px] flex-1 items-start justify-center px-3.5 pb-16 pt-2 min-[480px]:px-5 min-[480px]:pt-5 min-[768px]:items-center min-[768px]:px-6 min-[768px]:pb-24"
+        className="relative z-10 mx-auto flex w-full max-w-[1240px] flex-1 items-start justify-center px-3.5 pb-16 pt-2 min-[480px]:px-5 min-[480px]:pt-5 min-[768px]:items-center min-[768px]:px-6 min-[768px]:pb-8"
       >
         <div
           className="pointer-events-none absolute left-1/2 top-[16%] -z-10 hidden w-[1120px] max-w-none -translate-x-1/2 opacity-70 min-[768px]:block"

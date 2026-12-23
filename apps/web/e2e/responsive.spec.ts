@@ -815,6 +815,25 @@ test.describe("auth workspace layout", () => {
     expect(dimensions.scrollHeight).toBeLessThanOrEqual(dimensions.innerHeight);
   });
 
+  test("keeps registration in the viewport after switching on a compact desktop", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1215, height: 818 });
+    await page.goto("/login");
+    await expect(page.getByTestId("auth-submit-button")).toBeVisible();
+    await page.locator('a[href="/register"]').click();
+    await expect(page).toHaveURL(/\/register$/);
+    await expect(page.getByTestId("auth-submit-button")).toBeVisible();
+    await page.waitForTimeout(550);
+
+    const dimensions = await page.evaluate(() => ({
+      scrollHeight: document.documentElement.scrollHeight,
+      innerHeight: window.innerHeight,
+    }));
+
+    expect(dimensions.scrollHeight).toBeLessThanOrEqual(dimensions.innerHeight);
+  });
+
   test("keeps keyboard focus and the recovery popover usable", async ({ page }) => {
     const hydrationErrors: string[] = [];
     page.on("console", (message) => {
