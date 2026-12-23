@@ -874,6 +874,7 @@
     "milestoneNotFound": "Milestone not found or inaccessible",
     "dialogTitleCreate": "New project",
     "openFullPage": "Open full project page",
+    "rowActions": "Actions for {name}",
     "pagePrev": "Previous",
     "pageNext": "Next",
     "pageInfo": "Page {page} / {total} · {count} projects",

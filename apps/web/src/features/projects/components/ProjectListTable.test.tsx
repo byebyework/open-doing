@@ -286,9 +286,9 @@ describe("ProjectListTable（DOM 探针）", () => {
     expect(document.body.querySelector('[data-testid="project-filter-empty"]')).not.toBeNull();
   });
 
-  it("整行可点：点击行内非链接单元格导航到详情页", async () => {
+  it("项目名称承担导航；点击非链接单元格不触发整行跳转", () => {
     renderTable(rows);
-    const push = mockRouterPush;
+    mockRouterPush.mockClear();
     // 点截止时间单元格（非名称链接区）。
     const row = document.body.querySelectorAll('[data-testid="project-row"]')[0];
     const cell = row?.querySelector<HTMLTableCellElement>("td:nth-child(5)");
@@ -296,7 +296,8 @@ describe("ProjectListTable（DOM 探针）", () => {
     act(() => {
       cell.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
-    expect(push).toHaveBeenCalledWith("/space/growth/projects/alpha");
+    expect(mockRouterPush).not.toHaveBeenCalled();
+    expect(row?.getAttribute("tabindex")).toBeNull();
   });
 
   it("分页：11 行时第 1 页 10 行，翻页见余行；筛选变化重置页码", async () => {
@@ -385,6 +386,18 @@ describe("ProjectListTable 行内删除", () => {
     });
   }
 
+  function openRowActions() {
+    const trigger = document.body.querySelector<HTMLElement>(
+      '[data-testid="project-row-actions-0"]',
+    );
+    if (!trigger) throw new Error("missing row actions trigger");
+    act(() => {
+      trigger.dispatchEvent(
+        new MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0 }),
+      );
+    });
+  }
+
   function clickButton(selector: string) {
     const button = document.body.querySelector<HTMLElement>(selector);
     if (!button) throw new Error(`missing button ${selector}`);
@@ -396,6 +409,7 @@ describe("ProjectListTable 行内删除", () => {
   it("行内删除：确认弹层出现且确认后调用删除 action（回归：弹层曾缺失致删除失效）", async () => {
     renderTable();
 
+    openRowActions();
     clickButton('[data-testid="project-row-delete-0"]');
 
     // 确认弹层出现（此前缺失：点击后无任何反馈）

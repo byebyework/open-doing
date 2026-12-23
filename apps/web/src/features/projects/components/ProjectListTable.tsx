@@ -6,7 +6,7 @@ import { motion } from "motion/react";
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
-  ExternalLinkIcon,
+  MoreHorizontalIcon,
   Trash2Icon,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -18,6 +18,12 @@ import { toast } from "sonner";
 
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { Button } from "@/components/ui/shadcn/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/shadcn/dropdown-menu";
 import { Input } from "@/components/ui/shadcn/input";
 import {
   Select,
@@ -115,7 +121,7 @@ function isOverdue(row: ProjectListRow, today: string): boolean {
   );
 }
 
-/** 项目列表表格：筛选栏 + 客户端分页 + 行点击打开右侧详情 Drawer。 */
+/** 项目列表表格：筛选栏 + 客户端分页 + 项目链接与行内状态/操作。 */
 export function ProjectListTable({
   rows,
   space,
@@ -317,7 +323,7 @@ export function ProjectListTable({
             {showLeadColumn ? <col className="w-[120px]" /> : null}
             <col className="w-[120px]" />
             <col className="w-[144px]" />
-            <col className="w-[112px]" />
+            <col className="w-[64px]" />
           </colgroup>
           <caption className="sr-only">{t("listTitle")}</caption>
           <thead>
@@ -352,12 +358,7 @@ export function ProjectListTable({
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   transition={{ duration: 0.2 }}
-                  onClick={(event) => {
-                    const target = event.target as HTMLElement;
-                    if (target.closest("a,button")) return;
-                    router.push(row.href);
-                  }}
-                  className="cursor-pointer border-b border-[var(--border-subtle)] transition-colors last:border-b-0 hover:bg-[var(--color-surface-hover)]"
+                  className="border-b border-[var(--border-subtle)] transition-colors last:border-b-0 hover:bg-[var(--color-surface-hover)]"
                 >
                   <td className={bodyCellClass} data-testid={`project-row-${index}`}>
                     <Link
@@ -464,30 +465,42 @@ export function ProjectListTable({
                     </div>
                   </td>
                   <td className={`${bodyCellClass} text-right`}>
-                    <span className="inline-flex items-center justify-end gap-1">
-                      <a
-                        href={row.href}
-                        aria-label={t("openFullPage")}
-                        data-testid={`project-row-detail-${index}`}
-                        className="inline-flex size-7 items-center justify-center rounded-md text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]"
-                      >
-                        <ExternalLinkIcon className="size-3.5" aria-hidden="true" />
-                      </a>
-                      {canManage ? (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
                         <Button
                           type="button"
                           variant="ghost"
                           size="icon"
-                          aria-label={t("deleteProject")}
-                          data-testid={`project-row-delete-${index}`}
+                          aria-label={t("rowActions", { name: row.name })}
+                          data-testid={`project-row-actions-${index}`}
                           disabled={deleting}
-                          onClick={() => setPendingDelete(row)}
-                          className="size-7 text-[var(--color-text-muted)] hover:text-[var(--color-error)]"
+                          className="size-8 text-[var(--color-text-muted)] hover:text-[var(--color-text)] [@media(pointer:coarse)]:size-10"
                         >
-                          <Trash2Icon className="size-3.5" aria-hidden="true" />
+                          <MoreHorizontalIcon className="size-4" aria-hidden="true" />
                         </Button>
-                      ) : null}
-                    </span>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem asChild>
+                          <Link
+                            href={row.href}
+                            data-testid={`project-row-detail-${index}`}
+                          >
+                            {t("openFullPage")}
+                          </Link>
+                        </DropdownMenuItem>
+                        {canManage ? (
+                          <DropdownMenuItem
+                            data-testid={`project-row-delete-${index}`}
+                            disabled={deleting}
+                            className="text-[var(--color-error)]"
+                            onSelect={() => setPendingDelete(row)}
+                          >
+                            <Trash2Icon className="size-3.5" aria-hidden="true" />
+                            {tCommon("delete")}
+                          </DropdownMenuItem>
+                        ) : null}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </td>
                 </motion.tr>
               ))

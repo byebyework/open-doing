@@ -874,6 +874,7 @@
     "milestoneNotFound": "里程碑不存在或无权访问",
     "dialogTitleCreate": "新建项目",
     "openFullPage": "打开完整项目页",
+    "rowActions": "{name} 的操作",
     "pagePrev": "上一页",
     "pageNext": "下一页",
     "pageInfo": "第 {page} / {total} 页 · 共 {count} 个",
