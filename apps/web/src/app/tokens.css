@@ -186,8 +186,6 @@
   /* 布局 */
   --sidebar-width: 232px;
   --content-max-width: 1320px;
-  /* 画布外间距 8px + 吸顶顶栏 60px；任务 / 甘特表头等吸附在其下方。 */
-  --app-sticky-offset: calc(var(--space-2) + 60px);
 
   /* 标签（padding 由 badge 基座 px-2.5 py-0.5 承载；--tag-padding 双值无法单引用已删） */
   --tag-radius: var(--radius-pill);

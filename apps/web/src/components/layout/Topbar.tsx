@@ -26,7 +26,7 @@ export function Topbar({ mobileNav }: TopbarProps) {
   const sidebarCollapsed = useSidebarCollapsed();
 
   return (
-    <header className="sticky top-2 z-30 flex h-[60px] shrink-0 items-center gap-3 rounded-t-xl border-b border-[var(--border-subtle)] bg-[var(--surface-white)] px-4 min-[861px]:gap-4 min-[861px]:px-6">
+    <header className="flex h-[60px] shrink-0 items-center gap-3 border-b border-[var(--border-subtle)] px-4 min-[861px]:gap-4 min-[861px]:px-6">
       {/* 移动端导航入口（<861px 显示，由 MobileNav 负责） */}
       {mobileNav}
 

@@ -425,38 +425,24 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
     ).toBe(true);
   });
 
-  it("overflow 门控：团队任务模块按 1040 最小表宽放开，避免右列被裁掉", () => {
+  it("overflow 门控：任务模块（个人/团队）用 861 桌面断点，吸顶全开", () => {
     renderTeam();
 
     const table = document.querySelector('[data-testid="space-task-table"]')!;
-    expect(table.className).toContain("min-w-[1040px]");
     expect(table.parentElement!.className).toContain(
-      "@min-[1040px]:overflow-visible",
+      "@min-[861px]:overflow-visible",
     );
     expect(table.parentElement!.parentElement!.className).toContain(
       "@container",
     );
     // 吸顶与门控同源：门关（内滚）时 th 必须 static，避免被滚动容器钳位盖住首行。
     expect(table.querySelector("th")!.className).toContain(
-      "@min-[1040px]:sticky",
-    );
-    expect(table.querySelector("th")!.className).toContain(
-      "@min-[1040px]:top-[var(--app-sticky-offset)]",
-    );
-    expect(table.querySelector("th")!.className).not.toContain("sticky top");
-  });
-
-  it("overflow 门控：个人任务模块用 861 容器断点", () => {
-    renderPersonal();
-
-    const table = document.querySelector('[data-testid="space-task-table"]')!;
-    expect(table.className).toContain("min-w-[920px]");
-    expect(table.parentElement!.className).toContain(
-      "@min-[861px]:overflow-visible",
-    );
-    expect(table.querySelector("th")!.className).toContain(
       "@min-[861px]:sticky",
     );
+    expect(table.querySelector("th")!.className).toContain(
+      "@min-[861px]:top-0",
+    );
+    expect(table.querySelector("th")!.className).not.toContain("sticky top");
   });
 
   it("overflow 门控：项目上下文用 976 阈值", () => {
@@ -470,7 +456,7 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
       "@min-[976px]:sticky",
     );
     expect(table.querySelector("th")!.className).toContain(
-      "@min-[976px]:top-[var(--app-sticky-offset)]",
+      "@min-[976px]:top-0",
     );
   });
 

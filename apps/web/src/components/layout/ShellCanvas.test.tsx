@@ -46,7 +46,7 @@ describe("ShellCanvas", () => {
     expect(canvas.className).toContain("my-2");
     expect(canvas.className).toContain("mr-2");
     expect(canvas.className).toContain("rounded-xl");
-    expect(canvas.className).toContain("overflow-clip");
+    expect(canvas.className).toContain("overflow-hidden");
   });
 
   it("collapsed canvas adds ml-2 on desktop too", () => {
@@ -57,13 +57,13 @@ describe("ShellCanvas", () => {
     expect(canvas.className).not.toContain("min-[861px]:ml-0");
   });
 
-  it("renders topbar and body inside the card without an internal scroll region", () => {
+  it("renders topbar and body inside the card, body is the scroll container", () => {
     render();
     const canvas = container.firstElementChild as HTMLElement;
     expect(canvas.querySelector('[data-testid="topbar"]')).not.toBeNull();
     const main = canvas.querySelector("main")!;
     expect(main.className).toContain("flex-1");
-    expect(main.className).not.toContain("overflow-y-auto");
+    expect(main.className).toContain("overflow-y-auto");
     expect(main.querySelector('[data-testid="body"]')).not.toBeNull();
   });
 });

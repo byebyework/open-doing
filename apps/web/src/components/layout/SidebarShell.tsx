@@ -61,9 +61,9 @@ export function toggleSidebarCollapsed(): void {
  * - 收起状态经 wrapper 上的 `data-collapsed` + `group/sidebar` 暴露，
  *   品牌区 / 空间切换器 / 导航项用 `group-data-[collapsed]/sidebar:*`
  *   自行隐藏文字、居中图标；
- * - 外壳根容器为 `min-h-svh`，页面由 window 纵向滚动；侧栏以 `sticky`
- *   保持视口高度并固定在顶部，不使用 `fixed`。祖先链上不得出现
- *   `transform` / `filter` / `perspective`，以免改变 sticky 的包含块。
+ * - 外壳根容器为 `h-screen overflow-hidden`、唯一滚动容器是画布内 `<main>`，
+ *   侧栏留在普通 flex 流内即可（不 `fixed`，祖先链上不得出现 `transform` /
+ *   `filter` / `perspective`）。
  * - ≤860px 侧栏整体隐藏（隐藏 wrapper 即隐藏后代）；
  * - 布局冻结约束：仅包装 `Sidebar` 的内部结构，不触碰 `AppShell`
  *   的 props 契约与 `(dashboard)/layout.tsx` 的导入关系。
@@ -74,7 +74,7 @@ export function SidebarShell({ children }: { children: ReactNode }) {
   return (
     <div
       data-collapsed={collapsed || undefined}
-      className="group/sidebar sticky top-0 z-20 hidden h-svh w-[232px] shrink-0 self-start transition-[width] duration-[420ms] ease-[cubic-bezier(0.4,0,0.2,1)] data-[collapsed]:w-[68px] min-[861px]:block"
+      className="group/sidebar hidden h-full w-[232px] shrink-0 transition-[width] duration-[420ms] ease-[cubic-bezier(0.4,0,0.2,1)] data-[collapsed]:w-[68px] min-[861px]:block"
     >
       <aside className="flex h-full w-[232px] flex-col gap-2 px-3 py-4 transition-[width] duration-[420ms] ease-[cubic-bezier(0.4,0,0.2,1)] group-data-[collapsed]/sidebar:w-[68px]">
         {children}

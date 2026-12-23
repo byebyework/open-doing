@@ -554,7 +554,7 @@ function SpaceKanbanColumn({
     >
       <header
         className={cn(
-          "sticky top-[var(--app-sticky-offset)] z-10 -mx-3 flex items-center gap-2 bg-[var(--surface-subtle)] px-5 pb-3 pt-2",
+          "sticky top-0 z-10 -mx-3 flex items-center gap-2 bg-[var(--surface-subtle)] px-5 pb-3 pt-2",
         )}
       >
         <span className="text-[13px] font-bold text-[var(--ink-900)]">
