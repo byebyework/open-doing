@@ -13,7 +13,7 @@ import calendarShot from "../assets/theater-calendar.png";
 import dashboardShot from "../assets/theater-dashboard.png";
 import tasksShot from "../assets/theater-tasks.png";
 import { fadeUp, staggerContainer } from "../motion-presets";
-import { landingHeadingRhythm, landingIntroRhythm } from "../typography";
+import { landingHeadingRhythm, landingIntroRhythm, landingFeatureTitleClass } from "../typography";
 
 const FEATURE_ITEMS = [
   {
@@ -138,7 +138,7 @@ export function FeaturesSection() {
           <motion.h2
             variants={fadeUp}
             aria-label={title}
-            className={`mt-4 max-w-[850px] text-balance text-[clamp(2.25rem,4.4vw,4rem)] font-extrabold text-[var(--surface-white)] ${landingHeadingRhythm(locale, "leading-[1.07] tracking-[-0.045em]")}`}
+            className={`mt-4 max-w-[850px] text-balance ${landingFeatureTitleClass} font-extrabold text-[var(--surface-white)] ${landingHeadingRhythm(locale, "leading-[1.07] tracking-[-0.045em]")}`}
           >
             {titleLead}
             {titleTail ? (

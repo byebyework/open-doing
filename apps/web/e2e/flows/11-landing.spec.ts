@@ -432,6 +432,36 @@ test.describe("flow 11: landing page smoke", () => {
     await expect(page.getByTestId(TEST_IDS.landing.hero)).toHaveCount(0);
   });
 
+  test("keeps display headings within the landing type scale", async ({ page }) => {
+    const readTypeScale = () =>
+      page.evaluate(() => {
+        const hero = document.querySelector("h1");
+        const intro = hero?.parentElement?.querySelector("p");
+        if (!hero || !intro) throw new Error("Missing hero heading or intro");
+        return {
+          hero: Number.parseFloat(getComputedStyle(hero).fontSize),
+          intro: Number.parseFloat(getComputedStyle(intro).fontSize),
+          sections: [...document.querySelectorAll("h2")].map((heading) =>
+            Number.parseFloat(getComputedStyle(heading).fontSize),
+          ),
+        };
+      });
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/");
+
+    const desktop = await readTypeScale();
+    expect(desktop.hero).toBeLessThanOrEqual(60);
+    expect(Math.max(...desktop.sections)).toBeLessThanOrEqual(48);
+    expect(desktop.intro).toBeGreaterThanOrEqual(15);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    const mobile = await readTypeScale();
+    expect(mobile.hero).toBeLessThanOrEqual(40);
+    expect(Math.max(...mobile.sections)).toBeLessThanOrEqual(32);
+    expect(mobile.intro).toBeGreaterThanOrEqual(15);
+  });
+
   test("reduced motion still settles the hero copy to full opacity", async ({
     page,
   }) => {

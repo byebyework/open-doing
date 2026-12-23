@@ -42,7 +42,7 @@ with tiers and are legal.
 | tier | px | use |
 |---|---|---|
 | hero | 40 | not-found 404 glyph |
-| landing display | 46–76 | landing hero only |
+| landing display | 40–60 hero; 30–42 section; 32–48 system | landing display headings only |
 | h1 | 30 | page-level H1 via `PageHeader`, stat numbers |
 | h2 | 22 | section headings on dashboards |
 | h3 | 16 | block headings (settings/MCP/legal sections), dialog titles |
@@ -60,9 +60,11 @@ natural `text-wrap: balance`; English keeps tracking `-0.036em` and line-height
 breaks from the message catalog, 15px intro copy at 1.85 line-height, and the
 shared rhythms in `features/landing/typography.ts`. Chinese section headings use
 1.18 line-height / `-0.02em` tracking; section intros use 1.82 line-height and
-24px top spacing. The landing hero's second clause may use
-`--brand-gradient` clipped to text, matching the approved prototype; MCP commands
-use `--font-mono` at 12px with 1.75 line-height. `text-[0px]` in `SpaceNavMenu` is
+24px top spacing. Shared `landingHeroTitleClass`, `landingSectionTitleClass`,
+and `landingFeatureTitleClass` in `features/landing/typography.ts` own the
+responsive display sizes; section intros remain 15–16px. The landing hero's
+second clause may use `--brand-gradient` clipped to text, matching the approved
+prototype; MCP commands use `--font-mono` at 12px with 1.75 line-height. `text-[0px]` in `SpaceNavMenu` is
 a collapsed-badge layout hack, not typography.
 
 ## Spacing

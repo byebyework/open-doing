@@ -7,7 +7,7 @@ import { motion } from "motion/react";
 import { CARD_SHELL } from "@/components/ui/card";
 
 import { fadeUp, staggerContainer } from "../motion-presets";
-import { landingHeadingRhythm, landingIntroRhythm } from "../typography";
+import { landingHeadingRhythm, landingIntroRhythm, landingSectionTitleClass } from "../typography";
 
 const MEMBER_KEYS = ["human", "ai", "developer"] as const;
 
@@ -44,7 +44,7 @@ export function VirtualTeamsSection() {
             </motion.p>
             <motion.h2
               variants={fadeUp}
-              className={`mt-3 max-w-[520px] text-balance text-[clamp(2rem,3.8vw,3.35rem)] font-extrabold text-[var(--ink-900)] ${landingHeadingRhythm(locale, "leading-[1.1] tracking-[-0.03em]")}`}
+              className={`mt-3 max-w-[520px] text-balance ${landingSectionTitleClass} font-extrabold text-[var(--ink-900)] ${landingHeadingRhythm(locale, "leading-[1.1] tracking-[-0.03em]")}`}
             >
               {t("virtualTeams.title")}
             </motion.h2>

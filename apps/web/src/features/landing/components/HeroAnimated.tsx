@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/shadcn/button";
 
 import dashboardShot from "../assets/dashboard.png";
 import { fadeUp, staggerContainer } from "../motion-presets";
+import { landingHeroTitleClass } from "../typography";
 
 /** 首屏文案（RSC 外壳从 `landing.*` 读取后以可序列化 props 传入）。 */
 export interface HeroCopy {
@@ -191,7 +192,7 @@ export function HeroAnimated({ copy, locale }: HeroAnimatedProps) {
           <motion.h1
             variants={fadeUp}
             aria-label={copy.title.replaceAll("\n", " ")}
-            className={`mt-5 text-balance text-[clamp(2.875rem,5.6vw,4.75rem)] font-extrabold text-[var(--ink-900)] ${
+            className={`mt-5 text-balance ${landingHeroTitleClass} font-extrabold text-[var(--ink-900)] ${
               locale === "zh"
                 ? "leading-[1.18] tracking-[-0.012em]"
                 : "leading-[1.07] tracking-[-0.036em]"

@@ -16,7 +16,7 @@ import { motion } from "motion/react";
 import { CARD_SHELL } from "@/components/ui/card";
 
 import { fadeUp, staggerContainer } from "../motion-presets";
-import { landingHeadingRhythm, landingIntroRhythm } from "../typography";
+import { landingHeadingRhythm, landingIntroRhythm, landingSectionTitleClass } from "../typography";
 
 const POINT_KEYS = ["location", "private", "links", "pins"] as const;
 
@@ -72,7 +72,7 @@ export function DocumentsSection() {
             </motion.p>
             <motion.h2
               variants={fadeUp}
-              className={`mt-3 text-balance text-[clamp(2rem,3.8vw,3.35rem)] font-extrabold text-[var(--ink-900)] ${landingHeadingRhythm(locale, "leading-[1.1] tracking-[-0.03em]")}`}
+              className={`mt-3 text-balance ${landingSectionTitleClass} font-extrabold text-[var(--ink-900)] ${landingHeadingRhythm(locale, "leading-[1.1] tracking-[-0.03em]")}`}
             >
               {t("documents.title")}
             </motion.h2>

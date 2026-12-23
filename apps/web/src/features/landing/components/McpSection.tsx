@@ -13,7 +13,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { motion } from "motion/react";
 
 import { fadeUp, staggerContainer } from "../motion-presets";
-import { landingHeadingRhythm, landingIntroRhythm } from "../typography";
+import { landingHeadingRhythm, landingIntroRhythm, landingSectionTitleClass } from "../typography";
 
 const POINT_KEYS = ["tools", "bounds", "documents"] as const;
 const WORKFLOW_KEYS = ["read", "act", "review"] as const;
@@ -68,7 +68,7 @@ export function McpSection() {
             </motion.p>
             <motion.h2
               variants={fadeUp}
-              className={`mt-3 max-w-[580px] text-balance text-[clamp(2rem,3.8vw,3.5rem)] font-extrabold text-[var(--surface-white)] ${landingHeadingRhythm(locale, "leading-[1.08] tracking-[-0.035em]")}`}
+              className={`mt-3 max-w-[580px] text-balance ${landingSectionTitleClass} font-extrabold text-[var(--surface-white)] ${landingHeadingRhythm(locale, "leading-[1.08] tracking-[-0.035em]")}`}
             >
               {t("mcp.title")}
             </motion.h2>

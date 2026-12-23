@@ -13,7 +13,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { motion } from "motion/react";
 
 import { fadeUp, staggerContainer } from "../motion-presets";
-import { landingHeadingRhythm, landingIntroRhythm } from "../typography";
+import { landingHeadingRhythm, landingIntroRhythm, landingSectionTitleClass } from "../typography";
 
 const WORKFLOW_KEYS = [
   "task",
@@ -85,7 +85,7 @@ export function WorkflowSection() {
             </motion.p>
             <motion.h2
               variants={fadeUp}
-              className={`mt-3 max-w-[560px] text-balance text-[clamp(2rem,3.8vw,3.35rem)] font-extrabold text-[var(--ink-900)] ${landingHeadingRhythm(locale, "leading-[1.1] tracking-[-0.03em]")}`}
+              className={`mt-3 max-w-[560px] text-balance ${landingSectionTitleClass} font-extrabold text-[var(--ink-900)] ${landingHeadingRhythm(locale, "leading-[1.1] tracking-[-0.03em]")}`}
             >
               {t("workflow.title")}
             </motion.h2>
