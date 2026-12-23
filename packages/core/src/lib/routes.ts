@@ -67,12 +67,22 @@ export function joinTeamHref(): string {
 }
 
 /** 文档模块为顶级模块（不占 SpaceModule）：索引页与编辑页路由。 */
-export function documentsHref(): string {
-  return "/documents";
+export function documentsHref(spaceRef?: string | null): string {
+  return withAmbientSpace("/documents", spaceRef);
 }
 
-export function documentHref(docId: string): string {
-  return `/documents/${docId}`;
+export function documentHref(
+  docId: string,
+  spaceRef?: string | null,
+): string {
+  return withAmbientSpace(`/documents/${docId}`, spaceRef);
+}
+
+/** 顶级系统页用 ?space= 保留侧栏的空间上下文；无参数时维持原 URL。 */
+function withAmbientSpace(pathname: string, spaceRef?: string | null): string {
+  return spaceRef
+    ? `${pathname}?space=${encodeURIComponent(spaceRef)}`
+    : pathname;
 }
 
 /**

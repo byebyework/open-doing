@@ -263,6 +263,23 @@ describe("DocsIndex", () => {
     expect(push).toHaveBeenCalledWith("/documents/doc-a");
   });
 
+  it("ambient 团队空间：打开和新建文档时保留 ?space=", async () => {
+    window.history.replaceState(null, "", "/documents?space=growth");
+    renderDocsIndex();
+
+    expect(q('[data-testid="docs-row-doc-a"]')?.getAttribute("href")).toBe(
+      "/documents/doc-a?space=growth",
+    );
+
+    createDocumentAction.mockResolvedValue({ ok: true, data: docA });
+    await clickAsync(q('[data-testid="docs-new-button"]')!);
+
+    expect(createDocumentAction).toHaveBeenCalledWith({
+      space: { kind: "personal" },
+    });
+    expect(push).toHaveBeenCalledWith("/documents/doc-a?space=growth");
+  });
+
   it("新建文档失败：toast 报错，不跳转", async () => {
     renderDocsIndex();
     createDocumentAction.mockResolvedValue({ ok: false, errors: { form: "请先登录" } });

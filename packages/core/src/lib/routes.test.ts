@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   createTeamHref,
+  documentHref,
+  documentsHref,
   invitesHref,
   joinTeamHref,
   moduleHref,
@@ -72,6 +74,23 @@ describe("teamProjectNewHref", () => {
 describe("teamSettingsHref", () => {
   it("拼接 /space/{teamSlug}/settings", () => {
     expect(teamSettingsHref("growth")).toBe("/space/growth/settings");
+  });
+});
+
+describe("documents hrefs", () => {
+  it("不带空间上下文时保持原固定路由", () => {
+    expect(documentsHref()).toBe("/documents");
+    expect(documentHref("doc-a")).toBe("/documents/doc-a");
+  });
+
+  it("携带 ambient 空间时追加编码后的 space 参数", () => {
+    expect(documentsHref("growth")).toBe("/documents?space=growth");
+    expect(documentHref("doc-a", "growth")).toBe(
+      "/documents/doc-a?space=growth",
+    );
+    expect(documentsHref("团队 A")).toBe(
+      "/documents?space=%E5%9B%A2%E9%98%9F%20A",
+    );
   });
 });
 

@@ -26,7 +26,7 @@ import {
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useRef, useState, type ComponentType } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { toast } from "sonner";
@@ -150,6 +150,10 @@ export function DocumentEditor({
   const t = useTranslations("documents");
   const tCommon = useTranslations("common");
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const spaceRef = searchParams.get("space");
+  const indexHref = documentsHref(spaceRef);
+  const docHref = (docId: string) => documentHref(docId, spaceRef);
 
   const [title, setTitle] = useState(() => doc.title);
   const [saveState, setSaveState] = useState<"saved" | "editing" | "saving">("saved");
@@ -241,7 +245,7 @@ export function DocumentEditor({
         toast.error(result.errors.form ?? tCommon("networkError"));
         return;
       }
-      router.push(documentHref(result.data.id));
+      router.push(docHref(result.data.id));
     } catch {
       toast.error(tCommon("networkError"));
     } finally {
@@ -273,7 +277,7 @@ export function DocumentEditor({
         return;
       }
       setDeleteOpen(false);
-      router.push(documentsHref());
+      router.push(indexHref);
     } catch {
       toast.error(tCommon("networkError"));
     } finally {
@@ -378,7 +382,7 @@ export function DocumentEditor({
       <div className="flex h-[52px] shrink-0 items-center gap-2 border-b border-[var(--border-default)] bg-[var(--surface-white)] px-4 min-[861px]:px-5">
         <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-[13px]">
           <Link
-            href={documentsHref()}
+            href={indexHref}
             data-testid="doc-crumb"
             className="flex items-center gap-1.5 text-[var(--ink-500)] no-underline transition-colors hover:text-[var(--primary)]"
           >
@@ -400,7 +404,7 @@ export function DocumentEditor({
             <span key={ancestor.id} className="flex min-w-0 items-center gap-1.5">
               <span aria-hidden className="text-[var(--ink-400)]">/</span>
               <Link
-                href={documentHref(ancestor.id)}
+                href={docHref(ancestor.id)}
                 className="truncate text-[var(--ink-500)] no-underline transition-colors hover:text-[var(--primary)]"
               >
                 {displayDocTitle(ancestor, untitled)}
@@ -665,7 +669,7 @@ export function DocumentEditor({
               {childDocuments.map((child) => (
                 <Link
                   key={child.id}
-                  href={documentHref(child.id)}
+                  href={docHref(child.id)}
                   data-testid={`doc-child-row-${child.id}`}
                   className="flex items-center gap-2.5 py-2 text-[13px] no-underline transition-colors hover:bg-[var(--surface-subtle)]"
                 >

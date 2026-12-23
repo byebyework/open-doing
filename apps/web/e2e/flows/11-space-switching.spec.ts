@@ -145,7 +145,7 @@ test.describe("flow 11: 空间切换", () => {
     await openSwitcherAndGetItem(page, "Personal");
   });
 
-  test("系统页保持空间上下文：/about 与 /invites 不丢团队", async ({
+  test("系统页保持空间上下文：/documents、/about 与 /invites 不丢团队", async ({
     page,
   }) => {
     const username = uniqueUsername("e2e_ctx");
@@ -156,6 +156,19 @@ test.describe("flow 11: 空间切换", () => {
 
     // 从团队空间点击侧栏系统入口（链接携带 ?space={slug}）：
     // 切换器仍显示团队名，侧栏模块链接仍指向团队空间。
+    await page
+      .locator("aside")
+      .getByRole("link", { name: "文档", exact: true })
+      .click();
+    await expect(page).toHaveURL(
+      new RegExp(`/documents\\?space=${teamSlug}$`),
+      { timeout: 30_000 },
+    );
+    await expect(switcherTrigger(page)).toHaveText(teamName);
+    await expect(
+      page.locator(`aside a[href="/space/${teamSlug}/dashboard"]`),
+    ).toBeVisible();
+
     await page
       .locator("aside")
       .getByRole("link", { name: "关于系统" })
