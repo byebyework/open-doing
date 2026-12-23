@@ -72,6 +72,7 @@ describe("DataTable", () => {
             info: (page, pageCount, total) => `第 ${page} / ${pageCount} 页 · 共 ${total} 项`,
             pageSizeLabel: (size: number) => `每页 ${size} 条`,
             selectAll: "全选",
+            pagination: "分页导航",
           }}
           testIdPrefix="probe"
           {...overrides}
@@ -230,5 +231,41 @@ describe("DataTable", () => {
     expect(th.className).toContain("sticky");
     render({ pagination: undefined });
     expect(document.body.querySelectorAll("tbody tr").length).toBe(ROWS.length);
+  });
+
+  it("applies shared column widths and alignment through colgroup and cells", () => {
+    render({
+      batch: undefined,
+      columns: [
+        {
+          accessorKey: "name",
+          header: "名称",
+          meta: { width: 240, align: "right" },
+        },
+      ],
+    });
+    const col = document.body.querySelector("colgroup col") as HTMLTableColElement;
+    const th = document.body.querySelector("thead th")!;
+    const td = document.body.querySelector("tbody td")!;
+    expect(col.style.width).toBe("240px");
+    expect(th.className).toContain("text-right");
+    expect(td.className).toContain("text-right");
+  });
+
+  it("row empty mode keeps the table header and renders a colSpan empty row", () => {
+    render({
+      batch: undefined,
+      data: [],
+      empty: { title: "无匹配结果", mode: "row", rowTestId: "empty-row" },
+    });
+    const emptyCell = document.body.querySelector('[data-testid="empty-row"]')!;
+    expect(emptyCell).not.toBeNull();
+    expect(emptyCell.getAttribute("colspan")).toBe("1");
+    expect(document.body.querySelector("thead th")).not.toBeNull();
+  });
+
+  it("hides the page-size switch when only one size is available", () => {
+    render({ batch: undefined, pagination: { pageSizes: [10] } });
+    expect(document.body.querySelector('[data-testid="probe-page-size"]')).toBeNull();
   });
 });

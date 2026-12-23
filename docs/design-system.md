@@ -205,11 +205,18 @@ bars. Focus ring is uniform family-wide:
 `focus-visible:border-ring focus-visible:ring-ring/40 focus-visible:ring-[3px]`, with
 `aria-invalid` using the `--error` ring.
 
-**Tables** — one header spec (12px, semibold, uppercase, `tracking-[0.04em]`,
-`--ink-400`, `pb-3`), row separators on `--border-subtle` (headers keep
-`--border-default`), row hover `hover:bg-[var(--color-surface-hover)]`, cell padding
-`px-3 py-3`. Card wrappers use `CARD_SHELL`; the codes-table progress bar consumes
-`--progress-height/--progress-radius`.
+**Tables** — new business lists use `components/ui/DataTable.tsx` (TanStack Table)
+rather than copying page-specific `<table>` markup. Columns own their layout through
+`meta: { width, align, headerClassName, cellClassName }`; `width` is emitted into
+`colgroup`, and `align: "right"` applies to both header and cells. Use `minWidth` for
+horizontal overflow, `empty.mode: "row"` for filtered empty results, and the shared
+pager labels for all pagination. One header spec applies everywhere: 12px, semibold,
+uppercase, `tracking-[0.04em]`, `--ink-400`, `pt-3 pb-3`; row separators on
+`--border-subtle` (headers keep `--border-default`), row hover
+`hover:bg-[var(--color-surface-hover)]`, cell padding `px-3 py-3 align-middle`.
+The component's card wrapper uses `CARD_SHELL`; the codes-table progress bar consumes
+`--progress-height/--progress-radius`. Existing specialized lists migrate to this
+shell incrementally instead of creating another table implementation.
 
 **Badges** — the vendored badge base IS the spec: pill (`--tag-radius`), tag font
 size (`--tag-font-size`), `px-2.5 py-0.5`; variants only override colors. Do not
