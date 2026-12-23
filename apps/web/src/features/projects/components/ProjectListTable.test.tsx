@@ -220,7 +220,7 @@ describe("ProjectListTable（DOM 探针）", () => {
   it("默认渲染全部行；名称是指向详情页的链接", () => {
     renderTable(rows);
     expect(queryAll("project-row")).toHaveLength(3);
-    const link = document.body.querySelector<HTMLAnchorElement>('[data-testid="project-row-0"] a');
+    const link = document.body.querySelector<HTMLAnchorElement>('a[data-testid="project-row-0"]');
     expect(link?.getAttribute("href")).toBe("/space/growth/projects/alpha");
   });
 
@@ -323,6 +323,7 @@ describe("ProjectListTable（DOM 探针）", () => {
 
     clickButton('[data-testid="project-page-next"]');
     expect(queryAll("project-row")).toHaveLength(1);
+    expect(document.body.querySelector('a[data-testid="project-row-0"]')).not.toBeNull();
 
     // 筛选变化重置回第 1 页
     const input = document.body.querySelector<HTMLInputElement>('[data-testid="project-search-input"]');
@@ -350,8 +351,8 @@ describe("ProjectListTable（DOM 探针）", () => {
   it("未完成项目的过期截止日期使用错误色", () => {
     renderTable(rows);
     const row = document.body.querySelector('[data-testid="project-row"]');
-    const dateCell = row?.querySelectorAll("td")[4];
-    expect(dateCell?.className).toContain("text-[var(--status-overdue)]");
+    const date = row?.querySelectorAll("td")[4]?.querySelector("span");
+    expect(date?.className).toContain("text-[var(--status-overdue)]");
   });
 });
 

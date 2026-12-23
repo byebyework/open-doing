@@ -106,7 +106,7 @@ export interface DataTableProps<TData extends RowData> {
     prev: string;
     next: string;
     info: (page: number, pageCount: number, total: number) => string;
-    pageSizeLabel: (size: number) => string;
+    pageSizeLabel?: (size: number) => string;
     selectAll: string;
     pagination: string;
   };
@@ -355,7 +355,7 @@ export function DataTable<TData extends RowData>({
                   data-testid={`${testIdPrefix}-page-size`}
                   className="inline-flex cursor-pointer items-center gap-1 rounded-[var(--radius-sm)] px-1.5 py-0.5 transition-colors hover:text-[var(--ink-900)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--primary)]"
                 >
-                  {pagerLabels.pageSizeLabel(paginationState.pageSize)}
+                  {pagerLabels.pageSizeLabel?.(paginationState.pageSize)}
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
@@ -365,7 +365,7 @@ export function DataTable<TData extends RowData>({
                     data-testid={`${testIdPrefix}-page-size-${size}`}
                     onSelect={() => changePageSize(size)}
                   >
-                    {pagerLabels.pageSizeLabel(size)}
+                    {pagerLabels.pageSizeLabel?.(size)}
                   </DropdownMenuItem>
                 ))}
               </DropdownMenuContent>

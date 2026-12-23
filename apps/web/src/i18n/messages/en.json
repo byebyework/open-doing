@@ -130,7 +130,8 @@
     "morePages": "More pages",
     "copyCopied": "Copied {value}",
     "copyFailed": "Copy failed. Please select it manually.",
-    "batchSelected": "{count} selected"
+    "batchSelected": "{count} selected",
+    "selectAll": "Select all"
   },
   "errors": {
     "notLoggedIn": "Please sign in first",
