@@ -336,12 +336,15 @@ describe("ProjectListTable（DOM 探针）", () => {
     expect(queryAll("project-row")).toHaveLength(2);
   });
 
-  it("截止时间与进度内完成任务数渲染", () => {
+  it("截止时间与进度内任务数渲染", () => {
     renderTable(rows);
     expect(document.body.textContent).toContain("2026-11-30");
     expect(
-      document.body.querySelector('[data-testid="project-task-progress-a"]')?.textContent,
-    ).toContain("7/12");
+      document.body.querySelector('[data-testid="project-task-count-a"]')?.textContent,
+    ).toContain("12");
+    expect(
+      document.body.querySelector('[data-testid="project-task-count-a"]')?.textContent,
+    ).not.toContain("7/12");
   });
 
   it("未完成项目的过期截止日期使用错误色", () => {

@@ -6,6 +6,7 @@ import { motion } from "motion/react";
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
+  ListTodoIcon,
   MoreHorizontalIcon,
   Trash2Icon,
 } from "lucide-react";
@@ -139,6 +140,7 @@ export function ProjectListTable({
   const tCommon = useTranslations("common");
   const tErrors = useTranslations("errors");
   const tDate = useTranslations("date");
+  const tDashboard = useTranslations("dashboard");
   const router = useRouter();
   const [filters, setFilters] = useState<ProjectListFilters>({
     status: "all",
@@ -398,17 +400,13 @@ export function ProjectListTable({
                       </span>
                       {row.taskCount > 0 ? (
                         <span
-                          data-testid={`project-task-progress-${row.id}`}
-                          className="tabular-nums text-[12px] text-[var(--color-text-faint)]"
+                          data-testid={`project-task-count-${row.id}`}
+                          className="inline-flex items-center gap-1 tabular-nums text-[12px] text-[var(--color-text-faint)]"
                         >
-                          <span aria-hidden="true">
-                            {row.doneCount}/{row.taskCount}
-                          </span>
+                          <ListTodoIcon className="size-3.5" aria-hidden="true" />
+                          <span aria-hidden="true">{row.taskCount}</span>
                           <span className="sr-only">
-                            {t("progressDoneTasks", {
-                              done: row.doneCount,
-                              total: row.taskCount,
-                            })}
+                            {tDashboard("taskCount", { count: row.taskCount })}
                           </span>
                         </span>
                       ) : null}

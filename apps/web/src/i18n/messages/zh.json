@@ -907,7 +907,6 @@
     "colLead": "负责人",
     "colDueDate": "截止时间",
     "colTaskCount": "任务数",
-    "progressDoneTasks": "已完成 {done}/{total} 项任务",
     "changeStatus": "更改状态...",
     "leadNotMember": "负责人必须是团队成员",
     "memberNotInTeam": "成员必须是团队成员",
