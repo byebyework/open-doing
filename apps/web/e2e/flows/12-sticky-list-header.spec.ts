@@ -14,7 +14,7 @@ import {
  *
  * 吸顶断裂发生在 CSS 层（变体类缺规则时 DOM className 照常存在，组件
  * 测试测不出），只能对真实滚动断言：列表向下滚过表头自然位置后，
- * 首个 th 必须钉在 <main>（唯一滚动容器）顶部正下方。
+ * 首个 th 必须钉在吸顶顶栏下方；页面滚动容器是 window，而不是 <main>。
  */
 test.describe("flow 12: 列表吸顶表头", () => {
   test("列表视图向下滚动后表头吸顶在顶栏下方", async ({ page }) => {
@@ -46,7 +46,7 @@ test.describe("flow 12: 列表吸顶表头", () => {
     expect(naturalBox).not.toBeNull();
     expect(naturalBox!.y).toBeGreaterThan(mainBox!.y);
 
-    await main.evaluate((el) => el.scrollTo(0, 500));
+    await page.evaluate(() => window.scrollTo(0, 500));
     await expect(async () => {
       const stuckBox = await firstHeader.boundingBox();
       expect(stuckBox).not.toBeNull();
@@ -82,7 +82,7 @@ test.describe("flow 12: 列表吸顶表头", () => {
     const mainBox = await main.boundingBox();
     expect(mainBox).not.toBeNull();
 
-    await main.evaluate((el) => el.scrollTo(0, 500));
+    await page.evaluate(() => window.scrollTo(0, 500));
     await expect(async () => {
       const stuckBox = await firstHeader.boundingBox();
       expect(stuckBox).not.toBeNull();

@@ -383,24 +383,31 @@ export function SpaceTaskTable({
   ];
 
   // WHY: th 吸顶要求它不在任何 overflow 滚动容器内——overflow-x-auto 会成为
-  // sticky 的 scrollport，把 th 钳在容器顶、盖住首行且不随主内容区吸顶，
+  // sticky 的 scrollport，把 th 钳在容器顶、盖住首行且不随 window 吸顶，
   // 所以门关时 th 必须 static，门开时才同时放开裁剪与吸顶（两类必须同源）。
-  // 阈值取所在上下文能安全放开裁剪的最小宽：任务模块容器即主内容区，桌面
-  // 断点（861px）起放开——表格 min-w 920 在 861~920 容器的少量溢出交给页面
-  // 级横向滚动，换取桌面任意宽度下表头都能吸顶（976/1160 旧阈值留下大片
-  // 「表格装得下却永不吸顶」的死区，窄窗口用户必现）。项目详情主列旁有属性
-  // 卡片且列宽可能远窄于 920，放开裁剪会让表格压到属性卡上，保持 976 门控。
+  // 个人任务模块从容器 861px 起放开，避免旧 976/1160 阈值留下「表格装得下
+  // 却永不吸顶」的死区；团队任务模块多两列，最小表宽为 1040px，门控也同步
+  // 到 1040px。项目详情主列旁有属性卡片，保持 976 门控。
   // 变体类必须整串字面量出现在源码里（Tailwind 只提取字面量候选类，
-  // `${gate}:top-0` 这类拼接会进 DOM 却没有 CSS 规则，曾致表头
+  // 动态拼接完整 top 工具类会进 DOM 却没有 CSS 规则，曾致表头
   // sticky 无 top 值而吸顶失效；守卫见 design/tailwind-candidate-guard）。
-  // 顶栏在画布内固定、<main> 是唯一滚动容器，吸顶表头贴滚动容器顶部（top-0）。
+  // 页面是主滚动容器；顶栏吸顶，表头停在顶栏下方的 app-sticky-offset。
   const isProjectContext = taskOrigin === "project";
+  // 团队任务模块比个人 / 项目上下文多「所属项目 + 责任人」两列；920px 下
+  // 首列会被压到 8px（标题链接宽度为 0），因此表格需要 1040px。门控阈值
+  // 必须与表格实际最小宽度一致：放不下时保留卡内横向滚动，不能直接放开
+  // overflow，否则右侧列会被画布裁掉且无法到达。
+  const needsWideTeamTable = variant === "team" && showProjectColumn;
   const stickyGate = isProjectContext
-    ? "@min-[976px]:sticky @min-[976px]:top-0"
-    : "@min-[861px]:sticky @min-[861px]:top-0";
+    ? "@min-[976px]:sticky @min-[976px]:top-[var(--app-sticky-offset)]"
+    : needsWideTeamTable
+      ? "@min-[1040px]:sticky @min-[1040px]:top-[var(--app-sticky-offset)]"
+      : "@min-[861px]:sticky @min-[861px]:top-[var(--app-sticky-offset)]";
   const overflowGate = isProjectContext
     ? "@min-[976px]:overflow-visible"
-    : "@min-[861px]:overflow-visible";
+    : needsWideTeamTable
+      ? "@min-[1040px]:overflow-visible"
+      : "@min-[861px]:overflow-visible";
 
   return (
     <>
@@ -408,7 +415,9 @@ export function SpaceTaskTable({
         <div className={`overflow-x-auto ${overflowGate}`}>
         <table
           data-testid="space-task-table"
-          className="[&_td]:overflow-hidden w-full min-w-[920px] table-fixed border-collapse text-left text-[13px]"
+          className={`[&_td]:overflow-hidden w-full table-fixed border-collapse text-left text-[13px] ${
+            needsWideTeamTable ? "min-w-[1040px]" : "min-w-[920px]"
+          }`}
         >
           <thead>
             <tr>

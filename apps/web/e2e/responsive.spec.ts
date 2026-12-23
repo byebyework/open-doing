@@ -47,10 +47,11 @@ interface InCardScrollExemption {
 
 /** `/space/{spaceRef}/tasks?view=list`：一张卡内横滚表格。 */
 const SPACE_TASK_TABLE: InCardScrollExemption = {
-  container: "div.overflow-x-auto",
+  // 甘特面板也常驻挂载且自带横向滚动器；这里只校验当前列表面板的表格。
+  container: '[data-testid="tasks-view-panel-list"] div.overflow-x-auto',
   count: 1,
   reason:
-    "SpaceTaskTable 在卡片内横向滚动（min-w-[920px] 表格 + overflow-x-auto），页面不横向溢出",
+    "SpaceTaskTable 在卡片内横向滚动（min-w-[920px]/[1040px] 表格 + overflow-x-auto），页面不横向溢出",
 };
 
 /** `/space/[teamSlug]/settings`：成员表（同一卡内横滚模式）。 */
@@ -898,5 +899,53 @@ test.describe("auth workspace layout", () => {
     );
     expect(running).toBe(0);
     expect(hydrationErrors).toEqual([]);
+  });
+});
+
+test.describe("app shell document scrolling", () => {
+  test("scrolls the window instead of the dashboard main region", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 500 });
+    await registerUser(page, uniqueUsername("e2e_shell"));
+    await page.goto("/space/personal/dashboard");
+    await expect(
+      page.getByRole("heading", { name: "仪表盘", level: 1 }),
+    ).toBeVisible();
+
+    const main = page.locator("main").first();
+    await expect(main).toBeVisible();
+
+    const dimensions = await page.evaluate(() => ({
+      documentHeight: document.documentElement.scrollHeight,
+      viewportHeight: window.innerHeight,
+    }));
+    expect(dimensions.documentHeight).toBeGreaterThan(dimensions.viewportHeight);
+
+    const mainScroll = await main.evaluate((element) => ({
+      clientHeight: element.clientHeight,
+      scrollHeight: element.scrollHeight,
+      overflowY: getComputedStyle(element).overflowY,
+    }));
+    expect(mainScroll.overflowY).not.toBe("auto");
+    expect(mainScroll.overflowY).not.toBe("scroll");
+    expect(mainScroll.scrollHeight).toBeLessThanOrEqual(
+      mainScroll.clientHeight + 1,
+    );
+
+    await page.evaluate(() => window.scrollTo(0, 240));
+    await expect
+      .poll(() => page.evaluate(() => window.scrollY))
+      .toBeGreaterThan(0);
+    expect(await main.evaluate((element) => element.scrollTop)).toBe(0);
+
+    const topbar = page.locator("header").first();
+    const sidebar = page.getByRole("complementary").first();
+    await expect(topbar).toBeVisible();
+    await expect(sidebar).toBeVisible();
+    const topbarBox = await topbar.boundingBox();
+    const sidebarBox = await sidebar.boundingBox();
+    expect(topbarBox?.y).toBe(8);
+    expect(sidebarBox?.y).toBe(0);
   });
 });

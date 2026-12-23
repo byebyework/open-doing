@@ -698,11 +698,11 @@ export function SpaceGantt({
   return (
     <TooltipProvider delayDuration={400}>
       <div data-testid="space-gantt" className={CARD_CLASS}>
-        {/* 表头行独立于横向滚动容器：页面级 sticky 吸顶（若留在 overflow-x-auto
-            内，该容器同时是纵向滚动容器，会吞掉纵向 sticky 且产生内滚双滑轨）；
+        {/* 表头行独立于横向滚动容器：相对 window sticky 吸顶，并停在应用顶栏下方
+            （若留在 overflow-x-auto 内，该容器会成为 sticky scrollport）；
             轴刻度经 scrollLeft 单向同步跟随主滚动器（同步目标 overflow-hidden，
             不可独立滚动，无反馈环）。 */}
-        <div className="sticky top-0 z-20 flex border-b border-(--ink-900)/[0.06] bg-[var(--surface-white)]">
+        <div className="sticky top-[var(--app-sticky-offset)] z-20 flex border-b border-(--ink-900)/[0.06] bg-[var(--surface-white)]">
           <div
             data-testid="gantt-left-header"
             className={cn(
