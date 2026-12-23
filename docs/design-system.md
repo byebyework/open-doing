@@ -220,6 +220,8 @@ shell incrementally instead of creating another table implementation.
 `SpaceTaskTable` is the specialized task-domain consumer: it keeps optimistic
 status editing, origin-aware links and task filtering in the feature layer,
 while DataTable owns pagination, column geometry, selection and batch UI.
+`TagsModuleView` uses the same shell for tag type/search filtering and batch
+deletion without introducing a second table implementation.
 Embedded tabs may use `surface="bare"`; `scrollClassName` and
 `meta.headerClassName` preserve container-query sticky-header gates.
 
