@@ -964,6 +964,7 @@
     "dependencyTargetInvalid": "依赖项目不存在或不在同一空间",
     "dependencySelf": "项目不能依赖自己",
     "dependencyCycle": "依赖关系不能形成循环",
+    "batchChangeStatus": "更改状态",
     "batchStatusUpdated": "已批量更新 {count} 个项目的状态",
     "batchDeleted": "已批量删除 {count} 个项目",
     "batchDeleteConfirmTitle": "确认删除这些项目？",

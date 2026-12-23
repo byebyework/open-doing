@@ -11,7 +11,12 @@ import type { AppLocale } from "@open-doing/core/i18n/config";
 import zh from "@/i18n/messages/zh.json";
 
 import { vi } from "vitest";
-import { deleteTeamProjectAction, updateTeamProjectStatusAction } from "../actions";
+import {
+  deleteTeamProjectAction,
+  deleteTeamProjectsAction,
+  updateTeamProjectStatusAction,
+  updateTeamProjectsStatusAction,
+} from "../actions";
 import {
   filterProjectRows,
   ProjectListTable,
@@ -30,7 +35,9 @@ vi.mock("../actions", async (importOriginal) => {
   return {
     ...actual,
     deleteTeamProjectAction: vi.fn(),
+    deleteTeamProjectsAction: vi.fn(),
     updateTeamProjectStatusAction: vi.fn(),
+    updateTeamProjectsStatusAction: vi.fn(),
   };
 });
 
@@ -263,10 +270,10 @@ describe("ProjectListTable（DOM 探针）", () => {
     expect(link?.getAttribute("href")).toBe("/space/growth/projects/alpha");
   });
 
-  it("团队表格 7 列（负责人/截止时间在列，任务数合并进进度）", () => {
+  it("团队表格包含选择列与 7 个业务列（负责人/截止时间在列）", () => {
     renderTable(rows);
     const headers = Array.from(document.body.querySelectorAll("th")).map((th) => th.textContent);
-    expect(headers).toHaveLength(7);
+    expect(headers).toHaveLength(8);
     expect(headers.some((h) => h?.includes("负责人"))).toBe(true);
     expect(headers.some((h) => h?.includes("截止时间"))).toBe(true);
     expect(headers.some((h) => h?.includes("任务数"))).toBe(false);
@@ -276,10 +283,10 @@ describe("ProjectListTable（DOM 探针）", () => {
     expect(document.body.textContent).toContain("负责人甲");
   });
 
-  it("个人空间 6 列（无负责人列）", () => {
+  it("个人空间包含选择列与 6 个业务列（无负责人列）", () => {
     renderTablePersonal(rows);
     const headers = Array.from(document.body.querySelectorAll("th")).map((th) => th.textContent);
-    expect(headers).toHaveLength(6);
+    expect(headers).toHaveLength(7);
     expect(headers.some((h) => h?.includes("负责人"))).toBe(false);
   });
 
@@ -391,8 +398,96 @@ describe("ProjectListTable（DOM 探针）", () => {
   it("未完成项目的过期截止日期使用错误色", () => {
     renderTable(rows);
     const row = document.body.querySelector('[data-testid="project-row"]');
-    const date = row?.querySelectorAll("td")[4]?.querySelector("span");
+    const date = row?.querySelectorAll("td")[5]?.querySelector("span");
     expect(date?.className).toContain("text-[var(--status-overdue)]");
+  });
+});
+
+describe("ProjectListTable 批量操作", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+  const teamId = "66666666-6666-6666-6666-666666666666";
+
+  beforeEach(() => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    vi.mocked(updateTeamProjectsStatusAction).mockResolvedValue({
+      ok: true,
+      data: { count: 1 },
+    });
+    vi.mocked(deleteTeamProjectsAction).mockResolvedValue({
+      ok: true,
+      data: { count: 1 },
+    });
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+  });
+
+  function renderTable() {
+    act(() => {
+      root.render(
+        <NextIntlClientProvider locale={"zh" as AppLocale} messages={zh}>
+          <ProjectListTable
+            rows={[rows[0]!]}
+            space={{ kind: "team", teamId }}
+            canManage
+            today="2026-12-01"
+          />
+        </NextIntlClientProvider>,
+      );
+    });
+  }
+
+  function click(testId: string) {
+    const element = document.body.querySelector<HTMLElement>(`[data-testid="${testId}"]`);
+    if (!element) throw new Error(`missing ${testId}`);
+    act(() => {
+      element.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+  }
+
+  function openMenu(testId: string) {
+    const trigger = document.body.querySelector<HTMLElement>(`[data-testid="${testId}"]`);
+    if (!trigger) throw new Error(`missing ${testId}`);
+    act(() => {
+      trigger.dispatchEvent(
+        new MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0 }),
+      );
+    });
+  }
+
+  it("wires selected ids to the batch status action", async () => {
+    renderTable();
+    click("project-select-all");
+    openMenu("project-batch-status");
+    click("project-batch-status-completed");
+    await act(async () => {});
+    await act(async () => {});
+
+    expect(updateTeamProjectsStatusAction).toHaveBeenCalledWith({
+      teamId,
+      ids: ["a"],
+      status: "completed",
+    });
+  });
+
+  it("confirms before calling the batch delete action", async () => {
+    renderTable();
+    click("project-select-all");
+    click("project-batch-delete");
+    const confirm = document.body.querySelector<HTMLButtonElement>(
+      '[data-testid="batch-confirm-button"]',
+    );
+    expect(confirm).not.toBeNull();
+    act(() => confirm!.click());
+    await act(async () => {});
+    await act(async () => {});
+
+    expect(deleteTeamProjectsAction).toHaveBeenCalledWith({ teamId, ids: ["a"] });
   });
 });
 

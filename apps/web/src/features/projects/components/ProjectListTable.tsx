@@ -28,11 +28,15 @@ import { UserAvatar } from "@/components/ui/UserAvatar";
 import { PriorityChip } from "@/components/ui/PriorityChip";
 import {
   deletePersonalProjectAction,
+  deletePersonalProjectsAction,
   updatePersonalProjectStatusAction,
+  updatePersonalProjectsStatusAction,
 } from "@/features/personal/projects/actions";
 import {
   deleteTeamProjectAction,
+  deleteTeamProjectsAction,
   updateTeamProjectStatusAction,
+  updateTeamProjectsStatusAction,
 } from "../actions";
 import {
   DEFAULT_PROJECT_LIST_VIEW,
@@ -239,6 +243,47 @@ export function ProjectListTable({
     } finally {
       setDeleting(false);
     }
+  };
+
+  const changeBatchStatus = async (ids: string[], value: string) => {
+    if (!canManage) return;
+    const status = value as ProjectStatus;
+    let result: Awaited<ReturnType<typeof updateTeamProjectsStatusAction>>;
+    try {
+      result =
+        space.kind === "team"
+          ? await updateTeamProjectsStatusAction({ teamId: space.teamId, ids, status })
+          : await updatePersonalProjectsStatusAction(ids, status);
+    } catch {
+      toast.error(tErrors("operationFailed"));
+      throw new Error("Batch status request failed");
+    }
+    if (!result.ok) {
+      toast.error(result.errors.form ?? tErrors("operationFailed"));
+      throw new Error("Batch status update rejected");
+    }
+    toast.success(t("batchStatusUpdated", { count: result.data.count }));
+    router.refresh();
+  };
+
+  const deleteBatchProjects = async (ids: string[]) => {
+    if (!canManage) return;
+    let result: Awaited<ReturnType<typeof deleteTeamProjectsAction>>;
+    try {
+      result =
+        space.kind === "team"
+          ? await deleteTeamProjectsAction({ teamId: space.teamId, ids })
+          : await deletePersonalProjectsAction(ids);
+    } catch {
+      toast.error(tErrors("operationFailed"));
+      throw new Error("Batch delete request failed");
+    }
+    if (!result.ok) {
+      toast.error(result.errors.form ?? tErrors("operationFailed"));
+      throw new Error("Batch delete rejected");
+    }
+    toast.success(t("batchDeleted", { count: result.data.count }));
+    router.refresh();
   };
 
   // 标签筛选项从行内标签去重派生（保持首次出现顺序）。
@@ -593,6 +638,44 @@ export function ProjectListTable({
           onPageChange: ({ page: nextPage }) =>
             setView((current) => ({ ...current, page: nextPage })),
         }}
+        batch={
+          canManage
+            ? {
+                actions: [
+                  {
+                    kind: "menu",
+                    key: "status",
+                    label: t("batchChangeStatus"),
+                    options: PROJECT_STATUSES.map((status) => ({
+                      value: status,
+                      label: statusLabel(status),
+                    })),
+                    onSelect: changeBatchStatus,
+                  },
+                  {
+                    kind: "button",
+                    key: "delete",
+                    label: tCommon("delete"),
+                    tone: "danger",
+                    confirm: {
+                      title: t("batchDeleteConfirmTitle"),
+                      description: t("batchDeleteConfirmDescription"),
+                      confirmLabel: t("batchDeleteConfirmLabel"),
+                    },
+                    onSelect: deleteBatchProjects,
+                  },
+                ],
+              }
+            : undefined
+        }
+        batchUiLabels={
+          canManage
+            ? {
+                selectedCount: (count) => tCommon("batchSelected", { count }),
+                cancel: tCommon("cancel"),
+              }
+            : undefined
+        }
         pagerLabels={{
           prev: t("pagePrev"),
           next: t("pageNext"),

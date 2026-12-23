@@ -964,6 +964,7 @@
     "dependencyTargetInvalid": "Dependency project not found or outside this space",
     "dependencySelf": "A project cannot depend on itself",
     "dependencyCycle": "Dependencies cannot form a cycle",
+    "batchChangeStatus": "Change status",
     "batchStatusUpdated": "Updated status of {count} projects",
     "batchDeleted": "Deleted {count} projects",
     "batchDeleteConfirmTitle": "Delete these projects?",
