@@ -119,6 +119,14 @@ export interface DataTableProps<TData extends RowData> {
   className?: string;
   /** 表格横向滚动的最小宽度；不传时由列宽和容器共同决定。 */
   minWidth?: number;
+  /** card = 统一卡片外壳；bare = 嵌入已有容器（如项目详情任务 Tab）。 */
+  surface?: "card" | "bare";
+  /** 传给原生 table 的测试标识（专用列表迁移期间保留既有契约）。 */
+  tableTestId?: string;
+  /** 追加到原生 table 的类名（例如 `[&_td]:overflow-hidden`）。 */
+  tableClassName?: string;
+  /** 追加到横向滚动/裁剪容器的类名（支持容器查询断点门控）。 */
+  scrollClassName?: string;
   caption?: ReactNode;
   getRowTestId?: (row: TData, index: number) => string;
   rowClassName?: (row: TData) => string | undefined;
@@ -142,6 +150,10 @@ export function DataTable<TData extends RowData>({
   testIdPrefix,
   className,
   minWidth,
+  surface = "card",
+  tableTestId,
+  tableClassName,
+  scrollClassName,
   caption,
   getRowTestId,
   rowClassName,
@@ -235,9 +247,19 @@ export function DataTable<TData extends RowData>({
 
   return (
     <div className={cn("flex flex-col gap-3", className)}>
-      <div className={cn("overflow-x-auto", CARD_SHELL)}>
+      <div
+        className={cn(
+          "overflow-x-auto",
+          surface === "card" && CARD_SHELL,
+          scrollClassName,
+        )}
+      >
         <table
-          className="w-full table-fixed border-collapse text-[13px]"
+          data-testid={tableTestId}
+          className={cn(
+            "w-full table-fixed border-collapse text-[13px]",
+            tableClassName,
+          )}
           style={minWidth ? { minWidth } : undefined}
         >
           {caption ? <caption className="sr-only">{caption}</caption> : null}

@@ -262,6 +262,22 @@ describe("DataTable", () => {
     expect(td.className).toContain("text-right");
   });
 
+  it("supports a bare surface and specialized table/scroll hooks", () => {
+    render({
+      surface: "bare",
+      tableTestId: "space-task-table",
+      tableClassName: "[&_td]:overflow-hidden",
+      scrollClassName: "@min-[861px]:overflow-visible",
+      className: "@container",
+    });
+    const table = document.body.querySelector("table")!;
+    expect(table.getAttribute("data-testid")).toBe("space-task-table");
+    expect(table.className).toContain("[&_td]:overflow-hidden");
+    expect(table.parentElement?.className).toContain("@min-[861px]:overflow-visible");
+    expect(table.parentElement?.className).not.toContain("rounded-xl");
+    expect(table.parentElement?.parentElement?.className).toContain("@container");
+  });
+
   it("row empty mode keeps the table header and renders a colSpan empty row", () => {
     render({
       batch: undefined,
