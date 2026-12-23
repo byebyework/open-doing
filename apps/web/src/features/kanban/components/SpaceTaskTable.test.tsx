@@ -19,13 +19,23 @@ import zh from "@/i18n/messages/zh.json";
 const {
   refresh,
   updatePersonalTaskAction,
+  updatePersonalTasksAction,
+  deletePersonalTasksAction,
   updateTeamTaskAction,
+  updateTeamTasksAction,
+  deleteTeamTasksAction,
   toastError,
+  toastSuccess,
 } = vi.hoisted(() => ({
   refresh: vi.fn(),
   updatePersonalTaskAction: vi.fn(),
+  updatePersonalTasksAction: vi.fn(),
+  deletePersonalTasksAction: vi.fn(),
   updateTeamTaskAction: vi.fn(),
+  updateTeamTasksAction: vi.fn(),
+  deleteTeamTasksAction: vi.fn(),
   toastError: vi.fn(),
+  toastSuccess: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -37,20 +47,23 @@ vi.mock("next/navigation", () => ({
 
 vi.mock("next/link", () => ({
   default: (props: { href: string; children: React.ReactNode }) =>
-    // eslint-disable-next-line @next/next/no-html-link-for-pages
     <a href={props.href}>{props.children}</a>,
 }));
 
 vi.mock("sonner", () => ({
-  toast: { error: toastError },
+  toast: { error: toastError, success: toastSuccess },
 }));
 
 vi.mock("@/features/personal/tasks/actions", () => ({
   updatePersonalTaskAction,
+  updatePersonalTasksAction,
+  deletePersonalTasksAction,
 }));
 
 vi.mock("@/features/tasks/actions", () => ({
   updateTeamTaskAction,
+  updateTeamTasksAction,
+  deleteTeamTasksAction,
 }));
 
 import type { KanbanCardItem, TeamKanbanCardItem } from "@open-doing/core/features/kanban/service";
@@ -302,6 +315,7 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
     renderPersonal();
 
     expect(headers()).toEqual([
+      "",
       zh.tasks.colTask,
       zh.tasks.projectLabel,
       zh.tasks.colMilestone,
@@ -313,7 +327,7 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
     ]);
 
     const titles = Array.from(
-      document.querySelectorAll("tbody tr td:first-child"),
+      document.querySelectorAll("tbody tr td:nth-child(2)"),
     ).map((td) => td.textContent);
     expect(titles).toEqual(["任务A", "任务D", "任务B", "任务C"]);
   });
@@ -321,7 +335,7 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
   it("标题是 <a href={taskHrefs[id]}>，文本为任务标题", () => {
     renderPersonal();
 
-    const link = document.querySelector("tbody tr td:first-child a");
+    const link = document.querySelector("tbody tr td:nth-child(2) a");
     expect(link?.getAttribute("href")).toBe(`/personal/tasks/${rowA.id}`);
     expect(link?.textContent).toBe("任务A");
   });
@@ -330,7 +344,7 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
     renderPersonal();
 
     const projectCell = document.querySelector(
-      "tbody tr:first-child td:nth-child(2)",
+      "tbody tr:first-child td:nth-child(3)",
     );
     // ProjectTag 为「色点 + 文字」归属标识（无 chip 底色），色点是单元内唯一的圆点元素。
     expect(projectCell?.textContent).toContain("官网改版");
@@ -370,6 +384,7 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
     renderTeam();
 
     expect(headers()).toEqual([
+      "",
       zh.tasks.colTask,
       zh.tasks.projectLabel,
       zh.tasks.colMilestone,
@@ -388,6 +403,7 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
     renderTeamProject();
 
     expect(headers()).toEqual([
+      "",
       zh.tasks.colTask,
       zh.tasks.colMilestone,
       zh.tags.tagNameLabel,
@@ -403,7 +419,7 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
     renderTeamProject();
 
     const secondCell = document.querySelector(
-      "tbody tr:first-child td:nth-child(2)",
+      "tbody tr:first-child td:nth-child(3)",
     );
     expect(secondCell?.textContent).not.toContain("官网改版");
   });
@@ -436,13 +452,13 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
       "@container",
     );
     // 吸顶与门控同源：门关（内滚）时 th 必须 static，避免被滚动容器钳位盖住首行。
-    expect(table.querySelector("th")!.className).toContain(
+    expect(table.querySelectorAll("th")[1]!.className).toContain(
       "@min-[861px]:sticky",
     );
-    expect(table.querySelector("th")!.className).toContain(
+    expect(table.querySelectorAll("th")[1]!.className).toContain(
       "@min-[861px]:top-0",
     );
-    expect(table.querySelector("th")!.className).not.toContain("sticky top");
+    expect(table.querySelectorAll("th")[1]!.className).not.toContain("sticky top");
   });
 
   it("overflow 门控：项目上下文用 976 阈值", () => {
@@ -452,10 +468,10 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
     expect(table.parentElement!.className).toContain(
       "@min-[976px]:overflow-visible",
     );
-    expect(table.querySelector("th")!.className).toContain(
+    expect(table.querySelectorAll("th")[1]!.className).toContain(
       "@min-[976px]:sticky",
     );
-    expect(table.querySelector("th")!.className).toContain(
+    expect(table.querySelectorAll("th")[1]!.className).toContain(
       "@min-[976px]:top-0",
     );
   });
@@ -470,6 +486,7 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
       (col) => (col as HTMLTableColElement).style.width || "auto",
     );
     expect(widths).toEqual([
+      "auto",
       "auto",
       "90px",
       "100px",
@@ -766,7 +783,7 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
     );
 
     expect(bodyRows()).toHaveLength(1);
-    expect(bodyRows()[0].querySelector("td:first-child")?.textContent).toBe(
+    expect(bodyRows()[0].querySelector("td:nth-child(2)")?.textContent).toBe(
       "交集命中",
     );
   });
@@ -782,7 +799,7 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
       rows,
     );
     expect(bodyRows()).toHaveLength(1);
-    expect(bodyRows()[0].querySelector("td:first-child")?.textContent).toBe(
+    expect(bodyRows()[0].querySelector("td:nth-child(2)")?.textContent).toBe(
       "带标签",
     );
 
@@ -899,7 +916,7 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
     });
 
     expect(bodyRows()).toHaveLength(1);
-    expect(bodyRows()[0].querySelector("td:first-child")?.textContent).toBe(
+    expect(bodyRows()[0].querySelector("td:nth-child(2)")?.textContent).toBe(
       "待办行",
     );
   });
@@ -943,7 +960,7 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
 
     // 乐观状态把第一行变为进行中：status=todo 筛选立即把它移出列表。
     expect(bodyRows()).toHaveLength(1);
-    expect(bodyRows()[0].querySelector("td:first-child")?.textContent).toBe(
+    expect(bodyRows()[0].querySelector("td:nth-child(2)")?.textContent).toBe(
       "待办二",
     );
     expect(updatePersonalTaskAction).toHaveBeenCalledWith("f-a", {
@@ -958,7 +975,7 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
     });
 
     expect(bodyRows()).toHaveLength(1);
-    expect(bodyRows()[0].querySelector("td:first-child")?.textContent).toBe(
+    expect(bodyRows()[0].querySelector("td:nth-child(2)")?.textContent).toBe(
       "待办二",
     );
     expect(refresh).toHaveBeenCalled();
@@ -1000,7 +1017,7 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
     // 回滚把状态改回 todo：行重新进入 status=todo 的筛选列表。
     expect(bodyRows()).toHaveLength(2);
     expect(
-      Array.from(document.querySelectorAll("tbody tr td:first-child")).map(
+      Array.from(document.querySelectorAll("tbody tr td:nth-child(2)")).map(
         (td) => td.textContent,
       ),
     ).toEqual(["待办一", "待办二"]);
@@ -1241,4 +1258,99 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
       window.history.replaceState(null, "", "/");
     }
   });
+  it("批量修改状态：个人任务把选中 id 传给批量 action", async () => {
+    vi.mocked(updatePersonalTasksAction).mockResolvedValue({
+      ok: true,
+      data: { count: 1 },
+    });
+    renderPersonal([rowA]);
+
+    clickPageControl("task-list-select-all");
+    const trigger = document.body.querySelector<HTMLButtonElement>(
+      '[data-testid="task-list-batch-status"]',
+    )!;
+    act(() => {
+      trigger.dispatchEvent(
+        new MouseEvent("pointerdown", { bubbles: true, cancelable: true }),
+      );
+    });
+    const option = document.body.querySelector<HTMLButtonElement>(
+      '[data-testid="task-list-batch-status-done"]',
+    )!;
+    act(() => {
+      option.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    await act(async () => {});
+    await act(async () => {});
+
+    expect(updatePersonalTasksAction).toHaveBeenCalledWith(["row-a"], {
+      status: "done",
+    });
+    expect(toastSuccess).toHaveBeenCalled();
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("批量修改优先级：团队任务携带 teamId 与 patch", async () => {
+    vi.mocked(updateTeamTasksAction).mockResolvedValue({
+      ok: true,
+      data: { count: 1 },
+    });
+    renderTeam([{ ...rowA, assigneeId: "user-1", assigneeName: "王工" }]);
+
+    clickPageControl("task-list-select-all");
+    const trigger = document.body.querySelector<HTMLButtonElement>(
+      '[data-testid="task-list-batch-priority"]',
+    )!;
+    act(() => {
+      trigger.dispatchEvent(
+        new MouseEvent("pointerdown", { bubbles: true, cancelable: true }),
+      );
+    });
+    const option = document.body.querySelector<HTMLButtonElement>(
+      '[data-testid="task-list-batch-priority-high"]',
+    )!;
+    act(() => {
+      option.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    await act(async () => {});
+    await act(async () => {});
+
+    expect(updateTeamTasksAction).toHaveBeenCalledWith({
+      teamId: "team-1",
+      ids: ["row-a"],
+      patch: { priority: "high" },
+    });
+  });
+
+  it("批量删除：确认后调用个人批量删除 action", async () => {
+    vi.mocked(deletePersonalTasksAction).mockResolvedValue({
+      ok: true,
+      data: { count: 1 },
+    });
+    renderPersonal([rowA]);
+
+    clickPageControl("task-list-select-all");
+    clickPageControl("task-list-batch-delete");
+    const confirm = document.body.querySelector<HTMLButtonElement>(
+      '[data-testid="batch-confirm-button"]',
+    )!;
+    expect(confirm).not.toBeNull();
+    act(() => confirm.click());
+    await act(async () => {});
+    await act(async () => {});
+
+    expect(deletePersonalTasksAction).toHaveBeenCalledWith(["row-a"]);
+  });
+
+  it("团队成员只能勾选自己可编辑/删除的任务", () => {
+    renderTeam(
+      [{ ...rowA, assigneeId: "user-2", assigneeName: "其他成员" }],
+      { role: "member", actorId: "user-1" },
+    );
+    const checkbox = document.body.querySelector<HTMLInputElement>(
+      '[data-testid="task-list-row-select-row-a"]',
+    );
+    expect(checkbox?.disabled).toBe(true);
+  });
+
 });

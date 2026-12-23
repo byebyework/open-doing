@@ -120,6 +120,35 @@ export async function deletePersonalTaskAction(
   }
 }
 
+/** 批量更新个人任务状态/优先级（归属条件内 all-or-nothing）。 */
+export async function updatePersonalTasksAction(
+  ids: string[],
+  patch: { status?: TaskStatus; priority?: TaskPriority },
+): Promise<ActionResult<{ count: number }>> {
+  const user = await requireUser();
+
+  try {
+    const count = await updatePersonalTasks(user.id, ids, patch);
+    return { ok: true, data: { count } };
+  } catch (error) {
+    return toFailure(error);
+  }
+}
+
+/** 批量删除个人任务（归属条件内 all-or-nothing）。 */
+export async function deletePersonalTasksAction(
+  ids: string[],
+): Promise<ActionResult<{ count: number }>> {
+  const user = await requireUser();
+
+  try {
+    const count = await deletePersonalTasks(user.id, ids);
+    return { ok: true, data: { count } };
+  } catch (error) {
+    return toFailure(error);
+  }
+}
+
 /** 新增子任务。 */
 export async function addPersonalSubtaskAction(
   taskId: string,

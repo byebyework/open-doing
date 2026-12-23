@@ -19,10 +19,18 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/shadcn/dropdown-menu";
-import { updatePersonalTaskAction } from "@/features/personal/tasks/actions";
+import {
+  deletePersonalTasksAction,
+  updatePersonalTaskAction,
+  updatePersonalTasksAction,
+} from "@/features/personal/tasks/actions";
 import { TaskTags } from "@/features/tags/components/TaskTags";
 import { canEditTask } from "@open-doing/core/features/tasks/permissions";
-import { updateTeamTaskAction } from "@/features/tasks/actions";
+import {
+  deleteTeamTasksAction,
+  updateTeamTaskAction,
+  updateTeamTasksAction,
+} from "@/features/tasks/actions";
 import type { TeamRole } from "@open-doing/core/features/teams/permissions";
 import {
   appendTaskOrigin,
@@ -308,6 +316,65 @@ export function SpaceTaskTable({
     }
   }
 
+  async function changeBatchStatus(ids: string[], value: string) {
+    const status = value as TaskStatus;
+    let result: Awaited<ReturnType<typeof updateTeamTasksAction>>;
+    try {
+      result =
+        variant === "personal"
+          ? await updatePersonalTasksAction(ids, { status })
+          : await updateTeamTasksAction({ teamId: teamId!, ids, patch: { status } });
+    } catch {
+      toast.error(tCommon("networkError"));
+      throw new Error("Batch status request failed");
+    }
+    if (!result.ok) {
+      toast.error(firstError(result.errors, tErrors("operationFailed")));
+      throw new Error("Batch status update rejected");
+    }
+    toast.success(tKanban("batchStatusUpdated", { count: result.data.count }));
+    router.refresh();
+  }
+
+  async function changeBatchPriority(ids: string[], value: string) {
+    const priority = value as "high" | "medium" | "low";
+    let result: Awaited<ReturnType<typeof updateTeamTasksAction>>;
+    try {
+      result =
+        variant === "personal"
+          ? await updatePersonalTasksAction(ids, { priority })
+          : await updateTeamTasksAction({ teamId: teamId!, ids, patch: { priority } });
+    } catch {
+      toast.error(tCommon("networkError"));
+      throw new Error("Batch priority request failed");
+    }
+    if (!result.ok) {
+      toast.error(firstError(result.errors, tErrors("operationFailed")));
+      throw new Error("Batch priority update rejected");
+    }
+    toast.success(tKanban("batchPriorityUpdated", { count: result.data.count }));
+    router.refresh();
+  }
+
+  async function deleteBatchTasks(ids: string[]) {
+    let result: Awaited<ReturnType<typeof deleteTeamTasksAction>>;
+    try {
+      result =
+        variant === "personal"
+          ? await deletePersonalTasksAction(ids)
+          : await deleteTeamTasksAction({ teamId: teamId!, ids });
+    } catch {
+      toast.error(tCommon("networkError"));
+      throw new Error("Batch delete request failed");
+    }
+    if (!result.ok) {
+      toast.error(firstError(result.errors, tErrors("operationFailed")));
+      throw new Error("Batch delete rejected");
+    }
+    toast.success(tKanban("batchDeleted", { count: result.data.count }));
+    router.refresh();
+  }
+
   // 过滤保持既有排序（localRows 已排序），纯派生于渲染期，不进 state。
   const visibleRows = filterTaskRows(localRows, filters);
 
@@ -338,6 +405,14 @@ export function SpaceTaskTable({
 
   // 项目上下文同表仅一个项目，所属项目列不渲染。
   const showProjectColumn = taskOrigin !== "project";
+  const priorityLabel = (priority: "high" | "medium" | "low") =>
+    t(
+      priority === "high"
+        ? "priorityHigh"
+        : priority === "medium"
+          ? "priorityMedium"
+          : "priorityLow",
+    );
 
   // th 吸顶要求不在 overflow 滚动容器内；窄屏保留容器内横滚，桌面达到
   // 对应断点后放开 overflow，让表头随应用主滚动区吸顶。类名必须保持完整
@@ -538,6 +613,48 @@ export function SpaceTaskTable({
       tableClassName="[&_td]:overflow-hidden"
       tableTestId="space-task-table"
       rowClassName={(row) => (row.status === "done" ? "opacity-[0.62]" : undefined)}
+      canSelectRow={canEditRow}
+      selectionResetKey={filterKey}
+      batch={{
+        actions: [
+          {
+            kind: "menu",
+            key: "status",
+            label: tKanban("batchStatusTitle"),
+            options: STATUS_ORDER.map((status) => ({
+              value: status,
+              label: tKanban(STATUS_KEYS[status]),
+            })),
+            onSelect: changeBatchStatus,
+          },
+          {
+            kind: "menu",
+            key: "priority",
+            label: tKanban("batchPriorityTitle"),
+            options: (["high", "medium", "low"] as const).map((priority) => ({
+              value: priority,
+              label: priorityLabel(priority),
+            })),
+            onSelect: changeBatchPriority,
+          },
+          {
+            kind: "button",
+            key: "delete",
+            label: tCommon("delete"),
+            tone: "danger",
+            confirm: {
+              title: tKanban("batchDeleteConfirmTitle"),
+              description: tKanban("batchDeleteConfirmDescription"),
+              confirmLabel: tKanban("batchDeleteConfirmLabel"),
+            },
+            onSelect: deleteBatchTasks,
+          },
+        ],
+      }}
+      batchUiLabels={{
+        selectedCount: (count) => tCommon("batchSelected", { count }),
+        cancel: tCommon("cancel"),
+      }}
       empty={{
         title: tKanban("listEmptyTitle"),
         description: tKanban("listEmptyDescription"),
@@ -557,6 +674,7 @@ export function SpaceTaskTable({
           t("pageInfo", { page, total, count }),
         pageSizeLabel: (size) => t("pageSizeLabel", { count: size }),
         selectAll: tCommon("selectAll"),
+        selectRow: (row) => tCommon("selectRow", { name: row.title }),
         pagination: tCommon("pagination"),
       }}
       testIdPrefix="task-list"
