@@ -13,7 +13,6 @@ import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-import { Badge } from "@/components/ui/shadcn/badge";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -28,11 +27,10 @@ import {
   SelectValue,
 } from "@/components/ui/shadcn/select";
 import { UserAvatar } from "@/components/ui/UserAvatar";
-import { TagPill } from "@/features/tags/components/TagPill";
+import { PriorityChip } from "@/components/ui/PriorityChip";
 import { updatePersonalProjectStatusAction } from "@/features/personal/projects/actions";
 import { deleteTeamProjectAction, updateTeamProjectStatusAction } from "../actions";
 import { deletePersonalProjectAction } from "@/features/personal/projects/actions";
-import { PROJECT_STATUS_COLORS } from "@open-doing/core/features/projects/constants";
 import type { ProjectFormSpace } from "./ProjectForm";
 import { ProjectStatusPill } from "./ProjectStatusPill";
 
@@ -92,17 +90,6 @@ export function filterProjectRows(
   });
 }
 
-function priorityPillClass(priority: TaskPriority): string {
-  switch (priority) {
-    case "high":
-      return "bg-[var(--color-error-bg)] text-[var(--color-error)]";
-    case "medium":
-      return "bg-[var(--color-warning-bg)] text-[var(--color-warning)]";
-    case "low":
-      return "bg-[var(--color-todo-bg)] text-[var(--color-todo)]";
-  }
-}
-
 const progressFillVar: Record<ProjectStatus, string> = {
   backlog: "transparent",
   planned: "transparent",
@@ -111,20 +98,41 @@ const progressFillVar: Record<ProjectStatus, string> = {
   canceled: "transparent",
 };
 
+const headerCellClass =
+  "whitespace-nowrap px-3 pb-3 pt-3 text-left text-[12px] font-semibold uppercase tracking-[0.04em] text-[var(--ink-400)]";
+const bodyCellClass = "px-3 py-3 align-middle";
+
+function supportingText(row: ProjectListRow): string | undefined {
+  return row.summary?.trim() || row.description?.trim() || row.tags[0]?.name;
+}
+
+function isOverdue(row: ProjectListRow, today: string): boolean {
+  return Boolean(
+    row.endDate &&
+      row.endDate < today &&
+      row.status !== "completed" &&
+      row.status !== "canceled",
+  );
+}
+
 /** 项目列表表格：筛选栏 + 客户端分页 + 行点击打开右侧详情 Drawer。 */
 export function ProjectListTable({
   rows,
   space,
   canManage,
+  today,
 }: {
   rows: ProjectListRow[];
   space: ProjectFormSpace;
   /** 团队 owner/admin、个人 owner（状态就地改 + Drawer 里程碑管理入口）。 */
   canManage: boolean;
+  /** 上海时区的今天，由 RSC 传入以保证服务端/客户端判定一致。 */
+  today: string;
 }) {
   const t = useTranslations("projects");
   const tCommon = useTranslations("common");
   const tErrors = useTranslations("errors");
+  const tDate = useTranslations("date");
   const router = useRouter();
   const [filters, setFilters] = useState<ProjectListFilters>({
     status: "all",
@@ -217,7 +225,7 @@ export function ProjectListTable({
 
   // 团队 7 列（含负责人）；个人 6 列（负责人恒为自己，不展示）。
   const showLeadColumn = space.kind === "team";
-  const columnCount = showLeadColumn ? 8 : 7;
+  const columnCount = showLeadColumn ? 7 : 6;
 
   return (
     <div className="flex flex-col gap-4">
@@ -301,19 +309,28 @@ export function ProjectListTable({
       </div>
 
       <div className="overflow-x-auto rounded-[var(--radius-12)] border border-[var(--border)] bg-[var(--card)]">
-        <table className="w-full min-w-[880px] border-collapse text-[13px]">
+        <table className="w-full min-w-[880px] table-fixed border-collapse text-[13px]">
+          <colgroup>
+            <col />
+            <col className="w-[176px]" />
+            <col className="w-[88px]" />
+            {showLeadColumn ? <col className="w-[120px]" /> : null}
+            <col className="w-[120px]" />
+            <col className="w-[144px]" />
+            <col className="w-[112px]" />
+          </colgroup>
+          <caption className="sr-only">{t("listTitle")}</caption>
           <thead>
             <tr className="border-b border-[var(--border-default)]">
-              <th className="px-3 pb-3 pt-1 text-left text-[12px] font-semibold uppercase tracking-[0.04em] text-[var(--ink-400)]">{t("colName")}</th>
-              <th className="px-3 pb-3 pt-1 text-left text-[12px] font-semibold uppercase tracking-[0.04em] text-[var(--ink-400)]">{t("colProgress")}</th>
-              <th className="px-3 pb-3 pt-1 text-left text-[12px] font-semibold uppercase tracking-[0.04em] text-[var(--ink-400)]">{t("colPriority")}</th>
+              <th className={headerCellClass}>{t("colName")}</th>
+              <th className={headerCellClass}>{t("colProgress")}</th>
+              <th className={headerCellClass}>{t("colPriority")}</th>
               {showLeadColumn ? (
-                <th className="px-3 pb-3 pt-1 text-left text-[12px] font-semibold uppercase tracking-[0.04em] text-[var(--ink-400)]">{t("colLead")}</th>
+                <th className={headerCellClass}>{t("colLead")}</th>
               ) : null}
-              <th className="px-3 pb-3 pt-1 text-left text-[12px] font-semibold uppercase tracking-[0.04em] text-[var(--ink-400)]">{t("colDueDate")}</th>
-              <th className="px-3 pb-3 pt-1 text-left text-[12px] font-semibold uppercase tracking-[0.04em] text-[var(--ink-400)]">{t("colTaskCount")}</th>
-              <th className="px-3 pb-3 pt-1 text-left text-[12px] font-semibold uppercase tracking-[0.04em] text-[var(--ink-400)]">{t("colStatus")}</th>
-              <th className="px-3 pb-3 pt-1 text-right text-left text-[12px] font-semibold uppercase tracking-[0.04em] text-[var(--ink-400)]">{t("colActions")}</th>
+              <th className={headerCellClass}>{t("colDueDate")}</th>
+              <th className={headerCellClass}>{t("colStatus")}</th>
+              <th className={`${headerCellClass} text-right`}>{t("colActions")}</th>
             </tr>
           </thead>
           <tbody>
@@ -342,19 +359,31 @@ export function ProjectListTable({
                   }}
                   className="cursor-pointer border-b border-[var(--border-subtle)] transition-colors last:border-b-0 hover:bg-[var(--color-surface-hover)]"
                 >
-                  <td className="px-3 py-3" data-testid={`project-row-${index}`}>
+                  <td className={bodyCellClass} data-testid={`project-row-${index}`}>
                     <Link
                       href={row.href}
-                      className="block min-w-0 max-w-full cursor-pointer text-left"
+                      className="block min-w-0 max-w-full cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus-ring)]"
                     >
                       <span className="block truncate font-semibold text-[var(--color-text)] hover:text-[var(--color-primary)]">
                         {row.name}
                       </span>
+                      {supportingText(row) ? (
+                        <span className="mt-0.5 block truncate text-[12px] font-normal text-[var(--color-text-faint)]">
+                          {supportingText(row)}
+                        </span>
+                      ) : null}
                     </Link>
                   </td>
-                  <td className="px-3 py-3">
-                    <span className="flex items-center gap-2">
-                      <span className="h-1.5 w-24 overflow-hidden rounded-full bg-[var(--color-progress-bg)]">
+                  <td className={bodyCellClass}>
+                    <span className="flex items-center gap-2 whitespace-nowrap">
+                      <span
+                        role="progressbar"
+                        aria-label={tCommon("progress", { percent: row.progressPercent })}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={row.progressPercent}
+                        className="h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-[var(--color-surface-inset)]"
+                      >
                         <span
                           className="block h-full rounded-full"
                           style={{
@@ -363,49 +392,78 @@ export function ProjectListTable({
                           }}
                         />
                       </span>
-                      <span className="tabular-nums text-[var(--color-text-secondary)]">
+                      <span className="w-9 shrink-0 tabular-nums text-[var(--color-text-secondary)]">
                         {row.progressPercent}%
                       </span>
+                      {row.taskCount > 0 ? (
+                        <span
+                          data-testid={`project-task-progress-${row.id}`}
+                          className="tabular-nums text-[12px] text-[var(--color-text-faint)]"
+                        >
+                          <span aria-hidden="true">
+                            {row.doneCount}/{row.taskCount}
+                          </span>
+                          <span className="sr-only">
+                            {t("progressDoneTasks", {
+                              done: row.doneCount,
+                              total: row.taskCount,
+                            })}
+                          </span>
+                        </span>
+                      ) : null}
                     </span>
                   </td>
-                  <td className="px-3 py-3">
-                    <Badge
-                      variant="neutral"
-                      className={`font-medium ${priorityPillClass(row.priority)}`}
-                    >
-                      {priorityLabel(row.priority)}
-                    </Badge>
+                  <td className={`${bodyCellClass} whitespace-nowrap`}>
+                    <PriorityChip priority={row.priority} />
                   </td>
                   {showLeadColumn ? (
-                    <td className="px-3 py-3">
+                    <td className={bodyCellClass}>
                       {row.lead ? (
-                        <span className="flex items-center gap-1.5">
+                        <span className="flex min-w-0 items-center gap-1.5">
                           <UserAvatar userId={row.lead.id} name={row.lead.name} size={22} />
-                          <span className="truncate text-[var(--color-text-secondary)]">
+                          <span className="min-w-0 truncate text-[var(--color-text-secondary)]">
                             {row.lead.name}
                           </span>
                         </span>
                       ) : (
-                        <span className="text-[var(--color-text-muted)]">-</span>
+                        <span className="text-[var(--color-text-faint)]">—</span>
                       )}
                     </td>
                   ) : null}
-                  <td className="px-3 py-3 tabular-nums text-[var(--color-text-secondary)]">
-                    {row.endDate ?? "-"}
+                  <td
+                    className={`${bodyCellClass} whitespace-nowrap tabular-nums ${
+                      isOverdue(row, today)
+                        ? "font-medium text-[var(--status-overdue)]"
+                        : "text-[var(--color-text-secondary)]"
+                    }`}
+                  >
+                    {row.endDate ? (
+                      <span
+                        title={
+                          isOverdue(row, today)
+                            ? tDate("overdueWithDate", { date: row.endDate })
+                            : row.endDate
+                        }
+                      >
+                        {row.endDate}
+                      </span>
+                    ) : (
+                      <span className="text-[var(--color-text-faint)]">—</span>
+                    )}
                   </td>
-                  <td className="px-3 py-3 tabular-nums text-[var(--color-text-secondary)]">
-                    {row.taskCount}
+                  <td className={bodyCellClass}>
+                    <div className="-ml-3 whitespace-nowrap">
+                      <ProjectStatusPill
+                        status={row.status}
+                        quiet
+                        disabled={!canManage}
+                        onChange={(status) => void changeStatus(row, status)}
+                        onError={(message) => toast.error(message)}
+                        testid={`project-status-pill-${row.id}`}
+                      />
+                    </div>
                   </td>
-                  <td className="px-4 py-3 text-left">
-                    <ProjectStatusPill
-                      status={row.status}
-                      disabled={!canManage}
-                      onChange={(status) => void changeStatus(row, status)}
-                      onError={(message) => toast.error(message)}
-                      testid={`project-status-pill-${row.id}`}
-                    />
-                  </td>
-                  <td className="px-4 py-3 text-right">
+                  <td className={`${bodyCellClass} text-right`}>
                     <span className="inline-flex items-center justify-end gap-1">
                       <a
                         href={row.href}

@@ -109,6 +109,7 @@ export default async function PersonalProjectsPage() {
             rows={rows}
             space={{ kind: "personal" }}
             canManage
+            today={today}
           />
         </div>
       )}

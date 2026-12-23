@@ -139,6 +139,7 @@ export default async function TeamProjectsPage(
             rows={rows}
             space={{ kind: "team", teamId: team.id }}
             canManage={canManageProjects}
+            today={today}
           />
         </div>
       )}

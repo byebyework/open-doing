@@ -160,7 +160,12 @@ describe("ProjectListTable（DOM 探针）", () => {
     act(() => {
       root.render(
         <NextIntlClientProvider locale={"zh" as AppLocale} messages={zh}>
-          <ProjectListTable rows={inputRows} space={{ kind: "personal" }} canManage />
+          <ProjectListTable
+            rows={inputRows}
+            space={{ kind: "personal" }}
+            canManage
+            today="2026-12-01"
+          />
         </NextIntlClientProvider>,
       );
     });
@@ -193,6 +198,7 @@ describe("ProjectListTable（DOM 探针）", () => {
             rows={inputRows}
             space={{ kind: "team", teamId: "66666666-6666-6666-6666-666666666666" }}
             canManage={canManage}
+            today="2026-12-01"
           />
         </NextIntlClientProvider>,
       );
@@ -218,12 +224,13 @@ describe("ProjectListTable（DOM 探针）", () => {
     expect(link?.getAttribute("href")).toBe("/space/growth/projects/alpha");
   });
 
-  it("团队表格 7 列头（负责人/截止时间/任务数在列）", () => {
+  it("团队表格 7 列（负责人/截止时间在列，任务数合并进进度）", () => {
     renderTable(rows);
     const headers = Array.from(document.body.querySelectorAll("th")).map((th) => th.textContent);
+    expect(headers).toHaveLength(7);
     expect(headers.some((h) => h?.includes("负责人"))).toBe(true);
     expect(headers.some((h) => h?.includes("截止时间"))).toBe(true);
-    expect(headers.some((h) => h?.includes("任务数"))).toBe(true);
+    expect(headers.some((h) => h?.includes("任务数"))).toBe(false);
     expect(headers.some((h) => h?.includes("标签"))).toBe(false);
     expect(headers.some((h) => h?.includes("里程碑"))).toBe(false);
     // 负责人单元格渲染头像+名
@@ -233,6 +240,7 @@ describe("ProjectListTable（DOM 探针）", () => {
   it("个人空间 6 列（无负责人列）", () => {
     renderTablePersonal(rows);
     const headers = Array.from(document.body.querySelectorAll("th")).map((th) => th.textContent);
+    expect(headers).toHaveLength(6);
     expect(headers.some((h) => h?.includes("负责人"))).toBe(false);
   });
 
@@ -327,10 +335,19 @@ describe("ProjectListTable（DOM 探针）", () => {
     expect(queryAll("project-row")).toHaveLength(2);
   });
 
-  it("截止时间/任务数列渲染", () => {
+  it("截止时间与进度内完成任务数渲染", () => {
     renderTable(rows);
     expect(document.body.textContent).toContain("2026-11-30");
-    expect(document.body.textContent).toContain("12");
+    expect(
+      document.body.querySelector('[data-testid="project-task-progress-a"]')?.textContent,
+    ).toContain("7/12");
+  });
+
+  it("未完成项目的过期截止日期使用错误色", () => {
+    renderTable(rows);
+    const row = document.body.querySelector('[data-testid="project-row"]');
+    const dateCell = row?.querySelectorAll("td")[4];
+    expect(dateCell?.className).toContain("text-[var(--status-overdue)]");
   });
 });
 
@@ -361,6 +378,7 @@ describe("ProjectListTable 行内删除", () => {
             rows={[rows[0]!]}
             space={{ kind: "team", teamId: "66666666-6666-6666-6666-666666666666" }}
             canManage
+            today="2026-12-01"
           />
         </NextIntlClientProvider>,
       );
