@@ -218,6 +218,17 @@ The component's card wrapper uses `CARD_SHELL`; the codes-table progress bar con
 `--progress-height/--progress-radius`. Existing specialized lists migrate to this
 shell incrementally instead of creating another table implementation.
 
+**List filtering** — use `components/ui/FilterBar.tsx` for Linear-style list
+filters instead of a row of always-visible selects. The Filter entry opens
+field submenus; applied fields become compact chips with a one-field remove
+control and an optional Clear filters action. Multiple values in one field are
+ORed, separate fields are ANDed, and selections stay open for multi-select.
+Search and `SortMenu` belong to the same trailing view-control cluster. View
+state belongs in URL params where the list supports refresh/share; use
+`lib/list-view-url.ts` for scalar/repeated/comma-separated parsing. DataTable
+selection is scoped to the current page and clears on paging or
+`selectionResetKey` changes; batch actions use the shared bottom action bar.
+
 **Badges** — the vendored badge base IS the spec: pill (`--tag-radius`), tag font
 size (`--tag-font-size`), `px-2.5 py-0.5`; variants only override colors. Do not
 override radius/padding per call site. `TagPill`'s 13px md tier is a named exception

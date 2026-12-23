@@ -11,11 +11,12 @@ import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { DataTable, type DataTableColumn } from "@/components/ui/DataTable";
+import { FilterBar, SortMenu, type FilterValues } from "@/components/ui/FilterBar";
 import { Button } from "@/components/ui/shadcn/button";
 import {
   DropdownMenu,
@@ -23,19 +24,23 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/shadcn/dropdown-menu";
-import { Input } from "@/components/ui/shadcn/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/shadcn/select";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { PriorityChip } from "@/components/ui/PriorityChip";
-import { updatePersonalProjectStatusAction } from "@/features/personal/projects/actions";
-import { deleteTeamProjectAction, updateTeamProjectStatusAction } from "../actions";
-import { deletePersonalProjectAction } from "@/features/personal/projects/actions";
+import {
+  deletePersonalProjectAction,
+  updatePersonalProjectStatusAction,
+} from "@/features/personal/projects/actions";
+import {
+  deleteTeamProjectAction,
+  updateTeamProjectStatusAction,
+} from "../actions";
+import {
+  DEFAULT_PROJECT_LIST_VIEW,
+  parseProjectListView,
+  projectListViewToParams,
+  type ProjectListView,
+  type ProjectSort,
+} from "@/lib/project-list-view";
 import type { ProjectFormSpace } from "./ProjectForm";
 import { ProjectStatusPill } from "./ProjectStatusPill";
 
@@ -62,22 +67,21 @@ export interface ProjectListRow {
   milestoneCount: number;
   startDate?: string;
   endDate?: string;
+  createdAt: string;
   /** 任务统计（Drawer 概览用）。 */
   taskCount: number;
   doneCount: number;
   overdueCount: number;
 }
 
-export interface ProjectListFilters {
-  status: ProjectStatus | "all";
-  priority: TaskPriority | "all";
-  tagId: string | "all";
-  keyword: string;
-}
+export type ProjectListFilters = Pick<
+  ProjectListView,
+  "statuses" | "priorities" | "tagIds" | "keyword"
+>;
 
 /**
- * 客户端筛选（纯函数，单测锁定）：状态/优先级精确匹配，标签含于项目标签，
- * 关键字对名称不区分大小写子串匹配；条件之间 AND。
+ * 客户端筛选（纯函数，单测锁定）：不同字段之间 AND，同一字段多个值 OR，
+ * 标签含于项目标签，关键字对名称不区分大小写子串匹配。
  */
 export function filterProjectRows(
   rows: ProjectListRow[],
@@ -85,14 +89,46 @@ export function filterProjectRows(
 ): ProjectListRow[] {
   const keyword = filters.keyword.trim().toLowerCase();
   return rows.filter((row) => {
-    if (filters.status !== "all" && row.status !== filters.status) return false;
-    if (filters.priority !== "all" && row.priority !== filters.priority) return false;
-    if (filters.tagId !== "all" && !row.tags.some((tag) => tag.id === filters.tagId)) {
-      return false;
-    }
+    if (filters.statuses.length > 0 && !filters.statuses.includes(row.status)) return false;
+    if (filters.priorities.length > 0 && !filters.priorities.includes(row.priority)) return false;
+    if (
+      filters.tagIds.length > 0 &&
+      !row.tags.some((tag) => filters.tagIds.includes(tag.id))
+    ) return false;
     if (keyword && !row.name.toLowerCase().includes(keyword)) return false;
     return true;
   });
+}
+
+const priorityRank: Record<TaskPriority, number> = { high: 0, medium: 1, low: 2 };
+
+function compareNames(a: ProjectListRow, b: ProjectListRow): number {
+  return a.name.localeCompare(b.name, "zh-CN") || a.id.localeCompare(b.id);
+}
+
+export function sortProjectRows(
+  rows: ProjectListRow[],
+  sort: ProjectSort,
+): ProjectListRow[] {
+  const sorted = [...rows];
+  sorted.sort((a, b) => {
+    if (sort === "created_desc") {
+      return b.createdAt.localeCompare(a.createdAt) || compareNames(a, b);
+    }
+    if (sort === "created_asc") {
+      return a.createdAt.localeCompare(b.createdAt) || compareNames(a, b);
+    }
+    if (sort === "priority_desc") {
+      return priorityRank[a.priority] - priorityRank[b.priority] || compareNames(a, b);
+    }
+    const aDate = a.endDate ?? "";
+    const bDate = b.endDate ?? "";
+    if (!aDate && !bDate) return compareNames(a, b);
+    if (!aDate) return 1;
+    if (!bDate) return -1;
+    return aDate.localeCompare(bDate) || compareNames(a, b);
+  });
+  return sorted;
 }
 
 const progressFillVar: Record<ProjectStatus, string> = {
@@ -122,6 +158,7 @@ export function ProjectListTable({
   space,
   canManage,
   today,
+  initialView = DEFAULT_PROJECT_LIST_VIEW,
 }: {
   rows: ProjectListRow[];
   space: ProjectFormSpace;
@@ -129,6 +166,8 @@ export function ProjectListTable({
   canManage: boolean;
   /** 上海时区的今天，由 RSC 传入以保证服务端/客户端判定一致。 */
   today: string;
+  /** URL 中恢复的初始视图；缺省为未筛选的第一页。 */
+  initialView?: ProjectListView;
 }) {
   const t = useTranslations("projects");
   const tCommon = useTranslations("common");
@@ -136,22 +175,20 @@ export function ProjectListTable({
   const tDate = useTranslations("date");
   const tDashboard = useTranslations("dashboard");
   const router = useRouter();
-  const [filters, setFilters] = useState<ProjectListFilters>({
-    status: "all",
-    priority: "all",
-    tagId: "all",
-    keyword: "",
-  });
-  const [page, setPage] = useState(1);
+  const [view, setView] = useState<ProjectListView>(initialView);
+  const spaceKey = space.kind === "team" ? space.teamId : "personal";
+  const [previousSpaceKey, setPreviousSpaceKey] = useState(spaceKey);
+  // Router.refresh() may carry stale RSC search params after history.replaceState.
+  // Reset from props only for a real space switch; popstate handles history navigation.
+  if (previousSpaceKey !== spaceKey) {
+    setPreviousSpaceKey(spaceKey);
+    setView(initialView);
+  }
+  const selectionResetKey = projectListViewToParams(view).toString();
+  const page = view.page;
   /** 待删除项目（操作列删除按钮 → ConfirmModal）。 */
   const [pendingDelete, setPendingDelete] = useState<ProjectListRow | null>(null);
   const [deleting, setDeleting] = useState(false);
-  // 任一筛选变化重置回第 1 页：React 推荐的渲染期调整状态模式（不用 effect）。
-  const [prevFilters, setPrevFilters] = useState(filters);
-  if (filters !== prevFilters) {
-    setPrevFilters(filters);
-    setPage(1);
-  }
 
   const statusLabel = (kind: ProjectStatus) =>
     t(
@@ -215,10 +252,105 @@ export function ProjectListTable({
     return Array.from(seen.values());
   }, [rows]);
 
-  const filtered = useMemo(() => filterProjectRows(rows, filters), [rows, filters]);
+  const validTagIds = useMemo(
+    () => new Set(tagOptions.map((tag) => tag.id)),
+    [tagOptions],
+  );
+
+  // Replace rather than push: typing and quick filter edits should not create
+  // dozens of history entries. popstate still restores a view after navigation.
+  useEffect(() => {
+    const params = projectListViewToParams(
+      view,
+      new URLSearchParams(window.location.search),
+    );
+    const nextSearch = params.toString();
+    if (nextSearch === window.location.search.replace(/^\?/, "")) return;
+    const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}${window.location.hash}`;
+    window.history.replaceState(window.history.state, "", nextUrl);
+  }, [view]);
+
+  useEffect(() => {
+    function restoreFromHistory() {
+      const params = new URLSearchParams(window.location.search);
+      const next = parseProjectListView(params, validTagIds);
+      setView(next);
+    }
+    window.addEventListener("popstate", restoreFromHistory);
+    return () => window.removeEventListener("popstate", restoreFromHistory);
+  }, [validTagIds]);
+
+  const filtered = useMemo(() => filterProjectRows(rows, view), [rows, view]);
+  const sorted = useMemo(() => sortProjectRows(filtered, view.sort), [filtered, view.sort]);
+  const pageCount = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
+  if (view.page > pageCount) {
+    setView((current) => ({ ...current, page: pageCount }));
+  }
+
+  function patchFilters(patch: Partial<ProjectListFilters>) {
+    setView((current) => ({ ...current, ...patch, page: 1 }));
+  }
+
+  function changeFilter(fieldId: string, values: string[]) {
+    if (fieldId === "status") {
+      patchFilters({ statuses: values as ProjectStatus[] });
+    } else if (fieldId === "priority") {
+      patchFilters({ priorities: values as TaskPriority[] });
+    } else if (fieldId === "tag") {
+      patchFilters({ tagIds: values });
+    }
+  }
+
+  function clearFilters() {
+    setView((current) => ({
+      ...current,
+      statuses: [],
+      priorities: [],
+      tagIds: [],
+      keyword: "",
+      page: 1,
+    }));
+  }
 
   const priorityLabel = (priority: TaskPriority) =>
     t(priority === "high" ? "priorityHigh" : priority === "medium" ? "priorityMedium" : "priorityLow");
+
+  const filterFields = [
+    {
+      id: "status",
+      label: t("colStatus"),
+      options: PROJECT_STATUSES.map((status) => ({
+        value: status,
+        label: statusLabel(status),
+      })),
+    },
+    {
+      id: "priority",
+      label: t("colPriority"),
+      options: (["high", "medium", "low"] as const).map((priority) => ({
+        value: priority,
+        label: priorityLabel(priority),
+      })),
+    },
+    ...(tagOptions.length > 0
+      ? [{
+          id: "tag",
+          label: t("colTags"),
+          options: tagOptions.map((tag) => ({ value: tag.id, label: tag.name })),
+        }]
+      : []),
+  ];
+  const filterValues: FilterValues = {
+    status: view.statuses,
+    priority: view.priorities,
+    tag: view.tagIds,
+  };
+  const sortOptions = [
+    { value: "created_asc", label: t("sortCreatedAsc") },
+    { value: "created_desc", label: t("sortCreatedDesc") },
+    { value: "due_asc", label: t("sortDueDate") },
+    { value: "priority_desc", label: t("sortPriority") },
+  ];
 
   // 团队 7 列（含负责人）；个人 6 列（负责人恒为自己，不展示）。
   const showLeadColumn = space.kind === "team";
@@ -403,88 +535,43 @@ export function ProjectListTable({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-2 rounded-[var(--radius-12)] border border-[var(--border)] bg-[var(--card)] px-3 py-2.5">
-        {/* 状态筛选下拉（全部 + 五态；替换原 tabs）。 */}
-        <Select
-          value={filters.status}
-          onValueChange={(next) =>
-            setFilters((current) => ({
-              ...current,
-              status: next as ProjectListFilters["status"],
-            }))
-          }
-        >
-          <SelectTrigger className="w-[150px]" aria-label={t("colStatus")}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">{t("statusFilterAll")}</SelectItem>
-            {PROJECT_STATUSES.map((kind) => (
-              <SelectItem key={kind} value={kind}>
-                {statusLabel(kind)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          <Select
-            value={filters.priority}
-            onValueChange={(next) =>
-              setFilters((current) => ({
+      <FilterBar
+        fields={filterFields}
+        values={filterValues}
+        onChange={changeFilter}
+        labels={{
+          filter: tCommon("filters"),
+          clearAll: tCommon("clearFilters"),
+          removeField: (label) => tCommon("removeFilter", { label }),
+        }}
+        testIdPrefix="project-filter"
+        search={{
+          value: view.keyword,
+          onChange: (keyword) => patchFilters({ keyword }),
+          placeholder: t("searchPlaceholder"),
+          testId: "project-search-input",
+        }}
+        sort={
+          <SortMenu
+            value={view.sort}
+            options={sortOptions}
+            label={tCommon("sortBy")}
+            testIdPrefix="project-sort"
+            onChange={(sort) =>
+              setView((current) => ({
                 ...current,
-                priority: next as ProjectListFilters["priority"],
+                sort: sort as ProjectSort,
+                page: 1,
               }))
             }
-          >
-            <SelectTrigger className="w-[136px]" aria-label={t("colPriority")}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">{t("filterAllPriorities")}</SelectItem>
-              {(["high", "medium", "low"] as const).map((priority) => (
-                <SelectItem key={priority} value={priority}>
-                  {priorityLabel(priority)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          <Select
-            value={filters.tagId}
-            onValueChange={(next) =>
-              setFilters((current) => ({ ...current, tagId: next }))
-            }
-          >
-            <SelectTrigger className="w-[136px]" aria-label={t("colTags")}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">{t("filterAllTags")}</SelectItem>
-              {tagOptions.map((tag) => (
-                <SelectItem key={tag.id} value={tag.id}>
-                  {tag.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          <Input
-            type="search"
-            data-testid="project-search-input"
-            placeholder={t("searchPlaceholder")}
-            className="w-[200px]"
-            value={filters.keyword}
-            onChange={(event) =>
-              setFilters((current) => ({ ...current, keyword: event.target.value }))
-            }
           />
-        </div>
-      </div>
+        }
+      />
 
       <DataTable
         columns={columns}
-        data={filtered}
+        data={sorted}
+        selectionResetKey={selectionResetKey}
         getRowId={(project) => project.id}
         minWidth={880}
         caption={t("listTitle")}
@@ -493,12 +580,18 @@ export function ProjectListTable({
           title: t("filterEmpty"),
           mode: "row",
           rowTestId: "project-filter-empty",
+          action: (
+            <Button variant="ghost" size="sm" onClick={clearFilters}>
+              {tCommon("clearFilters")}
+            </Button>
+          ),
         }}
         pagination={{
           page,
           size: PAGE_SIZE,
           pageSizes: [PAGE_SIZE],
-          onPageChange: ({ page: nextPage }) => setPage(nextPage),
+          onPageChange: ({ page: nextPage }) =>
+            setView((current) => ({ ...current, page: nextPage })),
         }}
         pagerLabels={{
           prev: t("pagePrev"),
@@ -506,6 +599,7 @@ export function ProjectListTable({
           info: (current, total, count) =>
             t("pageInfo", { page: current, total, count }),
           selectAll: tCommon("selectAll"),
+          selectRow: (project) => tCommon("selectRow", { name: project.name }),
           pagination: tCommon("pagination"),
         }}
         testIdPrefix="project"

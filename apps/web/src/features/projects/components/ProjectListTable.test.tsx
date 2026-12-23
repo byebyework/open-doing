@@ -12,7 +12,13 @@ import zh from "@/i18n/messages/zh.json";
 
 import { vi } from "vitest";
 import { deleteTeamProjectAction, updateTeamProjectStatusAction } from "../actions";
-import { filterProjectRows, ProjectListTable, type ProjectListRow } from "./ProjectListTable";
+import {
+  filterProjectRows,
+  ProjectListTable,
+  sortProjectRows,
+  type ProjectListFilters,
+  type ProjectListRow,
+} from "./ProjectListTable";
 
 const mockRouterPush = vi.fn();
 vi.mock("next/navigation", () => ({
@@ -63,6 +69,7 @@ const rows: ProjectListRow[] = [
     milestoneCount: 1,
     startDate: "2026-11-01",
     endDate: "2026-11-30",
+    createdAt: "2026-01-01T00:00:00.000Z",
     taskCount: 12,
     doneCount: 7,
     overdueCount: 1,
@@ -81,6 +88,7 @@ const rows: ProjectListRow[] = [
     taskCount: 0,
     doneCount: 0,
     overdueCount: 0,
+    createdAt: "2026-01-02T00:00:00.000Z",
   },
   {
     id: "c",
@@ -96,48 +104,79 @@ const rows: ProjectListRow[] = [
     taskCount: 5,
     doneCount: 5,
     overdueCount: 0,
+    createdAt: "2026-01-03T00:00:00.000Z",
   },
 ];
 
 describe("filterProjectRows（纯函数）", () => {
+  function filters(patch: Partial<ProjectListFilters> = {}): ProjectListFilters {
+    return { statuses: [], priorities: [], tagIds: [], keyword: "", ...patch };
+  }
+
   it("默认无筛选返回全部行", () => {
-    expect(filterProjectRows(rows, { status: "all", priority: "all", tagId: "all", keyword: "" })).toHaveLength(3);
+    expect(filterProjectRows(rows, filters())).toHaveLength(3);
   });
 
   it("状态筛选：in_progress 只剩 Alpha；backlog 只剩 Beta", () => {
-    const result = filterProjectRows(rows, { status: "in_progress", priority: "all", tagId: "all", keyword: "" });
+    const result = filterProjectRows(rows, filters({ statuses: ["in_progress"] }));
     expect(result.map((r) => r.id)).toEqual(["a"]);
-    const backlog = filterProjectRows(rows, { status: "backlog", priority: "all", tagId: "all", keyword: "" });
+    const backlog = filterProjectRows(rows, filters({ statuses: ["backlog"] }));
     expect(backlog.map((r) => r.id)).toEqual(["b"]);
   });
 
   it("优先级筛选：high 只剩 Alpha；medium 只剩 Beta", () => {
     expect(
-      filterProjectRows(rows, { status: "all", priority: "high", tagId: "all", keyword: "" }).map((r) => r.id),
+      filterProjectRows(rows, filters({ priorities: ["high"] })).map((r) => r.id),
     ).toEqual(["a"]);
     expect(
-      filterProjectRows(rows, { status: "all", priority: "medium", tagId: "all", keyword: "" }).map((r) => r.id),
+      filterProjectRows(rows, filters({ priorities: ["medium"] })).map((r) => r.id),
     ).toEqual(["b"]);
   });
 
   it("标签筛选：核心目标剩 Alpha、Gamma", () => {
     expect(
-      filterProjectRows(rows, { status: "all", priority: "all", tagId: "t1", keyword: "" }).map((r) => r.id),
+      filterProjectRows(rows, filters({ tagIds: ["t1"] })).map((r) => r.id),
     ).toEqual(["a", "c"]);
   });
 
   it("关键字不区分大小写匹配名称", () => {
     expect(
-      filterProjectRows(rows, { status: "all", priority: "all", tagId: "all", keyword: "alpha" }).map((r) => r.id),
+      filterProjectRows(rows, filters({ keyword: "alpha" })).map((r) => r.id),
     ).toEqual(["a"]);
   });
 
   it("多条件叠加：high + in_progress + t1 + 命中关键字", () => {
-    const hit = filterProjectRows(rows, { status: "in_progress", priority: "high", tagId: "t1", keyword: "重构" });
+    const hit = filterProjectRows(rows, filters({
+      statuses: ["in_progress"],
+      priorities: ["high"],
+      tagIds: ["t1"],
+      keyword: "重构",
+    }));
     expect(hit.map((r) => r.id)).toEqual(["a"]);
 
-    const none = filterProjectRows(rows, { status: "completed", priority: "high", tagId: "t1", keyword: "" });
+    const none = filterProjectRows(rows, filters({
+      statuses: ["completed"],
+      priorities: ["high"],
+      tagIds: ["t1"],
+    }));
     expect(none).toEqual([]);
+  });
+
+  it("同一字段多值为 OR，不同字段之间为 AND", () => {
+    expect(
+      filterProjectRows(rows, filters({
+        statuses: ["backlog", "completed"],
+        priorities: ["low"],
+      })).map((row) => row.id),
+    ).toEqual(["c"]);
+  });
+});
+
+describe("sortProjectRows", () => {
+  it("sorts by creation, priority and due date with missing dates last", () => {
+    expect(sortProjectRows(rows, "created_desc").map((row) => row.id)).toEqual(["c", "b", "a"]);
+    expect(sortProjectRows(rows, "priority_desc").map((row) => row.id)).toEqual(["a", "b", "c"]);
+    expect(sortProjectRows(rows, "due_asc").map((row) => row.id)).toEqual(["a", "b", "c"]);
   });
 });
 
@@ -315,6 +354,7 @@ describe("ProjectListTable（DOM 探针）", () => {
       taskCount: 0,
       doneCount: 0,
       overdueCount: 0,
+      createdAt: `2026-01-${String(i + 1).padStart(2, "0")}T00:00:00.000Z`,
     }));
     renderTable(many);
     expect(queryAll("project-row")).toHaveLength(10);
