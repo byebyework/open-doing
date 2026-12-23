@@ -137,15 +137,24 @@ export function UserMenu({ user, loggingOut, onLogout }: UserMenuProps) {
           type="button"
           data-testid="user-menu-button"
           aria-label={tNav("currentUserAria", { name: displayName(user) })}
-          className="cursor-pointer rounded-full border-0 bg-transparent p-0"
+          className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-lg border-0 bg-transparent px-1.5 py-1 text-left transition-colors hover:bg-[var(--surface-inset)] group-data-[collapsed]/sidebar:flex-none group-data-[collapsed]/sidebar:justify-center group-data-[collapsed]/sidebar:gap-0 group-data-[collapsed]/sidebar:p-0"
         >
           <UserAvatar userId={user.id} name={displayName(user)} size={30} />
+          <span className="min-w-0 flex-1 group-data-[collapsed]/sidebar:hidden">
+            <span className="block truncate text-[13px] font-semibold text-[var(--ink-900)]">
+              {displayName(user)}
+            </span>
+            <span className="block truncate text-[11px] text-[var(--color-text-muted)]">
+              @{user.username}
+            </span>
+          </span>
         </button>
       </PopoverTrigger>
       <PopoverContent
-        align="end"
+        side="top"
+        align="start"
         sideOffset={8}
-        className="w-80 p-3"
+        className="w-[264px] p-3"
       >
         <UserAccountCard
           user={user}

@@ -317,3 +317,59 @@ describe("createRegisterSchema password byte-limit hint & email length", () => {
     }
   });
 });
+
+describe("RegisterForm aligned workspace sections", () => {
+  it("exposes the shared grid and keeps account before profile fields in DOM order", () => {
+    const markup = renderRegisterForm();
+    const gridStart = markup.indexOf("data-auth-register-grid");
+    const accountStart = markup.indexOf('data-auth-column="account"');
+    const profileStart = markup.indexOf('data-auth-column="profile"');
+    const bottomStart = markup.indexOf("data-auth-register-bottom");
+
+    expect(gridStart).toBeGreaterThan(-1);
+    expect(accountStart).toBeGreaterThan(gridStart);
+    expect(profileStart).toBeGreaterThan(accountStart);
+    expect(bottomStart).toBeGreaterThan(profileStart);
+
+    const accountFields = ["username", "password", "confirmPassword", "email"].map(
+      (field) => markup.indexOf(`data-auth-field="${field}"`, accountStart),
+    );
+    const profileFields = ["nickname", "phone", "gender", "registrationCode"].map(
+      (field) => markup.indexOf(`data-auth-field="${field}"`, profileStart),
+    );
+
+    for (const positions of [accountFields, profileFields]) {
+      expect(positions.every((position) => position > -1)).toBe(true);
+      expect([...positions].sort((a, b) => a - b)).toEqual(positions);
+    }
+    expect(accountFields.every((position) => position < profileStart)).toBe(true);
+    expect(profileFields.every((position) => position < bottomStart)).toBe(true);
+  });
+
+  it("renders username help and both counters in the first shared field row", () => {
+    const visibleMarkup = renderRegisterForm().replace(/<!--[\s\S]*?-->/g, "");
+
+    expect(visibleMarkup).toContain(zh.auth.usernameExtra);
+    expect(visibleMarkup).toContain("0 / 20");
+    expect(visibleMarkup).toContain("0 / 50");
+  });
+
+  it("preserves autofill semantics and error target ids after regrouping", () => {
+    const markup = renderRegisterForm();
+    const cases = [
+      ["register-username", "username"],
+      ["register-password", "new-password"],
+      ["register-confirm-password", "new-password"],
+      ["register-email", "email"],
+      ["register-phone", "tel"],
+      ["register-registration-code", "off"],
+    ] as const;
+
+    for (const [id, autoComplete] of cases) {
+      const input = markup.match(new RegExp(`<input[^>]*id="${id}"[^>]*>`))?.[0];
+      expect(input, id).toBeTruthy();
+      expect(input).toContain(`autoComplete="${autoComplete}"`);
+    }
+    expect(markup).toContain('id="register-username-extra"');
+  });
+});

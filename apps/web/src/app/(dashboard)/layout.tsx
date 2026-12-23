@@ -26,7 +26,7 @@ export default async function DashboardLayout({
   return (
     <AppShell
       nav={<SpaceNav data={navData} />}
-      mobileNav={<MobileNav data={navData} />}
+      mobileNav={<MobileNav data={navData} user={user} />}
       user={user}
     >
       {children}

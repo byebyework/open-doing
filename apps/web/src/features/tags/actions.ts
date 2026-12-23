@@ -106,7 +106,6 @@ export async function updateTagAction(input: {
   }
 }
 
-/** 删除标签（task_tags 外键级联清理）。 */
 /** 数据表批量删除标签（作用域内 all-or-nothing）。 */
 export async function deleteTagsAction(
   input: { ids: string[]; teamId?: string },
@@ -127,6 +126,7 @@ export async function deleteTagsAction(
   }
 }
 
+/** 删除标签（task_tags 外键级联清理）。 */
 export async function deleteTagAction(input: {
   teamId?: string;
   tagId: string;

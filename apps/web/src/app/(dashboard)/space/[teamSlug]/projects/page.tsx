@@ -18,6 +18,7 @@ import { can, getMembership } from "@open-doing/core/features/teams/permissions"
 import { getTeamBySlug, listMembers } from "@open-doing/core/features/teams/service";
 import { teamProjectHref } from "@open-doing/core/lib/routes";
 import { todayInShanghai } from "@open-doing/core/lib/today";
+import { parseProjectListView } from "@/lib/project-list-view";
 
 export async function generateMetadata(
   props: PageProps<"/space/[teamSlug]/projects">,
@@ -49,6 +50,7 @@ export default async function TeamProjectsPage(
   props: PageProps<"/space/[teamSlug]/projects">,
 ) {
   const { teamSlug } = await props.params;
+  const searchParams = await props.searchParams;
   const t = await getTranslations("projects");
   const user = await requireUser();
 
@@ -98,10 +100,15 @@ export default async function TeamProjectsPage(
     milestoneCount: item.milestoneCount,
     startDate: item.project.startDate,
     endDate: item.project.endDate,
+    createdAt: item.project.createdAt,
     taskCount: item.stats.taskCount,
     doneCount: item.stats.doneCount,
     overdueCount: item.stats.overdueCount,
   }));
+  const initialView = parseProjectListView(
+    searchParams,
+    new Set(rows.flatMap((row) => row.tags.map((tag) => tag.id))),
+  );
 
   return (
     <PageContainer data-testid="projects-list-page">
@@ -139,6 +146,8 @@ export default async function TeamProjectsPage(
             rows={rows}
             space={{ kind: "team", teamId: team.id }}
             canManage={canManageProjects}
+            today={today}
+            initialView={initialView}
           />
         </div>
       )}

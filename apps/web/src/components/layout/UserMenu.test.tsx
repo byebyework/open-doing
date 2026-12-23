@@ -207,6 +207,21 @@ describe("UserMenu popover", () => {
     });
   }
 
+  it("trigger shows avatar, display name and username", () => {
+    act(() => {
+      root.render(
+        <NextIntlClientProvider locale={"zh" as AppLocale} messages={zh}>
+          <UserMenu user={user} loggingOut={false} onLogout={vi.fn()} />
+        </NextIntlClientProvider>,
+      );
+    });
+    const trigger = container.querySelector<HTMLButtonElement>(
+      '[data-testid="user-menu-button"]',
+    )!;
+    expect(trigger.textContent).toContain("林夏");
+    expect(trigger.textContent).toContain("linxia");
+  });
+
   it("点击个人设置后关闭账户卡片", () => {
     openMenu();
     const trigger = container.querySelector<HTMLButtonElement>(

@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { motion } from "motion/react";
 
 import { Button } from "@/components/ui/shadcn/button";
 
 import { fadeUp } from "../motion-presets";
+import { landingHeadingRhythm, landingIntroRhythm, landingSectionTitleClass } from "../typography";
 
 /**
  * 顶部高光光晕：品牌渐变块上的一团白色柔光，颜色由 `--surface-white`
@@ -28,6 +29,7 @@ const GLOW_STYLE = {
  */
 export function CtaSection() {
   const t = useTranslations("landing");
+  const locale = useLocale();
 
   return (
     <section
@@ -55,11 +57,11 @@ export function CtaSection() {
           className="pointer-events-none absolute inset-y-0 -left-[20%] w-[140%]"
         />
 
-        <h2 className="relative text-[clamp(1.35rem,2.4vw,1.75rem)] font-extrabold tracking-[-0.02em] text-(--surface-white)">
+        <h2 className={`relative text-balance ${landingSectionTitleClass} font-extrabold text-(--surface-white) ${landingHeadingRhythm(locale, "leading-[1.15] tracking-[-0.02em]")}`}>
           {t("cta.title")}
         </h2>
-        <p className="relative mt-3 text-[14px] leading-[1.6] text-(--surface-white)/80">
-          {t("cta.subtitle")}
+        <p className={`relative mx-auto max-w-[620px] text-[15px] text-(--surface-white)/80 ${landingIntroRhythm(locale, "mt-4 leading-[1.7]")}`}>
+          {t("cta.copy")}
         </p>
 
         <div className="relative mt-7 flex flex-wrap items-center justify-center gap-3">

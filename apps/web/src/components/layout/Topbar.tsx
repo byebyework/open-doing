@@ -1,58 +1,32 @@
 "use client";
 
-import type { User } from "@open-doing/types";
-import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import type { ReactNode } from "react";
 
 import { BrandMark } from "@/components/ui/BrandMark";
-import { useState, type ReactNode } from "react";
-
-import { logoutAction } from "@/features/auth/actions";
-import { NotificationBell } from "@/features/notifications/components/NotificationBell";
 
 import {
   toggleSidebarCollapsed,
   useSidebarCollapsed,
 } from "./SidebarShell";
-import { UserMenu } from "./UserMenu";
 
 /** Topbar 入参。 */
 export interface TopbarProps {
-  /** 当前登录用户；F-6 接入会话前为 null（此时展示中性占位头像）。 */
-  user: User | null;
   /** 移动端导航入口（Task 6 接入 `<MobileNav />`），渲染在品牌标记之前。 */
   mobileNav?: ReactNode;
 }
 
 /**
- * 顶栏：侧栏伸缩按钮 + 品牌/面包屑位 + 通知占位 + 用户头像。
+ * 画布顶栏：侧栏伸缩按钮 + 移动端导航入口。
  *
- * `<NotificationBell />` 当前渲染 null，N-2 在原路径替换实现；
- * 搜索框暂不实现（功能接线前整体移除，避免占位误导）。
+ * 账户菜单与通知铃铛已移至侧栏底部（`SidebarFooter`）。
  */
-export function Topbar({ user, mobileNav }: TopbarProps) {
-  const router = useRouter();
+export function Topbar({ mobileNav }: TopbarProps) {
   const t = useTranslations("nav");
-  const [loggingOut, setLoggingOut] = useState(false);
   const sidebarCollapsed = useSidebarCollapsed();
 
-  async function handleLogout() {
-    if (loggingOut) return;
-
-    setLoggingOut(true);
-    try {
-      const result = await logoutAction();
-      if (result.ok) {
-        router.push("/login");
-        router.refresh();
-      }
-    } finally {
-      setLoggingOut(false);
-    }
-  }
-
   return (
-    <header className="sticky top-0 z-20 flex h-[60px] items-center gap-3 border-b border-[var(--border-default)] bg-[var(--surface-glass)] px-4 backdrop-blur min-[861px]:gap-4 min-[861px]:px-6">
+    <header className="flex h-[60px] shrink-0 items-center gap-3 border-b border-[var(--border-subtle)] px-4 min-[861px]:gap-4 min-[861px]:px-6">
       {/* 移动端导航入口（<861px 显示，由 MobileNav 负责） */}
       {mobileNav}
 
@@ -96,27 +70,6 @@ export function Topbar({ user, mobileNav }: TopbarProps) {
       <div className="min-[861px]:hidden truncate text-[13px] text-[var(--ink-500)]">
         Open Doing
       </div>
-
-      {/* 通知入口占位（N-2 替换实现）+ 右侧用户区：占位当前渲染 null，
-          由本容器承担把用户头像推到右端（原为搜索框 ml-auto）。 */}
-      <div className="ml-auto flex items-center">
-        <NotificationBell />
-      </div>
-
-      {/* 用户头像区：点击打开账户卡片（Doing ID / 个人设置 / 退出登录） */}
-      {user ? (
-        <UserMenu
-          user={user}
-          loggingOut={loggingOut}
-          onLogout={() => void handleLogout()}
-        />
-      ) : (
-        <span
-          className="h-[30px] w-[30px] shrink-0 rounded-full bg-[var(--surface-inset)]"
-          aria-label={t("notSignedInAria")}
-          role="img"
-        />
-      )}
     </header>
   );
 }

@@ -91,7 +91,7 @@ export function ProjectDetailLayout({ sidebar, children, mainKey }: ProjectDetai
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ ...VIEW_TRANSITION, delay: SIDEBAR_STAGGER }}
-            className="relative z-20 flex flex-col gap-4 self-start lg:sticky lg:top-[76px]"
+            className="relative z-20 flex flex-col gap-4 self-start lg:sticky lg:top-4"
             // WHY: 任务表吸顶表头是页面级 z-10，侧栏列必须压过它——滚动时表头从属性卡片下方滑过。
           >
             {Children.map(sidebar, (card, index) => (

@@ -11,8 +11,19 @@ import type { AppLocale } from "@open-doing/core/i18n/config";
 import zh from "@/i18n/messages/zh.json";
 
 import { vi } from "vitest";
-import { deleteTeamProjectAction, updateTeamProjectStatusAction } from "../actions";
-import { filterProjectRows, ProjectListTable, type ProjectListRow } from "./ProjectListTable";
+import {
+  deleteTeamProjectAction,
+  deleteTeamProjectsAction,
+  updateTeamProjectStatusAction,
+  updateTeamProjectsStatusAction,
+} from "../actions";
+import {
+  filterProjectRows,
+  ProjectListTable,
+  sortProjectRows,
+  type ProjectListFilters,
+  type ProjectListRow,
+} from "./ProjectListTable";
 
 const mockRouterPush = vi.fn();
 vi.mock("next/navigation", () => ({
@@ -24,7 +35,9 @@ vi.mock("../actions", async (importOriginal) => {
   return {
     ...actual,
     deleteTeamProjectAction: vi.fn(),
+    deleteTeamProjectsAction: vi.fn(),
     updateTeamProjectStatusAction: vi.fn(),
+    updateTeamProjectsStatusAction: vi.fn(),
   };
 });
 
@@ -63,6 +76,7 @@ const rows: ProjectListRow[] = [
     milestoneCount: 1,
     startDate: "2026-11-01",
     endDate: "2026-11-30",
+    createdAt: "2026-01-01T00:00:00.000Z",
     taskCount: 12,
     doneCount: 7,
     overdueCount: 1,
@@ -81,6 +95,7 @@ const rows: ProjectListRow[] = [
     taskCount: 0,
     doneCount: 0,
     overdueCount: 0,
+    createdAt: "2026-01-02T00:00:00.000Z",
   },
   {
     id: "c",
@@ -96,48 +111,79 @@ const rows: ProjectListRow[] = [
     taskCount: 5,
     doneCount: 5,
     overdueCount: 0,
+    createdAt: "2026-01-03T00:00:00.000Z",
   },
 ];
 
 describe("filterProjectRows（纯函数）", () => {
+  function filters(patch: Partial<ProjectListFilters> = {}): ProjectListFilters {
+    return { statuses: [], priorities: [], tagIds: [], keyword: "", ...patch };
+  }
+
   it("默认无筛选返回全部行", () => {
-    expect(filterProjectRows(rows, { status: "all", priority: "all", tagId: "all", keyword: "" })).toHaveLength(3);
+    expect(filterProjectRows(rows, filters())).toHaveLength(3);
   });
 
   it("状态筛选：in_progress 只剩 Alpha；backlog 只剩 Beta", () => {
-    const result = filterProjectRows(rows, { status: "in_progress", priority: "all", tagId: "all", keyword: "" });
+    const result = filterProjectRows(rows, filters({ statuses: ["in_progress"] }));
     expect(result.map((r) => r.id)).toEqual(["a"]);
-    const backlog = filterProjectRows(rows, { status: "backlog", priority: "all", tagId: "all", keyword: "" });
+    const backlog = filterProjectRows(rows, filters({ statuses: ["backlog"] }));
     expect(backlog.map((r) => r.id)).toEqual(["b"]);
   });
 
   it("优先级筛选：high 只剩 Alpha；medium 只剩 Beta", () => {
     expect(
-      filterProjectRows(rows, { status: "all", priority: "high", tagId: "all", keyword: "" }).map((r) => r.id),
+      filterProjectRows(rows, filters({ priorities: ["high"] })).map((r) => r.id),
     ).toEqual(["a"]);
     expect(
-      filterProjectRows(rows, { status: "all", priority: "medium", tagId: "all", keyword: "" }).map((r) => r.id),
+      filterProjectRows(rows, filters({ priorities: ["medium"] })).map((r) => r.id),
     ).toEqual(["b"]);
   });
 
   it("标签筛选：核心目标剩 Alpha、Gamma", () => {
     expect(
-      filterProjectRows(rows, { status: "all", priority: "all", tagId: "t1", keyword: "" }).map((r) => r.id),
+      filterProjectRows(rows, filters({ tagIds: ["t1"] })).map((r) => r.id),
     ).toEqual(["a", "c"]);
   });
 
   it("关键字不区分大小写匹配名称", () => {
     expect(
-      filterProjectRows(rows, { status: "all", priority: "all", tagId: "all", keyword: "alpha" }).map((r) => r.id),
+      filterProjectRows(rows, filters({ keyword: "alpha" })).map((r) => r.id),
     ).toEqual(["a"]);
   });
 
   it("多条件叠加：high + in_progress + t1 + 命中关键字", () => {
-    const hit = filterProjectRows(rows, { status: "in_progress", priority: "high", tagId: "t1", keyword: "重构" });
+    const hit = filterProjectRows(rows, filters({
+      statuses: ["in_progress"],
+      priorities: ["high"],
+      tagIds: ["t1"],
+      keyword: "重构",
+    }));
     expect(hit.map((r) => r.id)).toEqual(["a"]);
 
-    const none = filterProjectRows(rows, { status: "completed", priority: "high", tagId: "t1", keyword: "" });
+    const none = filterProjectRows(rows, filters({
+      statuses: ["completed"],
+      priorities: ["high"],
+      tagIds: ["t1"],
+    }));
     expect(none).toEqual([]);
+  });
+
+  it("同一字段多值为 OR，不同字段之间为 AND", () => {
+    expect(
+      filterProjectRows(rows, filters({
+        statuses: ["backlog", "completed"],
+        priorities: ["low"],
+      })).map((row) => row.id),
+    ).toEqual(["c"]);
+  });
+});
+
+describe("sortProjectRows", () => {
+  it("sorts by creation, priority and due date with missing dates last", () => {
+    expect(sortProjectRows(rows, "created_desc").map((row) => row.id)).toEqual(["c", "b", "a"]);
+    expect(sortProjectRows(rows, "priority_desc").map((row) => row.id)).toEqual(["a", "b", "c"]);
+    expect(sortProjectRows(rows, "due_asc").map((row) => row.id)).toEqual(["a", "b", "c"]);
   });
 });
 
@@ -160,7 +206,12 @@ describe("ProjectListTable（DOM 探针）", () => {
     act(() => {
       root.render(
         <NextIntlClientProvider locale={"zh" as AppLocale} messages={zh}>
-          <ProjectListTable rows={inputRows} space={{ kind: "personal" }} canManage />
+          <ProjectListTable
+            rows={inputRows}
+            space={{ kind: "personal" }}
+            canManage
+            today="2026-12-01"
+          />
         </NextIntlClientProvider>,
       );
     });
@@ -193,6 +244,7 @@ describe("ProjectListTable（DOM 探针）", () => {
             rows={inputRows}
             space={{ kind: "team", teamId: "66666666-6666-6666-6666-666666666666" }}
             canManage={canManage}
+            today="2026-12-01"
           />
         </NextIntlClientProvider>,
       );
@@ -214,25 +266,27 @@ describe("ProjectListTable（DOM 探针）", () => {
   it("默认渲染全部行；名称是指向详情页的链接", () => {
     renderTable(rows);
     expect(queryAll("project-row")).toHaveLength(3);
-    const link = document.body.querySelector<HTMLAnchorElement>('[data-testid="project-row-0"] a');
+    const link = document.body.querySelector<HTMLAnchorElement>('a[data-testid="project-row-0"]');
     expect(link?.getAttribute("href")).toBe("/space/growth/projects/alpha");
   });
 
-  it("团队表格 7 列头（负责人/截止时间/任务数在列）", () => {
+  it("团队表格包含选择列与 7 个业务列（负责人/截止时间在列）", () => {
     renderTable(rows);
     const headers = Array.from(document.body.querySelectorAll("th")).map((th) => th.textContent);
+    expect(headers).toHaveLength(8);
     expect(headers.some((h) => h?.includes("负责人"))).toBe(true);
     expect(headers.some((h) => h?.includes("截止时间"))).toBe(true);
-    expect(headers.some((h) => h?.includes("任务数"))).toBe(true);
+    expect(headers.some((h) => h?.includes("任务数"))).toBe(false);
     expect(headers.some((h) => h?.includes("标签"))).toBe(false);
     expect(headers.some((h) => h?.includes("里程碑"))).toBe(false);
     // 负责人单元格渲染头像+名
     expect(document.body.textContent).toContain("负责人甲");
   });
 
-  it("个人空间 6 列（无负责人列）", () => {
+  it("个人空间包含选择列与 6 个业务列（无负责人列）", () => {
     renderTablePersonal(rows);
     const headers = Array.from(document.body.querySelectorAll("th")).map((th) => th.textContent);
+    expect(headers).toHaveLength(7);
     expect(headers.some((h) => h?.includes("负责人"))).toBe(false);
   });
 
@@ -278,9 +332,9 @@ describe("ProjectListTable（DOM 探针）", () => {
     expect(document.body.querySelector('[data-testid="project-filter-empty"]')).not.toBeNull();
   });
 
-  it("整行可点：点击行内非链接单元格导航到详情页", async () => {
+  it("项目名称承担导航；点击非链接单元格不触发整行跳转", () => {
     renderTable(rows);
-    const push = mockRouterPush;
+    mockRouterPush.mockClear();
     // 点截止时间单元格（非名称链接区）。
     const row = document.body.querySelectorAll('[data-testid="project-row"]')[0];
     const cell = row?.querySelector<HTMLTableCellElement>("td:nth-child(5)");
@@ -288,7 +342,8 @@ describe("ProjectListTable（DOM 探针）", () => {
     act(() => {
       cell.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
-    expect(push).toHaveBeenCalledWith("/space/growth/projects/alpha");
+    expect(mockRouterPush).not.toHaveBeenCalled();
+    expect(row?.getAttribute("tabindex")).toBeNull();
   });
 
   it("分页：11 行时第 1 页 10 行，翻页见余行；筛选变化重置页码", async () => {
@@ -306,6 +361,7 @@ describe("ProjectListTable（DOM 探针）", () => {
       taskCount: 0,
       doneCount: 0,
       overdueCount: 0,
+      createdAt: `2026-01-${String(i + 1).padStart(2, "0")}T00:00:00.000Z`,
     }));
     renderTable(many);
     expect(queryAll("project-row")).toHaveLength(10);
@@ -314,6 +370,7 @@ describe("ProjectListTable（DOM 探针）", () => {
 
     clickButton('[data-testid="project-page-next"]');
     expect(queryAll("project-row")).toHaveLength(1);
+    expect(document.body.querySelector('a[data-testid="project-row-0"]')).not.toBeNull();
 
     // 筛选变化重置回第 1 页
     const input = document.body.querySelector<HTMLInputElement>('[data-testid="project-search-input"]');
@@ -327,10 +384,110 @@ describe("ProjectListTable（DOM 探针）", () => {
     expect(queryAll("project-row")).toHaveLength(2);
   });
 
-  it("截止时间/任务数列渲染", () => {
+  it("截止时间与进度内任务数渲染", () => {
     renderTable(rows);
     expect(document.body.textContent).toContain("2026-11-30");
-    expect(document.body.textContent).toContain("12");
+    expect(
+      document.body.querySelector('[data-testid="project-task-count-a"]')?.textContent,
+    ).toContain("12");
+    expect(
+      document.body.querySelector('[data-testid="project-task-count-a"]')?.textContent,
+    ).not.toContain("7/12");
+  });
+
+  it("未完成项目的过期截止日期使用错误色", () => {
+    renderTable(rows);
+    const row = document.body.querySelector('[data-testid="project-row"]');
+    const date = row?.querySelectorAll("td")[5]?.querySelector("span");
+    expect(date?.className).toContain("text-[var(--status-overdue)]");
+  });
+});
+
+describe("ProjectListTable 批量操作", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+  const teamId = "66666666-6666-6666-6666-666666666666";
+
+  beforeEach(() => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    vi.mocked(updateTeamProjectsStatusAction).mockResolvedValue({
+      ok: true,
+      data: { count: 1 },
+    });
+    vi.mocked(deleteTeamProjectsAction).mockResolvedValue({
+      ok: true,
+      data: { count: 1 },
+    });
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+  });
+
+  function renderTable() {
+    act(() => {
+      root.render(
+        <NextIntlClientProvider locale={"zh" as AppLocale} messages={zh}>
+          <ProjectListTable
+            rows={[rows[0]!]}
+            space={{ kind: "team", teamId }}
+            canManage
+            today="2026-12-01"
+          />
+        </NextIntlClientProvider>,
+      );
+    });
+  }
+
+  function click(testId: string) {
+    const element = document.body.querySelector<HTMLElement>(`[data-testid="${testId}"]`);
+    if (!element) throw new Error(`missing ${testId}`);
+    act(() => {
+      element.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+  }
+
+  function openMenu(testId: string) {
+    const trigger = document.body.querySelector<HTMLElement>(`[data-testid="${testId}"]`);
+    if (!trigger) throw new Error(`missing ${testId}`);
+    act(() => {
+      trigger.dispatchEvent(
+        new MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0 }),
+      );
+    });
+  }
+
+  it("wires selected ids to the batch status action", async () => {
+    renderTable();
+    click("project-select-all");
+    openMenu("project-batch-status");
+    click("project-batch-status-completed");
+    await act(async () => {});
+    await act(async () => {});
+
+    expect(updateTeamProjectsStatusAction).toHaveBeenCalledWith({
+      teamId,
+      ids: ["a"],
+      status: "completed",
+    });
+  });
+
+  it("confirms before calling the batch delete action", async () => {
+    renderTable();
+    click("project-select-all");
+    click("project-batch-delete");
+    const confirm = document.body.querySelector<HTMLButtonElement>(
+      '[data-testid="batch-confirm-button"]',
+    );
+    expect(confirm).not.toBeNull();
+    act(() => confirm!.click());
+    await act(async () => {});
+    await act(async () => {});
+
+    expect(deleteTeamProjectsAction).toHaveBeenCalledWith({ teamId, ids: ["a"] });
   });
 });
 
@@ -361,8 +518,21 @@ describe("ProjectListTable 行内删除", () => {
             rows={[rows[0]!]}
             space={{ kind: "team", teamId: "66666666-6666-6666-6666-666666666666" }}
             canManage
+            today="2026-12-01"
           />
         </NextIntlClientProvider>,
+      );
+    });
+  }
+
+  function openRowActions() {
+    const trigger = document.body.querySelector<HTMLElement>(
+      '[data-testid="project-row-actions-0"]',
+    );
+    if (!trigger) throw new Error("missing row actions trigger");
+    act(() => {
+      trigger.dispatchEvent(
+        new MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0 }),
       );
     });
   }
@@ -378,6 +548,7 @@ describe("ProjectListTable 行内删除", () => {
   it("行内删除：确认弹层出现且确认后调用删除 action（回归：弹层曾缺失致删除失效）", async () => {
     renderTable();
 
+    openRowActions();
     clickButton('[data-testid="project-row-delete-0"]');
 
     // 确认弹层出现（此前缺失：点击后无任何反馈）

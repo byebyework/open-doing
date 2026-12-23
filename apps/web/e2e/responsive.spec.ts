@@ -648,3 +648,255 @@ test.describe("375px 无横向溢出", () => {
     });
   });
 });
+
+test.describe("auth workspace layout", () => {
+  test("keeps registration field rows aligned, including after validation errors", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.goto("/register");
+    await expect(page.getByTestId("auth-submit-button")).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(550);
+
+    const tops = async () =>
+      page.evaluate(() => {
+        const top = (selector: string) => {
+          const element = document.querySelector<HTMLElement>(selector);
+          if (!element) throw new Error(`Missing ${selector}`);
+          return element.getBoundingClientRect().top;
+        };
+        return {
+          username: top("#register-username"),
+          nickname: top("#register-nickname"),
+          password: top("#register-password"),
+          phone: top("#register-phone"),
+          confirm: top("#register-confirm-password"),
+          gender: top("[data-auth-gender-control]"),
+          email: top("#register-email"),
+          code: top("#register-registration-code"),
+        };
+      });
+
+    const initial = await tops();
+    expect(Math.abs(initial.username - initial.nickname)).toBeLessThanOrEqual(1);
+    expect(Math.abs(initial.password - initial.phone)).toBeLessThanOrEqual(1);
+    expect(Math.abs(initial.confirm - initial.gender)).toBeLessThanOrEqual(1);
+    expect(Math.abs(initial.email - initial.code)).toBeLessThanOrEqual(1);
+    expect(initial.password).toBeGreaterThan(initial.username + 60);
+    expect(initial.confirm).toBeGreaterThan(initial.password + 60);
+    expect(initial.email).toBeGreaterThan(initial.confirm + 60);
+
+    await page.getByTestId("auth-submit-button").click();
+    await expect(page.locator("#register-username-error")).toBeVisible();
+    await page.waitForTimeout(550);
+    const withErrors = await tops();
+    expect(Math.abs(withErrors.password - withErrors.phone)).toBeLessThanOrEqual(1);
+
+    const usernameError = await page.locator("#register-username-error").boundingBox();
+    const passwordLabel = await page.locator('label[for="register-password"]').boundingBox();
+    expect(usernameError).not.toBeNull();
+    expect(passwordLabel).not.toBeNull();
+    if (usernameError && passwordLabel) {
+      expect(usernameError.y + usernameError.height).toBeLessThanOrEqual(
+        passwordLabel.y + 1,
+      );
+    }
+  });
+
+  test("keeps registration helper and counter text above WCAG AA contrast", async ({
+    page,
+  }) => {
+    await page.goto("/register");
+    await expect(page.locator("#register-username-extra")).toBeVisible();
+
+    const contrasts = await page.evaluate(() => {
+      const parse = (value: string) =>
+        value.match(/[\d.]+/g)?.slice(0, 3).map(Number) ?? [0, 0, 0];
+      const luminance = (rgb: number[]) => {
+        const channels = rgb.map((channel) => {
+          const normalized = channel / 255;
+          return normalized <= 0.04045
+            ? normalized / 12.92
+            : ((normalized + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+      };
+      const selectors = [
+        "#register-username-extra",
+        '[data-auth-field="username"] .tabular-nums',
+        '[data-auth-field="nickname"] .tabular-nums',
+        '[data-auth-column="profile"] h2 span:last-child',
+      ];
+      return selectors.map((selector) => {
+        const element = document.querySelector<HTMLElement>(selector);
+        if (!element) throw new Error(`Missing ${selector}`);
+        const color = getComputedStyle(element).color;
+        // The panel is 84% white over the pale page; white is the conservative
+        // brightest backdrop for judging dark-text contrast.
+        const ratio = (1.05) / (luminance(parse(color)) + 0.05);
+        return { selector, color, ratio };
+      });
+    });
+
+    for (const result of contrasts) {
+      expect(result.ratio, `${result.selector}: ${result.color}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  test("has no horizontal overflow and keeps submit reachable at every auth breakpoint", async ({
+    page,
+  }) => {
+    for (const width of [1440, 1024, 768, 390, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      for (const route of ["/login", "/register"]) {
+        await page.goto(route);
+        await expect(page.getByTestId("auth-submit-button")).toBeVisible();
+        await page.evaluate(() => document.fonts.ready);
+        const overflow = await measureHorizontalOverflow(page);
+        expect(
+          overflow.scrollWidth,
+          `${route} at ${width}px overflowed: ${JSON.stringify(overflow.offenders)}`,
+        ).toBeLessThanOrEqual(overflow.innerWidth);
+
+        const submit = page.getByTestId("auth-submit-button");
+        await submit.scrollIntoViewIfNeeded();
+        await expect(submit).toBeVisible();
+        await expect(submit).toBeEnabled();
+      }
+    }
+
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto("/register");
+    const columns = await page.evaluate(() => {
+      const account = document.querySelector<HTMLElement>('[data-auth-column="account"]');
+      const profile = document.querySelector<HTMLElement>('[data-auth-column="profile"]');
+      const grid = document.querySelector<HTMLElement>("[data-auth-register-grid]");
+      if (!account || !profile || !grid) throw new Error("Missing register columns");
+      const accountRect = account.getBoundingClientRect();
+      const profileRect = profile.getBoundingClientRect();
+      return {
+        columns: getComputedStyle(grid).gridTemplateColumns.split(" ").length,
+        accountBottom: accountRect.bottom,
+        profileTop: profileRect.top,
+      };
+    });
+    expect(columns.columns).toBe(1);
+    expect(columns.accountBottom).toBeLessThanOrEqual(columns.profileTop + 1);
+
+    await page.context().addCookies([
+      { name: "od_locale", value: "en", domain: "127.0.0.1", path: "/" },
+    ]);
+    await page.setViewportSize({ width: 320, height: 760 });
+    for (const route of ["/login", "/register"]) {
+      await page.goto(route);
+      await expect(page.getByTestId("auth-submit-button")).toBeVisible();
+      const overflow = await measureHorizontalOverflow(page);
+      expect(
+        overflow.scrollWidth,
+        `English ${route} at 320px overflowed: ${JSON.stringify(overflow.offenders)}`,
+      ).toBeLessThanOrEqual(overflow.innerWidth);
+    }
+  });
+
+  test("does not let the auth orbit create vertical scrolling on login", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1134, height: 846 });
+    await page.goto("/login");
+    await expect(page.getByTestId("auth-submit-button")).toBeVisible();
+    await page.waitForTimeout(550);
+
+    const dimensions = await page.evaluate(() => ({
+      scrollHeight: document.documentElement.scrollHeight,
+      innerHeight: window.innerHeight,
+    }));
+
+    expect(dimensions.scrollHeight).toBeLessThanOrEqual(dimensions.innerHeight);
+  });
+
+  test("keeps registration in the viewport after switching on a compact desktop", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1215, height: 818 });
+    await page.goto("/login");
+    await expect(page.getByTestId("auth-submit-button")).toBeVisible();
+    await page.locator('a[href="/register"]').click();
+    await expect(page).toHaveURL(/\/register$/);
+    await expect(page.getByTestId("auth-submit-button")).toBeVisible();
+    await page.waitForTimeout(550);
+
+    const dimensions = await page.evaluate(() => ({
+      scrollHeight: document.documentElement.scrollHeight,
+      innerHeight: window.innerHeight,
+    }));
+
+    expect(dimensions.scrollHeight).toBeLessThanOrEqual(dimensions.innerHeight);
+  });
+
+  test("keeps keyboard focus and the recovery popover usable", async ({ page }) => {
+    const hydrationErrors: string[] = [];
+    page.on("console", (message) => {
+      if (message.type() === "error" && message.text().includes("hydrated")) {
+        hydrationErrors.push(message.text());
+      }
+    });
+    await page.goto("/login");
+    await page.locator("#login-username").focus();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    await expect(page.locator("#login-username")).toBeFocused();
+    const focusStyle = await page.locator("#login-username").evaluate((element) => {
+      const style = getComputedStyle(element);
+      return { boxShadow: style.boxShadow, outlineStyle: style.outlineStyle };
+    });
+    expect(focusStyle.boxShadow).not.toBe("none");
+
+    await page.getByRole("button", { name: "密码找回说明" }).click();
+    const popover = page.locator('[data-slot="popover-content"]');
+    await expect(popover).toBeVisible();
+    const panelBox = await page.locator("[data-auth-panel]").boundingBox();
+    const popoverBox = await popover.boundingBox();
+    expect(panelBox).not.toBeNull();
+    expect(popoverBox).not.toBeNull();
+    if (panelBox && popoverBox) {
+      expect(popoverBox.x).toBeGreaterThanOrEqual(0);
+      expect(popoverBox.x + popoverBox.width).toBeLessThanOrEqual(1440);
+      expect(popoverBox.y + popoverBox.height).toBeLessThanOrEqual(800);
+    }
+    expect(hydrationErrors).toEqual([]);
+  });
+
+  test("renders immediately and settles after rapid route changes with reduced motion", async ({
+    page,
+  }) => {
+    const hydrationErrors: string[] = [];
+    page.on("console", (message) => {
+      if (message.type() === "error" && message.text().includes("hydrated")) {
+        hydrationErrors.push(message.text());
+      }
+    });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    for (const route of ["/login", "/register"]) {
+      await page.goto(route);
+      await expect(page.locator("#auth-title")).toBeVisible();
+      await expect(page.locator('input[autocomplete]').first()).toBeVisible();
+      await expect(page.locator("[data-auth-panel]")).toHaveCSS("opacity", "1");
+    }
+
+    await page.goto("/login");
+    await page.getByRole("link", { name: "立即注册" }).click();
+    await expect(page).toHaveURL(/\/register$/);
+    await page.getByRole("link", { name: "直接登录" }).click();
+    await expect(page).toHaveURL(/\/login$/);
+    await page.waitForTimeout(300);
+    await expect(page.locator("[data-auth-panel]")).toHaveCSS("opacity", "1");
+    const running = await page.locator("[data-auth-panel]").evaluate((panel) =>
+      panel
+        .getAnimations({ subtree: true })
+        .filter((animation) => animation.playState === "running").length,
+    );
+    expect(running).toBe(0);
+    expect(hydrationErrors).toEqual([]);
+  });
+});

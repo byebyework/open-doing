@@ -133,6 +133,8 @@ export function DocsIndex({
   const tCommon = useTranslations("common");
   const router = useRouter();
   const searchParams = useSearchParams();
+  const spaceRef = searchParams.get("space");
+  const docHref = (docId: string) => documentHref(docId, spaceRef);
 
   const [tab, setTab] = useState<DocsTab>(() => parseDocsTab(searchParams.get("tab")));
   const [q, setQ] = useState(() => searchParams.get("q") ?? "");
@@ -208,7 +210,7 @@ export function DocsIndex({
         toast.error(result.errors.form ?? t("createFailed"));
         return;
       }
-      router.push(documentHref(result.data.id));
+      router.push(docHref(result.data.id));
     } catch {
       toast.error(tCommon("networkError"));
     } finally {
@@ -370,12 +372,12 @@ export function DocsIndex({
                     key={doc.id}
                     data-testid={`docs-pin-card-${doc.id}`}
                     className={`${CARD_SHELL} group relative cursor-pointer p-3.5`}
-                    onClick={() => router.push(documentHref(doc.id))}
+                    onClick={() => router.push(docHref(doc.id))}
                   >
                     <div className="flex items-center gap-2">
                       <FileText aria-hidden className="size-[15px] shrink-0 text-[var(--ink-400)]" />
                       <Link
-                        href={documentHref(doc.id)}
+                        href={docHref(doc.id)}
                         className="truncate text-[13px] font-medium text-[var(--ink-900)] no-underline hover:underline"
                       >
                         {displayDocTitle(doc, untitled)}
@@ -664,6 +666,7 @@ export function DocsIndex({
               {group.documents.map((doc) => (
                 <DocRow
                   key={doc.id}
+                  href={docHref(doc.id)}
                   doc={doc}
                   cols={settings.cols}
                   gridTemplate={gridTemplate}
@@ -748,12 +751,14 @@ export function DocsIndex({
 
 function DocRow({
   doc,
+  href,
   cols,
   gridTemplate,
   untitled,
   projectNames,
 }: {
   doc: Document;
+  href: string;
   cols: DocsColumnKey[];
   gridTemplate: string;
   untitled: string;
@@ -772,7 +777,7 @@ function DocRow({
 
   return (
     <Link
-      href={documentHref(doc.id)}
+      href={href}
       data-testid={`docs-row-${doc.id}`}
       className="grid items-center gap-3 px-4 py-2.5 text-[13px] no-underline transition-colors hover:bg-[var(--surface-subtle)]"
       style={{ gridTemplateColumns: gridTemplate }}

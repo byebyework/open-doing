@@ -1,10 +1,13 @@
 import { getRequestLocale } from "@/i18n/server";
 
-import { AudiencesSection } from "./AudiencesSection";
 import { CtaSection } from "./CtaSection";
+import { DocumentsSection } from "./DocumentsSection";
 import { FaqSection } from "./FaqSection";
 import { FeaturesSection } from "./FeaturesSection";
+import { McpSection } from "./McpSection";
 import { Hero } from "./Hero";
+import { VirtualTeamsSection } from "./VirtualTeamsSection";
+import { WorkflowSection } from "./WorkflowSection";
 import { LandingContent } from "./LandingContent";
 import { LandingFooter } from "./LandingFooter";
 import { LandingNav } from "./LandingNav";
@@ -25,9 +28,12 @@ export async function LandingPage() {
       <LandingNav />
       {/* tabIndex={-1} 承接跳转链接焦点；focus:outline-none 只去焦点圈，main 本身无交互 */}
       <main id="main-content" tabIndex={-1} className="focus:outline-none">
-        <Hero />
+        <Hero locale={locale} />
+        <WorkflowSection />
         <FeaturesSection />
-        <AudiencesSection />
+        <DocumentsSection />
+        <McpSection />
+        <VirtualTeamsSection />
         <FaqSection />
         <CtaSection />
       </main>

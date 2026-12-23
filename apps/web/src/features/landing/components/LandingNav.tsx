@@ -2,12 +2,13 @@ import { getTranslations } from "next-intl/server";
 
 import { getRequestLocale } from "@/i18n/server";
 
-import { LandingNavView } from "./LandingNavView";
+import { LANDING_NAV_ITEMS, LandingNavView } from "./LandingNavView";
 
 /**
- * 落地页顶栏：白底毛玻璃 + 底部发丝线，sticky 吸顶。
+ * 落地页顶栏：sticky 吸顶；滚动越过阈值后由 LandingNavShell 切换为
+ * 悬浮毛玻璃胶囊，回到顶部恢复白底发丝线。
  *
- * 左侧品牌，中部锚点（<md 隐藏），右侧语言切换 / 登录 / 免费开始。
+ * 左侧品牌，中部锚点（<md 隐藏），右侧语言切换 / 登录 / 注册使用。
  * 锚点指向各区块自带的 `id` + `scroll-mt-16`（区块组件负责，避免被
  * sticky 顶栏遮住标题）。本组件是 RSC 外壳：文案经 getTranslations，
  * 语言由 getRequestLocale（与根布局同源，登录态优先、匿名回落 cookie），
@@ -22,11 +23,10 @@ export async function LandingNav() {
       skipToContent={t("nav.skipToContent")}
       brandLabel={t("nav.brand")}
       primaryNavLabel={t("nav.primaryNav")}
-      links={[
-        { href: "#features", label: t("nav.features") },
-        { href: "#audiences", label: t("nav.audiences") },
-        { href: "#faq", label: t("nav.faq") },
-      ]}
+      links={LANDING_NAV_ITEMS.map((item) => ({
+        href: item.href,
+        label: t(`nav.${item.messageKey}`),
+      }))}
       loginLabel={t("nav.login")}
       startLabel={t("nav.start")}
       language={locale}

@@ -15,7 +15,8 @@ import { registerUser, uniqueLabel, uniqueUsername } from "../utils/flows";
  *    团队空间第 6 项为「团队管理」且不含「时刻」（个人空间专属），
  *    经抽屉内 Kanban 项跳转并断言页面渲染，随后可关闭抽屉。
  *
- * 切换器选择器对照 `SpaceSwitcher.tsx`：aside 内唯一按钮为触发器，
+ * 切换器选择器对照 `SpaceSwitcher.tsx`：按 `space-switcher-trigger` testid 定位
+ * （侧栏底部新增账户与通知按钮后，aside 内不再只有切换器一个 button）；
  * Radix DropdownMenu 菜单渲染在 body portal 中，按 menuitem 文本定位；
  * 选中态是自定义的 `data-selected=""` 属性（shadcn 无 antd 的选中类）。
  */
@@ -23,9 +24,9 @@ import { registerUser, uniqueLabel, uniqueUsername } from "../utils/flows";
 // 建团 + 多次跨路由导航在冷启动 dev server 上可能超过默认 60s。
 test.describe.configure({ timeout: 120_000 });
 
-/** 侧栏空间切换器触发按钮（aside 内唯一的 button）。 */
+/** 侧栏空间切换器触发按钮。 */
 function switcherTrigger(page: Page) {
-  return page.locator("aside").getByRole("button");
+  return page.locator("aside").getByTestId("space-switcher-trigger");
 }
 
 /** 注册后从 /teams/new 建团，落在团队设置页并返回团队 slug。 */
@@ -144,7 +145,7 @@ test.describe("flow 11: 空间切换", () => {
     await openSwitcherAndGetItem(page, "Personal");
   });
 
-  test("系统页保持空间上下文：/about 与 /invites 不丢团队", async ({
+  test("系统页保持空间上下文：/documents、/about 与 /invites 不丢团队", async ({
     page,
   }) => {
     const username = uniqueUsername("e2e_ctx");
@@ -155,6 +156,19 @@ test.describe("flow 11: 空间切换", () => {
 
     // 从团队空间点击侧栏系统入口（链接携带 ?space={slug}）：
     // 切换器仍显示团队名，侧栏模块链接仍指向团队空间。
+    await page
+      .locator("aside")
+      .getByRole("link", { name: "文档", exact: true })
+      .click();
+    await expect(page).toHaveURL(
+      new RegExp(`/documents\\?space=${teamSlug}$`),
+      { timeout: 30_000 },
+    );
+    await expect(switcherTrigger(page)).toHaveText(teamName);
+    await expect(
+      page.locator(`aside a[href="/space/${teamSlug}/dashboard"]`),
+    ).toBeVisible();
+
     await page
       .locator("aside")
       .getByRole("link", { name: "关于系统" })

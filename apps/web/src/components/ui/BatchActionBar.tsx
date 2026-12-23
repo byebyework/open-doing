@@ -25,12 +25,14 @@ export function BatchActionBar({
   actions,
   selectedIds,
   labels,
+  selectedCount,
   onClear,
   testIdPrefix,
 }: {
   actions: BatchActionDef[];
   selectedIds: string[];
-  labels: { selectedCount: string; cancel: string };
+  labels: { selectedCount: (count: number) => string; cancel: string };
+  selectedCount: number;
   onClear: () => void;
   testIdPrefix: string;
 }) {
@@ -39,6 +41,7 @@ export function BatchActionBar({
 
   async function run(action: BatchActionDef, value?: string) {
     setRunningKey(action.key);
+    let succeeded = false;
     try {
       if (action.kind === "button") {
         await action.onSelect(selectedIds);
@@ -46,9 +49,12 @@ export function BatchActionBar({
         await action.onSelect(selectedIds, value ?? "");
       }
       onClear();
+      succeeded = true;
+    } catch {
+      // Action owners surface the failure and keep the selection for retry.
     } finally {
       setRunningKey(null);
-      setConfirming(null);
+      if (succeeded) setConfirming(null);
     }
   }
 
@@ -62,7 +68,7 @@ export function BatchActionBar({
         className="fixed inset-x-0 bottom-6 z-50 mx-auto flex w-fit items-center gap-3 rounded-[var(--radius-panel)] border border-[var(--border-default)] bg-[var(--surface-white)] px-5 py-3 shadow-[var(--shadow-modal)]"
       >
         <span className="text-[13px] font-semibold text-[var(--ink-900)]">
-          {labels.selectedCount}
+          {labels.selectedCount(selectedCount)}
         </span>
         <span className="h-5 w-px bg-[var(--border-default)]" aria-hidden="true" />
         {actions.map((action) => (

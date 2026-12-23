@@ -41,9 +41,10 @@ with tiers and are legal.
 
 | tier | px | use |
 |---|---|---|
-| hero | 40 | landing hero, not-found 404 glyph |
+| hero | 40 | not-found 404 glyph |
+| landing display | 40–60 hero; 30–42 section; 32–48 system | landing display headings only |
 | h1 | 30 | page-level H1 via `PageHeader`, stat numbers |
-| h2 | 22 | section headings on dashboards, auth H1 (named exception) |
+| h2 | 22 | section headings on dashboards |
 | h3 | 16 | block headings (settings/MCP/legal sections), dialog titles |
 | lg | 15 | emphasized body text |
 | base | 14 | body text, button labels |
@@ -51,9 +52,20 @@ with tiers and are legal.
 | caption | 12 | badges, helper rows |
 | tag | 11 | pills, chips, dense micro-labels (calendar cells, gantt) |
 
-Named exceptions (inline H1 allowed, documented): auth login/register at h2 (22px,
-centered card layout), landing hero at hero. `text-[0px]` in `SpaceNavMenu` is a
-collapsed-badge layout hack, not typography.
+Named exceptions (inline H1 allowed, documented): auth login uses 26px and register
+24px (both 23px below 480px) in the centered workspace panel; landing hero uses
+landing display. The landing display uses
+natural `text-wrap: balance`; English keeps tracking `-0.036em` and line-height
+1.07, while Chinese uses tracking `-0.012em`, line-height 1.18, semantic line
+breaks from the message catalog, 15px intro copy at 1.85 line-height, and the
+shared rhythms in `features/landing/typography.ts`. Chinese section headings use
+1.18 line-height / `-0.02em` tracking; section intros use 1.82 line-height and
+24px top spacing. Shared `landingHeroTitleClass`, `landingSectionTitleClass`,
+and `landingFeatureTitleClass` in `features/landing/typography.ts` own the
+responsive display sizes; section intros remain 15–16px. The landing hero's
+second clause may use `--brand-gradient` clipped to text, matching the approved
+prototype; MCP commands use `--font-mono` at 12px with 1.75 line-height. `text-[0px]` in `SpaceNavMenu` is
+a collapsed-badge layout hack, not typography.
 
 ## Spacing
 
@@ -72,7 +84,8 @@ the scale and are legal aliases. Buttons and tags are pill
 ## Color slots (semantic index)
 
 - Text: `--color-text`, `--color-text-secondary/muted/faint` (ink ramp)
-- Surfaces: `--color-surface`, `--surface-subtle/inset/cool`, `--surface-glass` (topbar blur)
+- Surfaces: `--color-surface`, `--surface-subtle/inset/cool`, `--surface-glass` (topbar blur),
+  `--surface-theater` (landing project-system dark stage)
 - Borders: `--border-default`, `--border-subtle` (row dividers), `--border-strong`
 - Status: `--status-todo/progress/done/overdue/due-soon` (+ `-bg`), `--warning-600/700`
   (due-soon text tiers), `--error-*`, `--success-*`, `--info-500/600`
@@ -82,11 +95,24 @@ the scale and are legal aliases. Buttons and tags are pill
   `--accent-mint-text`, `--accent-tangerine-text`)
 - Calendar: `--calendar-event-blue/pink` (assignee palette pairs with the accent tokens)
 - Brand: `--color-primary` (+ `-hover`, `-bg`), `--brand-gradient` (the only CTA
-  gradient source), `--purple-900` (auth brand surface), `--purple-55`/`--cyan-35`
-  (auth glow stops), `--overlay-bg` (dialog scrim)
+  gradient source), `--purple-300` (dark-stage accent text), `--overlay-bg` (dialog scrim)
+- Auth workspace: `--auth-page-background`, `--auth-card-background/border/shadow`,
+  `--auth-context-background/border`, and `--auth-orbit(-accent)` own the shallow
+  violet/cyan glow, glass panel and orbit decoration; do not replace them with
+  component-local hex/rgba values
 - Moments: `--moment-up/down/periodic-color`
 
 ## Component rules
+
+**Auth workspace** — `/login` and `/register` share the lightweight `AuthShell`:
+a 400px login panel and 680px registration panel (both fluid below those widths),
+16px panel radius, and 40px desktop / 44px mobile inputs and primary buttons.
+Registration stays one page: two columns with shared `grid-template-rows: subgrid`
+tracks align the section heading and four field rows; field errors live inside their
+grid item so later rows move together. Below 768px the columns become one in DOM
+order: account → profile → invitation → consent/submit. Decorative orbit/context
+cards are hidden from assistive technology; entry and panel-size motion is short,
+one-shot and disabled by reduced-motion preferences.
 
 **Button** — every clickable button goes through `Button` (client) or
 `buttonVariants()` (importable from `shadcn/button-variants.ts`, no `"use client"`,
@@ -179,11 +205,38 @@ bars. Focus ring is uniform family-wide:
 `focus-visible:border-ring focus-visible:ring-ring/40 focus-visible:ring-[3px]`, with
 `aria-invalid` using the `--error` ring.
 
-**Tables** — one header spec (12px, semibold, uppercase, `tracking-[0.04em]`,
-`--ink-400`, `pb-3`), row separators on `--border-subtle` (headers keep
-`--border-default`), row hover `hover:bg-[var(--color-surface-hover)]`, cell padding
-`px-3 py-3`. Card wrappers use `CARD_SHELL`; the codes-table progress bar consumes
-`--progress-height/--progress-radius`.
+**Tables** — new business lists use `components/ui/DataTable.tsx` (TanStack Table)
+rather than copying page-specific `<table>` markup. Columns own their layout through
+`meta: { width, align, headerClassName, cellClassName }`; `width` is emitted into
+`colgroup`, and `align: "right"` applies to both header and cells. Use `minWidth` for
+horizontal overflow, `empty.mode: "row"` for filtered empty results, and the shared
+pager labels for all pagination. One header spec applies everywhere: 12px, semibold,
+natural letter-spacing (do not uppercase or add tracking to localized Chinese labels),
+`--ink-400`, `pt-3 pb-3`; row separators on `--border-subtle` (headers keep
+`--border-default`), selected rows use `bg-[var(--purple-08)]` with
+`hover:bg-[var(--purple-14)]`, row hover `hover:bg-[var(--color-surface-hover)]`,
+cell padding `px-3 py-3 align-middle`.
+The component's card wrapper uses `CARD_SHELL`; the codes-table progress bar consumes
+`--progress-height/--progress-radius`. Existing specialized lists migrate to this
+shell incrementally instead of creating another table implementation.
+`SpaceTaskTable` is the specialized task-domain consumer: it keeps optimistic
+status editing, origin-aware links and task filtering in the feature layer,
+while DataTable owns pagination, column geometry, selection and batch UI.
+`TagsModuleView` uses the same shell for tag type/search filtering and batch
+deletion without introducing a second table implementation.
+Embedded tabs may use `surface="bare"`; `scrollClassName` and
+`meta.headerClassName` preserve container-query sticky-header gates.
+
+**List filtering** — use `components/ui/FilterBar.tsx` for Linear-style list
+filters instead of a row of always-visible selects. The Filter entry opens
+field submenus; applied fields become compact chips with a one-field remove
+control and an optional Clear filters action. Multiple values in one field are
+ORed, separate fields are ANDed, and selections stay open for multi-select.
+Search and `SortMenu` belong to the same trailing view-control cluster. View
+state belongs in URL params where the list supports refresh/share; use
+`lib/list-view-url.ts` for scalar/repeated/comma-separated parsing. DataTable
+selection is scoped to the current page and clears on paging or
+`selectionResetKey` changes; batch actions use the shared bottom action bar.
 
 **Badges** — the vendored badge base IS the spec: pill (`--tag-radius`), tag font
 size (`--tag-font-size`), `px-2.5 py-0.5`; variants only override colors. Do not

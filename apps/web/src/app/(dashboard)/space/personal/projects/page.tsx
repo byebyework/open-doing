@@ -17,6 +17,7 @@ import {
 import { listTags, tagsByProjectId } from "@open-doing/core/features/tags/service";
 import { personalProjectHref } from "@open-doing/core/lib/routes";
 import { todayInShanghai } from "@open-doing/core/lib/today";
+import { parseProjectListView } from "@/lib/project-list-view";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("meta");
@@ -30,7 +31,10 @@ export async function generateMetadata(): Promise<Metadata> {
  * （`NewPersonalProjectButton`）。状态与进度百分数由 RSC 侧推导组装，
  * 筛选/搜索在客户端进行。
  */
-export default async function PersonalProjectsPage() {
+export default async function PersonalProjectsPage(
+  props: PageProps<"/space/personal/projects">,
+) {
+  const searchParams = await props.searchParams;
   const t = await getTranslations("projects");
   const user = await requireUser();
 
@@ -67,10 +71,15 @@ export default async function PersonalProjectsPage() {
     milestoneCount: item.milestoneCount,
     startDate: item.project.startDate,
     endDate: item.project.endDate,
+    createdAt: item.project.createdAt,
     taskCount: item.stats.taskCount,
     doneCount: item.stats.doneCount,
     overdueCount: item.stats.overdueCount,
   }));
+  const initialView = parseProjectListView(
+    searchParams,
+    new Set(rows.flatMap((row) => row.tags.map((tag) => tag.id))),
+  );
 
   return (
     <PageContainer data-testid="projects-list-page">
@@ -109,6 +118,8 @@ export default async function PersonalProjectsPage() {
             rows={rows}
             space={{ kind: "personal" }}
             canManage
+            today={today}
+            initialView={initialView}
           />
         </div>
       )}

@@ -17,6 +17,8 @@ import zh from "@/i18n/messages/zh.json";
  * 标题占位、添加子页面、子页面区块、保存防抖三档、只读态、⋯ 菜单与 Share 入口。
  */
 
+const navigation = vi.hoisted(() => ({ space: "" }));
+
 const {
   push,
   refresh,
@@ -42,7 +44,7 @@ const {
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push, replace: vi.fn(), refresh }),
   usePathname: () => "/documents/doc-a",
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(`space=${navigation.space}`),
 }));
 
 vi.mock("next/link", () => ({
@@ -112,6 +114,7 @@ let container: HTMLDivElement | null = null;
 let root: Root | null = null;
 
 beforeEach(() => {
+  navigation.space = "";
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -236,6 +239,26 @@ describe("DocumentEditor", () => {
       parentId: "doc-a",
     });
     expect(push).toHaveBeenCalledWith("/documents/doc-new");
+  });
+
+  it("ambient 团队空间：返回索引、子文档与新建子页面链接保留 ?space=", async () => {
+    navigation.space = "growth";
+    renderDocumentEditor({ childDocuments: [docChild] });
+
+    expect(q('a[data-testid="doc-crumb"]')?.getAttribute("href")).toBe(
+      "/documents?space=growth",
+    );
+    expect(q('[data-testid="doc-child-row-doc-child"]')?.getAttribute("href")).toBe(
+      "/documents/doc-child?space=growth",
+    );
+
+    createDocumentAction.mockResolvedValue({
+      ok: true,
+      data: doc({ id: "doc-new" }),
+    });
+    await clickAsync(q('[data-testid="doc-add-child"]')!);
+
+    expect(push).toHaveBeenCalledWith("/documents/doc-new?space=growth");
   });
 
   it("防抖 2s 自动保存一次，保存态走 编辑中 → 已保存", async () => {

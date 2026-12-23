@@ -1,15 +1,16 @@
 "use client";
 
 import { ChevronDownIcon } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { AnimatePresence, motion } from "motion/react";
 import { useState, type KeyboardEvent } from "react";
 
 import { OD_EASE } from "../../../components/ui/overlay-motion";
 import { fadeUp, staggerContainer } from "../motion-presets";
+import { landingHeadingRhythm } from "../typography";
 
-/** 三条问答与 `landing.faq.items` 的键一一对应（free / solo / install）。 */
-const FAQ_KEYS = ["free", "solo", "install"] as const;
+/** 四条问答与 `landing.faq.items` 的键一一对应。 */
+const FAQ_KEYS = ["free", "solo", "install", "ai"] as const;
 
 type FaqKey = (typeof FAQ_KEYS)[number];
 
@@ -27,6 +28,7 @@ type FaqKey = (typeof FAQ_KEYS)[number];
  */
 export function FaqSection() {
   const t = useTranslations("landing");
+  const locale = useLocale();
   const [openKey, setOpenKey] = useState<FaqKey | null>("free");
 
   function toggle(key: FaqKey): void {
@@ -59,7 +61,7 @@ export function FaqSection() {
         className="mx-auto max-w-[1120px] px-4 py-14 sm:px-6 lg:py-20"
       >
         <motion.div variants={fadeUp} className="text-center">
-          <h2 className="text-[clamp(1.5rem,2.6vw,2rem)] font-extrabold tracking-[-0.02em] text-[var(--ink-900)]">
+          <h2 className={`text-[clamp(1.5rem,2.6vw,2rem)] font-extrabold text-[var(--ink-900)] ${landingHeadingRhythm(locale, "leading-[1.25] tracking-[-0.02em]")}`}>
             {t("faq.title")}
           </h2>
         </motion.div>

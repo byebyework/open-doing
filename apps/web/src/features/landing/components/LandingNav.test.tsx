@@ -22,12 +22,17 @@ const { setAnonymousLocaleAction } = vi.hoisted(() => ({
 
 vi.mock("../actions", () => ({ setAnonymousLocaleAction }));
 
-import { LandingNavView } from "./LandingNavView";
+import { LANDING_NAV_ITEMS, LandingNavView } from "./LandingNavView";
 
 let container: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 
 beforeEach(() => {
+  Object.defineProperty(window, "scrollY", {
+    configurable: true,
+    writable: true,
+    value: 0,
+  });
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -53,11 +58,10 @@ function renderView(): void {
           skipToContent={zh.landing.nav.skipToContent}
           brandLabel={zh.landing.nav.brand}
           primaryNavLabel={zh.landing.nav.primaryNav}
-          links={[
-            { href: "#features", label: zh.landing.nav.features },
-            { href: "#audiences", label: zh.landing.nav.audiences },
-            { href: "#faq", label: zh.landing.nav.faq },
-          ]}
+          links={LANDING_NAV_ITEMS.map((item) => ({
+            href: item.href,
+            label: zh.landing.nav[item.messageKey],
+          }))}
           loginLabel={zh.landing.nav.login}
           startLabel={zh.landing.nav.start}
           language={"zh" as AppLocale}
@@ -90,11 +94,59 @@ describe("LandingNavView（DOM 结构）", () => {
     expect(brand?.getAttribute("aria-label")).toBe(zh.landing.nav.brand);
   });
 
-  it("中部锚点挂在带 landing.nav.primaryNav aria-label 的 nav 地标内", () => {
+  it("renders the six section anchors in narrative order with catalog labels", () => {
     renderView();
 
+    const expected = [
+      ["#workflow", zh.landing.nav.workflow],
+      ["#features", zh.landing.nav.system],
+      ["#documents", zh.landing.nav.documents],
+      ["#mcp", zh.landing.nav.mcp],
+      ["#future", zh.landing.nav.virtualTeams],
+      ["#faq", zh.landing.nav.faq],
+    ];
     const nav = container.querySelector("nav");
     expect(nav?.getAttribute("aria-label")).toBe(zh.landing.nav.primaryNav);
-    expect(nav?.querySelectorAll("a")).toHaveLength(3);
+
+    const links = Array.from(nav?.querySelectorAll("a") ?? []);
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(
+      expected.map(([href]) => href),
+    );
+    expect(links.map((link) => link.textContent)).toEqual(
+      expected.map(([, label]) => label),
+    );
+  });
+
+  it("switches the header into its scrolled state only after leaving the top", () => {
+    renderView();
+
+    const header = container.querySelector("header");
+    expect(header?.getAttribute("data-scrolled")).toBe("false");
+
+    act(() => {
+      window.scrollY = 32;
+      window.dispatchEvent(new Event("scroll"));
+    });
+    expect(header?.getAttribute("data-scrolled")).toBe("true");
+
+    act(() => {
+      window.scrollY = 0;
+      window.dispatchEvent(new Event("scroll"));
+    });
+    expect(header?.getAttribute("data-scrolled")).toBe("false");
+  });
+
+  it("uses a compact register button while keeping an expanded pointer hit area", () => {
+    renderView();
+
+    const register = container.querySelector(
+      '[data-testid="landing-register-nav"]',
+    );
+    expect(register).not.toBeNull();
+    expect(register?.getAttribute("href")).toBe("/register");
+    expect(register?.className).toContain("h-9");
+    expect(register?.className).toContain("px-4");
+    expect(register?.className).toContain("text-[13px]");
+    expect(register?.className).toContain("before:-inset-y-1");
   });
 });

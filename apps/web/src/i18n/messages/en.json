@@ -130,7 +130,13 @@
     "morePages": "More pages",
     "copyCopied": "Copied {value}",
     "copyFailed": "Copy failed. Please select it manually.",
-    "batchSelected": "{count} selected"
+    "batchSelected": "{count} selected",
+    "selectAll": "Select all",
+    "selectRow": "Select {name}",
+    "filters": "Filter",
+    "clearFilters": "Clear filters",
+    "removeFilter": "Remove filter: {label}",
+    "sortBy": "Sort by"
   },
   "errors": {
     "notLoggedIn": "Please sign in first",
@@ -175,8 +181,21 @@
     "brandPoint1": "Sort out your own to-dos in your personal space",
     "brandPoint2": "Team project progress synced in real time",
     "brandPoint3": "Project health and member workload at a glance",
+    "backHome": "Back to home",
+    "brandHome": "Open Doing home",
+    "workspaceEyebrow": "OPEN DOING / WORKSPACE",
+    "accountSection": "Account",
+    "profileSection": "Profile",
+    "inviteSection": "Invitation",
+    "optionalProfile": "All optional",
+    "aiContextLabel": "AI CONTEXT",
+    "aiContextTitle": "What should I focus on this week?",
+    "aiContextMeta": "3 projects linked · 18 open tasks",
+    "projectContextLabel": "PROJECT / Website refresh",
+    "projectContextTitle": "Visual review",
+    "projectContextMeta": "7 / 12 tasks completed",
     "welcomeBack": "Welcome back",
-    "loginSubtitle": "Sign in to your Open Doing account",
+    "loginSubtitle": "Sign in to continue today's work.",
     "usernameLabel": "Username",
     "usernameRequired": "Enter a username",
     "usernamePlaceholder": "Enter a username",
@@ -232,7 +251,7 @@
     "noAccount": "No account yet?",
     "registerNow": "Sign up now",
     "createAccount": "Create account",
-    "registerSubtitle": "A registration code, username, password, and email are required; nickname, gender, and phone are optional",
+    "registerSubtitle": "Use your invitation code to create your workspace.",
     "uidHintBefore": "After signing up, the system generates a personal Doing ID like",
     "uidHintAfter": "Teammates can invite you to a team with this Doing ID.",
     "oldPasswordIncorrect": "Old password is incorrect",
@@ -747,8 +766,8 @@
     "colOps": "Actions",
     "typeProject": "Project tag",
     "typeTask": "Task tag",
-    "relatedProjects": "{count, plural, one {# project} other {# projects}}",
-    "relatedTasks": "{count, plural, one {# task} other {# tasks}}",
+    "relatedProjectUnit": "{count, plural, one {project} other {projects}}",
+    "relatedTaskUnit": "{count, plural, one {task} other {tasks}}",
     "typeLabel": "Tag type",
     "nameLabel": "Tag name",
     "descriptionLabel": "Description (optional)",
@@ -827,10 +846,12 @@
     "statusInProgress": "In Progress",
     "statusCompleted": "Completed",
     "filterAll": "All",
-    "filterAllPriorities": "All priorities",
-    "filterAllTags": "All tags",
     "searchPlaceholder": "Search projects...",
     "filterEmpty": "No projects match the filters",
+    "sortCreatedAsc": "Created: oldest first",
+    "sortCreatedDesc": "Created: newest first",
+    "sortDueDate": "Due date: nearest first",
+    "sortPriority": "Priority: high to low",
     "priorityHigh": "High",
     "priorityMedium": "Med",
     "priorityLow": "Low",
@@ -861,6 +882,7 @@
     "milestoneNotFound": "Milestone not found or inaccessible",
     "dialogTitleCreate": "New project",
     "openFullPage": "Open full project page",
+    "rowActions": "Actions for {name}",
     "pagePrev": "Previous",
     "pageNext": "Next",
     "pageInfo": "Page {page} / {total} · {count} projects",
@@ -896,7 +918,6 @@
     "changeStatus": "Change status...",
     "leadNotMember": "Lead must be a team member",
     "memberNotInTeam": "Members must be team members",
-    "statusFilterAll": "All statuses",
     "milestoneProgressMeta": "{count} tasks · {percent}%",
     "propertiesTitle": "Properties",
     "sidebarToggle": "Toggle sidebar",
@@ -943,6 +964,7 @@
     "dependencyTargetInvalid": "Dependency project not found or outside this space",
     "dependencySelf": "A project cannot depend on itself",
     "dependencyCycle": "Dependencies cannot form a cycle",
+    "batchChangeStatus": "Change status",
     "batchStatusUpdated": "Updated status of {count} projects",
     "batchDeleted": "Deleted {count} projects",
     "batchDeleteConfirmTitle": "Delete these projects?",
@@ -1368,12 +1390,15 @@
   },
   "landing": {
     "meta": {
-      "title": "Open Doing — Task management for individuals and teams",
-      "description": "Personal to-dos and team projects in one system. Tasks, calendar, reminders, and analytics — ready out of the box."
+      "title": "Open Doing — AI + project management",
+      "description": "Projects, tasks, documents, analytics, and MCP connections live in one system, with AI collaboration inside clear bounds."
     },
     "nav": {
-      "features": "Features",
-      "audiences": "Personal vs team",
+      "workflow": "Workflow",
+      "system": "Project system",
+      "documents": "Documents",
+      "mcp": "AI + MCP",
+      "virtualTeams": "Virtual teams",
       "faq": "FAQ",
       "login": "Log in",
       "start": "Get started",
@@ -1384,55 +1409,206 @@
       "footerNav": "Footer navigation"
     },
     "hero": {
-      "badge": "Built for small teams",
-      "titleLine1": "Turn ideas into",
-      "titleLine2": "your team's every day",
-      "subtitle": "Personal to-dos and team projects in one system. Tasks, calendar, reminders, and analytics — ready out of the box.",
-      "ctaStart": "Start for free",
-      "ctaLogin": "Log in",
-      "trust": "Free to use · Works out of the box · Personal and team spaces in one",
-      "reminderCard": "Reminder: Design review 2:00 PM"
+      "badge": "AI + project management",
+      "title": "Bring AI into your projects, not another copy-paste chatbot",
+      "subtitle": "Projects, tasks, documents, analytics, and MCP connections live in one system. AI reads context and updates work inside clear bounds.",
+      "ctaStart": "Get started",
+      "ctaWorkflow": "See the workflow",
+      "trust": "Project management · MCP / 10 tools · Virtual teams coming soon",
+      "mcpReady": "MCP READY",
+      "consoleTitle": "OPEN DOING COMMAND CENTER",
+      "metricProjects": "Active projects",
+      "metricProjectsValue": "12",
+      "metricDue": "Due soon",
+      "metricDueValue": "08",
+      "metricDone": "Completion",
+      "metricDoneValue": "68%",
+      "taskLabel": "TASK",
+      "taskStatus": "In progress",
+      "taskDue": "Due today",
+      "aiViaMcp": "AI VIA MCP",
+      "aiTools": "10 tools",
+      "aiBounds": "bounded",
+      "hudTeamLoad": "TEAM LOAD",
+      "hudTeamLoadValue": "82%",
+      "hudDocuments": "DOCUMENTS",
+      "hudDocumentsValue": "Safe",
+      "hudVirtualTeam": "VIRTUAL TEAM",
+      "hudVirtualValue": "Soon",
+      "dashboardAlt": "Product screenshot: project health and task progress",
+      "reminderCard": "Finish the login redesign",
+      "aiCard": "Update tasks and add comments"
     },
-    "features": {
-      "label": "Features",
-      "title": "One place to see everything",
+    "workflow": {
+      "label": "LIVE WORKFLOW",
+      "title": "Projects keep moving. AI keeps pushing.",
+      "copy": "Tasks, milestones, document links, and metrics come from one data model. Motion supports that fact: work is continuously executing.",
+      "items": {
+        "task": {
+          "label": "TASK",
+          "title": "Fix session loss",
+          "body": "Owner Lin Xia · due today at 18:00"
+        },
+        "milestone": {
+          "label": "MILESTONE",
+          "title": "Beta launch",
+          "body": "12/28 · 6 tasks remaining"
+        },
+        "mcp": {
+          "label": "MCP",
+          "title": "read_project",
+          "body": "AI reads project context and task progress"
+        },
+        "analysis": {
+          "label": "ANALYSIS",
+          "title": "68% complete",
+          "body": "24 tasks completed this week · 3 overdue"
+        },
+        "document": {
+          "label": "DOCUMENT",
+          "title": "Q4 launch plan",
+          "body": "Linked to project and task; links grant no visibility"
+        },
+        "virtual": {
+          "label": "FUTURE",
+          "title": "Virtual team",
+          "body": "AI members take defined responsibilities"
+        }
+      }
+    },
+    "system": {
+    "label": "PROJECT SYSTEM / CORE MODULES",
+    "title": "Project progress, rendered as one readable map",
+    "copy": "From risk and tasks to dates and retrospectives, one dataset forms a complete view of every project.",
+    "windowTitle": "OPEN DOING / PROJECT HEALTH",
       "items": {
         "dashboard": {
-          "tag": "Dashboard",
+        "tag": "01 / Dashboard",
           "title": "Project health at a glance",
-          "body": "Active projects, overall progress, due-soon and overdue tasks, aggregated automatically. Each project's health is computed live from task completion — no chasing, no nudging.",
-          "alt": "Dashboard screenshot: project health and milestones"
+        "body": "Key metrics and risks, automatically aggregated.",
+        "stageLabel": "Project overview",
+          "alt": "Dashboard screenshot: project health and task progress"
         },
         "tasks": {
-          "tag": "Tasks",
-          "title": "Drag it, and the task moves",
-          "body": "Board and list views — drag a card to move work along; assignees, due dates, and labels at a glance.",
-          "alt": "Kanban screenshot: three-column task board"
+        "tag": "02 / Tasks",
+        "title": "One task model, multiple views",
+        "body": "Switch freely between board, list, and Gantt.",
+        "stageLabel": "Task execution",
+          "alt": "Tasks screenshot: board view"
         },
         "calendar": {
-          "tag": "Calendar",
-          "title": "Deadlines you don't have to memorize",
-          "body": "Tasks laid out on the calendar with automatic due-soon reminders. Open the calendar to see what's due today and what's pressing this week.",
+        "tag": "03 / Calendar",
+          "title": "See what the dates are carrying",
+        "body": "Task distribution and upcoming schedules at a glance.",
+        "stageLabel": "Schedule",
           "alt": "Calendar screenshot: month view with tasks"
         },
         "analysis": {
-          "tag": "Analysis",
-          "title": "Team workload, in numbers",
-          "body": "Completion trends, member workload, and overdue distribution, charted automatically. For the weekly meeting, just project this page.",
+        "tag": "04 / Analysis",
+          "title": "Reviews without reformatting",
+        "body": "Trends, backlog, and workload charts automatically.",
+        "stageLabel": "Risk & workload",
           "alt": "Analysis screenshot: trend and workload charts"
         }
       }
     },
-    "audiences": {
-      "label": "Personal vs team",
-      "title": "Works for one, scales to many",
-      "individual": {
-        "title": "Solo workers",
-        "body": "Manage your own tasks and projects in your personal space. When you bring in partners, invite them to a team space — everything carries over seamlessly."
+    "documents": {
+      "label": "Documents",
+      "title": "Documents sit next to the work",
+      "copy": "Markdown documents follow one location model: private, team, or project.",
+      "points": {
+        "location": {
+          "title": "One location",
+          "body": "Root documents choose private, team, or project; children inherit it."
+        },
+        "private": {
+          "title": "Private by default",
+          "body": "Only the author can see it; move the location when sharing is needed."
+        },
+        "links": {
+          "title": "Pure links",
+          "body": "Documents can link to tasks and projects; links grant no visibility."
+        },
+        "pins": {
+          "title": "Personal pins",
+          "body": "Keep frequently used documents at the top of the index."
+        }
       },
-      "team": {
-        "title": "Small teams",
-        "body": "Split work by project in the team space: collaborate on tasks, align on the calendar, review with analytics. Permissions stay clear — members only touch their own tasks."
+      "preview": {
+        "label": "Document example",
+        "title": "Q4 launch plan",
+        "location": "Team",
+        "heading": "Launch goals",
+        "body": "Finish the login redesign, move the documents module, and verify MCP bounds.",
+        "linkedTask": "Task: Finish login redesign",
+        "linkedProject": "Project: Q4 product launch"
+      }
+    },
+    "mcp": {
+      "label": "AI + MCP",
+      "title": "Not a chat window—a project member",
+      "copy": "Every API key is bound to a team, with selectable tools and an optional project whitelist. Private documents stay invisible; out-of-bounds requests return not found.",
+      "points": {
+        "tools": {
+          "title": "10 tools",
+          "body": "Projects, tasks, progress, comments, and documents."
+        },
+        "bounds": {
+          "title": "Scoped by key",
+          "body": "Every API key is team-bound, with selectable tools and a project whitelist."
+        },
+        "documents": {
+          "title": "Document bounds",
+          "body": "Private documents stay invisible; out-of-bounds requests return not found."
+        }
+      },
+      "workflow": {
+        "read": {
+          "title": "Read context",
+          "body": "Projects, tasks, progress, comments, and documents are exposed through one permission model."
+        },
+        "act": {
+          "title": "Do the work",
+          "body": "Update task status and add comments so AI actions return to the project timeline."
+        },
+        "review": {
+          "title": "Review risk",
+          "body": "Turn project health, member load, and overdue distribution into verifiable summaries."
+        }
+      },
+      "command": {
+        "label": "Connection example",
+        "value": "claude mcp add --transport http open-doing <origin>/mcp --header \"Authorization: Bearer <key>\""
+      },
+      "security": {
+        "label": "AI has bounds, data has an owner",
+        "items": {
+          "teamBound": "API keys are bound to a team and share no account identity.",
+          "tools": "Tools are selected individually, granting only necessary operations.",
+          "whitelist": "The project whitelist can be empty, the whole team, or selected projects.",
+          "privateDocuments": "Private documents are always invisible to MCP.",
+          "notFound": "Out-of-bounds requests uniformly return not found without leaking resources."
+        }
+      }
+    },
+    "virtualTeams": {
+      "label": "VIRTUAL TEAMS",
+      "title": "From tools to a virtual team",
+      "copy": "Today, AI enters through MCP. Later, virtual members will have defined responsibilities, permissions, and task boundaries.",
+      "status": "Coming soon · built with early users",
+      "members": {
+        "human": {
+          "name": "Lin Xia",
+          "role": "Project manager"
+        },
+        "ai": {
+          "name": "Virtual member",
+          "role": "Research / testing"
+        },
+        "developer": {
+          "name": "Zhou Cheng",
+          "role": "Developer"
+        }
       }
     },
     "faq": {
@@ -1440,22 +1616,26 @@
       "items": {
         "free": {
           "q": "Is it free?",
-          "a": "Yes. Every feature is available once you register — no feature paywall."
+          "a": "Yes. Every feature is available once you register—no feature paywall."
         },
         "solo": {
           "q": "Can I use it alone?",
-          "a": "Yes. Every account has a personal space; create a team space and invite partners whenever you're ready."
+          "a": "Yes. Every account has a personal space; create a team space and invite partners whenever you are ready."
         },
         "install": {
           "q": "Do I need to install anything?",
           "a": "No. It runs in your browser, and your data lives in your own deployment."
+        },
+        "ai": {
+          "q": "Can AI access all of my data?",
+          "a": "No. API keys are team-bound and can restrict tools and projects; private documents remain invisible."
         }
       }
     },
     "cta": {
-      "title": "Now, get that first thing done",
-      "subtitle": "Create a free account and get things done with your team",
-      "start": "Start for free",
+      "title": "Become an early user",
+      "copy": "Create an Open Doing account and put project management and AI collaboration infrastructure in one workspace.",
+      "start": "Get started",
       "login": "Log in"
     },
     "footer": {

@@ -65,13 +65,15 @@ describe("DataTable", () => {
           pagination={{ pageSizes: [10, 20, 50] }}
           empty={{ title: "空空如也" }}
           batch={{ actions: EMPTY_BATCH }}
-          batchUiLabels={{ selectedCount: "已选 3 项", cancel: "取消" }}
+          batchUiLabels={{ selectedCount: (count) => `已选 ${count} 项`, cancel: "取消" }}
           pagerLabels={{
             prev: "上一页",
             next: "下一页",
             info: (page, pageCount, total) => `第 ${page} / ${pageCount} 页 · 共 ${total} 项`,
             pageSizeLabel: (size: number) => `每页 ${size} 条`,
             selectAll: "全选",
+            selectRow: () => "选择行",
+            pagination: "分页导航",
           }}
           testIdPrefix="probe"
           {...overrides}
@@ -224,11 +226,86 @@ describe("DataTable", () => {
     expect(document.body.querySelector("[data-testid='probe-batch-bar']")).toBeNull();
   });
 
+  it("clears selection when selectionResetKey changes", () => {
+    render({ selectionResetKey: "status=open" });
+    click("probe-select-all");
+    expect(document.body.querySelector("[data-testid='probe-batch-bar']")).not.toBeNull();
+
+    render({ selectionResetKey: "status=done" });
+    expect(document.body.querySelector("[data-testid='probe-batch-bar']")).toBeNull();
+  });
+
   it("sticky header on by default; no pager when pagination undefined", () => {
     render();
     const th = document.body.querySelector("thead th")!;
     expect(th.className).toContain("sticky");
     render({ pagination: undefined });
     expect(document.body.querySelectorAll("tbody tr").length).toBe(ROWS.length);
+  });
+
+  it("allows a non-paginated table without pager info copy", () => {
+    render({
+      pagination: undefined,
+      pagerLabels: {
+        prev: "上一页",
+        next: "下一页",
+        selectAll: "全选",
+        pagination: "分页导航",
+      },
+    });
+
+    expect(document.body.querySelector('[data-testid="probe-pager"]')).toBeNull();
+  });
+
+  it("applies shared column widths and alignment through colgroup and cells", () => {
+    render({
+      batch: undefined,
+      columns: [
+        {
+          accessorKey: "name",
+          header: "名称",
+          meta: { width: 240, align: "right" },
+        },
+      ],
+    });
+    const col = document.body.querySelector("colgroup col") as HTMLTableColElement;
+    const th = document.body.querySelector("thead th")!;
+    const td = document.body.querySelector("tbody td")!;
+    expect(col.style.width).toBe("240px");
+    expect(th.className).toContain("text-right");
+    expect(td.className).toContain("text-right");
+  });
+
+  it("supports a bare surface and specialized table/scroll hooks", () => {
+    render({
+      surface: "bare",
+      tableTestId: "space-task-table",
+      tableClassName: "[&_td]:overflow-hidden",
+      scrollClassName: "@min-[861px]:overflow-visible",
+      className: "@container",
+    });
+    const table = document.body.querySelector("table")!;
+    expect(table.getAttribute("data-testid")).toBe("space-task-table");
+    expect(table.className).toContain("[&_td]:overflow-hidden");
+    expect(table.parentElement?.className).toContain("@min-[861px]:overflow-visible");
+    expect(table.parentElement?.className).not.toContain("rounded-xl");
+    expect(table.parentElement?.parentElement?.className).toContain("@container");
+  });
+
+  it("row empty mode keeps the table header and renders a colSpan empty row", () => {
+    render({
+      batch: undefined,
+      data: [],
+      empty: { title: "无匹配结果", mode: "row", rowTestId: "empty-row" },
+    });
+    const emptyCell = document.body.querySelector('[data-testid="empty-row"]')!;
+    expect(emptyCell).not.toBeNull();
+    expect(emptyCell.getAttribute("colspan")).toBe("1");
+    expect(document.body.querySelector("thead th")).not.toBeNull();
+  });
+
+  it("hides the page-size switch when only one size is available", () => {
+    render({ batch: undefined, pagination: { pageSizes: [10] } });
+    expect(document.body.querySelector('[data-testid="probe-page-size"]')).toBeNull();
   });
 });

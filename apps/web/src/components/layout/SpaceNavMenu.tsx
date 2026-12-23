@@ -421,8 +421,8 @@ export function SpaceNavMenu({ data }: SpaceNavMenuProps) {
 
   const { spaceRef: pathnameSpace, module: activeModule } =
     resolveSpaceLocation(pathname);
-  // 系统页（/about、/invites）的空间上下文由链接携带的 ?space= 参数解析，
-  // 经白名单校验（不信任 URL 输入）；空间路由以 pathname 为准。
+  // 系统页（/documents、/invites、/about 等）的空间上下文由链接携带的
+  // ?space= 参数解析，经白名单校验（不信任 URL 输入）；空间路由以 pathname 为准。
   // cookie 方案在多标签页下会互相覆盖（cookie 是浏览器全局的），URL 携带
   // 上下文天然按导航隔离。
   const urlSpace = resolveAmbientSpaceRef(
@@ -482,7 +482,7 @@ export function SpaceNavMenu({ data }: SpaceNavMenuProps) {
       <div className="flex flex-col">
         <div className={NAV_GROUP_LABEL}>{t("accountGroup")}</div>
         <Link
-          href={documentsHref()}
+          href={documentsHref(spaceRef)}
           aria-current={documentsActive ? "page" : undefined}
           title={t("documents")}
           className={`${NAV_ITEM_BASE} ${

@@ -120,7 +120,7 @@ features/                       # domain directory, present in both packages as 
 ├── analysis/   Space-level Analysis: one unified panel for both spaces (stat cards / completion trend / project overview / backlog flow / due distribution / zombie tasks); team-only member load, personal-only tag stats
 ├── personal/   Personal space: personal tasks (kanban/detail) and personal projects
 ├── dashboard/  Personal Dashboard (personal-dashboard / my-tasks) and team Dashboard (team-dashboard / team-overview)
-├── landing/    Anonymous landing page at `/`: nav/hero/features/audiences/faq/cta/footer, anonymous locale action (cookie only)
+├── landing/    Anonymous landing page at `/`: AI + project-management narrative — hero, workflow, system, documents, MCP, virtual teams, FAQ, CTA
 ├── mcp/        API-key management for the MCP server: core service (packages/core/src/features/mcp/api-keys.ts) + /mcp-integration page Server Actions / McpIntegrationPanel (apps/web)
 └── notifications/ Notifications, read state, due-date scan
 ```
@@ -212,8 +212,8 @@ app/
 
 ### 5.2 Navigation (AppShell / SpaceNav)
 
-- `AppShell` props: `{ nav, mobileNav, user, children }`.
-- `SpaceNav`, `SpaceNavData` (`getSpaceNavData()` fetches everything in one pass), `SpaceNavMenu` (personal space: Dashboard / Tasks / Calendar / Analysis, no settings entry; team space: the same four plus Settings, labeled 团队管理 (team management), route unchanged; the item arrays are hardcoded per space type and shared by the desktop sidebar and the mobile drawer; a separate account group holds the **Documents (文档) entry** — a top-level module, not a per-space module, pointing at the fixed `/documents` route (first item, so it does not vary with space switching) — followed by pending-invites, MCP integration (`/mcp-integration`, all logged-in users), admin console (admins only), and about entries), and `MobileNav` (hamburger button below 861px, `aria-label="打开导航"` + Radix Sheet drawer).
+- `AppShell` props: `{ nav, mobileNav, user, children }`. Layout is an inset shell: an `h-screen overflow-hidden` gray outer shell (`--surface-subtle`) holds a transparent in-flow sidebar (brand / space switcher / nav + bottom `SidebarFooter` with `UserMenu` and `NotificationBell`) and a white rounded `ShellCanvas` card containing `Topbar` (collapse button + mobile nav only) and the only scroll container `<main>`. Below 861px the sidebar hides and the canvas keeps its left `ml-2` margin.
+- `SpaceNav`, `SpaceNavData` (`getSpaceNavData()` fetches everything in one pass), `SpaceNavMenu` (personal space: Dashboard / Tasks / Calendar / Analysis, no settings entry; team space: the same four plus Settings, labeled 团队管理 (team management), route unchanged; the item arrays are hardcoded per space type and shared by the desktop sidebar and the mobile drawer; a separate account group holds the **Documents (文档) entry** — a top-level module, not a per-space module, pointing at `/documents` with the current space carried in `?space=` (the ambient context is propagated through document index/editor links without changing cross-space aggregation) — followed by pending-invites, MCP integration (`/mcp-integration`, all logged-in users), admin console (admins only), and about entries), and `MobileNav` (hamburger button below 861px, `aria-label="打开导航"` + Radix Sheet drawer).
 - The desktop sidebar and the mobile Drawer share the same navigation tree; `(dashboard)/layout.tsx` imports are adjusted accordingly.
 
 ### 5.3 Space-level Tasks (Kanban board / list / gantt views)

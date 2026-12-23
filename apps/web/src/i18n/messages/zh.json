@@ -130,7 +130,13 @@
     "morePages": "更多页",
     "copyCopied": "已复制 {value}",
     "copyFailed": "复制失败，请手动选择",
-    "batchSelected": "已选 {count} 项"
+    "batchSelected": "已选 {count} 项",
+    "selectAll": "全选",
+    "selectRow": "选择 {name}",
+    "filters": "筛选",
+    "clearFilters": "清除筛选",
+    "removeFilter": "移除筛选：{label}",
+    "sortBy": "排序方式"
   },
   "errors": {
     "notLoggedIn": "请先登录",
@@ -175,8 +181,21 @@
     "brandPoint1": "个人空间理清自己的待办",
     "brandPoint2": "团队项目进度实时同步",
     "brandPoint3": "项目健康度与成员负载一览",
+    "backHome": "返回首页",
+    "brandHome": "Open Doing 首页",
+    "workspaceEyebrow": "OPEN DOING / 工作空间",
+    "accountSection": "账号信息",
+    "profileSection": "个人资料",
+    "inviteSection": "邀请验证",
+    "optionalProfile": "均为选填",
+    "aiContextLabel": "AI 协作上下文",
+    "aiContextTitle": "本周先处理哪些任务？",
+    "aiContextMeta": "已关联 3 个项目 · 18 项未完成任务",
+    "projectContextLabel": "项目 / 官网改版",
+    "projectContextTitle": "视觉验收",
+    "projectContextMeta": "7 / 12 项任务已完成",
     "welcomeBack": "欢迎回来",
-    "loginSubtitle": "登录你的 Open Doing 账号",
+    "loginSubtitle": "登录，继续推进今天的工作。",
     "usernameLabel": "帐号",
     "usernameRequired": "请输入帐号",
     "usernamePlaceholder": "请输入帐号",
@@ -232,7 +251,7 @@
     "noAccount": "还没有账号？",
     "registerNow": "立即注册",
     "createAccount": "创建账号",
-    "registerSubtitle": "注册码、帐号、密码和邮箱必填，昵称、性别、电话均为选填",
+    "registerSubtitle": "使用邀请码，建立你的个人工作空间。",
     "uidHintBefore": "注册成功后系统会自动生成形如",
     "uidHintAfter": "的专属 Doing ID，队友通过 Doing ID 邀请你加入团队。",
     "oldPasswordIncorrect": "旧密码不正确",
@@ -747,8 +766,8 @@
     "colOps": "操作",
     "typeProject": "项目标签",
     "typeTask": "任务标签",
-    "relatedProjects": "{count, plural, other {# 个项目}}",
-    "relatedTasks": "{count, plural, other {# 个任务}}",
+    "relatedProjectUnit": "个项目",
+    "relatedTaskUnit": "个任务",
     "typeLabel": "标签类型",
     "nameLabel": "标签名称",
     "descriptionLabel": "描述（可选）",
@@ -827,10 +846,12 @@
     "statusInProgress": "进行中",
     "statusCompleted": "已完成",
     "filterAll": "全部",
-    "filterAllPriorities": "全部优先级",
-    "filterAllTags": "全部标签",
     "searchPlaceholder": "搜索项目...",
     "filterEmpty": "没有符合条件的项目",
+    "sortCreatedAsc": "创建时间：最早优先",
+    "sortCreatedDesc": "创建时间：最新优先",
+    "sortDueDate": "截止日期：由近到远",
+    "sortPriority": "优先级：高到低",
     "priorityHigh": "高",
     "priorityMedium": "中",
     "priorityLow": "低",
@@ -861,6 +882,7 @@
     "milestoneNotFound": "里程碑不存在或无权访问",
     "dialogTitleCreate": "新建项目",
     "openFullPage": "打开完整项目页",
+    "rowActions": "{name} 的操作",
     "pagePrev": "上一页",
     "pageNext": "下一页",
     "pageInfo": "第 {page} / {total} 页 · 共 {count} 个",
@@ -896,7 +918,6 @@
     "changeStatus": "更改状态...",
     "leadNotMember": "负责人必须是团队成员",
     "memberNotInTeam": "成员必须是团队成员",
-    "statusFilterAll": "全部状态",
     "milestoneProgressMeta": "{count} 任务 · {percent}%",
     "propertiesTitle": "属性",
     "sidebarToggle": "显示/隐藏侧栏",
@@ -943,6 +964,7 @@
     "dependencyTargetInvalid": "依赖项目不存在或不在同一空间",
     "dependencySelf": "项目不能依赖自己",
     "dependencyCycle": "依赖关系不能形成循环",
+    "batchChangeStatus": "更改状态",
     "batchStatusUpdated": "已批量更新 {count} 个项目的状态",
     "batchDeleted": "已批量删除 {count} 个项目",
     "batchDeleteConfirmTitle": "确认删除这些项目？",
@@ -1368,15 +1390,18 @@
   },
   "landing": {
     "meta": {
-      "title": "Open Doing — 个人与团队的任务管理",
-      "description": "个人待办与团队项目同处一个系统。任务、日历、提醒、数据分析,开箱即用。"
+      "title": "Open Doing — AI + 项目管理",
+      "description": "项目、任务、文档、分析与 MCP 连接在同一个系统里，让 AI 在明确边界内参与协作。"
     },
     "nav": {
-      "features": "功能",
-      "audiences": "个人 vs 团队",
+      "workflow": "工作流",
+      "system": "项目系统",
+      "documents": "文档",
+      "mcp": "AI + MCP",
+      "virtualTeams": "虚拟团队",
       "faq": "常见问题",
       "login": "登录",
-      "start": "免费开始",
+      "start": "注册使用",
       "languageLabel": "切换语言",
       "brand": "Open Doing",
       "skipToContent": "跳到主要内容",
@@ -1384,78 +1409,233 @@
       "footerNav": "页脚导航"
     },
     "hero": {
-      "badge": "为小团队打造",
-      "titleLine1": "把想法,",
-      "titleLine2": "变成团队的每一天",
-      "subtitle": "个人待办与团队项目同处一个系统。任务、日历、提醒、数据分析,开箱即用。",
-      "ctaStart": "免费开始使用",
-      "ctaLogin": "登录",
-      "trust": "免费使用 · 开箱即用 · 个人空间与团队空间一体",
-      "reminderCard": "提醒:需求评审 14:00"
+      "badge": "AI + 项目管理",
+      "title": "让 AI\n进入项目，而不是\n复制上下文",
+      "subtitle": "项目、任务、文档、分析与 MCP 连接在同一个系统里。AI 在授权边界内读取上下文、更新任务、参与协作。",
+      "ctaStart": "注册使用",
+      "ctaWorkflow": "查看工作流",
+      "trust": "项目管理 · MCP / 10 个工具 · 虚拟团队即将上线",
+      "mcpReady": "MCP READY",
+      "consoleTitle": "OPEN DOING 项目指挥台",
+      "metricProjects": "进行中项目",
+      "metricProjectsValue": "12",
+      "metricDue": "临期任务",
+      "metricDueValue": "08",
+      "metricDone": "完成率",
+      "metricDoneValue": "68%",
+      "taskLabel": "任务",
+      "taskStatus": "进行中",
+      "taskDue": "今天截止",
+      "aiViaMcp": "AI 通过 MCP",
+      "aiTools": "10 个工具",
+      "aiBounds": "权限边界",
+      "hudTeamLoad": "成员负载",
+      "hudTeamLoadValue": "82%",
+      "hudDocuments": "文档",
+      "hudDocumentsValue": "安全",
+      "hudVirtualTeam": "虚拟团队",
+      "hudVirtualValue": "即将上线",
+      "dashboardAlt": "产品截图：项目健康与任务进度",
+      "reminderCard": "完成登录页改版",
+      "aiCard": "更新任务并添加评论"
     },
-    "features": {
-      "label": "功能",
-      "title": "一个入口,看清所有事",
+    "workflow": {
+      "label": "LIVE WORKFLOW",
+      "title": "项目在跑，AI 在推进",
+      "copy": "任务、里程碑、文档链接和统计面板来自同一份数据。动效只服务这个事实：工作正在连续执行。",
       "items": {
-        "dashboard": {
-          "tag": "仪表盘",
-          "title": "项目健康度,一眼见底",
-          "body": "在办项目、整体进度、临期与逾期任务自动聚合;每个项目的健康状态按任务完成度实时计算,不用追问、不用催。",
-          "alt": "仪表盘截图:项目健康度与重要节点"
+        "task": {
+          "label": "TASK",
+          "title": "修复登录态丢失",
+          "body": "负责人林夏 · 今天 18:00 截止"
         },
-        "tasks": {
-          "tag": "任务",
-          "title": "拖一下,任务就动了",
-          "body": "看板、列表双视图,拖拽即流转;负责人、截止日、标签一目了然。",
-          "alt": "看板截图:三列任务看板"
+        "milestone": {
+          "label": "MILESTONE",
+          "title": "Beta 发布",
+          "body": "12/28 · 剩余 6 个任务"
         },
-        "calendar": {
-          "tag": "日历",
-          "title": "截止日,不用记",
-          "body": "任务按日历铺开,临期自动提醒;今天该做什么、这周压着什么,打开日历就知道。",
-          "alt": "日历截图:月历视图与任务分布"
+        "mcp": {
+          "label": "MCP",
+          "title": "read_project",
+          "body": "AI 读取项目上下文与任务进度"
         },
         "analysis": {
-          "tag": "分析",
-          "title": "团队负载,数据说话",
-          "body": "完成趋势、成员负载、逾期分布自动成图;周会汇报,直接投这一页。",
-          "alt": "分析截图:趋势与负载图表"
+          "label": "ANALYSIS",
+          "title": "完成率 68%",
+          "body": "本周完成 24 个任务，逾期 3 个"
+        },
+        "document": {
+          "label": "DOCUMENT",
+          "title": "Q4 发布计划",
+          "body": "链接项目与任务，纯引用不授权"
+        },
+        "virtual": {
+          "label": "FUTURE",
+          "title": "虚拟团队",
+          "body": "AI 成员承担明确职责"
         }
       }
     },
-    "audiences": {
-      "label": "个人 vs 团队",
-      "title": "一个人用得起,一群人用得开",
-      "individual": {
-        "title": "独立工作者",
-        "body": "私人空间管理自己的待办与项目,想法不过夜;哪天拉上伙伴,邀请进团队空间即可,数据无缝延续。"
+    "system": {
+    "label": "核心模块 / PROJECT SYSTEM",
+    "title": "让项目进展，成为一张可读的地图",
+    "copy": "从风险、任务、日期到复盘，同一份数据形成完整的项目视野。",
+    "windowTitle": "OPEN DOING / 项目健康",
+      "items": {
+        "dashboard": {
+        "tag": "01 / 仪表盘",
+          "title": "项目健康，一眼见底",
+        "body": "关键指标与风险自动聚合。",
+        "stageLabel": "项目总览",
+          "alt": "仪表盘截图：项目健康与任务进度"
+        },
+        "tasks": {
+        "tag": "02 / 任务",
+        "title": "同一份任务，多种视图",
+        "body": "看板、列表与甘特自由切换。",
+        "stageLabel": "任务执行",
+          "alt": "任务截图：看板视图"
+        },
+        "calendar": {
+        "tag": "03 / 日历",
+          "title": "日期压着什么，打开就知道",
+        "body": "任务分布与临期安排清晰可见。",
+        "stageLabel": "时间安排",
+          "alt": "日历截图：月历视图与任务分布"
+        },
+        "analysis": {
+        "tag": "04 / 分析",
+          "title": "复盘不用重新整理",
+        "body": "趋势、积压与负载自动成图。",
+        "stageLabel": "风险与负载",
+          "alt": "分析截图：趋势与负载图表"
+        }
+      }
+    },
+    "documents": {
+      "label": "文档",
+      "title": "文档就在任务旁边",
+      "copy": "Markdown 文档按位置决定可见性：私有、团队或项目。",
+      "points": {
+        "location": {
+          "title": "一个位置",
+          "body": "根文档选择私有、团队或项目；子文档继承。"
+        },
+        "private": {
+          "title": "私有默认",
+          "body": "只有作者可见；需要分享时再迁移位置。"
+        },
+        "links": {
+          "title": "纯链接",
+          "body": "文档可链接任务与项目，链接本身不授权。"
+        },
+        "pins": {
+          "title": "个人置顶",
+          "body": "常用文档固定在索引页顶部。"
+        }
       },
-      "team": {
-        "title": "小团队",
-        "body": "团队空间里按项目分工,任务协作、日历对齐、分析复盘;权限清清楚楚,成员只动自己的任务。"
+      "preview": {
+        "label": "文档示意",
+        "title": "Q4 发布计划",
+        "location": "团队",
+        "heading": "发布目标",
+        "body": "完成登录页改版、迁移文档模块，并验证 MCP 边界。",
+        "linkedTask": "任务：完成登录页改版",
+        "linkedProject": "项目：Q4 产品发布"
+      }
+    },
+    "mcp": {
+      "label": "AI + MCP",
+      "title": "不是聊天窗，是项目成员",
+      "copy": "每个 API key 绑定一个团队，可勾选工具并设置项目白名单；私人文档不可见，越界请求统一返回不存在。",
+      "points": {
+        "tools": {
+          "title": "10 个工具",
+          "body": "覆盖项目、任务、进度、评论与文档。"
+        },
+        "bounds": {
+          "title": "按 key 收敛",
+          "body": "每个 API key 绑定团队，可选工具与项目白名单。"
+        },
+        "documents": {
+          "title": "文档边界",
+          "body": "私人文档始终不可见；越界请求统一返回不存在。"
+        }
+      },
+      "workflow": {
+        "read": {
+          "title": "读取上下文",
+          "body": "项目、任务、进度、评论与文档在同一个权限模型下暴露给 AI 客户端。"
+        },
+        "act": {
+          "title": "执行工作",
+          "body": "更新任务状态、添加评论，让 AI 的动作回到项目时间线。"
+        },
+        "review": {
+          "title": "复盘风险",
+          "body": "从项目健康、成员负载、逾期分布中生成可验证的摘要。"
+        }
+      },
+      "command": {
+        "label": "连接示例",
+        "value": "claude mcp add --transport http open-doing <origin>/mcp --header \"Authorization: Bearer <key>\""
+      },
+      "security": {
+        "label": "AI 有边界，数据有归属",
+        "items": {
+          "teamBound": "API key 绑定团队，不共享账号身份。",
+          "tools": "工具逐项勾选，只授予必要的操作。",
+          "whitelist": "项目白名单可以为空、全团队或指定项目。",
+          "privateDocuments": "私人文档对 MCP 永远不可见。",
+          "notFound": "越界请求统一返回不存在，不泄露资源。"
+        }
+      }
+    },
+    "virtualTeams": {
+      "label": "VIRTUAL TEAMS",
+      "title": "从工具协作，走向虚拟团队",
+      "copy": "现在，AI 通过 MCP 进入项目；未来，虚拟成员将拥有明确职责、权限和任务边界。",
+      "status": "即将上线 · 早期用户共建",
+      "members": {
+        "human": {
+          "name": "林夏",
+          "role": "项目经理"
+        },
+        "ai": {
+          "name": "虚拟成员",
+          "role": "资料整理 / 测试"
+        },
+        "developer": {
+          "name": "周成",
+          "role": "开发"
+        }
       }
     },
     "faq": {
       "title": "常见问题",
       "items": {
         "free": {
-          "q": "免费吗?",
-          "a": "免费。注册后全部功能均可使用,没有功能墙。"
+          "q": "免费吗？",
+          "a": "免费。注册后全部功能均可使用，没有功能墙。"
         },
         "solo": {
-          "q": "一个人也能用吗?",
-          "a": "能。每个账号都有私人空间;之后随时创建团队空间,把伙伴邀请进来。"
+          "q": "一个人也能用吗？",
+          "a": "能。每个账号都有私人空间；之后随时创建团队空间，把伙伴邀请进来。"
         },
         "install": {
-          "q": "需要安装吗?",
-          "a": "不需要。浏览器打开即用,数据存在你自己的部署里。"
+          "q": "需要安装吗？",
+          "a": "不需要。浏览器打开即用，数据存在你自己的部署里。"
+        },
+        "ai": {
+          "q": "AI 能访问所有数据吗？",
+          "a": "不能。API key 绑定团队，可限制工具与项目范围；私人文档始终不可见。"
         }
       }
     },
     "cta": {
-      "title": "现在,把第一件事做完",
-      "subtitle": "免费创建账号,和团队一起把事做成",
-      "start": "免费开始使用",
+      "title": "成为早期用户",
+      "copy": "注册 Open Doing，把项目管理系统和 AI 协作基础设施放进同一个工作台。",
+      "start": "注册使用",
       "login": "登录"
     },
     "footer": {
