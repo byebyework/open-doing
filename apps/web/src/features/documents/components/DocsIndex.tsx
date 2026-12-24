@@ -23,6 +23,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { CARD_SHELL } from "@/components/ui/card";
+import { DataTable, type DataTableColumn } from "@/components/ui/DataTable";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { DialogShell } from "@/components/ui/DialogShell";
 import { Button } from "@/components/ui/shadcn/button";
@@ -114,6 +115,11 @@ const LOCATION_ICONS = {
   team: Users,
   project: Box,
 } as const;
+
+function DocLocationIcon({ doc, className }: { doc: Document; className?: string }) {
+  const Icon = LOCATION_ICONS[doc.locationType];
+  return <Icon aria-hidden className={className} />;
+}
 
 /** 上海时区日历日（YYYY-MM-DD）；创建时间列与「今天 / 更早」分组同口径。 */
 function shanghaiDay(iso: string): string {
@@ -300,12 +306,90 @@ export function DocsIndex({
     today,
   );
 
-  const gridTemplate = [
-    "minmax(0, 1fr)",
-    ...(settings.cols.includes("location") ? ["minmax(96px, 140px)"] : []),
-    ...(settings.cols.includes("lastEdited") ? ["minmax(120px, 160px)"] : []),
-    ...(settings.cols.includes("created") ? ["minmax(120px, 160px)"] : []),
-  ].join(" ");
+  const locationLabel = (doc: Document): string =>
+    doc.locationType === "project"
+      ? doc.locationProjectId
+        ? (projectNames.get(doc.locationProjectId) ?? doc.locationProjectId)
+        : ""
+      : doc.locationType === "team"
+        ? t("locationTeam")
+        : t("locationPrivate");
+
+  const columns: DataTableColumn<Document>[] = [
+    {
+      id: "name",
+      header: () => <span data-testid="docs-col-header-name">{t("colName")}</span>,
+      cell: ({ row }) => {
+        const doc = row.original;
+        return (
+          <Link
+            href={docHref(doc.id)}
+            className="group flex min-w-0 items-center gap-2 no-underline"
+          >
+            <DocLocationIcon
+              doc={doc}
+              className="size-[15px] shrink-0 text-[var(--ink-400)]"
+            />
+            <span className="truncate font-medium text-[var(--ink-900)] transition-colors group-hover:text-[var(--primary)]">
+              {displayDocTitle(doc, untitled)}
+            </span>
+          </Link>
+        );
+      },
+    },
+    ...(settings.cols.includes("location")
+      ? [
+          {
+            id: "location",
+            header: () => (
+              <span data-testid="docs-col-header-location">{t("colLocation")}</span>
+            ),
+            meta: { width: 170 },
+            cell: ({ row }: { row: { original: Document } }) => (
+              <div className="flex min-w-0 items-center gap-1.5 text-[var(--ink-700)]">
+                <DocLocationIcon
+                  doc={row.original}
+                  className="size-3.5 shrink-0 text-[var(--ink-400)]"
+                />
+                <span className="truncate">{locationLabel(row.original)}</span>
+              </div>
+            ),
+          } satisfies DataTableColumn<Document>,
+        ]
+      : []),
+    ...(settings.cols.includes("lastEdited")
+      ? [
+          {
+            id: "lastEdited",
+            header: () => (
+              <span data-testid="docs-col-header-lastEdited">{t("colLastEdited")}</span>
+            ),
+            meta: { width: 150 },
+            cell: ({ row }: { row: { original: Document } }) => (
+              <span className="whitespace-nowrap text-[var(--ink-500)]">
+                {t("editedCaption", { time: dayjs(row.original.updatedAt).fromNow() })}
+              </span>
+            ),
+          } satisfies DataTableColumn<Document>,
+        ]
+      : []),
+    ...(settings.cols.includes("created")
+      ? [
+          {
+            id: "created",
+            header: () => (
+              <span data-testid="docs-col-header-created">{t("colCreated")}</span>
+            ),
+            meta: { width: 130 },
+            cell: ({ row }: { row: { original: Document } }) => (
+              <span className="whitespace-nowrap text-[var(--ink-500)]">
+                {t("createdCaption", { time: shanghaiDay(row.original.createdAt) })}
+              </span>
+            ),
+          } satisfies DataTableColumn<Document>,
+        ]
+      : []),
+  ];
 
   const pickQLower = pickQ.trim().toLowerCase();
   const pickableDocuments = documents
@@ -626,58 +710,42 @@ export function DocsIndex({
         </div>
       </div>
 
-      <section className={CARD_SHELL}>
-        <div
-          className="grid items-center gap-3 border-b border-[var(--border-default)] px-4 py-2.5 text-[12px] font-medium text-[var(--ink-500)]"
-          style={{ gridTemplateColumns: gridTemplate }}
-        >
-          <div data-testid="docs-col-header-name">{t("colName")}</div>
-          {settings.cols.includes("location") ? (
-            <div data-testid="docs-col-header-location">{t("colLocation")}</div>
-          ) : null}
-          {settings.cols.includes("lastEdited") ? (
-            <div data-testid="docs-col-header-lastEdited">{t("colLastEdited")}</div>
-          ) : null}
-          {settings.cols.includes("created") ? (
-            <div data-testid="docs-col-header-created">{t("colCreated")}</div>
-          ) : null}
-        </div>
-        {groups.length === 0 ? (
-          <div
-            data-testid="docs-empty"
-            className="px-4 py-10 text-center text-[13px] text-[var(--ink-500)]"
-          >
-            {t("emptyState")}
-          </div>
-        ) : (
-          groups.map((group) => (
-            <div key={group.key}>
-              {group.label ? (
-                <div
-                  data-testid="docs-group-row"
-                  className="bg-[var(--surface-subtle)] px-4 py-1.5 text-[12px] font-semibold text-[var(--ink-700)]"
-                >
-                  {group.label}{" "}
-                  <span className="font-normal text-[var(--ink-400)]">
-                    {group.documents.length}
-                  </span>
-                </div>
-              ) : null}
-              {group.documents.map((doc) => (
-                <DocRow
-                  key={doc.id}
-                  href={docHref(doc.id)}
-                  doc={doc}
-                  cols={settings.cols}
-                  gridTemplate={gridTemplate}
-                  untitled={untitled}
-                  projectNames={projectNames}
-                />
-              ))}
-            </div>
-          ))
-        )}
-      </section>
+      <DataTable
+        columns={columns}
+        data={ordered}
+        getRowId={(doc) => doc.id}
+        getRowTestId={(doc) => `docs-row-${doc.id}`}
+        groups={groups.map((group) => ({
+          key: group.key,
+          label: group.label ? (
+            <>
+              {group.label}{" "}
+              <span className="font-normal text-[var(--ink-400)]">
+                {group.documents.length}
+              </span>
+            </>
+          ) : null,
+          rows: group.documents,
+          testId: "docs-group-row",
+        }))}
+        onRowClick={(doc) => router.push(docHref(doc.id))}
+        empty={{
+          title: t("emptyState"),
+          mode: "row",
+          rowTestId: "docs-empty",
+        }}
+        pagerLabels={{
+          prev: tCommon("prevPage"),
+          next: tCommon("nextPage"),
+          selectAll: tCommon("selectAll"),
+          pagination: tCommon("pagination"),
+        }}
+        testIdPrefix="docs"
+        tableTestId="docs-table"
+        caption={t("indexTitle")}
+        minWidth={760}
+        stickyHeader={false}
+      />
 
       <DialogShell
         open={pickOpen}
@@ -746,64 +814,5 @@ export function DocsIndex({
         </div>
       </DialogShell>
     </div>
-  );
-}
-
-function DocRow({
-  doc,
-  href,
-  cols,
-  gridTemplate,
-  untitled,
-  projectNames,
-}: {
-  doc: Document;
-  href: string;
-  cols: DocsColumnKey[];
-  gridTemplate: string;
-  untitled: string;
-  projectNames: ReadonlyMap<string, string>;
-}) {
-  const t = useTranslations("documents");
-  const Icon = LOCATION_ICONS[doc.locationType];
-  const locationLabel =
-    doc.locationType === "project"
-      ? (doc.locationProjectId
-          ? (projectNames.get(doc.locationProjectId) ?? doc.locationProjectId)
-          : "")
-      : doc.locationType === "team"
-        ? t("locationTeam")
-        : t("locationPrivate");
-
-  return (
-    <Link
-      href={href}
-      data-testid={`docs-row-${doc.id}`}
-      className="grid items-center gap-3 px-4 py-2.5 text-[13px] no-underline transition-colors hover:bg-[var(--surface-subtle)]"
-      style={{ gridTemplateColumns: gridTemplate }}
-    >
-      <div className="flex min-w-0 items-center gap-2">
-        <Icon aria-hidden className="size-[15px] shrink-0 text-[var(--ink-400)]" />
-        <span className="truncate font-medium text-[var(--ink-900)]">
-          {displayDocTitle(doc, untitled)}
-        </span>
-      </div>
-      {cols.includes("location") ? (
-        <div className="flex items-center gap-1.5 text-[var(--ink-700)]">
-          <Icon aria-hidden className="size-3.5 shrink-0 text-[var(--ink-400)]" />
-          <span className="truncate">{locationLabel}</span>
-        </div>
-      ) : null}
-      {cols.includes("lastEdited") ? (
-        <div className="text-[var(--ink-500)]">
-          {t("editedCaption", { time: dayjs(doc.updatedAt).fromNow() })}
-        </div>
-      ) : null}
-      {cols.includes("created") ? (
-        <div className="text-[var(--ink-500)]">
-          {t("createdCaption", { time: shanghaiDay(doc.createdAt) })}
-        </div>
-      ) : null}
-    </Link>
   );
 }

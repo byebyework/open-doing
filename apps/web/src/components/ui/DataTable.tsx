@@ -13,7 +13,7 @@ import {
   type RowData,
   type RowSelectionState,
 } from "@tanstack/react-table";
-import { useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Button } from "@/components/ui/shadcn/button";
@@ -57,6 +57,14 @@ export type DataTableColumn<TData extends RowData> = ColumnDef<
   TData,
   unknown
 >;
+
+/** 可选分组标题；分组只渲染标题与传入行，不改变数据本身的排序/筛选。 */
+export interface DataTableGroup<TData extends RowData> {
+  key: string;
+  label?: ReactNode;
+  rows: TData[];
+  testId?: string;
+}
 
 export type BatchActionDef =
   | {
@@ -131,6 +139,10 @@ export interface DataTableProps<TData extends RowData> {
   caption?: ReactNode;
   getRowTestId?: (row: TData, index: number) => string;
   rowClassName?: (row: TData) => string | undefined;
+  /** 可选的表内分组（如文档列表的时间/位置分组）；当前用于无分页列表。 */
+  groups?: DataTableGroup<TData>[];
+  /** 点击行内非交互区域时触发；首列链接仍保留原生导航/新标签打开能力。 */
+  onRowClick?: (row: TData) => void;
 }
 
 const DEFAULT_PAGE_SIZES = [10, 20, 50];
@@ -158,6 +170,8 @@ export function DataTable<TData extends RowData>({
   caption,
   getRowTestId,
   rowClassName,
+  groups,
+  onRowClick,
 }: DataTableProps<TData>) {
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   const [previousSelectionResetKey, setPreviousSelectionResetKey] = useState(selectionResetKey);
@@ -170,7 +184,7 @@ export function DataTable<TData extends RowData>({
     pageSize: pagination?.pageSizes?.[0] ?? 10,
   });
 
-  const paged = pagination !== undefined;
+  const paged = pagination !== undefined && groups === undefined;
   // 受控模式：页码/页大小来自 props；非受控：内部 state。
   const paginationState = pagination?.page !== undefined
     ? {
@@ -245,6 +259,65 @@ export function DataTable<TData extends RowData>({
   const headers = headerGroups[0]?.headers ?? [];
   const visibleRows = table.getRowModel().rows;
   const columnCount = headers.length + (batch !== undefined ? 1 : 0);
+
+  const tableRowById = new Map(visibleRows.map((row) => [row.id, row]));
+
+  const renderTableRow = (row: (typeof visibleRows)[number], index: number) => (
+    <tr
+      key={row.id}
+      data-testid={getRowTestId?.(row.original, index)}
+      onClick={
+        onRowClick
+          ? (event) => {
+              const target = event.target as HTMLElement;
+              if (
+                target.closest(
+                  "a,button,input,select,textarea,label,[data-row-click-ignore]",
+                )
+              ) {
+                return;
+              }
+              onRowClick(row.original);
+            }
+          : undefined
+      }
+      className={cn(
+        "border-b border-[var(--border-subtle)] transition-colors last:border-b-0 hover:bg-[var(--color-surface-hover)]",
+        onRowClick && "cursor-pointer",
+        row.getIsSelected() && "bg-[var(--purple-08)] hover:bg-[var(--purple-14)]",
+        rowClassName?.(row.original),
+      )}
+    >
+      {batch !== undefined ? (
+        <td className={cn(tdClass, "w-10 pl-4 pr-0")}>
+          <input
+            type="checkbox"
+            data-testid={`${testIdPrefix}-row-select-${row.id}`}
+            aria-label={pagerLabels.selectRow?.(row.original) ?? pagerLabels.selectAll}
+            className="size-3.5 cursor-pointer accent-[var(--purple-600)] disabled:opacity-50"
+            checked={row.getIsSelected()}
+            onChange={(event) => row.toggleSelected(event.target.checked)}
+            disabled={!row.getCanSelect()}
+          />
+        </td>
+      ) : null}
+      {row.getVisibleCells().map((cell) => {
+        const meta = cell.column.columnDef.meta;
+        return (
+          <td
+            key={cell.id}
+            className={cn(
+              tdClass,
+              meta?.align === "right" && "text-right",
+              meta?.cellClassName,
+            )}
+          >
+            <FlexRender cell={cell} />
+          </td>
+        );
+      })}
+    </tr>
+  );
 
   return (
     <div className={cn("flex flex-col gap-3", className)}>
@@ -336,46 +409,29 @@ export function DataTable<TData extends RowData>({
                 </td>
               </tr>
             ) : null}
-            {visibleRows.map((row, index) => (
-              <tr
-                key={row.id}
-                data-testid={getRowTestId?.(row.original, index)}
-                className={cn(
-                  "border-b border-[var(--border-subtle)] transition-colors last:border-b-0 hover:bg-[var(--color-surface-hover)]",
-                  row.getIsSelected() && "bg-[var(--purple-08)] hover:bg-[var(--purple-14)]",
-                  rowClassName?.(row.original),
-                )}
-              >
-                {batch !== undefined ? (
-                  <td className={cn(tdClass, "w-10 pl-4 pr-0")}>
-                    <input
-                      type="checkbox"
-                      data-testid={`${testIdPrefix}-row-select-${row.id}`}
-                      aria-label={pagerLabels.selectRow?.(row.original) ?? pagerLabels.selectAll}
-                      className="size-3.5 cursor-pointer accent-[var(--purple-600)] disabled:opacity-50"
-                      checked={row.getIsSelected()}
-                      onChange={(event) => row.toggleSelected(event.target.checked)}
-                      disabled={!row.getCanSelect()}
-                    />
-                  </td>
-                ) : null}
-                {row.getVisibleCells().map((cell) => {
-                  const meta = cell.column.columnDef.meta;
-                  return (
-                    <td
-                      key={cell.id}
-                      className={cn(
-                        tdClass,
-                        meta?.align === "right" && "text-right",
-                        meta?.cellClassName,
-                      )}
-                    >
-                      <FlexRender cell={cell} />
-                    </td>
-                  );
-                })}
-              </tr>
-            ))}
+            {groups
+              ? groups.map((group) => (
+                  <Fragment key={group.key}>
+                    {group.label ? (
+                      <tr
+                        data-testid={group.testId}
+                        className="bg-[var(--surface-subtle)] hover:bg-[var(--surface-subtle)]"
+                      >
+                        <th
+                          colSpan={columnCount}
+                          className="px-4 py-1.5 text-left text-[12px] font-semibold text-[var(--ink-700)]"
+                        >
+                          {group.label}
+                        </th>
+                      </tr>
+                    ) : null}
+                    {group.rows.map((item) => {
+                      const row = tableRowById.get(getRowId(item));
+                      return row ? renderTableRow(row, row.index) : null;
+                    })}
+                  </Fragment>
+                ))
+              : visibleRows.map((row, index) => renderTableRow(row, index))}
           </tbody>
         </table>
       </div>

@@ -267,7 +267,7 @@ describe("DocsIndex", () => {
     window.history.replaceState(null, "", "/documents?space=growth");
     renderDocsIndex();
 
-    expect(q('[data-testid="docs-row-doc-a"]')?.getAttribute("href")).toBe(
+    expect(q('[data-testid="docs-row-doc-a"] a')?.getAttribute("href")).toBe(
       "/documents/doc-a?space=growth",
     );
 

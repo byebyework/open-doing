@@ -160,6 +160,31 @@ describe("DataTable", () => {
     expect(document.body.querySelector('[data-testid="probe-page-next"]')).toBeNull();
   });
 
+  it("renders grouped headers and reports row clicks outside interactive content", () => {
+    const onRowClick = vi.fn();
+    render({
+      batch: undefined,
+      pagination: undefined,
+      onRowClick,
+      groups: [
+        { key: "g1", label: "分组一", rows: [ROWS[0]], testId: "probe-group" },
+        { key: "g2", label: "分组二", rows: [ROWS[1]], testId: "probe-group" },
+      ],
+    });
+
+    const groupRows = document.body.querySelectorAll('[data-testid="probe-group"]');
+    expect(groupRows).toHaveLength(2);
+    expect(groupRows[0].querySelector("th")?.colSpan).toBe(1);
+    expect(document.body.textContent).toContain("任务 1");
+    expect(document.body.textContent).toContain("任务 2");
+
+    const rows = document.body.querySelectorAll("tbody tr");
+    act(() => {
+      rows[1].dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(onRowClick).toHaveBeenCalledWith(ROWS[0]);
+  });
+
   it("batch button action with confirm opens ConfirmModal and only fires onSelect after confirm", async () => {
     const onSelect = vi.fn().mockResolvedValue(undefined);
     render({
