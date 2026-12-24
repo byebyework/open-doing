@@ -3,7 +3,10 @@
 import type { Editor } from "@tiptap/core";
 import { EditorContent, useEditor } from "@tiptap/react";
 import {
+  ArrowDown,
+  ArrowLeft,
   ArrowRight,
+  ArrowUp,
   Bold,
   Box,
   Code,
@@ -21,6 +24,7 @@ import {
   Pin,
   Plus,
   Quote,
+  Table as TableIcon,
   Trash2,
   Users,
 } from "lucide-react";
@@ -50,13 +54,18 @@ import {
   getMarkdown,
   executeSlashCommand,
   imageFileFromDataTransfer,
+  insertMarkdownText,
+  looksLikeMarkdownTable,
   runEditorCommand,
+  runTableCommand,
+  convertMarkdownTableInput,
   selectionToolbarState,
   slashMenuState,
   SLASH_COMMAND_KEYS,
   TOOLBAR_COMMAND_KEYS,
   uploadAndInsertImage,
   type EditorCommandKey,
+  type TableCommandKey,
   type SelectionToolbarState,
   type SlashMenuState,
 } from "@/features/documents/document-editor-model";
@@ -96,6 +105,7 @@ const CMD_ICONS: Record<EditorCommandKey, ComponentType<{ className?: string }>>
   blockquote: Quote,
   codeBlock: Code,
   image: ImageIcon,
+  table: TableIcon,
   horizontalRule: Minus,
 };
 
@@ -109,6 +119,7 @@ const CMD_LABEL_KEYS = {
   blockquote: "slashQuote",
   codeBlock: "slashCodeBlock",
   image: "slashImage",
+  table: "slashTable",
   horizontalRule: "slashHorizontalRule",
 } as const;
 
@@ -116,17 +127,23 @@ const TOOLBAR_CLASS =
   "grid size-[26px] place-items-center rounded-md text-[var(--surface-inset)] transition-colors hover:bg-[var(--surface-inset)]/15 aria-pressed=true:bg-[var(--purple-30)]";
 
 const EDITOR_AREA_CLASS = [
-  "docs-editor-area min-h-[420px] w-full text-[14.5px] leading-[1.75] text-[var(--ink-900)] outline-none",
-  "[&_h1]:mt-[18px] [&_h1]:mb-2.5 [&_h1]:text-[21px] [&_h1]:font-bold [&_h1]:leading-snug",
-  "[&_h2]:mt-4 [&_h2]:mb-2 [&_h2]:text-[17px] [&_h2]:font-bold [&_h2]:leading-snug",
-  "[&_h3]:mt-3.5 [&_h3]:mb-2 [&_h3]:text-[15.5px] [&_h3]:font-bold [&_h3]:leading-snug",
-  "[&_p]:my-2",
-  "[&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-[22px] [&_ol]:my-2 [&_ol]:list-decimal [&_ol]:pl-[22px] [&_li]:my-1",
-  "[&_blockquote]:my-3 [&_blockquote]:rounded-r-lg [&_blockquote]:border-l-[3px] [&_blockquote]:border-[var(--primary)] [&_blockquote]:bg-[var(--purple-08)] [&_blockquote]:px-3.5 [&_blockquote]:py-2.5 [&_blockquote]:text-[var(--ink-700)]",
-  "[&_pre]:my-3 [&_pre]:rounded-[10px] [&_pre]:bg-[var(--ink-900)] [&_pre]:px-4 [&_pre]:py-3.5 [&_pre]:font-mono [&_pre]:text-[12.5px] [&_pre]:leading-[1.6] [&_pre]:text-[var(--surface-inset)] [&_pre]:overflow-x-auto",
-  "[&_code]:font-mono",
-  "[&_img]:my-3 [&_img]:max-w-full [&_img]:rounded-[10px] [&_img]:border [&_img]:border-[var(--border-default)]",
-  "[&_hr]:my-3 [&_hr]:border-[var(--border-default)]",
+  "docs-editor-area min-h-[420px] w-full text-[15px] leading-[1.8] text-[var(--ink-900)] outline-none",
+  "[&_h1]:mt-6 [&_h1]:mb-3 [&_h1]:text-[28px] [&_h1]:font-bold [&_h1]:leading-[1.3] [&_h1]:tracking-[-0.01em]",
+  "[&_h2]:mt-6 [&_h2]:mb-2 [&_h2]:text-[20px] [&_h2]:font-bold [&_h2]:leading-snug",
+  "[&_h3]:mt-5 [&_h3]:mb-2 [&_h3]:text-[16px] [&_h3]:font-bold [&_h3]:leading-snug",
+  "[&_p]:my-2.5",
+  "[&_ul]:my-3 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:my-3 [&_ol]:list-decimal [&_ol]:pl-6 [&_li]:my-1.5",
+  "[&_blockquote]:my-4 [&_blockquote]:rounded-r-[var(--radius-8)] [&_blockquote]:border-l-[3px] [&_blockquote]:border-[var(--primary)] [&_blockquote]:bg-[var(--purple-08)] [&_blockquote]:px-4 [&_blockquote]:py-3 [&_blockquote]:text-[var(--ink-700)]",
+  "[&_pre]:my-4 [&_pre]:overflow-x-auto [&_pre]:rounded-[var(--radius-12)] [&_pre]:bg-[var(--ink-900)] [&_pre]:px-4 [&_pre]:py-3.5 [&_pre]:font-mono [&_pre]:text-[13px] [&_pre]:leading-[1.7] [&_pre]:text-[var(--surface-inset)]",
+  "[&_code]:rounded-[var(--radius-4)] [&_code]:bg-[var(--surface-subtle)] [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[0.92em]",
+  "[&_pre_code]:bg-transparent [&_pre_code]:p-0",
+  "[&_img]:my-4 [&_img]:max-w-full [&_img]:rounded-[var(--radius-12)] [&_img]:border [&_img]:border-[var(--border-default)]",
+  "[&_hr]:my-6 [&_hr]:border-[var(--border-default)]",
+  "[&_.tableWrapper]:my-5 [&_.tableWrapper]:overflow-x-auto [&_.tableWrapper]:rounded-[var(--radius-8)] [&_.tableWrapper]:border [&_.tableWrapper]:border-[var(--border-default)]",
+  "[&_table]:w-full [&_table]:border-collapse [&_table]:text-[13px]",
+  "[&_th]:border [&_th]:border-[var(--border-subtle)] [&_th]:bg-[var(--surface-subtle)] [&_th]:px-3 [&_th]:py-2.5 [&_th]:text-left [&_th]:font-semibold [&_th]:text-[var(--ink-900)]",
+  "[&_td]:border [&_td]:border-[var(--border-subtle)] [&_td]:px-3 [&_td]:py-2.5 [&_td]:align-top [&_td]:text-[var(--ink-700)]",
+  "[&_.selectedCell]:bg-[var(--purple-08)]",
 ].join(" ");
 
 /** 上海时区 HH:mm（保存态「已保存 {time}」与全库时间口径一致）。 */
@@ -162,6 +179,7 @@ export function DocumentEditor({
   const [slash, setSlash] = useState<SlashMenuState | null>(null);
   const [slashIndex, setSlashIndex] = useState(0);
   const [toolbar, setToolbar] = useState<SelectionToolbarState | null>(null);
+  const [tableActive, setTableActive] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -315,18 +333,33 @@ export function DocumentEditor({
     immediatelyRender: false,
     onCreate: ({ editor: created }) => {
       editorRef.current = created;
+      setTableActive(created.isActive("table"));
     },
     onUpdate: ({ editor: changed }) => {
       scheduleSave();
       syncSlash(changed);
+      setTableActive(changed.isActive("table"));
     },
     onSelectionUpdate: ({ editor: changed }) => {
       syncSlash(changed);
       setToolbar(canEdit ? selectionToolbarState(changed) : null);
+      setTableActive(canEdit && changed.isActive("table"));
     },
     editorProps: {
       attributes: { class: EDITOR_AREA_CLASS },
       handleKeyDown: (_view, event) => {
+        const currentEditor = editorRef.current;
+        if (
+          event.key === "Enter" &&
+          canEdit &&
+          !event.shiftKey &&
+          !event.isComposing &&
+          currentEditor &&
+          convertMarkdownTableInput(currentEditor)
+        ) {
+          event.preventDefault();
+          return true;
+        }
         if (!slashOpenRef.current) return false;
         if (event.key === "ArrowDown") {
           event.preventDefault();
@@ -354,10 +387,19 @@ export function DocumentEditor({
         return false;
       },
       handlePaste: (_view, event) => {
-        const file = imageFileFromDataTransfer(event.clipboardData);
-        if (!file || !canEdit || !editorRef.current) return false;
-        void uploadAndInsertImage(editorRef.current, file, imageHooks);
-        return true;
+        const clipboardData = event.clipboardData;
+        const file = imageFileFromDataTransfer(clipboardData);
+        if (file && canEdit && editorRef.current) {
+          void uploadAndInsertImage(editorRef.current, file, imageHooks);
+          return true;
+        }
+
+        const text = clipboardData?.getData("text/plain");
+        if (text && canEdit && editorRef.current && looksLikeMarkdownTable(text)) {
+          event.preventDefault();
+          return insertMarkdownText(editorRef.current, text);
+        }
+        return false;
       },
       handleDrop: (_view, event) => {
         const file = imageFileFromDataTransfer(event.dataTransfer);
@@ -378,31 +420,31 @@ export function DocumentEditor({
           "");
 
   return (
-    <div className="flex flex-col">
-      <div className="flex h-[52px] shrink-0 items-center gap-2 border-b border-[var(--border-default)] bg-[var(--surface-white)] px-4 min-[861px]:px-5">
-        <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-[13px]">
+    <div className="-mx-4 -my-6 flex min-h-[calc(100dvh-78px)] flex-col bg-[var(--surface-subtle)] min-[861px]:-mx-6">
+      <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-[var(--border-subtle)] bg-[var(--surface-white)]/95 px-4 backdrop-blur min-[861px]:px-6">
+        <nav aria-label="Breadcrumb" className="flex min-w-0 flex-1 items-center gap-1.5 text-[13px]">
           <Link
             href={indexHref}
             data-testid="doc-crumb"
-            className="flex items-center gap-1.5 text-[var(--ink-500)] no-underline transition-colors hover:text-[var(--primary)]"
+            className="flex shrink-0 items-center gap-1.5 text-[var(--ink-500)] no-underline transition-colors hover:text-[var(--primary)]"
           >
             <FileText aria-hidden className="size-3.5" />
             {t("indexTitle")}
           </Link>
-          <span aria-hidden className="text-[var(--ink-400)]">/</span>
-          <span data-testid="doc-crumb" className="flex items-center gap-1.5 text-[var(--ink-500)]">
+          <span aria-hidden className="shrink-0 text-[var(--ink-400)]">/</span>
+          <span data-testid="doc-crumb" className="flex min-w-0 items-center gap-1.5 text-[var(--ink-500)]">
             {rootDoc.locationType === "private" ? (
-              <Lock aria-hidden className="size-3.5" />
+              <Lock aria-hidden className="size-3.5 shrink-0" />
             ) : rootDoc.locationType === "team" ? (
-              <Users aria-hidden className="size-3.5" />
+              <Users aria-hidden className="size-3.5 shrink-0" />
             ) : (
-              <Box aria-hidden className="size-3.5" />
+              <Box aria-hidden className="size-3.5 shrink-0" />
             )}
-            {locationLabel}
+            <span className="truncate">{locationLabel}</span>
           </span>
           {parentChain.map((ancestor) => (
             <span key={ancestor.id} className="flex min-w-0 items-center gap-1.5">
-              <span aria-hidden className="text-[var(--ink-400)]">/</span>
+              <span aria-hidden className="shrink-0 text-[var(--ink-400)]">/</span>
               <Link
                 href={docHref(ancestor.id)}
                 className="truncate text-[var(--ink-500)] no-underline transition-colors hover:text-[var(--primary)]"
@@ -411,7 +453,7 @@ export function DocumentEditor({
               </Link>
             </span>
           ))}
-          <span aria-hidden className="text-[var(--ink-400)]">/</span>
+          <span aria-hidden className="shrink-0 text-[var(--ink-400)]">/</span>
           <span
             data-testid="doc-crumb-current"
             className="truncate font-semibold text-[var(--ink-900)]"
@@ -419,7 +461,31 @@ export function DocumentEditor({
             {displayTitle}
           </span>
         </nav>
-        <div className="ml-auto flex shrink-0 items-center gap-1.5">
+
+        <span
+          data-testid="doc-save-chip"
+          className="flex shrink-0 items-center gap-1.5 text-[12px] text-[var(--ink-400)]"
+        >
+          <span
+            aria-hidden
+            className={`size-[7px] rounded-full ${
+              saveState === "saved"
+                ? "bg-[var(--success-500)]"
+                : saveState === "saving"
+                  ? "bg-[var(--warning-500)]"
+                  : "bg-[var(--ink-400)]"
+            }`}
+          />
+          <span className="hidden min-[520px]:inline">
+            {saveState === "saved"
+              ? t("saveSaved", { time: savedAt })
+              : saveState === "saving"
+                ? t("saveSaving")
+                : t("saveEditing")}
+          </span>
+        </span>
+
+        <div className="flex shrink-0 items-center gap-1.5">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button
@@ -427,7 +493,7 @@ export function DocumentEditor({
                 data-testid="doc-more"
                 aria-label={t("moreAria")}
                 title={t("moreAria")}
-                className="grid size-8 place-items-center rounded-lg text-[var(--ink-500)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-900)]"
+                className="grid size-8 place-items-center rounded-lg text-[var(--ink-500)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-900)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--primary)]"
               >
                 <MoreHorizontal aria-hidden className="size-4" />
               </button>
@@ -437,7 +503,6 @@ export function DocumentEditor({
                 <DropdownMenuItem
                   data-testid="doc-menu-rename"
                   onSelect={() => {
-                    // WHY: Radix 菜单关闭后把焦点归还触发按钮，延后一拍聚焦标题才能生效。
                     setTimeout(() => titleInputRef.current?.focus(), 0);
                   }}
                 >
@@ -494,78 +559,45 @@ export function DocumentEditor({
             />
           ) : null}
         </div>
-      </div>
+      </header>
 
-      <div className="flex justify-center px-6 pb-24 pt-7 min-[861px]:px-8">
-        <div className="w-full max-w-[760px]">
-          <div className="mb-2 flex justify-end">
-            <span data-testid="doc-save-chip" className="flex items-center gap-1.5 text-[12px] text-[var(--ink-400)]">
+      <div className="flex-1 px-4 py-6 min-[861px]:px-10 min-[861px]:py-10">
+        <article
+          data-testid="doc-paper"
+          className="mx-auto w-full max-w-[820px] rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-white)] px-5 py-7 shadow-[var(--shadow-rest)] min-[861px]:px-14 min-[861px]:py-12"
+        >
+          <div className="mb-7">
+            <input
+              ref={titleInputRef}
+              data-testid="doc-title-input"
+              value={title}
+              placeholder={untitled}
+              disabled={!canEdit}
+              onChange={(event) => {
+                setTitle(event.target.value);
+                titleRef.current = event.target.value;
+                scheduleSave();
+              }}
+              className="w-full border-b border-transparent pb-2 text-[28px] font-bold leading-[1.25] tracking-[-0.01em] text-[var(--ink-900)] outline-none transition-colors placeholder:font-bold placeholder:text-[var(--ink-400)] hover:border-[var(--border-default)] focus:border-[var(--border-default)] disabled:opacity-70 min-[861px]:text-[30px]"
+            />
+            <div
+              data-testid="doc-byline"
+              className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[12px] text-[var(--ink-400)]"
+            >
               <span
                 aria-hidden
-                className={`size-[7px] rounded-full ${
-                  saveState === "saved"
-                    ? "bg-[var(--success-500)]"
-                    : saveState === "saving"
-                      ? "bg-[var(--warning-500)]"
-                      : "bg-[var(--ink-400)]"
-                }`}
-              />
-              {saveState === "saved"
-                ? t("saveSaved", { time: savedAt })
-                : saveState === "saving"
-                  ? t("saveSaving")
-                  : t("saveEditing")}
-            </span>
-          </div>
-
-          <div className="flex items-start gap-3.5">
-            <FileText aria-hidden className="mt-7 size-[22px] shrink-0 text-[var(--ink-500)]" />
-            <div className="min-w-0 flex-1">
-              <input
-                ref={titleInputRef}
-                data-testid="doc-title-input"
-                value={title}
-                placeholder={untitled}
-                disabled={!canEdit}
-                onChange={(event) => {
-                  setTitle(event.target.value);
-                  titleRef.current = event.target.value;
-                  scheduleSave();
-                }}
-                className="w-full border-b border-transparent pb-1.5 pt-2.5 text-[26px] font-bold text-[var(--ink-900)] outline-none transition-colors placeholder:text-[var(--ink-400)] hover:border-[var(--border-default)] focus:border-[var(--border-default)] disabled:opacity-70"
-              />
-              <div
-                data-testid="doc-byline"
-                className="mb-2.5 mt-0.5 flex items-center gap-2 text-[12px] text-[var(--ink-400)]"
+                className="grid size-[20px] shrink-0 place-items-center rounded-full bg-[var(--primary)] text-[10px] font-bold text-white"
               >
-                <span
-                  aria-hidden
-                  className="grid size-[18px] shrink-0 place-items-center rounded-full bg-[var(--primary)] text-[9px] font-bold text-white"
-                >
-                  {doc.createdByName.slice(0, 1)}
+                {doc.createdByName.slice(0, 1)}
+              </span>
+              <span>{t("byline", { name: doc.createdByName })}</span>
+              {doc.locationType === "private" ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-subtle)] px-2 py-0.5 text-[11px] text-[var(--ink-500)]">
+                  <Lock aria-hidden className="size-3" />
+                  {t("locationPrivate")}
                 </span>
-                {t("byline", { name: doc.createdByName })}
-                {doc.locationType === "private" ? (
-                  <span className="flex items-center gap-1">
-                    <Lock aria-hidden className="size-3" />
-                    {t("locationPrivate")}
-                  </span>
-                ) : null}
-              </div>
+              ) : null}
             </div>
-            {canEdit ? (
-              <Button
-                variant="ghost"
-                size="sm"
-                data-testid="doc-add-child"
-                disabled={creatingChild}
-                className="mt-6 shrink-0 gap-1.5"
-                onClick={() => void createChild()}
-              >
-                <Plus aria-hidden className="size-3.5" />
-                {t("addChildPage")}
-              </Button>
-            ) : null}
           </div>
 
           <EditorContent editor={editor} />
@@ -579,7 +611,7 @@ export function DocumentEditor({
                 exit={{ opacity: 0, y: 6 }}
                 transition={{ duration: 0.12 }}
                 data-testid="doc-slash-menu"
-                className="fixed z-[46] w-[190px] rounded-[10px] border border-[var(--border-default)] bg-[var(--surface-white)] p-1.5"
+                className="fixed z-[46] w-[208px] rounded-[10px] border border-[var(--border-default)] bg-[var(--surface-white)] p-1.5"
                 style={{ left: slash.x, top: slash.y, boxShadow: "var(--shadow-popover)" }}
               >
                 {SLASH_COMMAND_KEYS.map((key, index) => {
@@ -589,7 +621,7 @@ export function DocumentEditor({
                       key={key}
                       type="button"
                       data-testid={`doc-slash-${key}`}
-                      className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] text-[var(--ink-900)] transition-colors hover:bg-[var(--purple-08)] ${
+                      className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] text-[var(--ink-900)] transition-colors hover:bg-[var(--purple-08)] focus-visible:bg-[var(--purple-08)] focus-visible:outline-none ${
                         index === slashIndex ? "bg-[var(--purple-08)]" : ""
                       }`}
                       onMouseEnter={() => {
@@ -606,6 +638,7 @@ export function DocumentEditor({
               </motion.div>
             ) : null}
           </AnimatePresence>
+
           <AnimatePresence>
             {toolbar ? (
               <motion.div
@@ -653,7 +686,7 @@ export function DocumentEditor({
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.15 }}
                 data-testid="doc-upload-chip"
-                className="mt-2 inline-flex items-center gap-2 rounded-lg border border-dashed border-[var(--border-strong)] bg-[var(--surface-white)] px-3 py-2 text-[12px] text-[var(--ink-500)]"
+                className="mt-3 inline-flex items-center gap-2 rounded-lg border border-dashed border-[var(--border-strong)] bg-[var(--surface-white)] px-3 py-2 text-[12px] text-[var(--ink-500)]"
               >
                 <ImageIcon aria-hidden className="size-3.5" />
                 {t("uploadProgress", { percent: uploadPercent })}
@@ -661,32 +694,137 @@ export function DocumentEditor({
             ) : null}
           </AnimatePresence>
 
-          {childDocuments.length > 0 ? (
-            <div className="mt-7 border-t border-[var(--border-default)] pt-3.5">
-              <div className="mb-1.5 text-[12px] font-bold text-[var(--ink-500)]">
-                {t("childrenTitle")}
-              </div>
-              {childDocuments.map((child) => (
-                <Link
-                  key={child.id}
-                  href={docHref(child.id)}
-                  data-testid={`doc-child-row-${child.id}`}
-                  className="flex items-center gap-2.5 py-2 text-[13px] no-underline transition-colors hover:bg-[var(--surface-subtle)]"
+          <div className="mt-10 border-t border-[var(--border-default)] pt-5">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              {childDocuments.length > 0 ? (
+                <h2 className="text-[13px] font-bold text-[var(--ink-900)]">{t("childrenTitle")}</h2>
+              ) : (
+                <span />
+              )}
+              {canEdit ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  data-testid="doc-add-child"
+                  disabled={creatingChild}
+                  className="gap-1.5"
+                  onClick={() => void createChild()}
                 >
-                  <FileText aria-hidden className="size-3.5 shrink-0 text-[var(--ink-400)]" />
-                  <span className="min-w-0 flex-1 truncate font-semibold text-[var(--ink-900)]">
-                    {displayDocTitle(child, untitled)}
-                  </span>
-                  <span className="shrink-0 text-[11.5px] text-[var(--ink-400)]">
-                    {t("updatedCaption", { time: dayjs(child.updatedAt).fromNow() })}
-                  </span>
-                </Link>
-              ))}
+                  <Plus aria-hidden className="size-3.5" />
+                  {t("addChildPage")}
+                </Button>
+              ) : null}
             </div>
-          ) : null}
-        </div>
+            {childDocuments.length > 0 ? (
+              <div className="divide-y divide-[var(--border-subtle)] overflow-hidden rounded-[var(--radius-8)] border border-[var(--border-subtle)]">
+                {childDocuments.map((child) => (
+                  <Link
+                    key={child.id}
+                    href={docHref(child.id)}
+                    data-testid={`doc-child-row-${child.id}`}
+                    className="flex items-center gap-2.5 bg-[var(--surface-white)] px-3 py-2.5 text-[13px] no-underline transition-colors hover:bg-[var(--surface-subtle)]"
+                  >
+                    <FileText aria-hidden className="size-3.5 shrink-0 text-[var(--ink-400)]" />
+                    <span className="min-w-0 flex-1 truncate font-semibold text-[var(--ink-900)]">
+                      {displayDocTitle(child, untitled)}
+                    </span>
+                    <span className="shrink-0 text-[11.5px] text-[var(--ink-400)]">
+                      {t("updatedCaption", { time: dayjs(child.updatedAt).fromNow() })}
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        </article>
       </div>
 
+      <AnimatePresence>
+        {tableActive && canEdit && editor ? (
+          <motion.div
+            key="doc-table-toolbar-dock"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 8 }}
+            transition={{ duration: 0.14 }}
+            className="pointer-events-none sticky bottom-0 z-[44] flex shrink-0 justify-center px-4 pb-6"
+          >
+            <div
+              data-testid="doc-table-toolbar"
+              className="pointer-events-auto flex items-center gap-0.5 rounded-[10px] bg-[var(--ink-900)] p-1 shadow-[var(--shadow-popover)]"
+            >
+            <TableIcon aria-hidden className="mx-1.5 size-3.5 text-[var(--surface-inset)]/70" />
+            {(
+              [
+                ["addRowBefore", ArrowUp, "tableAddRowBefore"],
+                ["addRowAfter", ArrowDown, "tableAddRowAfter"],
+                ["addColumnBefore", ArrowLeft, "tableAddColumnBefore"],
+                ["addColumnAfter", ArrowRight, "tableAddColumnAfter"],
+              ] as const satisfies ReadonlyArray<
+                [TableCommandKey, ComponentType<{ className?: string }>, string]
+              >
+            ).map(([command, Icon, labelKey]) => (
+              <button
+                key={command}
+                type="button"
+                data-testid={`doc-table-${command}`}
+                aria-label={t(labelKey)}
+                title={t(labelKey)}
+                className={TOOLBAR_CLASS}
+                onClick={() => runTableCommand(editor, command)}
+              >
+                <Icon aria-hidden className="size-3.5" />
+              </button>
+            ))}
+            <span aria-hidden className="mx-1 h-4 w-px bg-[var(--surface-inset)]/20" />
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  data-testid="doc-table-more"
+                  aria-label={t("tableMore")}
+                  title={t("tableMore")}
+                  className={TOOLBAR_CLASS}
+                >
+                  <MoreHorizontal aria-hidden className="size-4" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-48">
+                <DropdownMenuItem
+                  data-testid="doc-table-toggle-header"
+                  onSelect={() => runTableCommand(editor, "toggleHeader")}
+                >
+                  <Heading2 aria-hidden className="size-3.5 text-[var(--ink-500)]" />
+                  {t("tableToggleHeader")}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  data-testid="doc-table-delete-row"
+                  onSelect={() => runTableCommand(editor, "deleteRow")}
+                >
+                  <Minus aria-hidden className="size-3.5 text-[var(--ink-500)]" />
+                  {t("tableDeleteRow")}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  data-testid="doc-table-delete-column"
+                  onSelect={() => runTableCommand(editor, "deleteColumn")}
+                >
+                  <Minus aria-hidden className="size-3.5 text-[var(--ink-500)]" />
+                  {t("tableDeleteColumn")}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  data-testid="doc-table-delete"
+                  className="text-[var(--error-500)] focus:text-[var(--error-500)]"
+                  onSelect={() => runTableCommand(editor, "deleteTable")}
+                >
+                  <Trash2 aria-hidden className="size-3.5" />
+                  {t("tableDelete")}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            </div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
       <input
         ref={fileInputRef}
         type="file"

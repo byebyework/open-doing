@@ -1,5 +1,8 @@
 import type { Editor } from "@tiptap/core";
 import Image from "@tiptap/extension-image";
+import { TableKit } from "@tiptap/extension-table/kit";
+import { DOMParser as ProseMirrorDOMParser } from "@tiptap/pm/model";
+import { TextSelection } from "@tiptap/pm/state";
 import StarterKit from "@tiptap/starter-kit";
 import { Markdown } from "tiptap-markdown";
 
@@ -16,6 +19,16 @@ export function documentEditorExtensions() {
       trailingNode: false,
     }),
     Image.configure({ allowBase64: false }),
+    TableKit.configure({
+      table: {
+        resizable: false,
+        renderWrapper: true,
+        allowTableNodeSelection: true,
+      },
+      tableCell: {},
+      tableHeader: {},
+      tableRow: {},
+    }),
     Markdown.configure({ html: false, bulletListMarker: "-" }),
   ];
 }
@@ -28,6 +41,34 @@ export function getMarkdown(editor: Editor): string {
   return storage.markdown.getMarkdown();
 }
 
+/** 粗略识别剪贴板中的 Markdown 表格，避免把普通多行文本误拦截。 */
+export function looksLikeMarkdownTable(text: string): boolean {
+  const lines = text.split(/\r?\n/);
+  return lines.some((line, index) => {
+    if (index === 0 || !line.includes("|")) return false;
+    const previous = lines[index - 1];
+    return previous.includes("|") && MARKDOWN_TABLE_SEPARATOR_LINE.test(line);
+  });
+}
+
+const MARKDOWN_TABLE_SEPARATOR_LINE =
+  /^\s*\|?\s*:?-{1,}:?\s*(\|\s*:?-{1,}:?\s*)*\|?\s*$/;
+
+/** 把完整 Markdown 片段解析为 ProseMirror 内容并插入当前选区。 */
+export function insertMarkdownText(editor: Editor, markdown: string): boolean {
+  const storage = editor.storage as Editor["storage"] & {
+    markdown?: { parser: { parse(content: string): string } };
+  };
+  const html = storage.markdown?.parser.parse(markdown);
+  if (!html) return false;
+
+  const dom = new DOMParser().parseFromString(html, "text/html").body;
+  const parsed = ProseMirrorDOMParser.fromSchema(editor.schema).parse(dom);
+  const content = parsed.firstChild?.toJSON();
+  if (!content) return false;
+  return editor.chain().focus().insertContent(content).run();
+}
+
 export type EditorCommandKey =
   | "bold"
   | "italic"
@@ -38,7 +79,19 @@ export type EditorCommandKey =
   | "blockquote"
   | "codeBlock"
   | "image"
+  | "table"
   | "horizontalRule";
+
+export type TableCommandKey =
+  | "insertTable"
+  | "addRowBefore"
+  | "addRowAfter"
+  | "addColumnBefore"
+  | "addColumnAfter"
+  | "deleteRow"
+  | "deleteColumn"
+  | "toggleHeader"
+  | "deleteTable";
 
 /** `/` 菜单项（顺序即键盘 ↑↓ 的顺序）。 */
 export const SLASH_COMMAND_KEYS: EditorCommandKey[] = [
@@ -48,6 +101,7 @@ export const SLASH_COMMAND_KEYS: EditorCommandKey[] = [
   "orderedList",
   "blockquote",
   "codeBlock",
+  "table",
   "image",
   "horizontalRule",
 ];
@@ -124,7 +178,134 @@ export function runEditorCommand(editor: Editor, key: EditorCommandKey): boolean
       return editor.chain().focus().setHorizontalRule().run();
     case "image":
       return false;
+    case "table":
+      return editor
+        .chain()
+        .focus()
+        .insertTable({ rows: 3, cols: 3, withHeaderRow: true })
+        .run();
   }
+}
+
+/** 表格上下文工具条命令；调用方只在 selection 位于表格内时展示。 */
+export function runTableCommand(editor: Editor, key: TableCommandKey): boolean {
+  const chain = editor.chain().focus();
+  switch (key) {
+    case "insertTable":
+      return chain.insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
+    case "addRowBefore":
+      return chain.addRowBefore().run();
+    case "addRowAfter":
+      return chain.addRowAfter().run();
+    case "addColumnBefore":
+      return chain.addColumnBefore().run();
+    case "addColumnAfter":
+      return chain.addColumnAfter().run();
+    case "deleteRow":
+      return chain.deleteRow().run();
+    case "deleteColumn":
+      return chain.deleteColumn().run();
+    case "toggleHeader":
+      return chain.toggleHeaderRow().run();
+    case "deleteTable":
+      return chain.deleteTable().run();
+  }
+}
+
+const MARKDOWN_TABLE_SEPARATOR_CELL = /^:?-{1,}:?$/;
+
+/** 拆分一行 Markdown 表格单元格，兼容单元格内转义的 `\|`。 */
+function splitMarkdownTableRow(line: string): string[] {
+  const trimmed = line.trim().replace(/^\|/, "").replace(/\|$/, "");
+  const cells: string[] = [];
+  let current = "";
+
+  for (let i = 0; i < trimmed.length; i += 1) {
+    const char = trimmed[i];
+    if (char === "\\" && trimmed[i + 1] === "|") {
+      current += "|";
+      i += 1;
+    } else if (char === "|") {
+      cells.push(current.trim());
+      current = "";
+    } else {
+      current += char;
+    }
+  }
+  cells.push(current.trim());
+  return cells;
+}
+
+/**
+ * 在分隔行按回车时，把相邻的「表头段落 + Markdown 分隔段落」转成可编辑表格，
+ * 并补一行空正文。只处理顶层连续两段，避免误伤代码块和已有表格。
+ */
+export function convertMarkdownTableInput(editor: Editor): boolean {
+  if (editor.isActive("table")) return false;
+
+  const { state } = editor;
+  const { $from } = state.selection;
+  if ($from.depth === 0) return false;
+
+  const separatorNode = $from.parent;
+  if (separatorNode.type.name !== "paragraph") return false;
+
+  const separatorCells = splitMarkdownTableRow(separatorNode.textContent);
+  if (
+    separatorCells.length < 2 ||
+    !separatorCells.every((cell) => MARKDOWN_TABLE_SEPARATOR_CELL.test(cell))
+  ) {
+    return false;
+  }
+
+  const index = $from.index(0);
+  if (index <= 0) return false;
+
+  const headerNode = state.doc.child(index - 1);
+  if (headerNode.type.name !== "paragraph") return false;
+
+  const headerCells = splitMarkdownTableRow(headerNode.textContent);
+  if (headerCells.length !== separatorCells.length) return false;
+
+  const tableType = state.schema.nodes.table;
+  const rowType = state.schema.nodes.tableRow;
+  const headerCellType = state.schema.nodes.tableHeader;
+  const cellType = state.schema.nodes.tableCell;
+  if (!tableType || !rowType || !headerCellType || !cellType) return false;
+
+  const createCell = (text: string, isHeader: boolean) => {
+    const paragraph = state.schema.nodes.paragraph.create(
+      null,
+      text ? state.schema.text(text) : null,
+    );
+    return (isHeader ? headerCellType : cellType).create(null, paragraph);
+  };
+
+  const headerRow = rowType.create(
+    null,
+    headerCells.map((text) => createCell(text, true)),
+  );
+  const bodyRow = rowType.create(
+    null,
+    separatorCells.map(() => createCell("", false)),
+  );
+  const table = tableType.create(null, [headerRow, bodyRow]);
+
+  const headerPos = $from.posAtIndex(index - 1, 0);
+  const separatorPos = $from.posAtIndex(index, 0);
+  const separatorEnd = separatorPos + separatorNode.nodeSize;
+  const tr = state.tr.replaceWith(headerPos, separatorEnd, table);
+
+  const insertedTable = tr.doc.nodeAt(headerPos);
+  const insertedHeaderRow = insertedTable?.firstChild;
+  if (insertedTable && insertedHeaderRow) {
+    const firstBodyCellPos = headerPos + 1 + insertedHeaderRow.nodeSize + 1 + 1;
+    tr.setSelection(TextSelection.near(tr.doc.resolve(firstBodyCellPos)));
+  }
+
+  editor.view.dispatch(tr.scrollIntoView());
+  editor.view.focus();
+  return true;
 }
 
 /** 执行 `/` 菜单项：先清掉触发用的行尾 `/`，再执行块级命令。 */

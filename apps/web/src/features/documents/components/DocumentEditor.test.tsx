@@ -308,6 +308,35 @@ describe("DocumentEditor", () => {
     expect(q('[data-testid="doc-add-child"]')).toBeNull();
   });
 
+  it("表格文档显示上下文工具条；只读态隐藏", async () => {
+    const tableDoc = doc({
+      id: "doc-table",
+      title: "Table",
+      content: "| A | B |\n| --- | --- |\n| 1 | 2 |",
+    });
+    renderDocumentEditor({ doc: tableDoc });
+
+    await vi.waitFor(() => {
+      expect(q('[data-testid="doc-table-toolbar"]')).not.toBeNull();
+    });
+    expect(q('[data-testid="doc-table-addRowAfter"]')).not.toBeNull();
+  });
+
+  it("只读表格文档不显示表格工具条", async () => {
+    const tableDoc = doc({
+      id: "doc-table-readonly",
+      title: "Table",
+      content: "| A | B |\n| --- | --- |\n| 1 | 2 |",
+    });
+    renderDocumentEditor({ doc: tableDoc, canEdit: false });
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(q('[data-testid="doc-table-toolbar"]')).toBeNull();
+  });
+
   it("⋯ 菜单四项：重命名聚焦标题；移动到… 打开 Share；置顶调用并刷新；删除确认含级联提示后跳索引页", async () => {
     renderDocumentEditor({ childDocuments: [docChild] });
 

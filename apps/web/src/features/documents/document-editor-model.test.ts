@@ -21,10 +21,14 @@ vi.mock("@/features/documents/upload-document-image", () => ({
 const {
   documentEditorExtensions,
   getMarkdown,
+  looksLikeMarkdownTable,
+  insertMarkdownText,
   selectionToolbarState,
   slashMenuState,
   executeSlashCommand,
   runEditorCommand,
+  runTableCommand,
+  convertMarkdownTableInput,
   uploadAndInsertImage,
   imageFileFromDataTransfer,
 } = await import("./document-editor-model");
@@ -92,6 +96,32 @@ describe("document-editor-model", () => {
       editor = createSampleEditor("");
       expect(getMarkdown(editor!)).toBe("");
     });
+
+    it("Markdown 表格解析为表格节点并序列化回 Markdown", () => {
+      editor = createSampleEditor([
+        "| 名称 | 状态 |",
+        "| --- | --- |",
+        "| 需求文档 | 进行中 |",
+      ].join("\n"));
+
+      expect(editor!.isActive("table")).toBe(true);
+      const markdown = getMarkdown(editor!);
+      expect(markdown).toContain("| 名称");
+      expect(markdown).toContain("| ---");
+      expect(markdown).toContain("需求文档");
+      expect(markdown).toContain("进行中");
+    });
+
+    it("剪贴板 Markdown 表格可识别并插入为表格节点", () => {
+      const text = ["| 名称 | 状态 |", "| --- | --- |", "| 需求文档 | 进行中 |"].join("\n");
+      expect(looksLikeMarkdownTable(text)).toBe(true);
+      expect(looksLikeMarkdownTable("普通\n多行文本")).toBe(false);
+
+      editor = createSampleEditor("");
+      expect(insertMarkdownText(editor!, text)).toBe(true);
+      expect(editor!.isActive("table")).toBe(true);
+      expect(getMarkdown(editor!)).toContain("需求文档");
+    });
   });
 
   describe("选中浮出工具栏", () => {
@@ -121,6 +151,57 @@ describe("document-editor-model", () => {
 
       runEditorCommand(editor, "heading2");
       expect(getMarkdown(editor!)).toBe("## 普通段落");
+    });
+
+    it("table 命令插入带表头的 3×3 表格", () => {
+      editor = createSampleEditor("");
+      expect(runEditorCommand(editor, "table")).toBe(true);
+
+      expect(editor!.isActive("table")).toBe(true);
+      expect(getMarkdown(editor!)).toContain("| ---");
+      let rowCount = 0;
+      editor!.state.doc.descendants((node) => {
+        if (node.type.name === "tableRow") rowCount += 1;
+      });
+      expect(rowCount).toBe(3);
+    });
+
+    it("表格命令在当前表格内追加行", () => {
+      editor = createSampleEditor("");
+      runEditorCommand(editor, "table");
+
+      expect(runTableCommand(editor!, "addRowAfter")).toBe(true);
+      let rowCount = 0;
+      editor!.state.doc.descendants((node) => {
+        if (node.type.name === "tableRow") rowCount += 1;
+      });
+      expect(rowCount).toBe(4);
+    });
+
+    it("分隔行回车把相邻表头和分隔段转换为表格", () => {
+      editor = createSampleEditor("");
+      editor.commands.setContent({
+        type: "doc",
+        content: [
+          {
+            type: "paragraph",
+            content: [{ type: "text", text: "| 名称 | 状态 |" }],
+          },
+          {
+            type: "paragraph",
+            content: [{ type: "text", text: "| --- | --- |" }],
+          },
+        ],
+      });
+      const separatorPos = editor.state.doc.resolve(editor.state.doc.content.size - 1);
+      editor.commands.setTextSelection(separatorPos.pos);
+
+      expect(convertMarkdownTableInput(editor!)).toBe(true);
+      expect(editor!.isActive("table")).toBe(true);
+      const markdown = getMarkdown(editor!);
+      expect(markdown).toContain("名称");
+      expect(markdown).toContain("状态");
+      expect(markdown).toContain("| --- | --- |");
     });
   });
 
