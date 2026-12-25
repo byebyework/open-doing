@@ -116,7 +116,7 @@ export function SubtaskList({
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="ml-auto text-destructive opacity-0 hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100"
+                  className="ml-auto text-destructive opacity-0 hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-100"
                   disabled={pendingId === subtask.id}
                   onClick={() => {
                     void handleRemove(subtask.id);
@@ -134,15 +134,17 @@ export function SubtaskList({
       )}
 
       {onAdd ? (
-        <div className="mt-2">
+        <div className="mt-2 rounded-[var(--radius-8)] bg-[var(--surface-subtle)] p-1.5 transition-colors focus-within:bg-[var(--surface-white)] focus-within:ring-[3px] focus-within:ring-[var(--color-focus-ring)]">
           <div className="flex items-center gap-2">
             <Input
               value={draft}
+              variant="bare"
               data-testid="subtask-input"
               placeholder={t("subtaskPlaceholder")}
               aria-label={t("subtaskAria")}
               maxLength={SUBTASK_TITLE_MAX_LENGTH}
               disabled={adding}
+              className="h-8 bg-transparent focus-visible:ring-0"
               onChange={(event) => setDraft(event.target.value)}
               onKeyDown={(event) => {
                 if (event.key === "Enter") {
@@ -152,6 +154,7 @@ export function SubtaskList({
               }}
             />
             <Button
+              size="sm"
               data-testid="subtask-add-button"
               onClick={() => {
                 void handleAdd();
@@ -162,7 +165,7 @@ export function SubtaskList({
               {t("add")}
             </Button>
           </div>
-          <CharCounter value={draft} max={SUBTASK_TITLE_MAX_LENGTH} />
+          <CharCounter value={draft} max={SUBTASK_TITLE_MAX_LENGTH} className="mt-0.5 px-1" />
         </div>
       ) : null}
     </div>

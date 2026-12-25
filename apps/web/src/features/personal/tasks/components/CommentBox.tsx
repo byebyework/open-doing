@@ -118,7 +118,7 @@ export function CommentBox({
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="ml-auto text-destructive opacity-0 hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100"
+                      className="ml-auto text-destructive opacity-0 hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-100"
                       disabled={deletingId === comment.id}
                       onClick={() => {
                         void handleDelete(comment.id);
@@ -144,6 +144,7 @@ export function CommentBox({
       <div className="mt-5">
         <Textarea
           value={draft}
+          variant="subtle"
           rows={3}
           maxLength={COMMENT_MAX_LENGTH}
           aria-label={t("commentAria")}
@@ -155,7 +156,7 @@ export function CommentBox({
 
         <div className="mt-2.5 flex justify-end gap-2">
           <Button
-            variant="outline"
+            variant="quiet"
             disabled={submitting || draft.length === 0}
             onClick={() => setDraft("")}
           >
