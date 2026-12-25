@@ -213,3 +213,73 @@ export function groupDocuments(
     },
   ].filter((group) => group.documents.length > 0);
 }
+
+export interface DocumentExcerptOptions {
+  /** 文档真实标题；若正文首行是同一标题，摘要中去重。 */
+  title?: string | null;
+  /** 最大字符数（按 Unicode 码点计数），默认 120。 */
+  maxLength?: number;
+}
+
+const DEFAULT_EXCERPT_LENGTH = 120;
+
+function normalizeExcerptLine(line: string): string {
+  return line
+    .replace(/\\(.)/g, (match, char: string) =>
+      "\\`*_{}[]()#+-.!|>~".includes(char) ? char : match,
+    )
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, "")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/^\s{0,3}#{1,6}\s+/, "")
+    .replace(/^\s*>\s?/, "")
+    .replace(/^\s*(?:[-*+]|\d+[.)])\s+/, "")
+    .replace(/^\s*\[[ xX]\]\s+/, "")
+    .replace(/(\*\*|__)(.*?)\1/g, "$2")
+    .replace(/~~([^~]+)~~/g, "$1")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/\*([^*\n]+)\*/g, "$1")
+    .replace(/_([^_\n]+)_/g, "$1")
+    .replace(/\|/g, " ")
+    .replace(/<[^>]+>/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function sameExcerptText(left: string, right: string): boolean {
+  const normalize = (value: string) => value.replace(/\s+/g, " ").trim().toLocaleLowerCase();
+  return normalize(left) !== "" && normalize(left) === normalize(right);
+}
+
+/**
+ * 从 Markdown 正文提取适合置顶卡片展示的纯文本摘要：保留链接文字与表格内容，
+ * 移除排版标记；空内容 / 仅图片返回 null，由调用方决定不渲染摘要区域。
+ */
+export function getDocumentExcerpt(
+  markdown: string,
+  options: DocumentExcerptOptions = {},
+): string | null {
+  const maxLength = Math.max(1, Math.floor(options.maxLength ?? DEFAULT_EXCERPT_LENGTH));
+  const lines = markdown.replace(/\r\n?/g, "\n").split("\n");
+  const parts: string[] = [];
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (line === "") continue;
+    if (line.startsWith("```") || line.startsWith("~~~")) continue;
+    if (/^([-*_])\1{2,}$/.test(line)) continue;
+    if (/^\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?$/.test(line)) continue;
+
+    const plain = normalizeExcerptLine(line);
+    if (plain === "") continue;
+    if (parts.length === 0 && options.title && sameExcerptText(plain, options.title)) continue;
+
+    parts.push(plain);
+  }
+
+  const text = parts.join(" ");
+  if (text === "") return null;
+
+  const chars = Array.from(text);
+  if (chars.length <= maxLength) return text;
+  return `${chars.slice(0, maxLength).join("").trimEnd()}…`;
+}

@@ -297,8 +297,9 @@ describe("DocsIndex", () => {
     expect(remove).not.toBeNull();
     // 显隐由 Tailwind 类切换（jsdom 不加载样式表，按类断言）：
     // hover 与 focus-within 两条路径都揭示按钮，键盘可达。
-    expect(remove.className).toContain("group-hover:grid");
-    expect(remove.className).toContain("group-focus-within:grid");
+    expect(remove.className).toContain("opacity-0");
+    expect(remove.className).toContain("group-hover:opacity-100");
+    expect(remove.className).toContain("group-focus-within:opacity-100");
     expect(remove.className).toContain("size-8");
 
     toggleDocumentPinAction.mockResolvedValue({ ok: true, data: { pinned: false } });
@@ -307,6 +308,28 @@ describe("DocsIndex", () => {
 
     expect(toggleDocumentPinAction).toHaveBeenCalledWith("doc-c");
     expect(refresh).toHaveBeenCalled();
+  });
+
+  it("置顶卡片展示位置、标题和 Markdown 纯文本摘要", () => {
+    const pinnedDoc = {
+      ...docC,
+      content: "# Gamma\n\n**团队规范**：统一使用公共 DataTable。",
+    };
+
+    renderDocsIndex({ pinnedDocuments: [pinnedDoc] });
+
+    const card = q('[data-testid="docs-pin-card-doc-c"]')!;
+    expect(card.textContent).toContain("团队");
+    expect(
+      card.querySelector('[data-testid="docs-pin-excerpt-doc-c"]')?.textContent,
+    ).toBe("团队规范：统一使用公共 DataTable。");
+    expect(card.querySelector('a[href="/documents/doc-c"]')).not.toBeNull();
+  });
+
+  it("置顶文档没有正文摘要时不渲染摘要节点", () => {
+    renderDocsIndex({ pinnedDocuments: [docA] });
+
+    expect(q('[data-testid="docs-pin-excerpt-doc-a"]')).toBeNull();
   });
 
   it("置顶空态：虚线引导 + 选择文档弹窗，确认后对选中项逐个置顶", async () => {

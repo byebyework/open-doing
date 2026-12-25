@@ -43,6 +43,7 @@ import {
   DOCS_ORDER_KEYS,
   DOCS_TABS,
   displayDocTitle,
+  getDocumentExcerpt,
   groupDocuments,
   matchDocsLoc,
   parseDocsSettings,
@@ -449,25 +450,38 @@ export function DocsIndex({
                 {t("chooseDocuments")}
               </Button>
             </div>
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-3">
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3">
               {pinnedDocuments.map((doc) => {
+                const title = displayDocTitle(doc, untitled);
+                const excerpt = getDocumentExcerpt(doc.content, { title: doc.title });
                 return (
                   <div
                     key={doc.id}
                     data-testid={`docs-pin-card-${doc.id}`}
-                    className={`${CARD_SHELL} group relative cursor-pointer p-3.5`}
-                    onClick={() => router.push(docHref(doc.id))}
+                    className={`${CARD_SHELL} group relative flex h-full min-h-[148px] flex-col gap-2 p-4 transition-[border-color,box-shadow,transform] duration-200 ease-out hover:-translate-y-px hover:border-[var(--border-strong)] hover:shadow-[var(--shadow-card-hover)] focus-within:border-[var(--purple-300)] focus-within:shadow-[var(--shadow-card-hover)]`}
                   >
-                    <div className="flex items-center gap-2">
-                      <FileText aria-hidden className="size-[15px] shrink-0 text-[var(--ink-400)]" />
-                      <Link
-                        href={docHref(doc.id)}
-                        className="truncate text-[13px] font-medium text-[var(--ink-900)] no-underline hover:underline"
-                      >
-                        {displayDocTitle(doc, untitled)}
-                      </Link>
+                    <div className="flex min-w-0 items-center gap-1.5 pr-8 text-[12px] leading-[18px] text-[var(--ink-500)]">
+                      <DocLocationIcon
+                        doc={doc}
+                        className="size-3.5 shrink-0 text-[var(--ink-400)]"
+                      />
+                      <span className="truncate">{locationLabel(doc)}</span>
                     </div>
-                    <div className="mt-1.5 text-[12px] text-[var(--ink-500)]">
+                    <Link
+                      href={docHref(doc.id)}
+                      className="line-clamp-2 text-[15px] font-semibold leading-[1.45] text-[var(--ink-900)] no-underline transition-colors after:absolute after:inset-0 after:rounded-[var(--radius-card)] after:content-[''] hover:text-[var(--purple-600)] hover:underline focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40"
+                    >
+                      {title}
+                    </Link>
+                    {excerpt ? (
+                      <p
+                        data-testid={`docs-pin-excerpt-${doc.id}`}
+                        className="m-0 line-clamp-2 text-[13px] leading-[1.65] text-[var(--ink-500)]"
+                      >
+                        {excerpt}
+                      </p>
+                    ) : null}
+                    <div className="mt-auto pt-0.5 text-[12px] leading-[18px] text-[var(--ink-400)]">
                       {t("updatedCaption", { time: dayjs(doc.updatedAt).fromNow() })}
                     </div>
                     <button
@@ -475,7 +489,7 @@ export function DocsIndex({
                       data-testid={`docs-pin-remove-${doc.id}`}
                       aria-label={t("unpinAria")}
                       title={t("unpinAria")}
-                      className="absolute right-1 top-1 hidden size-8 place-items-center rounded-lg text-[var(--ink-400)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-900)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--primary)] group-hover:grid group-focus-within:grid"
+                      className="absolute right-2 top-2 z-10 grid size-8 place-items-center rounded-lg text-[var(--ink-400)] opacity-0 transition-[background-color,color,opacity] duration-150 hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-900)] focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40 group-hover:opacity-100 group-focus-within:opacity-100"
                       onClick={(event) => {
                         event.stopPropagation();
                         void handleUnpin(doc.id);
