@@ -15,7 +15,6 @@ import { CommentBox, type CommentBoxProps } from "./CommentBox";
 const comments: CommentBoxProps["comments"] = [
   {
     id: "comment-1",
-    taskId: "task-1",
     authorId: "user-1",
     authorName: "林夏",
     content: "第一条评论",
@@ -23,7 +22,6 @@ const comments: CommentBoxProps["comments"] = [
   },
   {
     id: "comment-2",
-    taskId: "task-1",
     authorId: "user-2",
     authorName: "周牧",
     content: "第二条评论",
