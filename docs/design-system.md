@@ -122,7 +122,9 @@ surfaces only (login/register, landing, 404) — enforced by
 `apps/web/src/design/brand-gradient-guard.test.ts` (new brand-entry files must be
 registered in its `BRAND_ENTRY` list). Never hand-write `bg-gradient-to-r` or inline
 brand-gradient styles. Decorative (non-clickable) gradient surfaces may use
-`var(--brand-gradient)` directly.
+`var(--brand-gradient)` directly. `variant="quiet"` is an opt-in lightweight action
+for open detail canvases: transparent by default with hover/focus surface feedback;
+it does not replace primary actions in forms, dialogs, or the main task workflow.
 
 **Overlays (menus / popovers / dialogs)** — shadows come only from tokens: menus,
 popovers, tooltips and select panels use `shadow-[var(--shadow-popover)]`; dialogs,
@@ -203,7 +205,12 @@ has no consumers left and stays as vendored library code.
 `select`'s `data-[size=sm]:h-8` is the named **compact input tier (32px)** for filter
 bars. Focus ring is uniform family-wide:
 `focus-visible:border-ring focus-visible:ring-ring/40 focus-visible:ring-[3px]`, with
-`aria-invalid` using the `--error` ring.
+`aria-invalid` using the `--error` ring. Opt-in detail-canvas variants are not global
+defaults: `Input variant="bare"` is borderless/transparent for lightweight composers,
+`Textarea variant="subtle"` rests on `--surface-subtle` and gains a white focus surface,
+and `SelectTrigger variant="ghost"` is text-like until hover/focus. These variants keep
+the same disabled, error, keyboard, and focus-visible contracts; structured forms and
+overlay forms continue to use the default bordered control.
 
 **Tables** — new business lists use `components/ui/DataTable.tsx` (TanStack Table)
 rather than copying page-specific `<table>` markup. Columns own their layout through
@@ -259,9 +266,33 @@ PageHeader's exact title classes, with a `// WHY:` comment pointing at PageHeade
 default per spacing rules). Never re-inline the shell class string.
 
 **PageContainer** (`components/ui/PageContainer.tsx`) — page max-width + centering:
-`default` 1320 / `admin` 1080 / `medium` 820 / `form` 680 / `narrow` 600 / `xs` 520,
-values in `--content-max-width*`. Every dashboard page's outer container uses it;
-landing keeps its own 1120px width (out of scope, not a token tier).
+`default` 1320 / `taskDetail` 1160 / `admin` 1080 / `medium` 820 / `form` 680 /
+`narrow` 600 / `xs` 520, values in `--content-max-width*`. Every dashboard page's outer
+container uses it; landing keeps its own 1120px width (out of scope, not a token tier).
+
+**Task detail / frameless workspace pilot** — the personal and team task detail routes
+use `PageContainer width="taskDetail"` and a content-first grid:
+`minmax(0, 1fr) var(--task-detail-aside-width)` (272px aside) with
+`gap-x: var(--task-detail-grid-gap)` (`clamp(32px, 4vw, 64px)`), collapsing to one
+column below the `1180px` layout breakpoint. The title is the page's first H1; ordinary
+sections use `SectionHeading` (16px) plus spacing rather than cards, borders, or
+shadows. Right-side properties use `PropertyList` / `PropertyRow`: the label column is
+`--task-detail-label-width` (76px), each row has
+`min-height: var(--task-detail-property-row-height)` (36px), and interactive values use
+transparent L2 surfaces with hover/focus feedback. Read-only permissions must render
+plain values without an edit affordance.
+
+The surface hierarchy remains explicit: L0 page canvas and L1 sections are transparent;
+L2 controls are transparent until hover/focus; L3 composers/editing wells use
+`--surface-subtle`; L4 bordered cards remain available where a boundary is useful (for
+example project detail's default `DocumentsCard variant="card"`); L5 popovers/dropdowns
+and L6 dialogs/modals keep their borders and shadows. `DocumentsCard variant="bare"` is
+only opted into by task detail routes and renders a `SectionHeading` plus open document
+rows; the default card variant and project detail placement are unchanged. Subtask and
+comment composers use the bare/subtle control variants; row-level destructive actions
+remain keyboard reachable, become visible on focus and coarse pointers, and task deletion
+still opens the existing `ConfirmModal`. This pilot does not introduce inline
+autosave, alter Server Actions/permissions/progress logic, or roll out to other modules.
 
 **Color guard** — `pnpm vitest run apps/web/src/design/color-guard.test.ts`. To add a
 whitelisted literal, extend `WHITELIST` with a `why`; to retire one, delete the entry.
