@@ -173,16 +173,43 @@ describe("TaskDetailView frameless actions", () => {
     expect(document.body.querySelector('[data-testid="task-status-toggle"]')).toBeNull();
   });
 
+  it("keeps comments in the left content flow with the property rail spanning rows", () => {
+    render(canEdit);
+
+    const aside = document.body.querySelector("aside");
+    const comments = document.body.querySelector("section[aria-labelledby='task-comments-heading']");
+    const heading = document.getElementById("task-comments-heading");
+
+    expect(aside?.className).toContain("min-[1180px]:row-span-2");
+    expect(aside?.className).toContain("min-[1180px]:self-start");
+    expect(comments?.className).toContain("min-[1180px]:col-start-1");
+    expect(comments?.className).toContain("min-[1180px]:row-start-2");
+    expect(heading?.tagName).toBe("H2");
+  });
+
   it("keeps long content in shrinkable containers", () => {
+    const projectName = "项".repeat(120);
+    const assigneeEmail = "long-email-address-that-should-wrap@example-domain.test";
     render(canEdit, {
       title: "超".repeat(180),
-      projectName: "项".repeat(120),
-      assigneeEmail: "long-email-address-that-should-wrap@example-domain.test",
+      projectName,
+      assigneeEmail,
     });
 
     const h1 = document.body.querySelector("h1");
     expect(h1?.textContent).toHaveLength(180);
     expect(h1?.className).toContain("min-w-0");
-    expect(document.body.textContent).toContain("long-email-address-that-should-wrap@example-domain.test");
+
+    const projectLink = Array.from(document.body.querySelectorAll("a")).find((link) =>
+      link.textContent?.includes(projectName),
+    );
+    expect(projectLink?.className).toContain("min-w-0");
+    expect(projectLink?.className).toContain("break-words");
+
+    const emailNode = Array.from(document.body.querySelectorAll("span,div")).find(
+      (node) => node.textContent === assigneeEmail,
+    );
+    expect(emailNode?.className).toContain("break-all");
+    expect(document.body.textContent).toContain(assigneeEmail);
   });
 });

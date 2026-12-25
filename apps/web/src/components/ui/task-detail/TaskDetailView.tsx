@@ -496,7 +496,7 @@ export function TaskDetailView({
           ) : null}
         </div>
 
-        <aside className="min-w-0">
+        <aside className="min-w-0 min-[1180px]:row-start-1 min-[1180px]:row-span-2 min-[1180px]:self-start">
           <PropertyList className="gap-0.5">
             <PropertyRow label={t("statusLabel")} interactive={permissions.canEdit}>
               <StatusTag status={status} />
@@ -739,8 +739,12 @@ export function TaskDetailView({
           ) : null}
         </aside>
 
-        <section className="min-w-0 min-[1180px]:col-start-1">
+        <section
+          aria-labelledby="task-comments-heading"
+          className="min-w-0 min-[1180px]:col-start-1 min-[1180px]:row-start-2"
+        >
           <SectionHeading
+            id="task-comments-heading"
             title={t("commentsCount", { count: task.comments.length })}
           />
           <CommentBox

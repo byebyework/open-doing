@@ -37,7 +37,7 @@ export function PropertyRow({
       <dt className="min-w-0 truncate text-[13px] leading-5 text-[var(--color-text-muted)]">
         {label}
       </dt>
-      <dd className="m-0 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[13px] font-medium leading-5 text-[var(--color-text)]">
+      <dd className="m-0 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[13px] font-medium leading-5 text-[var(--color-text)] [&>*]:min-w-0 [&>*]:break-words">
         {children}
       </dd>
     </div>
