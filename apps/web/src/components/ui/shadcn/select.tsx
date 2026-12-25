@@ -59,10 +59,12 @@ function SelectValue({
 function SelectTrigger({
   className,
   size = "default",
+  variant = "default",
   children,
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Trigger> & {
   size?: "sm" | "default";
+  variant?: "default" | "ghost";
 }) {
   return (
     <SelectPrimitive.Trigger
@@ -70,6 +72,8 @@ function SelectTrigger({
       data-size={size}
       className={cn(
         "border-input data-[placeholder]:text-muted-foreground [&_svg:not([class*='text-'])]:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/40 aria-invalid:border-[var(--error)] aria-invalid:ring-[var(--error)]/25 flex w-fit items-center justify-between gap-2 rounded-[var(--radius-8)] border bg-card px-3 py-2 text-sm whitespace-nowrap shadow-xs transition-[color,box-shadow] outline-none focus-visible:ring-[3px] aria-invalid:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50 data-[size=default]:h-[var(--input-height)] data-[size=sm]:h-8 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        variant === "ghost" &&
+          "h-8 border-transparent bg-transparent px-2 shadow-none hover:bg-[var(--color-surface-hover)] focus-visible:border-transparent data-[placeholder]:text-[var(--color-text-muted)] data-[size=default]:h-8 [&_svg]:text-[var(--color-text-faint)]",
         className,
       )}
       {...props}
