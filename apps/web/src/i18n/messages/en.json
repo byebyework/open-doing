@@ -118,6 +118,7 @@
     "save": "Save",
     "cancel": "Cancel",
     "close": "Close",
+    "moreActions": "More actions",
     "delete": "Delete",
     "confirm": "Confirm",
     "networkError": "Network error, please try again later",

@@ -1,6 +1,7 @@
 "use client";
 
 import { PageContainer } from "@/components/ui/PageContainer";
+import { SectionHeading } from "@/components/ui/SectionHeading";
 import type {
   Subtask,
   TaskPriority,
@@ -12,7 +13,7 @@ import {
   isOverdue,
   TASK_PRIORITIES,
 } from "@open-doing/types";
-import { Loader2Icon } from "lucide-react";
+import { Loader2Icon, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -49,6 +50,7 @@ import { spaceDashboardHref } from "@open-doing/core/lib/routes";
 import { todayInShanghai } from "@open-doing/core/lib/today";
 
 import { assigneeCalloutKey, shouldShowAssigneeCallout } from "./callout";
+import { PropertyList, PropertyRow } from "./PropertyList";
 import type { TaskDetailViewProps } from "./types";
 
 /** 状态展示顺序（与项目页 / 看板一致）。 */
@@ -98,18 +100,6 @@ function DueTag({
     >
       {children}
     </span>
-  );
-}
-
-/** 右列 meta 行：固定宽度的键 + 自适应值。 */
-function MetaRow({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex items-center gap-3 border-t border-[var(--border-default)] py-[11px] text-[13px] first:border-t-0">
-      <span className="w-16 shrink-0 text-[var(--ink-500)]">{label}</span>
-      <span className="flex min-w-0 flex-1 items-center gap-2 font-medium">
-        {children}
-      </span>
-    </div>
   );
 }
 
@@ -362,19 +352,18 @@ export function TaskDetailView({
       : assigneeChoices.find((option) => option.id === assigneeId)?.email ?? null;
 
   return (
-    <PageContainer>
+    <PageContainer width="taskDetail">
       <Link
         href={backHref}
-        className="mb-4 inline-block text-[13px] text-[var(--ink-500)] no-underline hover:text-[var(--purple-600)] hover:underline"
+        className="mb-6 inline-block text-[13px] text-[var(--color-text-muted)] no-underline transition-colors hover:text-[var(--color-primary)] hover:underline"
       >
         {resolvedBackLabel}
       </Link>
 
-      <div className="grid min-w-0 grid-cols-1 items-start gap-6 min-[1101px]:grid-cols-[minmax(0,1fr)_300px]">
-        {/* 左列：任务主体 */}
+      <header className="mb-6 flex min-w-0 flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0">
-          {/* WHY: 标题嵌在 grid 左列无法套 PageHeader，类规格手工对齐（含 leading-[1.15]） */}
-          <h1 className="break-words text-[30px] font-bold leading-[1.15] tracking-[-0.01em] text-[var(--ink-900)]">
+          {/* WHY: 标题嵌在详情画布而非 PageHeader，类规格手工对齐 PageHeader（含 leading-[1.15]）。 */}
+          <h1 className="min-w-0 break-words text-[30px] font-bold leading-[1.15] tracking-[-0.01em] text-[var(--color-text)]">
             {task.title}
           </h1>
 
@@ -389,40 +378,101 @@ export function TaskDetailView({
               </DueTag>
             ) : null}
           </div>
+        </div>
 
+        {permissions.canEdit || permissions.canDelete ? (
+          <div className="flex shrink-0 flex-wrap items-center gap-1 lg:justify-end">
+            {permissions.canEdit ? (
+              <Button
+                variant="quiet"
+                onClick={() => setEditOpen(true)}
+                data-testid="task-edit-open"
+              >
+                <Pencil aria-hidden="true" className="size-3.5" />
+                {t("editTask")}
+              </Button>
+            ) : null}
+
+            {permissions.canEdit ? (
+              <Button
+                variant="quiet"
+                data-testid="task-status-toggle"
+                disabled={statusPending !== null}
+                onClick={() => {
+                  void changeStatus(nextStatus);
+                }}
+              >
+                {statusPending === nextStatus ? (
+                  <Loader2Icon className="animate-spin" aria-hidden="true" />
+                ) : null}
+                {status === "done" ? t("markNotDone") : t("markDone")}
+              </Button>
+            ) : null}
+
+            {permissions.canDelete ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="quiet"
+                    size="icon"
+                    aria-label={tCommon("moreActions")}
+                    data-testid="task-more-actions"
+                  >
+                    <MoreHorizontal aria-hidden="true" className="size-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem
+                    variant="destructive"
+                    onSelect={() => setDeleteOpen(true)}
+                    data-testid="task-delete-menu-item"
+                  >
+                    <Trash2 aria-hidden="true" className="size-4" />
+                    {t("deleteTask")}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : null}
+          </div>
+        ) : null}
+      </header>
+
+      <div className="grid min-w-0 grid-cols-1 items-start gap-x-[var(--task-detail-grid-gap)] gap-y-10 min-[1180px]:grid-cols-[minmax(0,1fr)_var(--task-detail-aside-width)]">
+        <div className="min-w-0">
           {task.description?.trim() ? (
-            <p className="mt-4 whitespace-pre-wrap break-words text-[14px] leading-[1.65] text-[var(--ink-700)]">
+            <p className="m-0 whitespace-pre-wrap break-words text-[15px] leading-[1.75] text-[var(--color-text-secondary)]">
               {task.description}
             </p>
           ) : (
-            <p className="mt-4 text-[14px] leading-[1.65] text-[var(--ink-400)]">
+            <p className="m-0 text-[15px] leading-[1.75] text-[var(--color-text-faint)]">
               {t("noDescription")}
             </p>
           )}
 
-          <div className="mb-4 mt-6">
-            <div className="mb-1.5 flex items-baseline justify-between gap-2 text-[12px] text-[var(--ink-500)]">
+          <div className="mt-6">
+            <div className="mb-1.5 flex items-baseline justify-between gap-2 text-[12px] text-[var(--color-text-muted)]">
               <span>
                 {hasSubtasks
                   ? t("progressWithSubtasks", { completed, total })
                   : t("progress")}
               </span>
-              <span
-                className={
-                  hasSubtasks ? "font-semibold text-[var(--ink-900)]" : undefined
-                }
-              >
-                {hasSubtasks
-                  ? `${percent}%`
-                  : t("noSubtasksProgress", { percent })}
+              <span className={hasSubtasks ? "font-semibold text-[var(--color-text)]" : undefined}>
+                {hasSubtasks ? `${percent}%` : t("noSubtasksProgress", { percent })}
               </span>
             </div>
             <ProgressBar value={progress} />
+            <p className="mt-2 text-[12px] leading-relaxed text-[var(--color-text-faint)]">
+              {hasSubtasks
+                ? t("progressHintWithSubtasks", { completed, total })
+                : t("progressHintByStatus")}
+            </p>
           </div>
 
-          <h2 data-testid="subtask-heading" className="mb-3 mt-8 flex items-center gap-2 text-[13px] font-bold uppercase tracking-[0.04em] text-[var(--ink-500)]">
-            {t("subtasksProgress", { completed, total })}
-          </h2>
+          <SectionHeading
+            testId="subtask-heading"
+            title={t("subtasksProgress", { completed, total })}
+            className="mt-8"
+          />
           {/* 子任务与状态同属编辑权：只读态下复选框禁用、增删入口隐藏。 */}
           <SubtaskList
             subtasks={subtasks}
@@ -440,33 +490,22 @@ export function TaskDetailView({
           />
 
           {documents ? (
-            <div className="mt-6" data-testid="detail-documents-slot">
+            <div className="mt-8" data-testid="detail-documents-slot">
               {documents}
             </div>
           ) : null}
-
-          <h2 className="mb-3 mt-8 flex items-center gap-2 text-[13px] font-bold uppercase tracking-[0.04em] text-[var(--ink-500)]">
-            {t("commentsCount", { count: task.comments.length })}
-          </h2>
-          <CommentBox
-            comments={task.comments}
-            currentUserId={currentUserId ?? task.assigneeId ?? ""}
-            onAdd={onAction.addComment}
-            onDelete={onAction.deleteComment}
-          />
         </div>
 
-        {/* 右列：元信息 */}
-        <aside className="min-w-0 rounded-xl border border-[var(--border-default)] bg-white p-5 shadow-[var(--shadow-rest)]">
-          <div>
-            <MetaRow label={t("statusLabel")}>
+        <aside className="min-w-0">
+          <PropertyList className="gap-0.5">
+            <PropertyRow label={t("statusLabel")} interactive={permissions.canEdit}>
               <StatusTag status={status} />
               {/* 只读（团队态非责任人 / 非管理员）时不给状态切换入口：
                   服务层同样会拒绝，但界面不应先给出可点的假象。 */}
               {permissions.canEdit ? (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild disabled={statusPending !== null}>
-                    <Button variant="ghost" size="sm" className="px-1">
+                    <Button variant="quiet" size="sm" className="h-7 px-2">
                       {t("change")}
                     </Button>
                   </DropdownMenuTrigger>
@@ -485,9 +524,9 @@ export function TaskDetailView({
                   </DropdownMenuContent>
                 </DropdownMenu>
               ) : null}
-            </MetaRow>
+            </PropertyRow>
 
-            <MetaRow label={t("priority")}>
+            <PropertyRow label={t("priority")} interactive={permissions.canEdit}>
               {permissions.canEdit ? (
                 <Select
                   value={priority}
@@ -497,7 +536,8 @@ export function TaskDetailView({
                   disabled={priorityPending}
                 >
                   <SelectTrigger
-                    className="h-8 w-[130px]"
+                    variant="ghost"
+                    className="max-w-full"
                     aria-label={t("priority")}
                     data-testid="detail-priority-select"
                   >
@@ -518,10 +558,10 @@ export function TaskDetailView({
               ) : (
                 <PriorityChip priority={priority} />
               )}
-            </MetaRow>
+            </PropertyRow>
 
             {milestoneOptions && milestoneOptions.length > 0 ? (
-              <MetaRow label={t("milestoneLabel")}>
+              <PropertyRow label={t("milestoneLabel")} interactive={permissions.canEdit}>
                 {permissions.canEdit ? (
                   <Select
                     value={task.milestoneId ?? ""}
@@ -531,7 +571,8 @@ export function TaskDetailView({
                     data-testid="detail-milestone-select"
                   >
                     <SelectTrigger
-                      className="h-8 w-[150px]"
+                      variant="ghost"
+                      className="max-w-full"
                       aria-label={t("milestoneLabel")}
                     >
                       <SelectValue />
@@ -550,19 +591,29 @@ export function TaskDetailView({
                     {milestoneOptions.find((o) => o.id === task.milestoneId)?.name ?? "-"}
                   </span>
                 )}
-              </MetaRow>
+              </PropertyRow>
             ) : null}
 
             {metaExtra ? (
-              <MetaRow label={t("tagsLabel")}>{metaExtra}</MetaRow>
+              <PropertyRow label={t("tagsLabel")} interactive={permissions.canEdit}>
+                {metaExtra}
+              </PropertyRow>
             ) : null}
 
-            <MetaRow label={t("assigneeLabel")}>
+            <PropertyRow
+              label={t("assigneeLabel")}
+              interactive={
+                space === "team" &&
+                permissions.canAssign &&
+                Boolean(assigneeOptions) &&
+                Boolean(onAssign)
+              }
+            >
               {space === "team" &&
               permissions.canAssign &&
               assigneeOptions &&
               onAssign ? (
-                <div className="flex min-w-0 flex-col gap-0.5">
+                <div className="flex min-w-0 flex-col items-start gap-0.5">
                   <Select
                     value={assigneeId ?? undefined}
                     onValueChange={(value) => {
@@ -571,7 +622,8 @@ export function TaskDetailView({
                     disabled={assigneePending}
                   >
                     <SelectTrigger
-                      className="h-8 w-[170px]"
+                      variant="ghost"
+                      className="max-w-full"
                       aria-label={t("assigneeLabel")}
                       data-testid="detail-assignee-select"
                     >
@@ -590,7 +642,7 @@ export function TaskDetailView({
                     </SelectContent>
                   </Select>
                   {assigneeEmail ? (
-                    <span className="break-all text-[12px] font-normal text-[var(--ink-400)]">
+                    <span className="break-all px-2 text-[12px] font-normal text-[var(--color-text-faint)]">
                       {assigneeEmail}
                     </span>
                   ) : null}
@@ -606,28 +658,28 @@ export function TaskDetailView({
                   <div className="min-w-0">
                     <div className="break-words">{task.assigneeName}</div>
                     {assigneeEmail ? (
-                      <div className="break-all text-[12px] font-normal text-[var(--ink-400)]">
+                      <div className="break-all text-[12px] font-normal text-[var(--color-text-faint)]">
                         {assigneeEmail}
                       </div>
                     ) : null}
                   </div>
                 </>
               ) : (
-                <span className="font-normal text-[var(--ink-400)]">
+                <span className="font-normal text-[var(--color-text-faint)]">
                   {t("unassigned")}
                 </span>
               )}
-            </MetaRow>
+            </PropertyRow>
 
-            <MetaRow label={t("startDateLabel")}>
+            <PropertyRow label={t("startDateLabel")}>
               {task.startDate ? (
                 <span>{formatTaskDate(task.startDate)}</span>
               ) : (
-                <span className="font-normal text-[var(--ink-400)]">—</span>
+                <span className="font-normal text-[var(--color-text-faint)]">—</span>
               )}
-            </MetaRow>
+            </PropertyRow>
 
-            <MetaRow label={t("dueDateLabel")}>
+            <PropertyRow label={t("dueDateLabel")}>
               {task.dueDate ? (
                 <>
                   <span>{formatTaskDate(task.dueDate)}</span>
@@ -636,52 +688,37 @@ export function TaskDetailView({
                       {tDate("overdue")}
                     </span>
                   ) : null}
-                  {dueSoon ? (
-                    <DueTag tone="soon">{t("dueSoonTag")}</DueTag>
-                  ) : null}
+                  {dueSoon ? <DueTag tone="soon">{t("dueSoonTag")}</DueTag> : null}
                 </>
               ) : (
-                <span className="font-normal text-[var(--ink-400)]">—</span>
+                <span className="font-normal text-[var(--color-text-faint)]">—</span>
               )}
-            </MetaRow>
+            </PropertyRow>
 
-            <MetaRow label={t("projectLabel")}>
+            <PropertyRow label={t("projectLabel")}>
               {task.projectId && task.projectName ? (
                 <Link
                   href={backHref}
-                  className="min-w-0 truncate text-[var(--purple-600)] no-underline hover:underline"
+                  className="min-w-0 break-words text-[var(--color-primary)] no-underline hover:underline"
                 >
                   {task.projectName}
                 </Link>
               ) : (
-                <span className="font-normal text-[var(--ink-400)]">—</span>
+                <span className="font-normal text-[var(--color-text-faint)]">—</span>
               )}
-            </MetaRow>
+            </PropertyRow>
 
             {task.creatorName ? (
-              <MetaRow label={t("creatorLabel")}>
-                <span className="font-normal text-[var(--ink-500)]">
+              <PropertyRow label={t("creatorLabel")}>
+                <span className="font-normal text-[var(--color-text-muted)]">
                   {t("createdAtLine", {
                     name: task.creatorName,
                     date: formatShanghaiDate(task.createdAt),
                   })}
                 </span>
-              </MetaRow>
+              </PropertyRow>
             ) : null}
-          </div>
-
-          <div className="mt-4 border-t border-[var(--border-default)] pt-4">
-            <div className="mb-1.5 flex items-baseline justify-between gap-2 text-[12px] text-[var(--ink-500)]">
-              <span>{t("progress")}</span>
-              <span>{percent}%</span>
-            </div>
-            <ProgressBar value={progress} />
-            <p className="mt-2 text-[12px] leading-relaxed text-[var(--ink-400)]">
-              {hasSubtasks
-                ? t("progressHintWithSubtasks", { completed, total })
-                : t("progressHintByStatus")}
-            </p>
-          </div>
+          </PropertyList>
 
           {/* 团队态差异控件：个人态永不渲染原型里的团队语境 callout；
               文案以责任人视角写成，故按身份（assigneeId === currentUserId）
@@ -694,52 +731,25 @@ export function TaskDetailView({
             canEdit: permissions.canEdit,
           }) ? (
             <div
-              className="mt-4 flex items-start gap-2 rounded-lg px-3 py-2.5 text-[12px] leading-relaxed"
-              style={{
-                background: "var(--info-bg)",
-                color: "var(--info-600)",
-              }}
+              className="mt-6 flex items-start gap-2 rounded-[var(--radius-8)] bg-[var(--info-bg)] px-3 py-2.5 text-[12px] leading-relaxed text-[var(--info-600)]"
             >
               <span aria-hidden="true">ℹ</span>
               <span>{t(assigneeCalloutKey(permissions.canEdit))}</span>
             </div>
           ) : null}
-
-          <div className="mt-4 flex flex-col gap-2">
-            {permissions.canEdit ? (
-              <Button className="w-full" onClick={() => setEditOpen(true)} data-testid="task-edit-open">
-                {t("editTask")}
-              </Button>
-            ) : null}
-
-            {permissions.canEdit ? (
-              <Button
-                variant="outline"
-                className="w-full"
-                data-testid="task-status-toggle"
-                disabled={statusPending !== null}
-                onClick={() => {
-                  void changeStatus(nextStatus);
-                }}
-              >
-                {statusPending === nextStatus ? (
-                  <Loader2Icon className="animate-spin" aria-hidden="true" />
-                ) : null}
-                {status === "done" ? t("markNotDone") : t("markDone")}
-              </Button>
-            ) : null}
-
-            {permissions.canDelete ? (
-              <Button
-                variant="outline"
-                className="w-full border-destructive/40 text-destructive hover:bg-[var(--error-bg)] hover:text-destructive"
-                onClick={() => setDeleteOpen(true)}
-              >
-                {t("deleteTask")}
-              </Button>
-            ) : null}
-          </div>
         </aside>
+
+        <section className="min-w-0 min-[1180px]:col-start-1">
+          <SectionHeading
+            title={t("commentsCount", { count: task.comments.length })}
+          />
+          <CommentBox
+            comments={task.comments}
+            currentUserId={currentUserId ?? task.assigneeId ?? ""}
+            onAdd={onAction.addComment}
+            onDelete={onAction.deleteComment}
+          />
+        </section>
       </div>
 
       <TaskFormDialog
