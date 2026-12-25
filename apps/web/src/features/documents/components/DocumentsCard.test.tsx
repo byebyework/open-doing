@@ -137,6 +137,32 @@ describe("DocumentsCard", () => {
     expect(q('[data-testid="documents-row-doc-b"]')?.textContent).toContain("Beta");
   });
 
+  it("默认保留项目详情使用的卡片外壳", () => {
+    renderDocumentsCard();
+
+    const card = q('section[aria-label="文档"]');
+    expect(card?.className).toContain("rounded-xl");
+    expect(card?.className).toContain("shadow-[var(--shadow-rest)]");
+    expect(q('[data-testid="documents-link-open"]')).not.toBeNull();
+    expect(q('[data-testid="documents-create-link"]')).not.toBeNull();
+    expect(q('[data-testid="documents-unlink-doc-a"]')).not.toBeNull();
+  });
+
+  it("bare 变体使用无框 section，但保留全部文档操作契约", () => {
+    renderDocumentsCard({ variant: "bare" });
+
+    const card = q('section[aria-label="文档"]');
+    expect(card).not.toBeNull();
+    expect(card?.className).not.toContain("rounded-xl");
+    expect(card?.className).not.toContain("shadow-[var(--shadow-rest)]");
+    expect(card?.className).not.toContain("border-[var(--border-default)]");
+    expect(q('[data-testid="documents-row-doc-a"]')).not.toBeNull();
+    expect(q('[data-testid="documents-row-lock-doc-b"]')).not.toBeNull();
+    expect(q('[data-testid="documents-link-open"]')).not.toBeNull();
+    expect(q('[data-testid="documents-create-link"]')).not.toBeNull();
+    expect(q('[data-testid="documents-unlink-doc-a"]')).not.toBeNull();
+  });
+
   it("解除：× 直接调用 unlinkDocumentAction 后刷新，无二次确认", async () => {
     renderDocumentsCard();
     unlinkDocumentAction.mockResolvedValue({ ok: true, data: true });

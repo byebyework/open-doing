@@ -110,6 +110,7 @@ export default async function TeamTaskDetailPage({
       projectOptions={projects.map(({ id, name, slug }) => ({ id, name, slug }))}
       documents={
         <DocumentsCard
+          variant="bare"
           documents={documents}
           target={{ kind: "task", taskId: task.id }}
           space={{ kind: "team", teamId: team.id, teamSlug: team.slug }}

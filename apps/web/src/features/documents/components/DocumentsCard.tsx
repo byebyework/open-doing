@@ -8,6 +8,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { CARD_SHELL } from "@/components/ui/card";
+import { SectionHeading } from "@/components/ui/SectionHeading";
 import { Button } from "@/components/ui/shadcn/button";
 import {
   createDocumentAction,
@@ -31,6 +32,8 @@ export interface DocumentsCardProps {
   space: { kind: "team"; teamId: string; teamSlug: string } | { kind: "personal" };
   canLink: boolean;
   viewerId: string;
+  /** 视觉外壳：默认 card 供项目详情；bare 供任务详情开放画布。 */
+  variant?: "card" | "bare";
 }
 
 /**
@@ -43,6 +46,7 @@ export function DocumentsCard({
   target,
   space,
   canLink,
+  variant = "card",
 }: DocumentsCardProps) {
   const t = useTranslations("documents");
   const tCommon = useTranslations("common");
@@ -116,47 +120,68 @@ export function DocumentsCard({
     }
   }
 
+  const headerActions = canLink ? (
+    <>
+      <LinkDocumentDialog
+        target={actionTarget}
+        space={actionSpace}
+        linkedIds={documents.map((doc) => doc.id)}
+        trigger={
+          <Button
+            variant="ghost"
+            size="sm"
+            data-testid="documents-link-open"
+          >
+            {t("linkDocuments")}
+          </Button>
+        }
+      />
+      <Button
+        variant="ghost"
+        size="sm"
+        data-testid="documents-create-link"
+        disabled={creating}
+        onClick={() => void handleCreateAndLink()}
+      >
+        <Plus aria-hidden className="size-3.5" />
+        {t("createAndLink")}
+      </Button>
+    </>
+  ) : null;
+
   return (
-    <section className={CARD_SHELL} aria-label={t("cardTitle")}>
-      <div className="flex items-center justify-between gap-2 px-4 py-3">
-        <h2 className="text-[13px] font-semibold text-[var(--ink-900)]">
-          {t("cardTitle")}
-        </h2>
-        {canLink ? (
-          <div className="flex shrink-0 items-center gap-1">
-            <LinkDocumentDialog
-              target={actionTarget}
-              space={actionSpace}
-              linkedIds={documents.map((doc) => doc.id)}
-              trigger={
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  data-testid="documents-link-open"
-                >
-                  {t("linkDocuments")}
-                </Button>
-              }
-            />
-            <Button
-              variant="ghost"
-              size="sm"
-              data-testid="documents-create-link"
-              disabled={creating}
-              onClick={() => void handleCreateAndLink()}
-            >
-              <Plus aria-hidden className="size-3.5" />
-              {t("createAndLink")}
-            </Button>
-          </div>
-        ) : null}
-      </div>
+    <section
+      className={variant === "card" ? CARD_SHELL : "min-w-0"}
+      aria-label={t("cardTitle")}
+    >
+      {variant === "card" ? (
+        <div className="flex items-center justify-between gap-2 px-4 py-3">
+          <h2 className="text-[13px] font-semibold text-[var(--ink-900)]">
+            {t("cardTitle")}
+          </h2>
+          {headerActions ? (
+            <div className="flex shrink-0 items-center gap-1">{headerActions}</div>
+          ) : null}
+        </div>
+      ) : (
+        <SectionHeading title={t("cardTitle")} actions={headerActions} />
+      )}
       {documents.length > 0 ? (
-        <ul className="border-t border-[var(--border-default)]">
+        <ul
+          className={
+            variant === "card"
+              ? "border-t border-[var(--border-default)]"
+              : "flex flex-col gap-0.5"
+          }
+        >
           {documents.map((doc) => (
             <li
               key={doc.id}
-              className="group flex items-center gap-2 px-4 py-2.5 text-[13px]"
+              className={
+                variant === "card"
+                  ? "group flex items-center gap-2 px-4 py-2.5 text-[13px]"
+                  : "group flex items-center gap-2 rounded-[var(--radius-8)] px-1 py-2 text-[13px] transition-colors hover:bg-[var(--surface-subtle)]"
+              }
             >
               {doc.locationType === "private" ? (
                 <Lock
