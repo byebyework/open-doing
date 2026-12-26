@@ -98,6 +98,32 @@ describe("FilterBar", () => {
     expect(onChange).toHaveBeenCalledWith("priority", []);
   });
 
+  it("packs the filter cluster to the trailing edge when align is right", () => {
+    act(() => {
+      root.render(
+        <FilterBar
+          fields={FIELDS}
+          values={{}}
+          onChange={vi.fn()}
+          labels={LABELS}
+          testIdPrefix="probe-right"
+          align="right"
+          search={{
+            value: "",
+            onChange: vi.fn(),
+            placeholder: "Search",
+            testId: "probe-right-search",
+          }}
+        />,
+      );
+    });
+
+    const trigger = document.body.querySelector<HTMLElement>('[data-testid="probe-right-filter"]')!;
+    const toolbar = trigger.closest("[data-align]");
+    expect(toolbar?.getAttribute("data-align")).toBe("right");
+    expect(trigger.parentElement?.className).toContain("justify-end");
+  });
+
   it("emits search edits", () => {
     const onSearchChange = vi.fn();
     render({}, vi.fn(), onSearchChange);

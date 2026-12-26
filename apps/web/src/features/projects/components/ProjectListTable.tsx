@@ -517,7 +517,7 @@ export function ProjectListTable({
     {
       accessorKey: "progressPercent",
       header: t("colProgress"),
-      meta: { width: 176 },
+      meta: { width: 156 },
       cell: ({ row: { original: project } }) => (
         <span className="flex items-center gap-2 whitespace-nowrap">
           <span
@@ -526,7 +526,7 @@ export function ProjectListTable({
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={project.progressPercent}
-            className="h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-[var(--color-surface-inset)]"
+            className="h-1.5 w-12 shrink-0 overflow-hidden rounded-full bg-[var(--color-surface-inset)]"
           >
             <span
               className="block h-full rounded-full"
@@ -568,7 +568,7 @@ export function ProjectListTable({
     {
       accessorKey: "endDate",
       header: t("colDueDate"),
-      meta: { width: 120 },
+      meta: { width: 112 },
       cell: ({ row: { original: project } }) =>
         project.endDate ? (
           <span
@@ -592,7 +592,7 @@ export function ProjectListTable({
     {
       accessorKey: "status",
       header: t("colStatus"),
-      meta: { width: 144 },
+      meta: { width: 132 },
       cell: ({ row: { original: project } }) => (
         <div className="-ml-3 whitespace-nowrap">
           <ProjectStatusPill
@@ -609,7 +609,7 @@ export function ProjectListTable({
     {
       id: "actions",
       header: t("colActions"),
-      meta: { width: 64, align: "right" },
+      meta: { width: 56, align: "right" },
       cell: ({ row: { original: project, index } }) => {
         const rowIndex = index - (page - 1) * PAGE_SIZE;
         return (
@@ -622,7 +622,7 @@ export function ProjectListTable({
                 aria-label={t("rowActions", { name: project.name })}
                 data-testid={`project-row-actions-${rowIndex}`}
                 disabled={deleting}
-                className="size-8 text-[var(--color-text-muted)] hover:text-[var(--color-text)] [@media(pointer:coarse)]:size-10"
+                className="size-8 text-[var(--color-text-muted)] opacity-100 transition-opacity hover:text-[var(--color-text)] focus-visible:opacity-100 data-[state=open]:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:group-focus-within:opacity-100 [@media(pointer:coarse)]:size-10"
               >
                 <MoreHorizontalIcon className="size-4" aria-hidden="true" />
               </Button>
@@ -654,6 +654,7 @@ export function ProjectListTable({
   return (
     <div className="flex flex-col gap-4">
       <FilterBar
+        align="right"
         fields={filterFields}
         values={filterValues}
         onChange={changeFilter}
@@ -697,6 +698,7 @@ export function ProjectListTable({
         caption={t("listTitle")}
         surface="bare"
         tableTestId="project-data-table"
+        rowClassName={() => "group"}
         stickyHeader={false}
         empty={{
           title: t("filterEmpty"),

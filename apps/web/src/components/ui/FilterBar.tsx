@@ -145,8 +145,19 @@ export function FilterBar({
   }
 
   return (
-    <div className={cn("flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:gap-2", className)}>
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+    <div
+      data-align={rightAligned ? "right" : "left"}
+      className={cn(
+        "flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:gap-2",
+        className,
+      )}
+    >
+      <div
+        className={cn(
+          "flex min-w-0 flex-1 flex-wrap items-center gap-2",
+          rightAligned && "justify-end",
+        )}
+      >
         <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
           <DropdownMenuTrigger asChild>
             <button

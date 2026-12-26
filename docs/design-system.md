@@ -236,13 +236,19 @@ list is the first full-page consumer. Bare tables keep the same header and row
 separators, hover/selection states, pagination, batch bar, and horizontal scroll
 contracts; only the outer card border, radius, background, and shadow are removed.
 `scrollClassName` and `meta.headerClassName` preserve container-query
-sticky-header gates.
+sticky-header gates. Bare full-page rows may use `rowClassName` to add a row
+interaction group: trailing row actions can rest at opacity 0 only on
+hover-capable precise pointers, and must reappear on row hover, keyboard
+focus-within, trigger focus-visible, and open-menu state; coarse pointers keep
+the actions visible.
 
 **List filtering** — use `components/ui/FilterBar.tsx` for Linear-style list
 filters instead of a row of always-visible selects. The quiet Filter entry
 opens a field list with semantic field icons and selected-value counts; each
 field opens a value panel with option icons, selected state, optional facet
-counts, and an optional local option search. Multiple values in one field are
+counts, and an optional local option search. Set `align="right"` for a trailing
+list toolbar: the filter/applied-chip cluster packs toward the search and sort
+controls, while menus use end alignment and the master/detail field rail. Multiple values in one field are
 ORed, separate fields are ANDed, and selections stay open for multi-select. Legacy single-value filters may set `singleSelect` plus an `allLabel`; the shared panel preserves “All / one value” semantics with the same entry, tokens, keyboard behavior, and floating surfaces.
 Applied fields become query tokens: a neutral `--color-surface` chip with a
 `--border-subtle` edge, muted field name, strong content label, optional
