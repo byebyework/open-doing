@@ -620,6 +620,8 @@ export function ProjectListTable({
         getRowId={(project) => project.id}
         minWidth={880}
         caption={t("listTitle")}
+        surface="bare"
+        tableTestId="project-data-table"
         stickyHeader={false}
         empty={{
           title: t("filterEmpty"),

@@ -231,17 +231,26 @@ status editing, origin-aware links and task filtering in the feature layer,
 while DataTable owns pagination, column geometry, selection and batch UI.
 `TagsModuleView` uses the same shell for tag type/search filtering and batch
 deletion without introducing a second table implementation.
-Embedded tabs may use `surface="bare"`; `scrollClassName` and
-`meta.headerClassName` preserve container-query sticky-header gates.
+Embedded tabs and canvas-first list pages may use `surface="bare"`; the project
+list is the first full-page consumer. Bare tables keep the same header and row
+separators, hover/selection states, pagination, batch bar, and horizontal scroll
+contracts; only the outer card border, radius, background, and shadow are removed.
+`scrollClassName` and `meta.headerClassName` preserve container-query
+sticky-header gates.
 
 **List filtering** — use `components/ui/FilterBar.tsx` for Linear-style list
 filters instead of a row of always-visible selects. The Filter entry opens
 field submenus; applied fields become compact chips with a one-field remove
 control and an optional Clear filters action. Multiple values in one field are
 ORed, separate fields are ANDed, and selections stay open for multi-select.
-Search and `SortMenu` belong to the same trailing view-control cluster. View
-state belongs in URL params where the list supports refresh/share; use
-`lib/list-view-url.ts` for scalar/repeated/comma-separated parsing. DataTable
+Search and `SortMenu` belong to the same trailing view-control cluster. Filter
+and sort triggers use the quiet L2 treatment: transparent by default,
+`--color-surface-hover` on hover/open, and `--color-primary-bg` /
+`--color-primary` for active filters; the resting search field uses a
+`--border-subtle` boundary and gains a white focus surface. Floating option
+menus keep their L5 surface and border. View state belongs in URL params where
+the list supports refresh/share; use `lib/list-view-url.ts` for
+scalar/repeated/comma-separated parsing. DataTable
 selection is scoped to the current page and clears on paging or
 `selectionResetKey` changes; batch actions use the shared bottom action bar.
 

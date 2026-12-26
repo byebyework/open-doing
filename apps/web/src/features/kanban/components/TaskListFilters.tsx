@@ -41,14 +41,14 @@ const PRIORITY_OPTIONS = [
 
 /** 触发器基础样式：label（弱化）+ 当前值 + chevron；选中非「全部」时高亮。 */
 const TRIGGER_BASE =
-  "inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-[var(--radius-pill)] border px-2.5 text-[13px] leading-none transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--primary)]";
+  "inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-[var(--radius-pill)] border border-transparent bg-transparent px-2.5 text-[13px] leading-none text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--color-focus-ring)] data-[state=open]:bg-[var(--color-surface-hover)] data-[state=open]:text-[var(--color-text)]";
 
 export function filterTriggerClass(active: boolean): string {
   return cn(
     TRIGGER_BASE,
     active
-      ? "border-[var(--primary)] bg-(--primary-bg) text-primary"
-      : "border-[var(--border-default)] bg-(--surface-white) text-[var(--ink-500)] hover:text-[var(--ink-900)]",
+      ? "bg-[var(--color-primary-bg)] text-[var(--color-primary)] hover:bg-[var(--color-primary-bg-hover)] hover:text-[var(--color-primary)] data-[state=open]:bg-[var(--color-primary-bg-hover)] data-[state=open]:text-[var(--color-primary)]"
+      : "",
   );
 }
 

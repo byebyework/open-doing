@@ -323,7 +323,10 @@ export function DataTable<TData extends RowData>({
     <div className={cn("flex flex-col gap-3", className)}>
       <div
         className={cn(
-          "overflow-x-auto",
+          // `relative` makes the scroll container the containing block for
+          // in-cell sr-only/absolute utilities, preventing their 1px clip
+          // region from escaping horizontal overflow on narrow viewports.
+          "relative overflow-x-auto",
           surface === "card" && CARD_SHELL,
           scrollClassName,
         )}

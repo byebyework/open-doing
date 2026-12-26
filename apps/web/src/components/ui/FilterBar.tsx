@@ -44,7 +44,7 @@ export interface FilterBarLabels {
 }
 
 const triggerClass =
-  "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[var(--radius-btn)] border px-2.5 text-[12px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--color-focus-ring)]";
+  "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[var(--radius-btn)] border border-transparent bg-transparent px-2.5 text-[12px] font-medium text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--color-focus-ring)] data-[state=open]:bg-[var(--color-surface-hover)] data-[state=open]:text-[var(--color-text)]";
 
 /**
  * Linear-style filter controls: one Add-filter entry plus compact field chips.
@@ -94,8 +94,8 @@ export function FilterBar({
               className={cn(
                 triggerClass,
                 activeCount > 0
-                  ? "border-[var(--color-primary)] bg-[var(--color-primary-bg)] text-[var(--color-primary)]"
-                  : "border-[var(--border-default)] bg-[var(--card)] text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]",
+                  ? "bg-[var(--color-primary-bg)] text-[var(--color-primary)] hover:bg-[var(--color-primary-bg-hover)] hover:text-[var(--color-primary)] data-[state=open]:bg-[var(--color-primary-bg-hover)] data-[state=open]:text-[var(--color-primary)]"
+                  : "",
               )}
             >
               <ListFilterIcon className="size-3.5" aria-hidden="true" />
@@ -176,7 +176,7 @@ export function FilterBar({
                 placeholder={search.placeholder}
                 aria-label={search.ariaLabel ?? search.placeholder}
                 data-testid={search.testId}
-                className="h-8 w-full rounded-[var(--radius-btn)] bg-[var(--card)] pl-8 text-[13px] sm:w-52"
+                className="h-8 w-full rounded-[var(--radius-btn)] border-[var(--border-subtle)] bg-transparent pl-8 text-[13px] shadow-none hover:border-[var(--border-default)] hover:bg-[var(--color-surface-hover)] focus-visible:border-transparent focus-visible:bg-[var(--color-surface)] sm:w-52"
               />
             </label>
           ) : null}
@@ -207,7 +207,7 @@ function ActiveFilterChip({
   return (
     <div
       data-testid={`${testIdPrefix}-chip-${field.id}`}
-      className="inline-flex h-8 max-w-64 items-center rounded-[var(--radius-btn)] border border-[var(--border-default)] bg-[var(--card)] text-[12px]"
+      className="inline-flex h-8 max-w-64 items-center rounded-[var(--radius-btn)] border border-transparent bg-[var(--color-primary-bg)] text-[12px] text-[var(--color-primary)]"
     >
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
@@ -216,17 +216,17 @@ function ActiveFilterChip({
             data-testid={`${testIdPrefix}-chip-trigger-${field.id}`}
             className="flex h-full min-w-0 cursor-pointer items-center gap-1.5 rounded-l-[var(--radius-btn)] px-2.5 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--color-focus-ring)]"
           >
-            <span className="shrink-0 text-[var(--color-text-muted)]">{field.label}</span>
-            <span className="max-w-32 truncate font-medium text-[var(--color-text)]">
+            <span className="shrink-0 text-[var(--color-primary)]/70">{field.label}</span>
+            <span className="max-w-32 truncate font-medium text-[var(--color-primary)]">
               {firstLabel}
             </span>
             {remaining > 0 ? (
-              <span className="shrink-0 font-medium text-[var(--color-text-muted)]">
+              <span className="shrink-0 font-medium text-[var(--color-primary)]/70">
                 +{remaining}
               </span>
             ) : null}
             <ChevronDownIcon
-              className="size-3 shrink-0 text-[var(--color-text-faint)]"
+              className="size-3 shrink-0 text-[var(--color-primary)]/60"
               aria-hidden="true"
             />
           </button>
@@ -240,13 +240,13 @@ function ActiveFilterChip({
           />
         </DropdownMenuContent>
       </DropdownMenu>
-      <span className="h-3.5 w-px bg-[var(--border-subtle)]" aria-hidden="true" />
+      <span className="h-3.5 w-px bg-[var(--color-primary)]/20" aria-hidden="true" />
       <button
         type="button"
         data-testid={`${testIdPrefix}-remove-${field.id}`}
         aria-label={labels.removeField(field.label)}
         onClick={() => onChange(field.id, [])}
-        className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-r-[var(--radius-btn)] text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--color-focus-ring)]"
+        className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-r-[var(--radius-btn)] text-[var(--color-primary)]/70 transition-colors hover:bg-[var(--color-primary-bg-hover)] hover:text-[var(--color-primary)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--color-focus-ring)]"
       >
         <XIcon className="size-3.5" aria-hidden="true" />
       </button>
@@ -318,10 +318,7 @@ export function SortMenu({
           type="button"
           data-testid={`${testIdPrefix}-sort`}
           aria-label={label}
-          className={cn(
-            triggerClass,
-            "border-[var(--border-default)] bg-[var(--card)] text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]",
-          )}
+          className={triggerClass}
         >
           <ArrowUpDownIcon className="size-3.5" aria-hidden="true" />
           <span className="hidden max-w-36 truncate md:inline">{current?.label}</span>

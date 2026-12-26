@@ -268,6 +268,12 @@ describe("ProjectListTable（DOM 探针）", () => {
     expect(queryAll("project-row")).toHaveLength(3);
     const link = document.body.querySelector<HTMLAnchorElement>('a[data-testid="project-row-0"]');
     expect(link?.getAttribute("href")).toBe("/space/growth/projects/alpha");
+    const table = document.body.querySelector<HTMLTableElement>('[data-testid="project-data-table"]');
+    expect(table).not.toBeNull();
+    expect(table?.parentElement?.className).toContain("relative");
+    expect(table?.parentElement?.className).toContain("overflow-x-auto");
+    expect(table?.parentElement?.className).not.toContain("rounded-xl");
+    expect(table?.parentElement?.className).not.toContain("shadow-[var(--shadow-rest)]");
   });
 
   it("团队表格包含选择列与 7 个业务列（负责人/截止时间在列）", () => {
