@@ -73,6 +73,11 @@ describe("KanbanStatStrip（统计即筛选）", () => {
     expect(html).toContain('aria-label="统计口径说明"');
     expect(html).toContain("统计口径");
     expect(html).not.toContain("已完成只统计近 7 天完成的任务");
+
+    // 统计即筛选保留，但视觉从 CARD_SHELL 收敛为无框 quiet metric。
+    expect(html).toContain("hover:bg-[var(--color-surface-hover)]");
+    expect(html).not.toContain("shadow-[var(--shadow-rest)]");
+    expect(html).not.toContain("hover:border-[var(--primary)]");
   });
 
   it("aria-pressed 标记激活 chip（status:todo 激活、其余未激活）", () => {

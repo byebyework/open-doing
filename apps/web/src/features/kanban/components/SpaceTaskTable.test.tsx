@@ -493,9 +493,17 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
       "72px",
       "100px",
       "120px",
-      "140px",
+      "156px",
       "116px",
     ]);
+    expect((table as HTMLTableElement).style.minWidth).toBe("1080px");
+  });
+
+  it("个人任务表保留较窄的最小内容宽度", () => {
+    renderPersonal();
+
+    const table = document.querySelector<HTMLTableElement>('[data-testid="space-task-table"]')!;
+    expect(table.style.minWidth).toBe("920px");
   });
 
   it("任务模块截止列保持全文可见：非紧凑列宽 180（全文 nowrap ~150px + padding）", () => {

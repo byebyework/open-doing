@@ -257,6 +257,7 @@ export function DataTable<TData extends RowData>({
   const showPager = paged && data.length > Math.min(...pageSizes);
   const headerGroups = table.getHeaderGroups();
   const headers = headerGroups[0]?.headers ?? [];
+  const leadingHeaderClassName = headers[0]?.column.columnDef.meta?.headerClassName;
   const visibleRows = table.getRowModel().rows;
   const columnCount = headers.length + (batch !== undefined ? 1 : 0);
 
@@ -355,7 +356,7 @@ export function DataTable<TData extends RowData>({
           <thead>
             <tr className="border-b border-[var(--border-default)]">
               {batch !== undefined ? (
-                <th className={cn(thClass, "w-10 pl-4 pr-0")}>
+                <th className={cn(thClass, "w-10 pl-4 pr-0", leadingHeaderClassName)}>
                   <input
                     type="checkbox"
                     data-testid={`${testIdPrefix}-select-all`}

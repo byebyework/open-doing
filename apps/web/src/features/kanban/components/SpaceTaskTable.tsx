@@ -419,8 +419,8 @@ export function SpaceTaskTable({
   // 字面量，Tailwind 才能提取容器查询变体。
   const isProjectContext = taskOrigin === "project";
   const stickyHeader = isProjectContext
-    ? "@min-[976px]:sticky @min-[976px]:top-0"
-    : "@min-[861px]:sticky @min-[861px]:top-0";
+    ? "@min-[976px]:sticky @min-[976px]:top-0 @min-[976px]:bg-[var(--card)]"
+    : "@min-[861px]:sticky @min-[861px]:top-0 @min-[861px]:bg-[var(--card)]";
   const overflowGate = isProjectContext
     ? "@min-[976px]:overflow-visible"
     : "@min-[861px]:overflow-visible";
@@ -483,7 +483,7 @@ export function SpaceTaskTable({
       meta: { width: 100, headerClassName: stickyHeader },
       cell: ({ row: { original: row } }) =>
         (row.tags ?? []).length > 0 ? (
-          <TaskTags tags={row.tags ?? []} />
+          <TaskTags tags={row.tags ?? []} max={2} />
         ) : (
           <span className="text-[13px] text-[var(--ink-400)]">—</span>
         ),
@@ -540,7 +540,7 @@ export function SpaceTaskTable({
       id: "progress",
       header: t("colProgress"),
       meta: {
-        width: 140,
+        width: 156,
         headerClassName: stickyHeader,
         cellClassName: "whitespace-nowrap",
       },
@@ -555,26 +555,39 @@ export function SpaceTaskTable({
             (_, index) => ({ completed: index < row.subtaskDone }),
           ),
         });
+        const percent = Math.round(progress * 100);
+        const subtaskLabel = t("tableSubtasksProgress", {
+          completed: row.subtaskDone,
+          total: row.subtaskTotal,
+          percent,
+        });
+        const compactSubtaskLabel = `${row.subtaskDone}/${row.subtaskTotal} · ${percent}%`;
+        const noSubtaskLabel = t("noSubtasksProgress", { percent });
         return done ? (
           <span className="text-[13px] text-[var(--ink-400)]">—</span>
         ) : row.subtaskTotal > 0 ? (
-          <div>
-            <div className="mb-1 w-[110px]">
+          <div
+            className="flex min-w-0 items-center gap-2"
+            title={subtaskLabel}
+          >
+            <div className="w-12 shrink-0">
               <ProgressBar value={progress} />
             </div>
-            <span className="whitespace-normal text-[12px] text-[var(--ink-400)]">
-              {t("tableSubtasksProgress", {
-                completed: row.subtaskDone,
-                total: row.subtaskTotal,
-                percent: Math.round(progress * 100),
-              })}
+            <span
+              aria-hidden="true"
+              className="shrink-0 text-[12px] tabular-nums text-[var(--color-text-muted)]"
+            >
+              {compactSubtaskLabel}
             </span>
+            <span className="sr-only">{subtaskLabel}</span>
           </div>
         ) : (
-          <span className="whitespace-normal text-[12px] text-[var(--ink-400)]">
-            {t("noSubtasksProgress", {
-              percent: Math.round(progress * 100),
-            })}
+          <span
+            title={noSubtaskLabel}
+            aria-label={noSubtaskLabel}
+            className="text-[12px] tabular-nums text-[var(--color-text-muted)]"
+          >
+            {percent}%
           </span>
         );
       },
@@ -605,7 +618,7 @@ export function SpaceTaskTable({
       columns={columns}
       data={visibleRows}
       getRowId={(row) => row.id}
-      minWidth={920}
+      minWidth={variant === "team" ? 1080 : 920}
       surface="bare"
       stickyHeader={false}
       className="@container"

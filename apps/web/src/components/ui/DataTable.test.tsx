@@ -268,6 +268,27 @@ describe("DataTable", () => {
     expect(document.body.querySelectorAll("tbody tr").length).toBe(ROWS.length);
   });
 
+  it("forwards leading column header layout hooks to the selection column", () => {
+    render({
+      stickyHeader: false,
+      columns: [
+        {
+          accessorKey: "name",
+          header: "名称",
+          meta: {
+            headerClassName:
+              "@min-[861px]:sticky @min-[861px]:top-0 @min-[861px]:bg-[var(--card)]",
+          },
+        },
+      ],
+    });
+
+    const selectionHeader = document.body.querySelector("thead th")!;
+    expect(selectionHeader.className).toContain("@min-[861px]:sticky");
+    expect(selectionHeader.className).toContain("@min-[861px]:top-0");
+    expect(selectionHeader.className).toContain("@min-[861px]:bg-[var(--card)]");
+  });
+
   it("allows a non-paginated table without pager info copy", () => {
     render({
       pagination: undefined,
