@@ -358,6 +358,12 @@
     "backToProject": "← 返回项目",
     "backToTasks": "← 返回任务",
     "noDescription": "暂无描述",
+    "addDescription": "添加任务描述",
+    "setDate": "设置日期",
+    "taskProperties": "任务属性",
+    "editDescriptionAria": "编辑任务描述",
+    "inlineTitleHint": "按 Enter 保存，Escape 取消。",
+    "inlineDescriptionHint": "按 Cmd 或 Ctrl + Enter 保存，Escape 取消。",
     "progressWithSubtasks": "任务进度 · {completed}/{total} 个子任务",
     "progress": "任务进度",
     "noSubtasksProgress": "无子任务，按状态计 {percent}%",
@@ -1488,37 +1494,37 @@
       }
     },
     "system": {
-    "label": "核心模块 / PROJECT SYSTEM",
-    "title": "让项目进展，成为一张可读的地图",
-    "copy": "从风险、任务、日期到复盘，同一份数据形成完整的项目视野。",
-    "windowTitle": "OPEN DOING / 项目健康",
+      "label": "核心模块 / PROJECT SYSTEM",
+      "title": "让项目进展，成为一张可读的地图",
+      "copy": "从风险、任务、日期到复盘，同一份数据形成完整的项目视野。",
+      "windowTitle": "OPEN DOING / 项目健康",
       "items": {
         "dashboard": {
-        "tag": "01 / 仪表盘",
+          "tag": "01 / 仪表盘",
           "title": "项目健康，一眼见底",
-        "body": "关键指标与风险自动聚合。",
-        "stageLabel": "项目总览",
+          "body": "关键指标与风险自动聚合。",
+          "stageLabel": "项目总览",
           "alt": "仪表盘截图：项目健康与任务进度"
         },
         "tasks": {
-        "tag": "02 / 任务",
-        "title": "同一份任务，多种视图",
-        "body": "看板、列表与甘特自由切换。",
-        "stageLabel": "任务执行",
+          "tag": "02 / 任务",
+          "title": "同一份任务，多种视图",
+          "body": "看板、列表与甘特自由切换。",
+          "stageLabel": "任务执行",
           "alt": "任务截图：看板视图"
         },
         "calendar": {
-        "tag": "03 / 日历",
+          "tag": "03 / 日历",
           "title": "日期压着什么，打开就知道",
-        "body": "任务分布与临期安排清晰可见。",
-        "stageLabel": "时间安排",
+          "body": "任务分布与临期安排清晰可见。",
+          "stageLabel": "时间安排",
           "alt": "日历截图：月历视图与任务分布"
         },
         "analysis": {
-        "tag": "04 / 分析",
+          "tag": "04 / 分析",
           "title": "复盘不用重新整理",
-        "body": "趋势、积压与负载自动成图。",
-        "stageLabel": "风险与负载",
+          "body": "趋势、积压与负载自动成图。",
+          "stageLabel": "风险与负载",
           "alt": "分析截图：趋势与负载图表"
         }
       }
@@ -1934,5 +1940,39 @@
         }
       ]
     }
+  },
+  "taskAttachments": {
+    "title": "附件",
+    "count": "{count} 个附件",
+    "upload": "上传附件",
+    "add": "添加附件",
+    "dropzone": "拖拽文件到此处，或点击选择",
+    "uploading": "上传中 {percent}%",
+    "uploadFailed": "上传失败",
+    "retry": "重试",
+    "remove": "移除",
+    "download": "下载",
+    "delete": "删除",
+    "undo": "撤销",
+    "deleteConfirmTitle": "删除附件",
+    "deleteConfirmMessage": "确定删除「{name}」吗？该操作无法撤销。",
+    "pendingDelete": "保存后删除",
+    "pendingDeleteHint": "该附件将在保存任务后删除，保存前可撤销。",
+    "partialFailureTitle": "部分附件未完成",
+    "partialFailureDescription": "任务内容已保存。请重试失败的附件，或关闭后刷新查看已上传内容。",
+    "finishAndRefresh": "完成并刷新",
+    "fileRequired": "请选择要上传的文件",
+    "invalidTarget": "缺少任务标识",
+    "fileTooLarge": "附件大小不能超过 20MB",
+    "typeNotAllowed": "不支持的文件类型",
+    "notFound": "附件不存在或无权访问",
+    "deleteDenied": "没有权限删除该附件",
+    "networkError": "网络异常，请稍后重试",
+    "empty": "暂无附件",
+    "uploadedBy": "{name} 上传",
+    "inputLabel": "选择任务附件",
+    "regionLabel": "任务附件",
+    "statusReady": "待上传",
+    "statusUploaded": "已上传"
   }
 }

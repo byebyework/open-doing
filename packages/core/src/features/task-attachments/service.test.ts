@@ -1,0 +1,272 @@
+import { eq } from "drizzle-orm";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+
+import { generateUid } from "../../lib/uid";
+import type { DbClient } from "../../server/db/client";
+import { taskAttachments, teamMemberships, users } from "../../server/db/schema";
+import { closeTestDb, setupTestDb } from "../../server/db/testing";
+import { createPersonalTask } from "../personal/tasks/service";
+import { createTeamProject } from "../projects/service";
+import { createTeamTask } from "../tasks/service";
+import { createTeam } from "../teams/service";
+import {
+  MAX_TASK_ATTACHMENT_FILE_SIZE,
+  createTaskAttachment,
+  deleteTaskAttachment,
+  getTaskAttachmentForDownload,
+  isAllowedTaskAttachmentFileName,
+  listTaskAttachments,
+  type TaskAttachmentStorage,
+} from "./service";
+
+const hasTestDatabase = Boolean(process.env.TEST_DATABASE_URL);
+
+if (!hasTestDatabase) {
+  console.warn(
+    "[task-attachments/service.test] 未设置 TEST_DATABASE_URL，数据库用例已跳过。",
+  );
+}
+
+async function createUser(db: DbClient, username: string) {
+  const id = crypto.randomUUID();
+  await db.insert(users).values({
+    id,
+    uid: generateUid(),
+    username,
+    name: `nick-${username}`,
+    email: `${id}@test.local`,
+    displayUsername: username,
+  });
+  return { id, username };
+}
+
+let sequence = 0;
+function uniqueName(prefix: string): string {
+  sequence += 1;
+  return `${prefix}-${sequence}`;
+}
+
+async function addMember(
+  db: DbClient,
+  teamId: string,
+  userId: string,
+  role: "owner" | "admin" | "member",
+) {
+  await db.insert(teamMemberships).values({ teamId, userId, role });
+}
+
+function memoryStorage(): TaskAttachmentStorage & { store: Map<string, Buffer>; removed: string[] } {
+  const store = new Map<string, Buffer>();
+  const removed: string[] = [];
+  return {
+    store,
+    removed,
+    async put({ key, body }) {
+      store.set(key, Buffer.isBuffer(body) ? body : Buffer.from(String(body)));
+    },
+    async get(key) {
+      const buffer = store.get(key);
+      if (!buffer) throw new Error(`missing ${key}`);
+      return {
+        stream: new ReadableStream({
+          start(controller) {
+            controller.enqueue(new Uint8Array(buffer));
+            controller.close();
+          },
+        }),
+        contentType: "application/octet-stream",
+        contentLength: buffer.length,
+      };
+    },
+    async remove(key) {
+      removed.push(key);
+      store.delete(key);
+    },
+  };
+}
+
+function testFile(overrides: Partial<{ name: string; mimeType: string; size: number; body: Buffer }> = {}) {
+  return {
+    name: "需求文档.pdf",
+    mimeType: "application/pdf",
+    size: 10,
+    body: Buffer.from("attachment-bytes"),
+    ...overrides,
+  };
+}
+
+describe("task attachment filename validation", () => {
+  it("accepts the whitelist case-insensitively and rejects executable or extensionless names", () => {
+    expect(isAllowedTaskAttachmentFileName("SPEC.PDF")).toBe(true);
+    expect(isAllowedTaskAttachmentFileName("table.xlsx")).toBe(true);
+    expect(isAllowedTaskAttachmentFileName("archive.ZIP")).toBe(true);
+    expect(isAllowedTaskAttachmentFileName("evil.exe")).toBe(false);
+    expect(isAllowedTaskAttachmentFileName("no-extension")).toBe(false);
+    expect(isAllowedTaskAttachmentFileName(".hidden")).toBe(false);
+  });
+});
+
+describe.skipIf(!hasTestDatabase)("task attachment service", () => {
+  let db: DbClient;
+  let storage: ReturnType<typeof memoryStorage>;
+
+  beforeEach(async () => {
+    db = await setupTestDb();
+    storage = memoryStorage();
+  });
+
+  afterAll(async () => closeTestDb());
+
+  it("validates size and type before touching storage", async () => {
+    const owner = await createUser(db, uniqueName("owner"));
+    const task = await createPersonalTask(owner.id, { title: "个人任务" }, db);
+
+    await expect(
+      createTaskAttachment({
+        actorId: owner.id,
+        taskId: task.id,
+        storage,
+        client: db,
+        file: testFile({ size: MAX_TASK_ATTACHMENT_FILE_SIZE + 1 }),
+      }),
+    ).rejects.toMatchObject({ i18n: { key: "taskAttachments.fileTooLarge" } });
+
+    await expect(
+      createTaskAttachment({
+        actorId: owner.id,
+        taskId: task.id,
+        storage,
+        client: db,
+        file: testFile({ name: "evil.exe" }),
+      }),
+    ).rejects.toMatchObject({ i18n: { key: "taskAttachments.typeNotAllowed" } });
+
+    expect(storage.store.size).toBe(0);
+  });
+
+  it("uploads, lists and downloads a personal task attachment for its owner", async () => {
+    const owner = await createUser(db, uniqueName("owner"));
+    const stranger = await createUser(db, uniqueName("stranger"));
+    const task = await createPersonalTask(owner.id, { title: "个人任务" }, db);
+
+    const attachment = await createTaskAttachment({
+      actorId: owner.id,
+      taskId: task.id,
+      storage,
+      client: db,
+      file: testFile({ name: "需求 文档.pdf" }),
+    });
+
+    expect(attachment).toMatchObject({
+      taskId: task.id,
+      uploaderId: owner.id,
+      uploaderName: `nick-${owner.username}`,
+      fileName: "需求 文档.pdf",
+      sizeBytes: 10,
+      canDelete: true,
+    });
+    expect([...storage.store.keys()][0]).toMatch(
+      new RegExp(`^task-attachments/${attachment.id}/需求 文档\\.pdf$`),
+    );
+
+    const listed = await listTaskAttachments(task.id, owner.id, db);
+    expect(listed.map((item) => item.id)).toEqual([attachment.id]);
+
+    const download = await getTaskAttachmentForDownload(attachment.id, owner.id, db);
+    expect(download.objectKey).toBe([...storage.store.keys()][0]);
+    expect(download.meta.fileName).toBe("需求 文档.pdf");
+
+    await expect(listTaskAttachments(task.id, stranger.id, db)).rejects.toMatchObject({
+      i18n: { key: "taskAttachments.notFound" },
+    });
+    await expect(getTaskAttachmentForDownload(attachment.id, stranger.id, db)).rejects.toMatchObject({
+      i18n: { key: "taskAttachments.notFound" },
+    });
+  });
+
+  it("allows team members to upload/download but only uploader or managers to delete", async () => {
+    const owner = await createUser(db, uniqueName("team-owner"));
+    const uploader = await createUser(db, uniqueName("uploader"));
+    const otherMember = await createUser(db, uniqueName("other-member"));
+    const team = await createTeam({ name: uniqueName("Team") }, owner.id, db);
+    const project = await createTeamProject(
+      { teamId: team.id, actorId: owner.id, name: uniqueName("Project") },
+      db,
+    );
+    await addMember(db, team.id, uploader.id, "member");
+    await addMember(db, team.id, otherMember.id, "member");
+    const task = await createTeamTask(
+      { teamId: team.id, projectId: project.id, actorId: uploader.id, title: "团队任务" },
+      db,
+    );
+
+    const attachment = await createTaskAttachment({
+      actorId: uploader.id,
+      taskId: task.id,
+      storage,
+      client: db,
+      file: testFile(),
+    });
+    const objectKey = [...storage.store.keys()][0]!;
+
+    await expect(listTaskAttachments(task.id, otherMember.id, db)).resolves.toHaveLength(1);
+    await expect(
+      deleteTaskAttachment({
+        actorId: otherMember.id,
+        attachmentId: attachment.id,
+        storage,
+        client: db,
+      }),
+    ).rejects.toMatchObject({ i18n: { key: "taskAttachments.deleteDenied" } });
+    expect(storage.store.size).toBe(1);
+
+    await expect(
+      deleteTaskAttachment({
+        actorId: uploader.id,
+        attachmentId: attachment.id,
+        storage,
+        client: db,
+      }),
+    ).resolves.toMatchObject({ id: attachment.id });
+    expect(storage.store.size).toBe(0);
+    expect(storage.removed).toContain(objectKey);
+    expect(
+      await db.select({ id: taskAttachments.id }).from(taskAttachments).where(eq(taskAttachments.id, attachment.id)),
+    ).toHaveLength(0);
+  });
+
+  it("returns not found for invalid task or attachment ids", async () => {
+    const owner = await createUser(db, uniqueName("owner"));
+
+    await expect(listTaskAttachments("not-a-uuid", owner.id, db)).rejects.toMatchObject({
+      i18n: { key: "taskAttachments.notFound" },
+    });
+    await expect(getTaskAttachmentForDownload("not-a-uuid", owner.id, db)).rejects.toMatchObject({
+      i18n: { key: "taskAttachments.notFound" },
+    });
+  });
+
+  it("removes the uploaded object when database insertion fails", async () => {
+    const owner = await createUser(db, uniqueName("owner"));
+    const task = await createPersonalTask(owner.id, { title: "个人任务" }, db);
+    const failingClient = {
+      select: db.select.bind(db),
+      insert: () => {
+        throw new Error("insert failed");
+      },
+    } as unknown as DbClient;
+
+    await expect(
+      createTaskAttachment({
+        actorId: owner.id,
+        taskId: task.id,
+        storage,
+        client: failingClient,
+        file: testFile(),
+      }),
+    ).rejects.toThrow("insert failed");
+
+    expect(storage.removed).toHaveLength(1);
+    expect(storage.store.size).toBe(0);
+  });
+});

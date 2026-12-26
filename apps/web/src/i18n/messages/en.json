@@ -358,6 +358,12 @@
     "backToProject": "← Back to project",
     "backToTasks": "← Back to tasks",
     "noDescription": "No description",
+    "addDescription": "Add description",
+    "setDate": "Set date",
+    "taskProperties": "Properties",
+    "editDescriptionAria": "Edit task description",
+    "inlineTitleHint": "Press Enter to save, Escape to cancel.",
+    "inlineDescriptionHint": "Press Cmd or Ctrl + Enter to save, Escape to cancel.",
     "progressWithSubtasks": "Task progress · {completed}/{total} subtasks",
     "progress": "Task progress",
     "noSubtasksProgress": "No subtasks, {percent}% by status",
@@ -1488,37 +1494,37 @@
       }
     },
     "system": {
-    "label": "PROJECT SYSTEM / CORE MODULES",
-    "title": "Project progress, rendered as one readable map",
-    "copy": "From risk and tasks to dates and retrospectives, one dataset forms a complete view of every project.",
-    "windowTitle": "OPEN DOING / PROJECT HEALTH",
+      "label": "PROJECT SYSTEM / CORE MODULES",
+      "title": "Project progress, rendered as one readable map",
+      "copy": "From risk and tasks to dates and retrospectives, one dataset forms a complete view of every project.",
+      "windowTitle": "OPEN DOING / PROJECT HEALTH",
       "items": {
         "dashboard": {
-        "tag": "01 / Dashboard",
+          "tag": "01 / Dashboard",
           "title": "Project health at a glance",
-        "body": "Key metrics and risks, automatically aggregated.",
-        "stageLabel": "Project overview",
+          "body": "Key metrics and risks, automatically aggregated.",
+          "stageLabel": "Project overview",
           "alt": "Dashboard screenshot: project health and task progress"
         },
         "tasks": {
-        "tag": "02 / Tasks",
-        "title": "One task model, multiple views",
-        "body": "Switch freely between board, list, and Gantt.",
-        "stageLabel": "Task execution",
+          "tag": "02 / Tasks",
+          "title": "One task model, multiple views",
+          "body": "Switch freely between board, list, and Gantt.",
+          "stageLabel": "Task execution",
           "alt": "Tasks screenshot: board view"
         },
         "calendar": {
-        "tag": "03 / Calendar",
+          "tag": "03 / Calendar",
           "title": "See what the dates are carrying",
-        "body": "Task distribution and upcoming schedules at a glance.",
-        "stageLabel": "Schedule",
+          "body": "Task distribution and upcoming schedules at a glance.",
+          "stageLabel": "Schedule",
           "alt": "Calendar screenshot: month view with tasks"
         },
         "analysis": {
-        "tag": "04 / Analysis",
+          "tag": "04 / Analysis",
           "title": "Reviews without reformatting",
-        "body": "Trends, backlog, and workload charts automatically.",
-        "stageLabel": "Risk & workload",
+          "body": "Trends, backlog, and workload charts automatically.",
+          "stageLabel": "Risk & workload",
           "alt": "Analysis screenshot: trend and workload charts"
         }
       }
@@ -1934,5 +1940,39 @@
         }
       ]
     }
+  },
+  "taskAttachments": {
+    "title": "Attachments",
+    "count": "{count} attachments",
+    "upload": "Upload attachment",
+    "add": "Add attachment",
+    "dropzone": "Drag files here or click to browse",
+    "uploading": "Uploading {percent}%",
+    "uploadFailed": "Upload failed",
+    "retry": "Retry",
+    "remove": "Remove",
+    "download": "Download",
+    "delete": "Delete",
+    "undo": "Undo",
+    "deleteConfirmTitle": "Delete attachment",
+    "deleteConfirmMessage": "Delete “{name}”? This action cannot be undone.",
+    "pendingDelete": "Delete on save",
+    "pendingDeleteHint": "This attachment will be deleted after the task is saved. You can undo before saving.",
+    "partialFailureTitle": "Some attachments did not finish",
+    "partialFailureDescription": "The task content was saved. Retry the failed attachments, or close and refresh to see uploaded files.",
+    "finishAndRefresh": "Finish and refresh",
+    "fileRequired": "Please choose a file to upload.",
+    "invalidTarget": "Missing task identifier.",
+    "fileTooLarge": "Attachment size cannot exceed 20MB.",
+    "typeNotAllowed": "This file type is not supported.",
+    "notFound": "Attachment not found or access denied.",
+    "deleteDenied": "You do not have permission to delete this attachment.",
+    "networkError": "Network error. Please try again later.",
+    "empty": "No attachments yet",
+    "uploadedBy": "Uploaded by {name}",
+    "inputLabel": "Select task attachments",
+    "regionLabel": "Task attachments",
+    "statusReady": "Ready to upload",
+    "statusUploaded": "Uploaded"
   }
 }
