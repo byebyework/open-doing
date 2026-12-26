@@ -58,6 +58,7 @@ const FILTER_SELECTOR = {
   priority: '[data-testid="task-filter-priority"]',
   tag: '[data-testid="task-filter-tag"]',
   milestone: '[data-testid="task-filter-milestone"]',
+  project: '[data-testid="task-filter-project"]',
 } as const;
 
 /**
@@ -193,13 +194,62 @@ function probeRowCount(): number | null {
   return text ? Number(text) : null;
 }
 
-/** 打开筛选下拉（Radix DropdownMenu 由 pointerdown 触发）。 */
+/** 打开统一筛选入口，再进入字段二级菜单。 */
 function openFilterMenu(field: keyof typeof FILTER_SELECTOR): void {
-  const trigger = filterTrigger(field);
+  const entry = document.querySelector<HTMLElement>(
+    '[data-testid="task-filter-entry"]',
+  );
+  if (!entry) throw new Error("missing task-filter-entry");
+  act(() => {
+    entry.dispatchEvent(
+      new MouseEvent("pointerdown", { bubbles: true, cancelable: true }),
+    );
+  });
+
+  const trigger = document.querySelector<HTMLElement>(FILTER_SELECTOR[field]);
   if (!trigger) throw new Error(`missing ${field} filter trigger`);
   act(() => {
     trigger.dispatchEvent(
+      new PointerEvent("pointerenter", {
+        bubbles: true,
+        cancelable: true,
+        pointerType: "mouse",
+      }),
+    );
+    trigger.dispatchEvent(
+      new PointerEvent("pointermove", {
+        bubbles: true,
+        cancelable: true,
+        pointerType: "mouse",
+      }),
+    );
+    trigger.dispatchEvent(
       new MouseEvent("pointerdown", { bubbles: true, cancelable: true }),
+    );
+    trigger.dispatchEvent(
+      new MouseEvent("click", { bubbles: true, cancelable: true }),
+    );
+  });
+}
+
+function filterChip(field: keyof typeof FILTER_SELECTOR): HTMLElement | null {
+  return document.querySelector<HTMLElement>(`[data-testid="task-filter-chip-${field}"]`);
+}
+
+function expectFilterFieldAbsent(field: keyof typeof FILTER_SELECTOR): void {
+  const entry = document.querySelector<HTMLElement>(
+    '[data-testid="task-filter-entry"]',
+  );
+  if (!entry) throw new Error("missing task-filter-entry");
+  act(() => {
+    entry.dispatchEvent(
+      new MouseEvent("pointerdown", { bubbles: true, cancelable: true }),
+    );
+  });
+  expect(document.querySelector(FILTER_SELECTOR[field])).toBeNull();
+  act(() => {
+    document.body.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
     );
   });
 }
@@ -601,38 +651,41 @@ describe("TasksViewTabs（看板 / 列表 / 甘特图三视图壳）", () => {
     expect(layoutIdOf(pillOnList as Element)).toBe("tasks-view-active-pill");
   });
 
-  it("列表视图：tab 行右侧渲染状态 / 优先级 / 项目三个筛选触发器（label + 全部）", () => {
+  it("列表视图：统一筛选入口下渲染状态 / 优先级 / 项目字段", () => {
     renderTabs("list", PROJECTS);
 
-    expect(filterTrigger("status"), "missing status filter").not.toBeNull();
-    expect(filterTrigger("priority"), "missing priority filter").not.toBeNull();
+    const entry = document.querySelector<HTMLElement>(
+      '[data-testid="task-filter-entry"]',
+    );
+    expect(entry, "missing filter entry").not.toBeNull();
+    // Linear 风格：字段触发器收纳在二级菜单中，初始不平铺。
+    expect(filterTrigger("status")).toBeNull();
+    expect(filterTrigger("priority")).toBeNull();
     expect(
       document.querySelector('[data-testid="task-filter-project"]'),
-      "missing project filter",
-    ).not.toBeNull();
+    ).toBeNull();
 
-    // 触发器文案 = 标签 + 当前值；初始均为「全部」。
-    expect(filterTrigger("status")?.textContent).toContain(
-      zh.kanban.filterStatusLabel,
-    );
-    expect(filterTrigger("priority")?.textContent).toContain(
-      zh.kanban.filterPriorityLabel,
-    );
+    openFilterMenu("status");
     expect(
-      document.querySelector('[data-testid="task-filter-project"]')
-        ?.textContent,
-    ).toContain(zh.kanban.filterAll);
+      document.querySelector('[data-testid="task-filter-status"]')?.textContent,
+    ).toContain(zh.kanban.filterStatusLabel);
+    expect(
+      document.querySelector('[data-testid="task-filter-priority"]')?.textContent,
+    ).toContain(zh.kanban.filterPriorityLabel);
+    expect(
+      document.querySelector('[data-testid="task-filter-project"]')?.textContent,
+    ).toContain(zh.kanban.filterProjectLabel);
 
-    // 折行容器：375px 下筛选组落到 tab 行下方。
-    expect(filterTrigger("status")?.closest(".flex-wrap")).not.toBeNull();
+    // 折行容器：窄屏下筛选组随 tab 行折行。
+    expect(entry?.closest(".flex-wrap")).not.toBeNull();
   });
 
   it("传入 tagOptions：列表视图渲染标签下拉，选择写入 filters.tag", () => {
     renderTabs("list", PROJECTS, <FilterProbe />, [{ id: "tag-x", name: "设计" }]);
 
     expect(
-      document.querySelector('[data-testid="task-filter-tag"]'),
-      "missing tag filter",
+      document.querySelector('[data-testid="task-filter-entry"]'),
+      "missing filter entry",
     ).not.toBeNull();
 
     openFilterMenu("tag");
@@ -672,9 +725,7 @@ describe("TasksViewTabs（看板 / 列表 / 甘特图三视图壳）", () => {
     expect(probeMilestone()).toBe("msB");
     renderTabs("list", PROJECTS, <FilterProbe />, undefined, []);
     expect(probeMilestone()).toBe("all");
-    expect(
-      document.querySelector('[data-testid="task-filter-milestone"]'),
-    ).toBeNull();
+    expectFilterFieldAbsent("milestone");
   });
 
   it("milestoneOptions 非空渲染里程碑下拉并可设值，空数组不渲染", () => {
@@ -686,10 +737,11 @@ describe("TasksViewTabs（看板 / 列表 / 甘特图三视图壳）", () => {
       [{ id: "ms1", name: "上线" }],
     );
 
-    const trigger = document.querySelector('[data-testid="task-filter-milestone"]');
-    expect(trigger, "missing milestone filter").not.toBeNull();
-
     openFilterMenu("milestone");
+    expect(
+      document.querySelector('[data-testid="task-filter-milestone"]'),
+      "missing milestone filter",
+    ).not.toBeNull();
     clickFilterOption("milestone", "ms1");
     expect(
       container.querySelector('[data-testid="filter-probe-milestone"]')?.textContent,
@@ -701,15 +753,15 @@ describe("TasksViewTabs（看板 / 列表 / 甘特图三视图壳）", () => {
     ).toBeNull();
   });
 
-  it("tagOptions 缺省 / 为空数组：不渲染标签下拉", () => {
+  it("tagOptions 缺省 / 为空数组：字段菜单不渲染标签项", () => {
     renderTabs("list", PROJECTS);
-    expect(document.querySelector('[data-testid="task-filter-tag"]')).toBeNull();
+    expectFilterFieldAbsent("tag");
 
     renderTabs("list", PROJECTS, undefined, []);
-    expect(document.querySelector('[data-testid="task-filter-tag"]')).toBeNull();
+    expectFilterFieldAbsent("tag");
   });
 
-  it("项目筛选三视图常驻：看板视图只有项目下拉，列表视图三者齐全", () => {
+  it("项目筛选视图边界：看板保留独立项目筛选，列表并入统一入口", () => {
     renderTabs("board", PROJECTS);
 
     // 看板视图：项目筛选保留（URL 驱动，服务端过滤三视图），本地状态 /
@@ -721,12 +773,31 @@ describe("TasksViewTabs（看板 / 列表 / 甘特图三视图壳）", () => {
     expect(filterTrigger("priority")).toBeNull();
 
     click(tab("list"));
-    expect(filterTrigger("status")).not.toBeNull();
-    expect(filterTrigger("priority")).not.toBeNull();
+    expect(
+      document.querySelector('[data-testid="task-filter-entry"]'),
+    ).not.toBeNull();
+    expect(filterTrigger("status")).toBeNull();
+    expect(filterTrigger("priority")).toBeNull();
+    expect(
+      document.querySelector('[data-testid="task-filter-project"]'),
+    ).toBeNull();
+
+    openFilterMenu("status");
+    expect(
+      document.querySelector('[data-testid="task-filter-status"]'),
+    ).not.toBeNull();
+    expect(
+      document.querySelector('[data-testid="task-filter-priority"]'),
+    ).not.toBeNull();
     expect(
       document.querySelector('[data-testid="task-filter-project"]'),
     ).not.toBeNull();
 
+    act(() => {
+      document.body.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+      );
+    });
     click(tab("board"));
     expect(filterTrigger("status")).toBeNull();
     expect(
@@ -734,51 +805,64 @@ describe("TasksViewTabs（看板 / 列表 / 甘特图三视图壳）", () => {
     ).not.toBeNull();
   });
 
-  it("零项目空间（未传 projects / 空数组）：状态 + 优先级照常渲染，项目下拉不渲染", () => {
-    // 个人空间可只有散任务而无项目：本地筛选组不得整体消失，否则连状态 /
+  it("零项目空间（未传 projects / 空数组）：状态 + 优先级字段照常渲染，项目字段不渲染", () => {
+    // 个人空间可只有散任务而无项目：统一筛选入口不得整体消失，否则连状态 /
     // 优先级都无法筛选（生产回归：曾经按 projects?.length 整体门控）。
     const projectPools: ({ id: string; name: string; slug: string }[] | undefined)[] =
       [undefined, []];
     for (const projects of projectPools) {
       renderTabs("list", projects);
 
-      expect(filterTrigger("status")).not.toBeNull();
-      expect(filterTrigger("priority")).not.toBeNull();
+      expect(
+        document.querySelector('[data-testid="task-filter-entry"]'),
+      ).not.toBeNull();
       expect(
         document.querySelector('[data-testid="task-filter-project"]'),
       ).toBeNull();
-      // 状态 / 优先级初始值仍为「全部」。
-      expect(filterTrigger("status")?.textContent).toContain(zh.kanban.filterAll);
-      expect(filterTrigger("priority")?.textContent).toContain(
-        zh.kanban.filterAll,
-      );
+
+      openFilterMenu("status");
+      expect(
+        document.querySelector('[data-testid="task-filter-status"]'),
+      ).not.toBeNull();
+      expect(
+        document.querySelector('[data-testid="task-filter-priority"]'),
+      ).not.toBeNull();
+      expect(
+        document.querySelector('[data-testid="task-filter-project"]'),
+      ).toBeNull();
+
+      act(() => {
+        document.body.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+        );
+      });
     }
   });
 
   it("切换 tab 重置本地筛选：状态筛选在看板 ↔ 列表往返后归零", () => {
     renderTabs("list", PROJECTS, <FilterProbe />);
 
-    // 初始：筛选为「全部」，两行都在。
-    expect(filterTrigger("status")?.textContent).toContain(zh.kanban.filterAll);
+    // 初始：筛选为「全部」，两行都在；已选 chip 不渲染。
+    expect(filterChip("status")).toBeNull();
     expect(probeStatus()).toBe("all");
     expect(probeRowCount()).toBe(2);
 
     openFilterMenu("status");
     clickFilterOption("status", "todo");
 
-    // 选中待办：触发器不再显示「全部」，探针只剩待办那一行。
-    expect(filterTrigger("status")?.textContent).not.toContain(
-      zh.kanban.filterAll,
+    // 选中待办：中性 token 回显状态与值，探针只剩待办那一行。
+    expect(filterChip("status")?.textContent).toContain(
+      zh.kanban.filterStatusLabel,
     );
-    expect(filterTrigger("status")?.textContent).toContain(zh.kanban.colTodo);
+    expect(filterChip("status")?.textContent).toContain(zh.kanban.colTodo);
     expect(probeStatus()).toBe("todo");
     expect(probeRowCount()).toBe(1);
 
-    // 切到看板（重置筛选）再切回列表：触发器回到「全部」，行恢复全量。
+    // 切到看板（重置筛选）再切回列表：chip 消失，行恢复全量。
     click(tab("board"));
     click(tab("list"));
 
-    expect(filterTrigger("status")?.textContent).toContain(zh.kanban.filterAll);
+    expect(filterChip("status")).toBeNull();
     expect(probeStatus()).toBe("all");
     expect(probeRowCount()).toBe(2);
   });

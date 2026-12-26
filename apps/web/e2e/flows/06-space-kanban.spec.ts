@@ -723,13 +723,17 @@ test.describe("flow 6: 任务页三视图", () => {
     await page.goto("/space/personal/tasks?view=list");
     const listTable = page.getByTestId(TEST_IDS.kanban.taskTable);
     await expect(listTable.locator("tbody tr")).toHaveCount(2);
+    const projectSlug = personalProjectSlug(projectName);
+    await page.getByTestId("task-filter-entry").click();
     await page.getByTestId(TEST_IDS.kanban.taskFilterProject).click();
     await page
-      .getByRole("menuitem", { name: new RegExp(`^${projectName}`) })
+      .getByTestId(`task-filter-project-option-${projectSlug}`)
       .click();
-    await expect(
-      page).toHaveURL(new RegExp(`project=${personalProjectSlug(projectName)}`));
+    await expect(page).toHaveURL(new RegExp(`project=${projectSlug}`));
     await expect(page).toHaveURL(/view=list/);
+    await expect(page.getByTestId("task-filter-chip-project")).toContainText(
+      projectName,
+    );
     await expect(listTable.locator("tbody tr")).toHaveCount(1);
     await expect(
       listTable.getByRole("link", { name: projectTask, exact: true }),

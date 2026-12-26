@@ -52,15 +52,15 @@ test.describe("flow 19: 项目详情 tabs", () => {
     await expect(activityTab).toBeVisible();
     await expect(overviewTab).toHaveAttribute("aria-selected", "true");
 
-    // 任务 tab：纯列表——只有状态/优先级筛选，没有看板切换与统计 chip。
+    // 任务 tab：纯列表——统一筛选入口，没有看板切换与统计 chip。
     await tasksTab.click();
     await expect(page).toHaveURL(/tab=tasks/);
-    await expect(page.getByTestId("task-filter-status")).toBeVisible();
-    await expect(page.getByTestId("task-filter-priority")).toBeVisible();
+    await expect(page.getByTestId("task-filter-entry")).toBeVisible();
     await expect(page.getByTestId("tasks-view-tab-board")).toHaveCount(0);
     await expect(page.locator('[data-filter="overdue"]')).toHaveCount(0);
 
     // 状态筛选写进 URL 且保留 tab。
+    await page.getByTestId("task-filter-entry").click();
     await page.getByTestId("task-filter-status").click();
     await page.getByTestId("task-filter-status-option-in_progress").click();
     await expect(page).toHaveURL(/status=in_progress/);
@@ -72,7 +72,7 @@ test.describe("flow 19: 项目详情 tabs", () => {
     await tasksTab.click();
     await expect(page).toHaveURL(/tab=tasks/);
     await expect(page).toHaveURL(/status=in_progress/);
-    await expect(page.getByTestId("task-filter-status")).toContainText(
+    await expect(page.getByTestId("task-filter-chip-status")).toContainText(
       "进行中",
     );
 
@@ -185,6 +185,7 @@ test.describe("flow 19: 项目详情 tabs", () => {
     await page.getByTestId("sidebar-toggle").click();
 
     // 状态筛选写进 URL（全部任务都是待办，行数不变）。
+    await page.getByTestId("task-filter-entry").click();
     await page.getByTestId("task-filter-status").click();
     await page.getByTestId("task-filter-status-option-todo").click();
     await expect(page).toHaveURL(/status=todo/);
@@ -230,6 +231,6 @@ test.describe("flow 19: 项目详情 tabs", () => {
     await expect(page).toHaveURL(/view=list/);
     await expect(page).toHaveURL(/page=2/);
     await expect(page).toHaveURL(/status=todo/);
-    await expect(page.getByTestId("task-filter-status")).toContainText("待办");
+    await expect(page.getByTestId("task-filter-chip-status")).toContainText("待办");
   });
 });

@@ -11,7 +11,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/shadcn/dropdown-menu";
 
-import { filterTriggerClass } from "./TaskListFilters";
+import { filterTriggerClass, formatTaskProjectFilterLabel } from "./TaskListFilters";
 
 /**
  * 项目筛选（URL 驱动，看板 / 列表两视图共用）：挂在 tab 行右侧，读写
@@ -39,15 +39,6 @@ export function TaskProjectFilter({
   const searchParams = useSearchParams();
 
   if (projects.length === 0) return null;
-
-  /** 原 SpaceKanbanFilterBar 的选项文案：有进度时按 `· NN%` 追加。 */
-  function optionLabel(name: string, slug?: string): string {
-    const progress =
-      slug === undefined ? allProjectsProgress : projectProgress?.[slug];
-    return progress === undefined
-      ? name
-      : `${name} · ${Math.round(progress * 100)}%`;
-  }
 
   // 无效 slug（RSC 已静默回退为全部）：触发器同步显示「全部」且不高亮，
   // 与页面实际数据口径一致，也不把未校验的 URL 文本暴露到 UI。
@@ -88,7 +79,7 @@ export function TaskProjectFilter({
           data-testid="task-filter-project-option-all"
           onSelect={() => selectProject(null)}
         >
-          <span className="flex-1">{optionLabel(t("filterAll"))}</span>
+          <span className="flex-1">{formatTaskProjectFilterLabel(t("filterAll"), undefined, projectProgress, allProjectsProgress)}</span>
         </DropdownMenuItem>
         {projects.map((project) => (
           <DropdownMenuItem
@@ -96,7 +87,7 @@ export function TaskProjectFilter({
             data-testid={`task-filter-project-option-${project.slug}`}
             onSelect={() => selectProject(project.slug)}
           >
-            <span className="flex-1">{optionLabel(project.name, project.slug)}</span>
+            <span className="flex-1">{formatTaskProjectFilterLabel(project.name, project.slug, projectProgress, allProjectsProgress)}</span>
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>

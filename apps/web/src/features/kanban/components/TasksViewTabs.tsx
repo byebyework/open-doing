@@ -3,6 +3,7 @@
 import { CheckIcon, ChevronDownIcon, TargetIcon } from "lucide-react";
 import { motion, type Variants } from "motion/react";
 import { useTranslations } from "next-intl";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useRef, useState, type ReactNode } from "react";
 
 import { OD_EASE, OD_MS } from "@/components/ui/overlay-motion";
@@ -211,6 +212,9 @@ export function TasksViewTabs({
   milestoneOptions,
 }: TasksViewTabsProps) {
   const t = useTranslations("kanban");
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const [view, setView] = useState<TasksView>(initialView);
   const [dir, setDir] = useState(1); // 视图序位移符号：+1 向左推进 / -1 向右回退
   // 列表本地筛选 state 归容器所有：provider 包住三视图，切 tab 重置
@@ -218,6 +222,31 @@ export function TasksViewTabs({
   const [filters, setFilters] = useState<ListFilters>(DEFAULT_LIST_FILTERS);
   const [ganttScale, setGanttScale] = useState<GanttScale>("month");
   const [ganttStatus, setGanttStatus] = useState<GanttStatusFilter>("all");
+
+  const activeProject = projects?.find(
+    (project) => project.slug === searchParams.get("project"),
+  );
+
+  function selectProject(slug: string | null) {
+    const params = new URLSearchParams(searchParams);
+    if (slug) {
+      params.set("project", slug);
+    } else {
+      params.delete("project");
+    }
+    const query = params.toString();
+    router.push(query ? `${pathname}?${query}` : pathname);
+  }
+
+  const listProjectField = projects?.length
+    ? {
+        projects,
+        activeSlug: activeProject?.slug ?? null,
+        projectProgress,
+        allProjectsProgress,
+        onSelect: selectProject,
+      }
+    : undefined;
   const todayScrollRef = useRef<(() => void) | null>(null);
 
   // WHY: 里程碑选项是项目级的，而筛选 state 跨 ?project= 切换不重置——
@@ -299,7 +328,7 @@ export function TasksViewTabs({
                 项目筛选节点；无项目池且视图为看板时整组不渲染。
                 flex-wrap 让 375px 下筛选组折到 tab 行下方。 */}
             {projects?.length || view === "list" || view === "gantt" ? (
-              <div className="ml-auto flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 {view === "gantt" ? (
                   <GanttTabToolbar
                     projectFilter={
@@ -314,8 +343,10 @@ export function TasksViewTabs({
                   />
                 ) : (
                   <>
-                    {view === "list" ? <TaskListFilters /> : null}
-                    {projects?.length ? (
+                    {view === "list" ? (
+                      <TaskListFilters projectField={listProjectField} />
+                    ) : null}
+                    {view !== "list" && projects?.length ? (
                       <TaskProjectFilter
                         projects={projects}
                         projectProgress={projectProgress}

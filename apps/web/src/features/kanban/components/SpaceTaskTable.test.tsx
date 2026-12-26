@@ -885,25 +885,58 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
     );
     expect(bodyRows()).toHaveLength(3);
 
-    // 项目筛选由 TasksViewTabs 的 TaskProjectFilter 承担（URL 驱动，三视图
-    // 常驻）：新触发器在（来自 TaskProjectFilter），旧命名不在（历史残留）。
+    // 列表视图使用统一筛选入口；项目字段收纳在二级菜单中，旧命名不残留。
+    expect(
+      document.querySelector('[data-testid="task-filter-entry"]'),
+    ).not.toBeNull();
     expect(
       document.querySelector('[data-testid="task-filter-project"]'),
-    ).not.toBeNull();
+    ).toBeNull();
     expect(
       document.querySelector('[data-testid="list-filter-project"]'),
     ).toBeNull();
 
-    // 打开状态筛选下拉（Radix 由 pointerdown 触发），点「待办」。
-    const trigger = document.querySelector<HTMLButtonElement>(
+    // 打开统一筛选入口，再进入状态字段二级菜单，点「待办」。
+    const entry = document.querySelector<HTMLButtonElement>(
+      '[data-testid="task-filter-entry"]',
+    );
+    if (!entry) throw new Error("missing task filter entry");
+    act(() => {
+      entry.dispatchEvent(
+        new MouseEvent("pointerdown", { bubbles: true, cancelable: true }),
+      );
+    });
+
+    const trigger = document.querySelector<HTMLElement>(
       '[data-testid="task-filter-status"]',
     );
     if (!trigger) throw new Error("missing status filter trigger");
     act(() => {
       trigger.dispatchEvent(
+        new PointerEvent("pointerenter", {
+          bubbles: true,
+          cancelable: true,
+          pointerType: "mouse",
+        }),
+      );
+      trigger.dispatchEvent(
+        new PointerEvent("pointermove", {
+          bubbles: true,
+          cancelable: true,
+          pointerType: "mouse",
+        }),
+      );
+      trigger.dispatchEvent(
         new MouseEvent("pointerdown", { bubbles: true, cancelable: true }),
       );
+      trigger.dispatchEvent(
+        new MouseEvent("click", { bubbles: true, cancelable: true }),
+      );
     });
+
+    expect(
+      document.querySelector('[data-testid="task-filter-project"]'),
+    ).not.toBeNull();
 
     const option = document.body.querySelector<HTMLElement>(
       '[data-testid="task-filter-status-option-todo"]',

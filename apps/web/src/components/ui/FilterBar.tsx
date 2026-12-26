@@ -39,6 +39,10 @@ export interface FilterField {
   /** Optional field icon shown in the field list and applied token. */
   icon?: ReactNode;
   options: FilterOption[];
+  /** Render value choices as single-select semantics while keeping the shared panel. */
+  singleSelect?: boolean;
+  /** Optional reset row label (for legacy filters whose empty value is "all"). */
+  allLabel?: string;
 }
 
 export type FilterValues = Record<string, string[]>;
@@ -66,6 +70,8 @@ export function FilterBar({
   onChange,
   labels,
   testIdPrefix,
+  triggerTestId,
+  testIdLayout = "grouped",
   search,
   sort,
   className,
@@ -75,6 +81,10 @@ export function FilterBar({
   onChange: (fieldId: string, next: string[]) => void;
   labels: FilterBarLabels;
   testIdPrefix: string;
+  /** Override the closed-state entry testid. */
+  triggerTestId?: string;
+  /** grouped = FilterBar native ids; flat preserves legacy `<prefix>-<field>-option-*` ids. */
+  testIdLayout?: "grouped" | "flat";
   search?: {
     value: string;
     onChange: (value: string) => void;
@@ -90,6 +100,14 @@ export function FilterBar({
     (count, field) => count + (values[field.id]?.length ?? 0),
     0,
   );
+  const fieldTestId = (fieldId: string) =>
+    testIdLayout === "flat"
+      ? `${testIdPrefix}-${fieldId}`
+      : `${testIdPrefix}-field-${fieldId}`;
+  const optionTestId = (fieldId: string, value: string) =>
+    testIdLayout === "flat"
+      ? `${testIdPrefix}-${fieldId}-option-${value}`
+      : `${testIdPrefix}-option-${fieldId}-${value}`;
 
   return (
     <div className={cn("flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:gap-2", className)}>
@@ -98,7 +116,7 @@ export function FilterBar({
           <DropdownMenuTrigger asChild>
             <button
               type="button"
-              data-testid={`${testIdPrefix}-filter`}
+              data-testid={triggerTestId ?? `${testIdPrefix}-filter`}
               aria-label={labels.filter}
               className={cn(
                 triggerClass,
@@ -122,7 +140,7 @@ export function FilterBar({
               return (
                 <DropdownMenuSub key={field.id}>
                   <DropdownMenuSubTrigger
-                    data-testid={`${testIdPrefix}-field-${field.id}`}
+                    data-testid={fieldTestId(field.id)}
                     className="min-h-9 gap-2 rounded-[var(--radius-8)] px-2"
                   >
                     {field.icon ? (
@@ -146,7 +164,7 @@ export function FilterBar({
                       selected={selected}
                       onChange={onChange}
                       labels={labels}
-                      testIdPrefix={testIdPrefix}
+                      optionTestId={optionTestId}
                     />
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>
@@ -163,6 +181,7 @@ export function FilterBar({
             onChange={onChange}
             labels={labels}
             testIdPrefix={testIdPrefix}
+            optionTestId={optionTestId}
           />
         ))}
 
@@ -212,12 +231,14 @@ function ActiveFilterChip({
   onChange,
   labels,
   testIdPrefix,
+  optionTestId,
 }: {
   field: FilterField;
   selected: string[];
   onChange: (fieldId: string, next: string[]) => void;
   labels: FilterBarLabels;
   testIdPrefix: string;
+  optionTestId: (fieldId: string, value: string) => string;
 }) {
   const selectedOptions = field.options.filter((option) => selected.includes(option.value));
   const firstLabel = selectedOptions[0]?.label ?? selected[0];
@@ -268,7 +289,7 @@ function ActiveFilterChip({
             selected={selected}
             onChange={onChange}
             labels={labels}
-            testIdPrefix={testIdPrefix}
+            optionTestId={optionTestId}
           />
         </DropdownMenuContent>
       </DropdownMenu>
@@ -290,13 +311,13 @@ function FilterOptions({
   selected,
   onChange,
   labels,
-  testIdPrefix,
+  optionTestId,
 }: {
   field: FilterField;
   selected: string[];
   onChange: (fieldId: string, next: string[]) => void;
   labels: FilterBarLabels;
-  testIdPrefix: string;
+  optionTestId: (fieldId: string, value: string) => string;
 }) {
   const [query, setQuery] = useState("");
   const keyword = query.trim().toLocaleLowerCase();
@@ -309,6 +330,7 @@ function FilterOptions({
     );
   }, [field.options, keyword]);
   const searchable = Boolean(labels.optionSearchPlaceholder && labels.noOptions);
+  const allSelected = selected.length === 0;
 
   return (
     <>
@@ -344,6 +366,21 @@ function FilterOptions({
           />
         </div>
       ) : null}
+      {field.allLabel ? (
+        <DropdownMenuCheckboxItem
+          checked={allSelected}
+          data-testid={optionTestId(field.id, "all")}
+          onSelect={(event) => {
+            if (!field.singleSelect) event.preventDefault();
+          }}
+          onCheckedChange={(nextChecked) => {
+            if (nextChecked) onChange(field.id, []);
+          }}
+          className="min-h-9 gap-2 rounded-[var(--radius-8)] py-1.5 pr-9 pl-2 data-[state=checked]:bg-[var(--color-surface-selected)] [&>span:first-child]:left-auto [&>span:first-child]:right-2.5 [&>span:first-child]:text-[var(--color-primary)]"
+        >
+          <span className="flex-1 truncate">{field.allLabel}</span>
+        </DropdownMenuCheckboxItem>
+      ) : null}
       {filteredOptions.length === 0 ? (
         <div className="px-2.5 py-6 text-center text-[12px] text-[var(--color-text-muted)]">
           {labels.noOptions}
@@ -355,9 +392,16 @@ function FilterOptions({
             <DropdownMenuCheckboxItem
               key={option.value}
               checked={checked}
-              data-testid={`${testIdPrefix}-option-${field.id}-${option.value}`}
-              onSelect={(event) => event.preventDefault()}
+              data-testid={optionTestId(field.id, option.value)}
+              onSelect={(event) => {
+                if (!field.singleSelect) event.preventDefault();
+              }}
               onCheckedChange={(nextChecked) => {
+                if (field.singleSelect) {
+                  // Single-select legacy filters always retain one value.
+                  onChange(field.id, [option.value]);
+                  return;
+                }
                 const next = nextChecked
                   ? [...selected, option.value]
                   : selected.filter((value) => value !== option.value);

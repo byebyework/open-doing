@@ -243,7 +243,7 @@ filters instead of a row of always-visible selects. The quiet Filter entry
 opens a field list with semantic field icons and selected-value counts; each
 field opens a value panel with option icons, selected state, optional facet
 counts, and an optional local option search. Multiple values in one field are
-ORed, separate fields are ANDed, and selections stay open for multi-select.
+ORed, separate fields are ANDed, and selections stay open for multi-select. Legacy single-value filters may set `singleSelect` plus an `allLabel`; the shared panel preserves “All / one value” semantics with the same entry, tokens, keyboard behavior, and floating surfaces.
 Applied fields become query tokens: a neutral `--color-surface` chip with a
 `--border-subtle` edge, muted field name, strong content label, optional
 `+N` overflow, a chevron that reopens the value panel, and a separate remove
