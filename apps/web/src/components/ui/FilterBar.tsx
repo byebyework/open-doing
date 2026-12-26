@@ -7,12 +7,13 @@ import {
   SearchIcon,
   XIcon,
 } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
@@ -72,6 +73,7 @@ export function FilterBar({
   testIdPrefix,
   triggerTestId,
   testIdLayout = "grouped",
+  align = "left",
   search,
   sort,
   className,
@@ -85,6 +87,8 @@ export function FilterBar({
   triggerTestId?: string;
   /** grouped = FilterBar native ids; flat preserves legacy `<prefix>-<field>-option-*` ids. */
   testIdLayout?: "grouped" | "flat";
+  /** Toolbar placement. Right-aligned toolbars use an in-panel field/options rail. */
+  align?: "left" | "right";
   search?: {
     value: string;
     onChange: (value: string) => void;
@@ -108,11 +112,42 @@ export function FilterBar({
     testIdLayout === "flat"
       ? `${testIdPrefix}-${fieldId}-option-${value}`
       : `${testIdPrefix}-option-${fieldId}-${value}`;
+  const rightAligned = align === "right";
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [activeFieldId, setActiveFieldId] = useState<string | null>(null);
+  const activeField =
+    fields.find((field) => field.id === activeFieldId) ?? fields[0] ?? null;
+
+  function focusFirstOption(event: ReactKeyboardEvent<HTMLElement>) {
+    if (event.key !== "ArrowRight") return;
+    const content = event.currentTarget.closest<HTMLElement>(
+      "[data-slot='dropdown-menu-content']",
+    );
+    const option = content?.querySelector<HTMLElement>(
+      '[role="menuitemcheckbox"], [role="menuitemradio"]',
+    );
+    option?.focus();
+    event.preventDefault();
+  }
+
+  function focusActiveField(event: ReactKeyboardEvent<HTMLDivElement>) {
+    if (event.key !== "ArrowLeft" || event.target instanceof HTMLInputElement) return;
+    const content = event.currentTarget.closest<HTMLElement>(
+      "[data-slot='dropdown-menu-content']",
+    );
+    const field = activeField
+      ? content?.querySelector<HTMLElement>(
+          `[data-testid="${fieldTestId(activeField.id)}"]`,
+        )
+      : null;
+    field?.focus();
+    event.preventDefault();
+  }
 
   return (
     <div className={cn("flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:gap-2", className)}>
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-        <DropdownMenu>
+        <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
           <DropdownMenuTrigger asChild>
             <button
               type="button"
@@ -134,42 +169,119 @@ export function FilterBar({
               ) : null}
             </button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-60 p-1.5">
-            {fields.map((field) => {
-              const selected = values[field.id] ?? [];
-              return (
-                <DropdownMenuSub key={field.id}>
-                  <DropdownMenuSubTrigger
-                    data-testid={fieldTestId(field.id)}
-                    className="min-h-9 gap-2 rounded-[var(--radius-8)] px-2"
-                  >
-                    {field.icon ? (
-                      <span
-                        className="flex size-4 shrink-0 items-center justify-center text-[var(--color-text-muted)] [&_svg]:size-4"
-                        aria-hidden="true"
+          <DropdownMenuContent
+            align={rightAligned ? "end" : "start"}
+            aria-label={labels.filter}
+            className={
+              rightAligned
+                ? "w-[min(27rem,calc(100vw-2rem))] overflow-hidden p-0"
+                : "w-60 p-1.5"
+            }
+          >
+            {rightAligned && activeField ? (
+              <div
+                className="flex max-h-[min(24rem,var(--radix-dropdown-menu-content-available-height))]"
+                onKeyDown={focusActiveField}
+              >
+                <div
+                  role="group"
+                  aria-label={labels.filter}
+                  className="w-36 shrink-0 overflow-y-auto border-r border-[var(--border-subtle)] p-1.5 sm:w-44"
+                >
+                  {fields.map((field) => {
+                    const selected = values[field.id] ?? [];
+                    const active = field.id === activeField.id;
+                    return (
+                      <DropdownMenuItem
+                        key={field.id}
+                        data-testid={fieldTestId(field.id)}
+                        aria-controls={`${testIdPrefix}-panel-${field.id}`}
+                        aria-expanded={active}
+                        aria-current={active ? "true" : undefined}
+                        onSelect={(event) => {
+                          event.preventDefault();
+                          setActiveFieldId(field.id);
+                        }}
+                        onPointerEnter={() => setActiveFieldId(field.id)}
+                        onFocus={() => setActiveFieldId(field.id)}
+                        onKeyDown={focusFirstOption}
+                        className={cn(
+                          "min-h-9 gap-2 rounded-[var(--radius-8)] px-2",
+                          active
+                            ? "bg-[var(--color-surface-hover)] text-[var(--color-text)]"
+                            : "",
+                        )}
                       >
-                        {field.icon}
-                      </span>
-                    ) : null}
-                    <span className="flex-1 truncate">{field.label}</span>
-                    {selected.length > 0 ? (
-                      <span className="rounded-full bg-[var(--color-primary-bg)] px-1.5 text-[11px] font-medium leading-[18px] tabular-nums text-[var(--color-primary)]">
-                        {selected.length}
-                      </span>
-                    ) : null}
-                  </DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent className="max-h-[min(24rem,var(--radix-dropdown-menu-content-available-height))] min-w-60 p-1.5">
-                    <FilterOptions
-                      field={field}
-                      selected={selected}
-                      onChange={onChange}
-                      labels={labels}
-                      optionTestId={optionTestId}
-                    />
-                  </DropdownMenuSubContent>
-                </DropdownMenuSub>
-              );
-            })}
+                        {field.icon ? (
+                          <span
+                            className="flex size-4 shrink-0 items-center justify-center text-[var(--color-text-muted)] [&_svg]:size-4"
+                            aria-hidden="true"
+                          >
+                            {field.icon}
+                          </span>
+                        ) : null}
+                        <span className="flex-1 truncate">{field.label}</span>
+                        {selected.length > 0 ? (
+                          <span className="rounded-full bg-[var(--color-primary-bg)] px-1.5 text-[11px] font-medium leading-[18px] tabular-nums text-[var(--color-primary)]">
+                            {selected.length}
+                          </span>
+                        ) : null}
+                      </DropdownMenuItem>
+                    );
+                  })}
+                </div>
+                <div
+                  id={`${testIdPrefix}-panel-${activeField.id}`}
+                  role="group"
+                  aria-label={activeField.label}
+                  className="min-w-0 flex-1 overflow-y-auto p-1.5"
+                >
+                  <FilterOptions
+                    field={activeField}
+                    selected={values[activeField.id] ?? []}
+                    onChange={onChange}
+                    labels={labels}
+                    optionTestId={optionTestId}
+                  />
+                </div>
+              </div>
+            ) : (
+              fields.map((field) => {
+                const selected = values[field.id] ?? [];
+                return (
+                  <DropdownMenuSub key={field.id}>
+                    <DropdownMenuSubTrigger
+                      data-testid={fieldTestId(field.id)}
+                      className="min-h-9 gap-2 rounded-[var(--radius-8)] px-2"
+                    >
+                      {field.icon ? (
+                        <span
+                          className="flex size-4 shrink-0 items-center justify-center text-[var(--color-text-muted)] [&_svg]:size-4"
+                          aria-hidden="true"
+                        >
+                          {field.icon}
+                        </span>
+                      ) : null}
+                      <span className="flex-1 truncate">{field.label}</span>
+                      {selected.length > 0 ? (
+                        <span className="rounded-full bg-[var(--color-primary-bg)] px-1.5 text-[11px] font-medium leading-[18px] tabular-nums text-[var(--color-primary)]">
+                          {selected.length}
+                        </span>
+                      ) : null}
+                    </DropdownMenuSubTrigger>
+                    <DropdownMenuSubContent className="max-h-[min(24rem,var(--radix-dropdown-menu-content-available-height))] min-w-60 p-1.5">
+                      <FilterOptions
+                        field={field}
+                        selected={selected}
+                        onChange={onChange}
+                        labels={labels}
+                        optionTestId={optionTestId}
+                      />
+                    </DropdownMenuSubContent>
+                  </DropdownMenuSub>
+                );
+              })
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
 

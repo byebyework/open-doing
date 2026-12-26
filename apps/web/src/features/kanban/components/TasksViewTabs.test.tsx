@@ -676,7 +676,8 @@ describe("TasksViewTabs（看板 / 列表 / 甘特图三视图壳）", () => {
       document.querySelector('[data-testid="task-filter-project"]')?.textContent,
     ).toContain(zh.kanban.filterProjectLabel);
 
-    // 折行容器：窄屏下筛选组随 tab 行折行。
+    // 筛选组保持在工具栏右侧，不与视图 Tab 紧贴；窄屏下仍可折行。
+    expect(entry?.closest(".ml-auto")).not.toBeNull();
     expect(entry?.closest(".flex-wrap")).not.toBeNull();
   });
 

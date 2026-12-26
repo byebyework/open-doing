@@ -111,9 +111,11 @@ export function formatTaskProjectFilterLabel(
 export interface TaskListFiltersProps {
   /** 列表视图可把 URL 驱动的项目筛选并入同一个 FilterBar。 */
   projectField?: TaskProjectFilterField;
+  /** 工具栏对齐方式；任务三视图右侧工具组使用 right。 */
+  align?: "left" | "right";
 }
 
-export function TaskListFilters({ projectField }: TaskListFiltersProps = {}) {
+export function TaskListFilters({ projectField, align = "left" }: TaskListFiltersProps = {}) {
   const t = useTranslations("kanban");
   const tTasks = useTranslations("tasks");
   const tCommon = useTranslations("common");
@@ -240,6 +242,7 @@ export function TaskListFilters({ projectField }: TaskListFiltersProps = {}) {
       testIdPrefix="task-filter"
       triggerTestId="task-filter-entry"
       testIdLayout="flat"
+      align={align}
     />
   );
 }

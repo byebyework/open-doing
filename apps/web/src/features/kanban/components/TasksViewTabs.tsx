@@ -328,7 +328,7 @@ export function TasksViewTabs({
                 项目筛选节点；无项目池且视图为看板时整组不渲染。
                 flex-wrap 让 375px 下筛选组折到 tab 行下方。 */}
             {projects?.length || view === "list" || view === "gantt" ? (
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="ml-auto flex flex-wrap items-center gap-2">
                 {view === "gantt" ? (
                   <GanttTabToolbar
                     projectFilter={
@@ -344,7 +344,10 @@ export function TasksViewTabs({
                 ) : (
                   <>
                     {view === "list" ? (
-                      <TaskListFilters projectField={listProjectField} />
+                      <TaskListFilters
+                        projectField={listProjectField}
+                        align="right"
+                      />
                     ) : null}
                     {view !== "list" && projects?.length ? (
                       <TaskProjectFilter
