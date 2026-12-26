@@ -789,9 +789,10 @@ test.describe("flow 6: 任务页三视图", () => {
     await expect(page.getByTestId(TEST_IDS.kanban.taskPagePrev)).toBeEnabled();
     await expect(page.getByTestId(TEST_IDS.kanban.taskPageNext)).toBeDisabled();
 
-    // 任务模块来源：详情返回链接是「← 返回任务」，带回列表同一页。
+    // 任务模块来源：顶部面包屑的「任务」层级带回列表同一页。
     await table.locator("tbody tr td:nth-child(2) a").first().click();
-    const backToTasks = page.getByRole("link", { name: "← 返回任务" });
+    const breadcrumb = page.getByRole("navigation", { name: "面包屑" });
+    const backToTasks = breadcrumb.getByRole("link", { name: "任务" });
     await expect(backToTasks).toBeVisible();
     await expect(page).toHaveURL(/from=tasks&view=list&page=2$/);
 

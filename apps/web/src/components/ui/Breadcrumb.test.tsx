@@ -47,12 +47,22 @@ describe("Breadcrumb", () => {
     expect(html).toContain("<strong");
   });
 
-  it("末段 strong 带 truncate,链接段带 no-underline", () => {
+  it("末段 strong 带 truncate、aria-current,链接段带 no-underline", () => {
     const html = render([
       { label: "项目", href: "/space/personal/projects" },
       { label: "一个非常非常长的项目名称用于验证截断类存在" },
     ]);
     expect(html).toContain("truncate");
     expect(html).toContain("no-underline");
+    expect(html).toContain('aria-current="page"');
+    expect(html).toContain("min-h-8");
+    expect(html).toContain("focus-visible:ring-[3px]");
+  });
+
+  it("合并追加到 nav 的 className", () => {
+    const html = renderToStaticMarkup(
+      <Breadcrumb ariaLabel="面包屑" items={[{ label: "任务" }]} className="mb-4" />,
+    );
+    expect(html).toContain("mb-4");
   });
 });

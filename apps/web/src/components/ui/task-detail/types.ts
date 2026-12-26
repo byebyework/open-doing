@@ -1,7 +1,10 @@
 import type { ReactNode } from "react";
 
+import type { BreadcrumbItem } from "@/components/ui/Breadcrumb";
+
 import type {
   Tag,
+  TaskAttachmentItem,
   TaskDetailModel,
   TaskDetailPermissions,
   TaskDetailViewActions,
@@ -47,6 +50,13 @@ export interface TaskDetailViewProps {
    */
   backLabel?: string;
   /**
+   * 顶部面包屑层级（加法扩展）。由 RSC 页面按空间、来源参数和项目信息组装；
+   * 缺省时保留旧的单一返回链接，兼容既有独立渲染与测试。
+   */
+  breadcrumbItems?: BreadcrumbItem[];
+  /** 面包屑导航的可访问名称（页面传 `common.breadcrumb`）。 */
+  breadcrumbAriaLabel?: string;
+  /**
    * 当前登录用户 ID：用于判断评论是否显示「删除」入口。
    *
    * 冻结契约本身未包含当前用户；作为**可选**成员追加，不影响 J-5 原样
@@ -71,9 +81,8 @@ export interface TaskDetailViewProps {
    * 缺省不渲染该行，零行为变化。
    */
   metaExtra?: ReactNode;
-  /**
-   * 文档卡片插槽（加法扩展）：渲染在子任务列表之后、评论区之前，调用方
-   * （文档功能）传入 DocumentsCard。缺省不渲染，零行为变化。
-   */
-  documents?: ReactNode;
+  /** RSC 预取的任务附件；缺省不渲染详情附件区，保持旧调用方兼容。 */
+  attachments?: TaskAttachmentItem[];
+  /** 详情附件删除回调；应由 client 包装件接到 server action 并刷新 RSC。 */
+  onDeleteAttachment?: (attachmentId: string) => Promise<ActionResult<unknown>>;
 }

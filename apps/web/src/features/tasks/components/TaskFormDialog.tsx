@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CheckIcon, DiamondIcon, FlagIcon, FolderIcon, Loader2Icon, UserIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
 
@@ -18,6 +18,18 @@ import { DialogFooter } from "@/components/ui/shadcn/dialog";
 import { Input } from "@/components/ui/shadcn/input";
 import { Textarea } from "@/components/ui/shadcn/textarea";
 import { UserAvatar } from "@/components/ui/UserAvatar";
+import {
+  TaskAttachmentField,
+  type DraftAttachment,
+  type ExistingAttachmentState,
+} from "@/features/task-attachments/components/TaskAttachmentField";
+import { uploadTaskAttachment } from "@/features/task-attachments/upload-task-attachment";
+import { deleteTaskAttachmentAction } from "@/features/task-attachments/actions";
+import {
+  MAX_TASK_ATTACHMENT_FILE_SIZE,
+  isAllowedTaskAttachmentFileName,
+} from "@open-doing/core/features/task-attachments/policy";
+import type { TaskAttachmentItem } from "@open-doing/types";
 import { applyActionErrors } from "@/lib/action-form";
 import { AttrPillMenu } from "@/features/projects/components/AttrPillMenu";
 import { TaskTagPicker } from "@/features/tags/components/TaskTagPicker";
@@ -71,6 +83,14 @@ export interface TaskFormDialogProps {
   projectGroups?: TaskFormProjectGroup[];
   /** 覆盖项目 pill 的标签文案（缺省按 space 取 tasks.projectLabel / spaceProjectLabel）。 */
   projectMenuLabel?: string;
+  /** 编辑态已有附件（RSC 预取）；新建态不传。 */
+  attachments?: TaskAttachmentItem[];
+  /** 编辑态任务 ID；新建态从 create action 返回值读取。 */
+  attachmentTaskId?: string;
+  /** 可注入的附件删除回调（测试/定制用）；缺省走 task attachment server action。 */
+  onDeleteAttachment?: (attachmentId: string) => Promise<ActionResult<unknown>>;
+  /** 附件上传/删除全部同步成功后的提交后回调（用于刷新 RSC 详情数据）。 */
+  onAttachmentsCommitted?: () => void | Promise<void>;
 }
 
 /** 「不属于项目」在表单里的哨兵值，提交时统一映射为 projectId: null。 */
@@ -161,6 +181,10 @@ export function TaskFormDialog({
   submitTestId,
   projectGroups,
   projectMenuLabel,
+  attachments,
+  attachmentTaskId,
+  onDeleteAttachment,
+  onAttachmentsCommitted,
 }: TaskFormDialogProps) {
   const t = useTranslations("tasks");
   const tCommon = useTranslations("common");
@@ -204,6 +228,10 @@ export function TaskFormDialog({
         submitTestId={submitTestId}
         projectGroups={projectGroups}
         projectMenuLabel={projectMenuLabel}
+        attachments={attachments}
+        attachmentTaskId={attachmentTaskId}
+        onDeleteAttachment={onDeleteAttachment}
+        onAttachmentsCommitted={onAttachmentsCommitted}
       />
     </DialogShell>
   );
@@ -234,6 +262,10 @@ function TaskFormBody({
   submitTestId,
   projectGroups,
   projectMenuLabel,
+  attachments,
+  attachmentTaskId,
+  onDeleteAttachment,
+  onAttachmentsCommitted,
 }: TaskFormBodyProps) {
   const t = useTranslations("tasks");
   const tCommon = useTranslations("common");
@@ -241,6 +273,14 @@ function TaskFormBody({
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [extraErrors, setExtraErrors] = useState<Record<string, string>>({});
+  const tAttachments = useTranslations("taskAttachments");
+  const [existingAttachments, setExistingAttachments] = useState<ExistingAttachmentState[]>(
+    () => (attachments ?? []).map((attachment) => ({ ...attachment, pendingDelete: false })),
+  );
+  const [draftAttachments, setDraftAttachments] = useState<DraftAttachment[]>([]);
+  const [attachmentPhase, setAttachmentPhase] = useState<"idle" | "syncing" | "partial-error">("idle");
+  const [attachmentError, setAttachmentError] = useState<string | null>(null);
+  const committedTaskIdRef = useRef<string | null>(attachmentTaskId ?? null);
 
   const [initial] = useState(() => {
     const initialProjectId = resolveInitialProjectId({
@@ -395,10 +435,133 @@ function TaskFormBody({
   const startDateId = `${fieldIdPrefix}-task-start-date`;
   const dueDateId = `${fieldIdPrefix}-task-due-date`;
 
+  function patchDraft(clientId: string, patch: Partial<DraftAttachment>) {
+    setDraftAttachments((current) =>
+      current.map((draft) => (draft.clientId === clientId ? { ...draft, ...patch } : draft)),
+    );
+  }
+
+  function handleSelectAttachmentFiles(files: File[]) {
+    const nextDrafts: DraftAttachment[] = files.map((file) => {
+      const validSize = file.size <= MAX_TASK_ATTACHMENT_FILE_SIZE;
+      const validType = isAllowedTaskAttachmentFileName(file.name);
+      const valid = validSize && validType;
+      return {
+        clientId:
+          typeof crypto !== "undefined" && "randomUUID" in crypto
+            ? crypto.randomUUID()
+            : `${Date.now()}-${Math.random()}`,
+        file,
+        status: valid ? "ready" : "error",
+        progress: 0,
+        validationError: !valid,
+        error: !validSize
+          ? tAttachments("fileTooLarge")
+          : !validType
+            ? tAttachments("typeNotAllowed")
+            : undefined,
+      } as DraftAttachment;
+    });
+    setDraftAttachments((current) => [...current, ...nextDrafts]);
+  }
+
+  function handleRemoveDraft(clientId: string) {
+    setDraftAttachments((current) => current.filter((draft) => draft.clientId !== clientId));
+  }
+
+  function handleMarkExistingForDelete(attachmentId: string) {
+    setExistingAttachments((current) =>
+      current.map((attachment) =>
+        attachment.id === attachmentId ? { ...attachment, pendingDelete: true } : attachment,
+      ),
+    );
+  }
+
+  function handleUndoExistingDelete(attachmentId: string) {
+    setExistingAttachments((current) =>
+      current.map((attachment) =>
+        attachment.id === attachmentId ? { ...attachment, pendingDelete: false } : attachment,
+      ),
+    );
+  }
+
+  async function uploadDraft(taskId: string, draft: DraftAttachment): Promise<boolean> {
+    patchDraft(draft.clientId, {
+      status: "uploading",
+      progress: 0,
+      error: undefined,
+      validationError: false,
+    });
+    try {
+      const saved = await uploadTaskAttachment({
+        file: draft.file,
+        taskId,
+        onProgress: (progress) => patchDraft(draft.clientId, { progress }),
+      });
+      patchDraft(draft.clientId, {
+        status: "uploaded",
+        progress: 100,
+        serverAttachment: saved,
+      });
+      return true;
+    } catch (error) {
+      patchDraft(draft.clientId, {
+        status: "error",
+        error: error instanceof Error && error.message ? error.message : tAttachments("networkError"),
+      });
+      return false;
+    }
+  }
+
+  async function syncAttachments(taskId: string): Promise<boolean> {
+    setAttachmentPhase("syncing");
+    setAttachmentError(null);
+    let allSucceeded = true;
+
+    for (const attachment of existingAttachments.filter((item) => item.pendingDelete)) {
+      const result = onDeleteAttachment
+        ? await onDeleteAttachment(attachment.id)
+        : await deleteTaskAttachmentAction(attachment.id);
+      if (!result.ok) {
+        allSucceeded = false;
+        setAttachmentError(result.errors.form ?? tAttachments("deleteDenied"));
+        break;
+      }
+      setExistingAttachments((current) => current.filter((item) => item.id !== attachment.id));
+    }
+
+    if (allSucceeded) {
+      const queue = draftAttachments.filter(
+        (draft) => draft.status !== "uploaded" && !draft.validationError,
+      );
+      for (const draft of queue) {
+        const uploaded = await uploadDraft(taskId, draft);
+        if (!uploaded) allSucceeded = false;
+      }
+    }
+
+    setAttachmentPhase(allSucceeded ? "idle" : "partial-error");
+    return allSucceeded;
+  }
+
+  async function handleRetryAttachments() {
+    if (!committedTaskIdRef.current || submitting || attachmentPhase === "syncing") return;
+    setSubmitting(true);
+    try {
+      const succeeded = await syncAttachments(committedTaskIdRef.current);
+      if (succeeded) {
+        await onAttachmentsCommitted?.();
+        onSuccess();
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   const handleValidSubmit = handleSubmit(async (values) => {
     // WHY: 成功分支会关闭弹窗，但内容在退出保持窗口（约 200ms）内仍可交互；
     // 期间按钮恢复可点/可回车提交，这里按 open 做幂等闸门避免重复创建。
-    if (!open || submitting) return;
+    if (!open || submitting || attachmentPhase === "syncing") return;
 
     if (projectRequired && (values.projectId === "" || values.projectId === NO_PROJECT)) {
       setError("projectId", { message: t("projectRequired") });
@@ -457,7 +620,29 @@ function TaskFormBody({
         return;
       }
 
-      onSuccess();
+      const resultData = result.data as { id?: string } | null | undefined;
+      const resolvedTaskId =
+        mode === "edit"
+          ? (attachmentTaskId ?? committedTaskIdRef.current)
+          : (resultData?.id ?? committedTaskIdRef.current);
+      const hasAttachmentChanges =
+        draftAttachments.length > 0 || existingAttachments.some((item) => item.pendingDelete);
+
+      if (!hasAttachmentChanges) {
+        onSuccess();
+        return;
+      }
+      if (!resolvedTaskId) {
+        setFormError(tAttachments("invalidTarget"));
+        return;
+      }
+
+      committedTaskIdRef.current = resolvedTaskId;
+      const attachmentsSucceeded = await syncAttachments(resolvedTaskId);
+      if (attachmentsSucceeded) {
+        await onAttachmentsCommitted?.();
+        onSuccess();
+      }
     } catch {
       setFormError(tCommon("networkError"));
     } finally {
@@ -780,16 +965,60 @@ function TaskFormBody({
         </p>
       ) : null}
 
-      <DialogFooter>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={submitting}
-          onClick={() => onOpenChange(false)}
+      <TaskAttachmentField
+        existing={existingAttachments}
+        drafts={draftAttachments}
+        disabled={submitting || attachmentPhase === "syncing"}
+        onSelectFiles={handleSelectAttachmentFiles}
+        onRemoveDraft={handleRemoveDraft}
+        onRetryDraft={() => {
+          void handleRetryAttachments();
+        }}
+        onMarkExistingForDelete={handleMarkExistingForDelete}
+        onUndoExistingDelete={handleUndoExistingDelete}
+      />
+      {attachmentError ? (
+        <p role="alert" className="text-[13px] text-[var(--error)]">
+          {attachmentError}
+        </p>
+      ) : null}
+      {attachmentPhase === "partial-error" ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center gap-2 rounded-[var(--radius-8)] bg-[var(--color-surface-subtle)] px-3 py-2 text-[13px]"
         >
-          {tCommon("cancel")}
-        </Button>
-        <Button type="submit" disabled={submitting} data-testid={submitTestIdValue}>
+          <span className="min-w-0 flex-1 text-[var(--color-text)]">
+            {tAttachments("partialFailureDescription")}
+          </span>
+          <Button type="button" size="sm" variant="outline" onClick={handleRetryAttachments} disabled={submitting}>
+            {tAttachments("retry")}
+          </Button>
+          <Button type="button" size="sm" onClick={onSuccess}>
+            {tAttachments("finishAndRefresh")}
+          </Button>
+        </div>
+      ) : null}
+
+      <DialogFooter>
+        {attachmentPhase === "partial-error" ? (
+          <Button type="button" variant="outline" onClick={() => onSuccess()}>
+            {tAttachments("finishAndRefresh")}
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={submitting || attachmentPhase === "syncing"}
+            onClick={() => onOpenChange(false)}
+          >
+            {tCommon("cancel")}
+          </Button>
+        )}
+        <Button
+          type="submit"
+          disabled={submitting || attachmentPhase === "partial-error"}
+          data-testid={submitTestIdValue}
+        >
           {submitting ? (
             <Loader2Icon className="animate-spin" aria-hidden="true" />
           ) : null}

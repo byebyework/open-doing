@@ -108,7 +108,8 @@ test.describe("flow 21: 任务换项目", () => {
     await expect(
       page.getByRole("heading", { name: taskTitle, level: 1 }),
     ).toBeVisible();
-    const back = page.getByRole("link", { name: "返回项目" });
+    const breadcrumb = page.getByRole("navigation", { name: "面包屑" });
+    const back = breadcrumb.getByRole("link", { name: projectB });
     await expect(back).toHaveAttribute(
       "href",
       new RegExp(`/projects/${slugB}(\\?|$)`),

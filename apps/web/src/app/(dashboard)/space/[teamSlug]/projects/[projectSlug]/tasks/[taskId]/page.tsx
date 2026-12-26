@@ -3,8 +3,6 @@ import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 
 import { requireUser } from "@/features/auth/session";
-import { DocumentsCard } from "@/features/documents/components/DocumentsCard";
-import { listTaskDocuments } from "@open-doing/core/features/documents/service";
 import { getTeamProjectBySlug, listTeamProjects } from "@open-doing/core/features/projects/service";
 import { listTeamProjectMilestones } from "@open-doing/core/features/projects/service";
 import { TeamTaskDetailClient } from "@/features/tasks/components/TeamTaskDetailClient";
@@ -15,9 +13,10 @@ import {
 } from "@open-doing/core/features/tasks/permissions";
 import { listTags } from "@open-doing/core/features/tags/service";
 import { getTeamTaskDetail } from "@open-doing/core/features/tasks/service";
+import { listTaskAttachments } from "@open-doing/core/features/task-attachments/service";
 import { getMembership } from "@open-doing/core/features/teams/permissions";
 import { getTeamBySlug, listMembers } from "@open-doing/core/features/teams/service";
-import { teamProjectHref } from "@open-doing/core/lib/routes";
+import { moduleHref, teamProjectHref } from "@open-doing/core/lib/routes";
 import { parseTaskOrigin, projectTasksBackHref, taskModuleBackHref } from "@/lib/task-origin";
 
 interface TeamTaskDetailPageProps {
@@ -47,6 +46,8 @@ export default async function TeamTaskDetailPage({
 
   const user = await requireUser();
   const t = await getTranslations("tasks");
+  const tNav = await getTranslations("nav");
+  const tCommon = await getTranslations("common");
   const team = await getTeamBySlug(teamSlug);
   if (!team) notFound();
 
@@ -66,6 +67,8 @@ export default async function TeamTaskDetailPage({
 
   // 任务必须存在，且确实属于 URL 中的项目（防止同团队内跨项目拼地址）。
   if (!task || task.projectId !== project.id) notFound();
+
+  const attachments = await listTaskAttachments(task.id, user.id);
 
   const memberList = await listMembers(team.id);
   const assigneeOptions = memberList.map(({ user: member }) => ({
@@ -98,7 +101,24 @@ export default async function TeamTaskDetailPage({
     ),
   );
   const milestoneOptions = milestoneOptionsByProject[project.id] ?? [];
-  const documents = await listTaskDocuments(taskId, user.id);
+  const backHref = origin.fromTasks
+    ? taskModuleBackHref(team.slug, origin)
+    : origin.fromProject
+      ? projectTasksBackHref(teamProjectHref(team.slug, project.slug), origin)
+      : teamProjectHref(team.slug, project.slug);
+
+  const breadcrumbItems = origin.fromTasks
+    ? [
+        { label: team.name },
+        { label: tNav("tasks"), href: backHref },
+        { label: task.title },
+      ]
+    : [
+        { label: team.name },
+        { label: tNav("projects"), href: moduleHref(team.slug, "projects") },
+        { label: project.name, href: backHref },
+        { label: task.title },
+      ];
 
   return (
     <TeamTaskDetailClient
@@ -108,24 +128,10 @@ export default async function TeamTaskDetailPage({
       teamId={team.id}
       teamSlug={team.slug}
       projectOptions={projects.map(({ id, name, slug }) => ({ id, name, slug }))}
-      documents={
-        <DocumentsCard
-          variant="bare"
-          documents={documents}
-          target={{ kind: "task", taskId: task.id }}
-          space={{ kind: "team", teamId: team.id, teamSlug: team.slug }}
-          canLink
-          viewerId={user.id}
-        />
-      }
-      backHref={
-        origin.fromTasks
-          ? taskModuleBackHref(team.slug, origin)
-          : origin.fromProject
-            ? projectTasksBackHref(teamProjectHref(team.slug, project.slug), origin)
-            : teamProjectHref(team.slug, project.slug)
-      }
+      backHref={backHref}
       backLabel={origin.fromTasks ? t("backToTasks") : undefined}
+      breadcrumbItems={breadcrumbItems}
+      breadcrumbAriaLabel={tCommon("breadcrumb")}
       currentUserId={user.id}
       permissions={{
         canEdit: canEditTask(permissionInput),
@@ -134,6 +140,7 @@ export default async function TeamTaskDetailPage({
       }}
       assigneeOptions={assigneeOptions}
       tagPool={taskTagPool}
+      attachments={attachments}
     />
   );
 }

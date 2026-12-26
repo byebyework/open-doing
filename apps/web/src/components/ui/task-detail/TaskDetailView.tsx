@@ -13,13 +13,28 @@ import {
   isOverdue,
   TASK_PRIORITIES,
 } from "@open-doing/types";
-import { Loader2Icon, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import {
+  CalendarDaysIcon,
+  CheckCircle2Icon,
+  Clock3Icon,
+  DiamondIcon,
+  FlagIcon,
+  FolderIcon,
+  Loader2Icon,
+  MoreHorizontal,
+  Pencil,
+  Trash2,
+  UserIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useState, type ReactNode } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
+import { Breadcrumb } from "@/components/ui/Breadcrumb";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
+import { DatePicker } from "@/components/ui/date-picker";
 import { PriorityChip, priorityLabelKey } from "@/components/ui/PriorityChip";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { StatusTag } from "@/components/ui/StatusTag";
@@ -39,6 +54,7 @@ import {
   SelectValue,
 } from "@/components/ui/shadcn/select";
 import type { ActionResult } from "@/features/auth/actions";
+import { TaskAttachmentList } from "@/features/task-attachments/components/TaskAttachmentList";
 import { CommentBox } from "@/features/personal/tasks/components/CommentBox";
 import { SubtaskList } from "@/features/personal/tasks/components/SubtaskList";
 import {
@@ -47,13 +63,34 @@ import {
 } from "@/features/tasks/components/TaskFormDialog";
 import { formatTaskDate } from "@/lib/date-display";
 import { spaceDashboardHref } from "@open-doing/core/lib/routes";
+import { TASK_DESCRIPTION_MAX_LENGTH, TASK_TITLE_MAX_LENGTH } from "@open-doing/core/lib/task-fields";
 import { todayInShanghai } from "@open-doing/core/lib/today";
 
 import { assigneeCalloutKey, shouldShowAssigneeCallout } from "./callout";
-import { PropertyList, PropertyRow } from "./PropertyList";
+import { InlineEditable } from "./InlineEditable";
+import {
+  PROPERTY_VALUE_BADGE_CLASS,
+  PROPERTY_VALUE_CONTROL_CLASS,
+  PropertyList,
+  PropertyRow,
+} from "./PropertyList";
 import type { TaskDetailViewProps } from "./types";
 
 /** 状态展示顺序（与项目页 / 看板一致）。 */
+const TOPBAR_CONTEXT_SELECTOR = "[data-app-topbar-context]";
+
+function subscribeTopbarContext(): () => void {
+  return () => {};
+}
+
+function getTopbarContextSnapshot(): HTMLElement | null {
+  return document.querySelector<HTMLElement>(TOPBAR_CONTEXT_SELECTOR);
+}
+
+function getServerTopbarContextSnapshot(): HTMLElement | null {
+  return null;
+}
+
 const STATUS_ORDER: readonly TaskStatus[] = ["todo", "in_progress", "done"];
 
 /** 状态 → `status` 命名空间文案 key。 */
@@ -103,6 +140,53 @@ function DueTag({
   );
 }
 
+function PropertyDateField({
+  value,
+  label,
+  testId,
+  disabled,
+  className,
+  onCommit,
+}: {
+  value: string;
+  label: string;
+  testId: string;
+  disabled?: boolean;
+  className?: string;
+  onCommit: (value: string) => void | Promise<void>;
+}) {
+  const t = useTranslations("tasks");
+  const [editing, setEditing] = useState(Boolean(value));
+
+  if (!editing && !value) {
+    return (
+      <Button
+        variant="quiet"
+        size="sm"
+        className={`${PROPERTY_VALUE_CONTROL_CLASS} text-[var(--color-text-faint)]`}
+        onClick={() => setEditing(true)}
+        disabled={disabled}
+      >
+        {t("setDate")}
+      </Button>
+    );
+  }
+
+  return (
+    <DatePicker
+      value={value}
+      onChange={(next) => {
+        onCommit(next);
+        if (!next) setEditing(false);
+      }}
+      disabled={disabled}
+      ariaLabel={label}
+      testid={testId}
+      className={className}
+    />
+  );
+}
+
 /**
  * 任务详情共享件（P-4 创建，J-5 原样复用）。
  *
@@ -125,13 +209,16 @@ export function TaskDetailView({
   milestoneOptionsByProject,
   backHref = spaceDashboardHref("personal"),
   backLabel,
+  breadcrumbItems,
+  breadcrumbAriaLabel,
   currentUserId,
   assigneeOptions,
   onAssign,
   metaExtra,
-  documents,
   milestoneOptions,
   projectOptions,
+  attachments,
+  onDeleteAttachment,
 }: TaskDetailViewProps) {
   const router = useRouter();
   const t = useTranslations("tasks");
@@ -143,6 +230,14 @@ export function TaskDetailView({
 
   // 服务端刷新（router.refresh）后以最新 props 为准；渲染期同步 props →
   // state 是 React 推荐的「props 变化时调整 state」写法。
+  // Topbar 是冻结 AppShell 内的稳定外壳节点；水合后读取一次即可。
+  // 使用 useSyncExternalStore 的 server snapshot，避免 SSR/水合结构不一致。
+  const topbarContext = useSyncExternalStore(
+    subscribeTopbarContext,
+    getTopbarContextSnapshot,
+    getServerTopbarContextSnapshot,
+  );
+
   const [status, setStatus] = useState<TaskStatus>(task.status);
   const [syncedStatus, setSyncedStatus] = useState<TaskStatus>(task.status);
   if (task.status !== syncedStatus) {
@@ -178,6 +273,37 @@ export function TaskDetailView({
     setPriority(task.priority);
   }
   const [priorityPending, setPriorityPending] = useState(false);
+
+  // 标题 / 描述 / 日期在详情画布内即时提交；本地值承担保存成功后的即时反馈，
+  // 失败时回滚到服务端 props，并由 onAction 包装件负责 toast。
+  const [titleValue, setTitleValue] = useState(task.title);
+  const [syncedTitle, setSyncedTitle] = useState(task.title);
+  if (task.title !== syncedTitle) {
+    setSyncedTitle(task.title);
+    setTitleValue(task.title);
+  }
+
+  const [descriptionValue, setDescriptionValue] = useState(task.description ?? "");
+  const [syncedDescription, setSyncedDescription] = useState(task.description ?? "");
+  if ((task.description ?? "") !== syncedDescription) {
+    setSyncedDescription(task.description ?? "");
+    setDescriptionValue(task.description ?? "");
+  }
+
+  const [startDateValue, setStartDateValue] = useState(task.startDate ?? "");
+  const [syncedStartDate, setSyncedStartDate] = useState(task.startDate ?? "");
+  if ((task.startDate ?? "") !== syncedStartDate) {
+    setSyncedStartDate(task.startDate ?? "");
+    setStartDateValue(task.startDate ?? "");
+  }
+
+  const [dueDateValue, setDueDateValue] = useState(task.dueDate ?? "");
+  const [syncedDueDate, setSyncedDueDate] = useState(task.dueDate ?? "");
+  if ((task.dueDate ?? "") !== syncedDueDate) {
+    setSyncedDueDate(task.dueDate ?? "");
+    setDueDateValue(task.dueDate ?? "");
+  }
+  const [datePending, setDatePending] = useState<"start" | "due" | null>(null);
 
   const [statusPending, setStatusPending] = useState<TaskStatus | null>(null);
   const [editOpen, setEditOpen] = useState(false);
@@ -226,6 +352,47 @@ export function TaskDetailView({
       setPriority(previous);
     } finally {
       setPriorityPending(false);
+    }
+  }
+
+  async function handleSaveTitle(nextTitle: string) {
+    const previous = titleValue;
+    setTitleValue(nextTitle);
+    try {
+      await onAction.updateTask({ title: nextTitle });
+    } catch (error) {
+      setTitleValue(previous);
+      throw error;
+    }
+  }
+
+  async function handleSaveDescription(nextDescription: string) {
+    const previous = descriptionValue;
+    setDescriptionValue(nextDescription);
+    try {
+      await onAction.updateTask({ description: nextDescription });
+    } catch (error) {
+      setDescriptionValue(previous);
+      throw error;
+    }
+  }
+
+  async function handleDateChange(kind: "start" | "due", nextDate: string) {
+    const previous = kind === "start" ? startDateValue : dueDateValue;
+    const value = nextDate || null;
+    if (kind === "start") setStartDateValue(nextDate);
+    else setDueDateValue(nextDate);
+    setDatePending(kind);
+    try {
+      await onAction.updateTask(
+        kind === "start" ? { startDate: value } : { dueDate: value },
+      );
+    } catch {
+      // 失败提示由 onAction 实现负责；日期控件没有独立错误槽，回滚乐观值即可。
+      if (kind === "start") setStartDateValue(previous);
+      else setDueDateValue(previous);
+    } finally {
+      setDatePending(null);
     }
   }
 
@@ -351,32 +518,63 @@ export function TaskDetailView({
       ? task.assigneeEmail ?? null
       : assigneeChoices.find((option) => option.id === assigneeId)?.email ?? null;
 
+  const breadcrumb =
+    breadcrumbItems && breadcrumbItems.length > 0 ? (
+      <Breadcrumb
+        ariaLabel={breadcrumbAriaLabel ?? tCommon("breadcrumb")}
+        items={breadcrumbItems}
+        className={topbarContext ? "min-w-0 flex-1" : "mb-4"}
+      />
+    ) : null;
+
   return (
     <PageContainer width="taskDetail">
-      <Link
-        href={backHref}
-        className="mb-6 inline-block text-[13px] text-[var(--color-text-muted)] no-underline transition-colors hover:text-[var(--color-primary)] hover:underline"
-      >
-        {resolvedBackLabel}
-      </Link>
+      {breadcrumb && topbarContext
+        ? createPortal(breadcrumb, topbarContext)
+        : breadcrumb ?? (
+            <Link
+              href={backHref}
+              className="mb-6 inline-block text-[13px] text-[var(--color-text-muted)] no-underline transition-colors hover:text-[var(--color-primary)] hover:underline"
+            >
+              {resolvedBackLabel}
+            </Link>
+          )}
 
       <header className="mb-6 flex min-w-0 flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-        <div className="min-w-0">
-          {/* WHY: 标题嵌在详情画布而非 PageHeader，类规格手工对齐 PageHeader（含 leading-[1.15]）。 */}
-          <h1 className="min-w-0 break-words text-[30px] font-bold leading-[1.15] tracking-[-0.01em] text-[var(--color-text)]">
-            {task.title}
+        <div className="min-w-0 flex-1">
+          {/* WHY: 标题是详情画布第一视觉层级；查看态为 H1 内的轻量按钮，编辑态复用同一排版。 */}
+          <h1 className="m-0 min-w-0 break-words text-[30px] font-bold leading-[1.15] tracking-[-0.01em] text-[var(--color-text)]">
+            <InlineEditable
+              value={titleValue}
+              onSave={handleSaveTitle}
+              canEdit={permissions.canEdit}
+              editLabel={t("editTaskAria", { title: titleValue })}
+              placeholder={t("titlePlaceholder")}
+              maxLength={TASK_TITLE_MAX_LENGTH}
+              testId="task-title-inline"
+              className="break-words text-[30px] font-bold leading-[1.15] tracking-[-0.01em] text-[var(--color-text)] md:text-[30px]"
+            />
           </h1>
 
-          <div className="mt-2.5 flex flex-wrap items-center gap-2">
+          <div className="mt-3 flex flex-wrap items-center gap-2">
             <StatusTag status={status} />
+
+            {dueDateValue ? (
+              <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-medium leading-[1.5] text-[var(--color-text-secondary)]">
+                <CalendarDaysIcon aria-hidden="true" className="size-3.5 text-[var(--color-text-muted)]" />
+                {formatTaskDate(dueDateValue)}
+              </span>
+            ) : null}
 
             {overdue ? (
               <DueTag tone="overdue">{tDate("overdue")}</DueTag>
-            ) : dueSoon && task.dueDate ? (
+            ) : dueSoon && dueDateValue ? (
               <DueTag tone="soon">
-                {t("dueSoonFull", { date: formatTaskDate(task.dueDate) })}
+                {t("dueSoonFull", { date: formatTaskDate(dueDateValue) })}
               </DueTag>
             ) : null}
+
+            {metaExtra ? <div className="flex min-w-0 items-center">{metaExtra}</div> : null}
           </div>
         </div>
 
@@ -439,15 +637,30 @@ export function TaskDetailView({
 
       <div className="grid min-w-0 grid-cols-1 items-start gap-x-[var(--task-detail-grid-gap)] gap-y-10 min-[1180px]:grid-cols-[minmax(0,1fr)_var(--task-detail-aside-width)]">
         <div className="min-w-0">
-          {task.description?.trim() ? (
-            <p className="m-0 whitespace-pre-wrap break-words text-[15px] leading-[1.75] text-[var(--color-text-secondary)]">
-              {task.description}
-            </p>
-          ) : (
-            <p className="m-0 text-[15px] leading-[1.75] text-[var(--color-text-faint)]">
-              {t("noDescription")}
-            </p>
-          )}
+          <InlineEditable
+            value={descriptionValue}
+            onSave={handleSaveDescription}
+            canEdit={permissions.canEdit}
+            editLabel={t("editDescriptionAria")}
+            placeholder={t("addDescription")}
+            readOnlyEmptyText={t("noDescription")}
+            multiline
+            allowEmpty
+            maxLength={TASK_DESCRIPTION_MAX_LENGTH}
+            testId="task-description-inline"
+            className="whitespace-pre-wrap break-words text-[15px] leading-[1.75] text-[var(--color-text-secondary)] md:text-[15px]"
+          />
+
+          {attachments ? (
+            <div className="mt-6">
+              <TaskAttachmentList
+                attachments={attachments}
+                taskId={task.id}
+                onUploaded={() => router.refresh()}
+                onDeleteAttachment={onDeleteAttachment}
+              />
+            </div>
+          ) : null}
 
           <div className="mt-6">
             <div className="mb-1.5 flex items-baseline justify-between gap-2 text-[12px] text-[var(--color-text-muted)]">
@@ -489,17 +702,17 @@ export function TaskDetailView({
             }
           />
 
-          {documents ? (
-            <div className="mt-8" data-testid="detail-documents-slot">
-              {documents}
-            </div>
-          ) : null}
         </div>
 
         <aside className="min-w-0 min-[1180px]:row-start-1 min-[1180px]:row-span-2 min-[1180px]:self-start">
+          <SectionHeading title={t("taskProperties")} className="mb-2" />
           <PropertyList className="gap-0.5">
-            <PropertyRow label={t("statusLabel")} interactive={permissions.canEdit}>
-              <StatusTag status={status} />
+            <PropertyRow
+              label={t("statusLabel")}
+              icon={<CheckCircle2Icon />}
+              interactive={permissions.canEdit}
+            >
+              <StatusTag status={status} className={PROPERTY_VALUE_BADGE_CLASS} />
               {/* 只读（团队态非责任人 / 非管理员）时不给状态切换入口：
                   服务层同样会拒绝，但界面不应先给出可点的假象。 */}
               {permissions.canEdit ? (
@@ -526,7 +739,11 @@ export function TaskDetailView({
               ) : null}
             </PropertyRow>
 
-            <PropertyRow label={t("priority")} interactive={permissions.canEdit}>
+            <PropertyRow
+              label={t("priority")}
+              icon={<FlagIcon />}
+              interactive={permissions.canEdit}
+            >
               {permissions.canEdit ? (
                 <Select
                   value={priority}
@@ -537,7 +754,7 @@ export function TaskDetailView({
                 >
                   <SelectTrigger
                     variant="ghost"
-                    className="max-w-full"
+                    className={`${PROPERTY_VALUE_CONTROL_CLASS} max-w-full`}
                     aria-label={t("priority")}
                     data-testid="detail-priority-select"
                   >
@@ -561,7 +778,11 @@ export function TaskDetailView({
             </PropertyRow>
 
             {milestoneOptions && milestoneOptions.length > 0 ? (
-              <PropertyRow label={t("milestoneLabel")} interactive={permissions.canEdit}>
+              <PropertyRow
+                label={t("milestoneLabel")}
+                icon={<DiamondIcon />}
+                interactive={permissions.canEdit}
+              >
                 {permissions.canEdit ? (
                   <Select
                     value={task.milestoneId ?? ""}
@@ -572,7 +793,7 @@ export function TaskDetailView({
                   >
                     <SelectTrigger
                       variant="ghost"
-                      className="max-w-full"
+                      className={`${PROPERTY_VALUE_CONTROL_CLASS} max-w-full`}
                       aria-label={t("milestoneLabel")}
                     >
                       <SelectValue />
@@ -594,14 +815,9 @@ export function TaskDetailView({
               </PropertyRow>
             ) : null}
 
-            {metaExtra ? (
-              <PropertyRow label={t("tagsLabel")} interactive={permissions.canEdit}>
-                {metaExtra}
-              </PropertyRow>
-            ) : null}
-
             <PropertyRow
               label={t("assigneeLabel")}
+              icon={<UserIcon />}
               interactive={
                 space === "team" &&
                 permissions.canAssign &&
@@ -613,7 +829,7 @@ export function TaskDetailView({
               permissions.canAssign &&
               assigneeOptions &&
               onAssign ? (
-                <div className="flex min-w-0 flex-col items-start gap-0.5">
+                <div className="flex w-full min-w-0 flex-col items-start gap-0.5">
                   <Select
                     value={assigneeId ?? undefined}
                     onValueChange={(value) => {
@@ -623,7 +839,7 @@ export function TaskDetailView({
                   >
                     <SelectTrigger
                       variant="ghost"
-                      className="max-w-full"
+                      className={`${PROPERTY_VALUE_CONTROL_CLASS} max-w-full`}
                       aria-label={t("assigneeLabel")}
                       data-testid="detail-assignee-select"
                     >
@@ -642,7 +858,7 @@ export function TaskDetailView({
                     </SelectContent>
                   </Select>
                   {assigneeEmail ? (
-                    <span className="break-all px-2 text-[12px] font-normal text-[var(--color-text-faint)]">
+                    <span className="break-all text-[12px] font-normal text-[var(--color-text-faint)]">
                       {assigneeEmail}
                     </span>
                   ) : null}
@@ -671,18 +887,53 @@ export function TaskDetailView({
               )}
             </PropertyRow>
 
-            <PropertyRow label={t("startDateLabel")}>
-              {task.startDate ? (
-                <span>{formatTaskDate(task.startDate)}</span>
+            <PropertyRow
+              label={t("startDateLabel")}
+              icon={<CalendarDaysIcon />}
+              interactive={permissions.canEdit}
+              className="mt-2"
+            >
+              {permissions.canEdit ? (
+                <PropertyDateField
+                  value={startDateValue}
+                  label={t("startDateLabel")}
+                  testId="detail-start-date"
+                  disabled={datePending !== null}
+                  onCommit={(value) => void handleDateChange("start", value)}
+                  className={`${PROPERTY_VALUE_CONTROL_CLASS} w-full min-w-0 cursor-pointer border-transparent bg-transparent shadow-none hover:bg-[var(--color-surface-hover)] focus-visible:border-transparent [&::-webkit-datetime-edit]:px-0`}
+                />
+              ) : startDateValue ? (
+                <span>{formatTaskDate(startDateValue)}</span>
               ) : (
                 <span className="font-normal text-[var(--color-text-faint)]">—</span>
               )}
             </PropertyRow>
 
-            <PropertyRow label={t("dueDateLabel")}>
-              {task.dueDate ? (
+            <PropertyRow
+              label={t("dueDateLabel")}
+              icon={<CalendarDaysIcon />}
+              interactive={permissions.canEdit}
+            >
+              {permissions.canEdit ? (
+                <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                  <PropertyDateField
+                    value={dueDateValue}
+                    label={t("dueDateLabel")}
+                    testId="detail-due-date"
+                    disabled={datePending !== null}
+                    onCommit={(value) => void handleDateChange("due", value)}
+                    className={`${PROPERTY_VALUE_CONTROL_CLASS} w-[148px] min-w-0 flex-1 cursor-pointer border-transparent bg-transparent shadow-none hover:bg-[var(--color-surface-hover)] focus-visible:border-transparent [&::-webkit-datetime-edit]:px-0`}
+                  />
+                  {overdue ? (
+                    <span className="font-semibold text-[var(--status-overdue)]">
+                      {tDate("overdue")}
+                    </span>
+                  ) : null}
+                  {dueSoon ? <DueTag tone="soon">{t("dueSoonTag")}</DueTag> : null}
+                </span>
+              ) : dueDateValue ? (
                 <>
-                  <span>{formatTaskDate(task.dueDate)}</span>
+                  <span>{formatTaskDate(dueDateValue)}</span>
                   {overdue ? (
                     <span className="font-semibold text-[var(--status-overdue)]">
                       {tDate("overdue")}
@@ -695,7 +946,7 @@ export function TaskDetailView({
               )}
             </PropertyRow>
 
-            <PropertyRow label={t("projectLabel")}>
+            <PropertyRow label={t("projectLabel")} icon={<FolderIcon />}>
               {task.projectId && task.projectName ? (
                 <Link
                   href={backHref}
@@ -709,7 +960,7 @@ export function TaskDetailView({
             </PropertyRow>
 
             {task.creatorName ? (
-              <PropertyRow label={t("creatorLabel")}>
+              <PropertyRow label={t("creatorLabel")} icon={<Clock3Icon />} className="mt-2">
                 <span className="font-normal text-[var(--color-text-muted)]">
                   {t("createdAtLine", {
                     name: task.creatorName,
@@ -767,6 +1018,9 @@ export function TaskDetailView({
         members={task.spaceType === "team" ? assigneeOptions : undefined}
         tagPool={tagPool ?? []}
         milestoneOptionsByProject={milestoneOptionsByProject ?? {}}
+        attachments={attachments ?? []}
+        attachmentTaskId={task.id}
+        onDeleteAttachment={onDeleteAttachment}
         initialValues={{
           title: task.title,
           projectId: task.projectId ?? null,
@@ -779,6 +1033,7 @@ export function TaskDetailView({
           description: task.description ?? "",
         }}
         onSubmit={handleSaveTask}
+        onAttachmentsCommitted={() => router.refresh()}
         onSuccess={() => setEditOpen(false)}
         titleTestId="task-edit-title"
         submitTestId="task-edit-save"

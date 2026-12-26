@@ -130,6 +130,7 @@
 
   --color-bg: var(--surface-subtle);
   --color-surface: var(--surface-white);
+  --color-surface-subtle: var(--surface-subtle);
   --color-surface-hover: var(--surface-subtle);
   --color-surface-selected: var(--surface-cool);
   --color-surface-inset: var(--surface-inset);
@@ -188,7 +189,7 @@
   --content-max-width: 1320px;
   --content-max-width-task-detail: 1160px;
   --task-detail-aside-width: 272px;
-  --task-detail-label-width: 76px;
+  --task-detail-label-width: 88px;
   --task-detail-property-row-height: 36px;
   --task-detail-grid-gap: clamp(32px, 4vw, 64px);
 

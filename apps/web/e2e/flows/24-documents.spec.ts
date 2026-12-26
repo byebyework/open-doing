@@ -16,8 +16,9 @@ import { TEST_IDS } from "../utils/testids";
  * 1. 「+ 新建文档」直接进入编辑页（标题占位「无标题文档」）→ 输入标题 / 正文
  *    → 防抖自动保存回到「已保存」→ 索引页「位置」列显示私有；
  * 2. 齿轮 / 漏斗冒烟：分组切「按位置」出现分组行，漏斗按位置筛选行保留；
- * 3. 团队任务详情页「挂靠文档」选中文档（含私有）→ 私有升级确认弹窗
+ * 3. 团队项目详情页「挂靠文档」选中文档（含私有）→ 私有升级确认弹窗
  *    「私有文档将共享」→ 卡片出现且索引页位置变项目 → 解除挂靠 → 卡片行消失；
+ *    同时断言团队任务详情页不再渲染文档挂靠区域；
  * 4. 编辑器 ⋯ 菜单删除文档（二次确认）→ 回索引页空态；
  * 5. 父文档「添加子页面」→ 子文档编辑页 → 父页「子页面」区块出现；
  * 6. 编辑器图片上传（工具栏 hidden input setInputFiles）→ 正文出现
@@ -121,7 +122,7 @@ async function createDocument(page: Page): Promise<string> {
 }
 
 test.describe("flow 24: 文档模块", () => {
-  test("新建 → 编辑 → 私有位置 → 团队任务挂靠（私有升级）→ 解除 → 删除 → 空态", async ({
+  test("新建 → 编辑 → 私有位置 → 团队项目挂靠（私有升级）→ 解除 → 删除 → 空态", async ({
     page,
   }) => {
     const username = uniqueUsername("e2e_doc");
@@ -186,13 +187,22 @@ test.describe("flow 24: 文档模块", () => {
     // ⑤ 团队 + 团队项目 + 团队任务。
     const teamSlug = await createTeam(page, teamName);
     await createTeamProject(page, teamSlug, projectName);
+    const projectUrl = `/space/${teamSlug}/projects/${personalProjectSlug(projectName)}`;
     const taskDetailUrl = await openTeamTaskDetail(page, {
       teamSlug,
       projectName,
       taskTitle,
     });
 
-    // ⑥ 「挂靠文档」选中文档（含私有）→ 确认。
+    // ⑥ 任务详情已取消文档挂靠入口；项目详情仍保留完整挂靠 / 私有升级流程。
+    await expect(page).toHaveURL(taskDetailUrl);
+    await expect(page.getByTestId("detail-documents-slot")).toHaveCount(0);
+    await expect(page.getByTestId(TEST_IDS.documents.linkOpen)).toHaveCount(0);
+    await page.goto(projectUrl);
+    await expect(
+      page.getByRole("heading", { name: projectName, level: 1 }),
+    ).toBeVisible();
+    await page.getByTestId(TEST_IDS.documents.linkOpen).scrollIntoViewIfNeeded();
     await page.getByTestId(TEST_IDS.documents.linkOpen).click();
     const option = page.getByTestId(
       `${TEST_IDS.documents.linkOptionPrefix}${docId}`,
@@ -218,8 +228,8 @@ test.describe("flow 24: 文档模块", () => {
     await expect(row).toContainText(projectName);
     await expect(row).not.toContainText("私有");
 
-    // ⑩ 解除挂靠：卡片行消失。
-    await page.goto(taskDetailUrl);
+    // ⑩ 解除挂靠：项目卡片行消失。
+    await page.goto(projectUrl);
     await page.getByTestId(`${TEST_IDS.documents.cardUnlinkPrefix}${docId}`).click();
     await expect(page.getByText("已解除挂靠")).toBeVisible();
     await expect(cardRow(page, docId)).toHaveCount(0);

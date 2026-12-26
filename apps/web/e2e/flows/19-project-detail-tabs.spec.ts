@@ -216,8 +216,11 @@ test.describe("flow 19: 项目详情 tabs", () => {
     await expect(page).toHaveURL(/page=2/);
     await expect(page).toHaveURL(/status=todo/);
 
-    // 返回链接回项目任务 tab：同视图同页 + 筛选一并还原。
-    const back = page.getByRole("link", { name: "返回项目" });
+    // 面包屑项目层级回项目任务 tab：同视图同页 + 筛选一并还原。
+    const breadcrumb = page.getByRole("navigation", { name: "面包屑" });
+    const breadcrumbBox = await breadcrumb.boundingBox();
+    expect(breadcrumbBox?.y ?? Number.POSITIVE_INFINITY).toBeLessThan(68);
+    const back = breadcrumb.getByRole("link", { name: projectName });
     await expect(back).toHaveAttribute("href", /tab=tasks/);
     await expect(back).toHaveAttribute("href", /view=list/);
     await expect(back).toHaveAttribute("href", /page=2/);

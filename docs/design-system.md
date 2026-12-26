@@ -277,22 +277,99 @@ use `PageContainer width="taskDetail"` and a content-first grid:
 column below the `1180px` layout breakpoint. The title is the page's first H1; ordinary
 sections use `SectionHeading` (16px) plus spacing rather than cards, borders, or
 shadows. Right-side properties use `PropertyList` / `PropertyRow`: the label column is
-`--task-detail-label-width` (76px), each row has
+`--task-detail-label-width` (88px), each row has
 `min-height: var(--task-detail-property-row-height)` (36px), and interactive values use
 transparent L2 surfaces with hover/focus feedback. Read-only permissions must render
 plain values without an edit affordance.
+
+The task detail title and description use the local `InlineEditable` primitive. Its
+view state is a full-width text-like button with an explicit accessible name. Editing
+must stay in place: the editor reuses the same font size, weight, line height, tracking,
+color, width, and zero padding as the view state, and renders an auto-growing
+`Textarea variant="bare"` with no minimum field height, border, background, or shadow.
+The only field-like feedback is a restrained 2px token focus ring with a matching offset;
+the pending spinner sits beside the text rather than overlaying long content. The
+single-line title commits on Enter (including Shift+Enter, so no newline is inserted) or
+blur; the multi-line description preserves line breaks and commits on Cmd/Ctrl+Enter or
+blur. Escape cancels and restores the last server value. Key handling must ignore IME
+composition Enter events. Saves go through the existing `onAction.updateTask` / Server
+Action path with optimistic local values and rollback; there is no debounce autosave. If
+a save fails, the editor stays open, shows a `role="alert"` error, and returns focus to
+the field. The retained full edit dialog remains available from the header.
+
+The header keeps the durable task actions visible: the full edit dialog, complete/reopen,
+and the more menu. Destructive deletion stays in the more menu but retains its
+confirmation modal. The title-meta `StatusTag` is a scanning readout; status mutation
+lives in the Inspector property row, so the page does not present two competing status
+controls. Property rows, subtask composer, and comment composer remain
+transparent or subtle L2/L3 surfaces; floating menus, date calendars, dialogs, and
+delete confirmation keep L5/L6 boundaries.
+
+The task detail uses the shared `Breadcrumb` in the Topbar context slot rather than a
+standalone back link above the title. RSC pages assemble localized items: task-module
+origin renders `Space / Tasks / Task`, while project/default origin renders
+`Space / Projects / Project / Task`. The contextual `Tasks` or `Project` crumb reuses the
+existing `backHref`, so list page, filters, and the project `tab=tasks` state survive the
+round trip. The shared space navigation uses the same origin contract: a nested team
+task-detail route with `from=tasks` highlights the Tasks module, while `from=project`
+and default project-scoped entries keep Projects highlighted. `TaskDetailView` portals
+the route-assembled breadcrumb into the Topbar's `data-app-topbar-context` mount point;
+`AppShell` props and the frozen dashboard layout imports remain unchanged. Every segment
+can shrink and truncate for long project/task names; links keep a 32px minimum hit area
+and visible focus ring. The final item is truncated and carries `aria-current="page"`.
+
+The title meta row carries status, due date, overdue/due-soon markers, and tag editing
+in the main content column. The right rail is an Inspector-style property list: a
+`Properties` heading, 14px decorative Lucide icons beside labels, aligned label/value
+columns, and no card border, shadow, or row dividers. Property values share the `dd`
+zero-x text baseline: plain text and links start at that edge; padded controls use
+`PROPERTY_VALUE_CONTROL_CLASS` (`-ml-2` plus `px-2`, preserving the hover/focus hit area
+while returning their text to the baseline); status badges use
+`PROPERTY_VALUE_BADGE_CLASS` (`-ml-2.5`, matching Badge's `px-2.5`). A stacked control
+wrapper (for example assignee plus email) takes the full `dd` width with `w-full min-w-0`,
+which prevents a `w-fit` Select trigger and its column wrapper from shrink-to-fit cycling
+and clipping a short placeholder such as “Unassigned”. Start/due dates use
+the existing `DatePicker` through a transparent trigger surface; an empty date first
+renders a quiet `Set date` action and only mounts the date input after activation,
+avoiding the native empty-date placeholder. Date picker popovers, dropdown menus,
+confirmation dialogs, and the full task edit dialog keep their L5/L6 boundaries.
 
 The surface hierarchy remains explicit: L0 page canvas and L1 sections are transparent;
 L2 controls are transparent until hover/focus; L3 composers/editing wells use
 `--surface-subtle`; L4 bordered cards remain available where a boundary is useful (for
 example project detail's default `DocumentsCard variant="card"`); L5 popovers/dropdowns
-and L6 dialogs/modals keep their borders and shadows. `DocumentsCard variant="bare"` is
-only opted into by task detail routes and renders a `SectionHeading` plus open document
-rows; the default card variant and project detail placement are unchanged. Subtask and
-comment composers use the bare/subtle control variants; row-level destructive actions
-remain keyboard reachable, become visible on focus and coarse pointers, and task deletion
-still opens the existing `ConfirmModal`. This pilot does not introduce inline
+and L6 dialogs/modals keep their borders and shadows. Task detail routes no longer mount
+a documents attachment region; project detail keeps the default `DocumentsCard` placement
+and its linking, private-document upgrade, and unlink flows. The documents domain model,
+existing task-document links, Server Actions, and MCP read tools remain intact for
+compatibility; removing the task module UI entry does not delete historical associations.
+Subtask and comment composers use the bare/subtle control variants; row-level destructive
+actions remain keyboard reachable, become visible on focus and coarse pointers, and task
+deletion still opens the existing `ConfirmModal`. This pilot does not introduce inline
 autosave, alter Server Actions/permissions/progress logic, or roll out to other modules.
+
+Task attachments belong to the same open content canvas, not to a restored ordinary
+Card. The detail route always renders the attachment region when attachment data is
+available, including an empty existing task: the empty state is a compact L3 dashed
+upload well rather than a bordered content Card, while a populated section exposes the
+same upload action as a quiet heading icon button. Detail-canvas file selection uploads
+immediately through the dedicated attachment API and refreshes the RSC attachment list
+after success; it does not open the task edit dialog, save task fields, or introduce task
+autosave. File rows use a transparent L2 surface and reveal
+`--color-surface-subtle` on hover, with 14px medium file names, 12px metadata,
+truncation, and persistent download/delete hit areas. The create/edit dialog also owns
+an uploading workflow for new tasks and staged edits: its dropzone is an L3
+`--color-surface-subtle` well with one explicit dashed `--color-border` boundary, and it
+remains operable through click, keyboard, and the separate upload button. Upload progress
+uses a semantic `role="progressbar"`; failed drafts expose an inline error plus retry and
+remove actions; existing files marked for deletion in the dialog show reduced emphasis,
+strikethrough, and an undo action until the task form is saved. Detail-level deletion
+uses the existing danger `ConfirmModal`; a failed action keeps that modal open and leaves
+the server state unchanged. Attachment upload/download uses the dedicated task-attachment
+Route Handlers, and deletion uses a dedicated Server Action; this additive boundary does
+not change the existing task create/update actions, progress calculation, or permission
+model. No new visual token is required: the region reuses the semantic surface, text,
+border, primary, error, radius, and focus-ring tokens above.
 
 **Color guard** — `pnpm vitest run apps/web/src/design/color-guard.test.ts`. To add a
 whitelisted literal, extend `WHITELIST` with a `why`; to retire one, delete the entry.

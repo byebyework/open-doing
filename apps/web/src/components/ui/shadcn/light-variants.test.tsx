@@ -33,6 +33,14 @@ describe("frameless lightweight control variants", () => {
     expect(html).toContain("focus-visible:ring-[3px]");
   });
 
+  it("adds a bare textarea variant that keeps the focus ring", () => {
+    const html = renderToStaticMarkup(<Textarea variant="bare" aria-label="bare textarea" />);
+
+    expect(html).toContain("bg-transparent");
+    expect(html).toContain("border-transparent");
+    expect(html).toContain("focus-visible:ring-[3px]");
+  });
+
   it("adds a ghost select trigger that stays text-like and focusable", () => {
     const html = renderToStaticMarkup(
       <Select>

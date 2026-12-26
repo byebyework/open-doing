@@ -2,18 +2,21 @@
 
 import type {
   Tag,
+  TaskAttachmentItem,
   TaskDetailModel,
   TaskDetailViewActions,
 } from "@open-doing/types";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import type { ReactNode } from "react";
+
+import type { BreadcrumbItem } from "@/components/ui/Breadcrumb";
 
 import { TaskDetailView } from "@/components/ui/task-detail/TaskDetailView";
 import type { ActionResult } from "@/features/auth/actions";
 import { TaskTagsCell } from "@/features/tags/components/TaskTagsCell";
 import type { TaskFormSubmitValues } from "@/features/tasks/components/TaskFormDialog";
+import { deleteTaskAttachmentAction } from "@/features/task-attachments/actions";
 
 import {
   addPersonalCommentAction,
@@ -53,6 +56,10 @@ export interface TaskDetailClientProps {
   backHref: string;
   /** 返回链接文案；无项目任务传「← 返回我的任务」。 */
   backLabel?: string;
+  /** 顶部面包屑层级。 */
+  breadcrumbItems?: BreadcrumbItem[];
+  /** 面包屑导航可访问名称。 */
+  breadcrumbAriaLabel?: string;
   /** 当前登录用户 ID（个人任务恒为责任人）。 */
   currentUserId: string;
   /** 本人标签池（RSC 注入；详情页标签编辑区用）。 */
@@ -63,8 +70,8 @@ export interface TaskDetailClientProps {
   milestoneOptionsByProject: Record<string, { id: string; name: string }[]>;
   /** 项目选择器选项（编辑弹窗；含「不属于项目」空值语义）。 */
   projectOptions: { id: string; name: string; slug: string }[];
-  /** 文档卡片插槽（页面组装 DocumentsCard；缺省不渲染）。 */
-  documents?: ReactNode;
+  /** RSC 预取的任务附件。 */
+  attachments?: TaskAttachmentItem[];
 }
 
 /**
@@ -78,12 +85,14 @@ export function TaskDetailClient({
   task,
   backHref,
   backLabel,
+  breadcrumbItems,
+  breadcrumbAriaLabel,
   currentUserId,
   tagPool,
   milestoneOptions,
   milestoneOptionsByProject,
   projectOptions,
-  documents,
+  attachments,
 }: TaskDetailClientProps) {
   const router = useRouter();
   const tErrors = useTranslations("errors");
@@ -168,6 +177,26 @@ export function TaskDetailClient({
     return result;
   }
 
+  async function handleDeleteAttachment(
+    attachmentId: string,
+  ): Promise<ActionResult<unknown>> {
+    try {
+      await runAction(() => deleteTaskAttachmentAction(attachmentId));
+      router.refresh();
+      return { ok: true, data: undefined };
+    } catch (error) {
+      return {
+        ok: false,
+        errors: {
+          form:
+            error instanceof Error
+              ? error.message
+              : tErrors("operationFailed"),
+        },
+      };
+    }
+  }
+
   return (
     <TaskDetailView
       task={task}
@@ -176,11 +205,15 @@ export function TaskDetailClient({
       milestoneOptions={milestoneOptions}
       milestoneOptionsByProject={milestoneOptionsByProject}
       projectOptions={projectOptions}
+      attachments={attachments}
+      onDeleteAttachment={handleDeleteAttachment}
       permissions={{ canEdit: true, canDelete: true, canAssign: false }}
       onAction={onAction}
       onSaveTask={handleSaveTask}
       backHref={backHref}
       backLabel={backLabel}
+      breadcrumbItems={breadcrumbItems}
+      breadcrumbAriaLabel={breadcrumbAriaLabel}
       currentUserId={currentUserId}
       metaExtra={
         tagPool ? (
@@ -194,7 +227,6 @@ export function TaskDetailClient({
           />
         ) : undefined
       }
-      documents={documents}
     />
   );
 }

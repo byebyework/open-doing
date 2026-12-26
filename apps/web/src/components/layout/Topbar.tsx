@@ -26,7 +26,7 @@ export function Topbar({ mobileNav }: TopbarProps) {
   const sidebarCollapsed = useSidebarCollapsed();
 
   return (
-    <header className="flex h-[60px] shrink-0 items-center gap-3 border-b border-[var(--border-subtle)] px-4 min-[861px]:gap-4 min-[861px]:px-6">
+    <header className="flex h-[60px] shrink-0 items-center gap-3 border-b border-[var(--border-subtle)] px-4 min-[861px]:gap-4 min-[861px]:px-6 has-[[data-app-topbar-context]:not(:empty)]:h-auto has-[[data-app-topbar-context]:not(:empty)]:min-h-[60px] has-[[data-app-topbar-context]:not(:empty)]:flex-wrap has-[[data-app-topbar-context]:not(:empty)]:gap-y-1 has-[[data-app-topbar-context]:not(:empty)]:py-2 min-[861px]:has-[[data-app-topbar-context]:not(:empty)]:flex-nowrap min-[861px]:has-[[data-app-topbar-context]:not(:empty)]:py-0">
       {/* 移动端导航入口（<861px 显示，由 MobileNav 负责） */}
       {mobileNav}
 
@@ -70,6 +70,12 @@ export function Topbar({ mobileNav }: TopbarProps) {
       <div className="min-[861px]:hidden truncate text-[13px] text-[var(--ink-500)]">
         Open Doing
       </div>
+
+      {/* 路由级上下文槽：详情页可把面包屑 portal 到顶栏，保持 AppShell 契约不变。 */}
+      <div
+        data-app-topbar-context=""
+        className="flex min-w-0 flex-1 items-center max-[860px]:order-last max-[860px]:basis-full min-[861px]:basis-auto"
+      />
     </header>
   );
 }
