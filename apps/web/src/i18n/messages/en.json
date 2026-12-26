@@ -137,7 +137,9 @@
     "filters": "Filter",
     "clearFilters": "Clear filters",
     "removeFilter": "Remove filter: {label}",
-    "sortBy": "Sort by"
+    "sortBy": "Sort by",
+    "filterOptionSearch": "Filter options",
+    "filterNoOptions": "No matching options"
   },
   "errors": {
     "notLoggedIn": "Please sign in first",

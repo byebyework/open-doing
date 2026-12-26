@@ -137,7 +137,9 @@
     "filters": "筛选",
     "clearFilters": "清除筛选",
     "removeFilter": "移除筛选：{label}",
-    "sortBy": "排序方式"
+    "sortBy": "排序方式",
+    "filterOptionSearch": "筛选选项",
+    "filterNoOptions": "没有匹配的选项"
   },
   "errors": {
     "notLoggedIn": "请先登录",

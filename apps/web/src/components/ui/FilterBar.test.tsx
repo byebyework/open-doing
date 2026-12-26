@@ -85,7 +85,7 @@ describe("FilterBar", () => {
     expect(document.body.querySelector('[data-testid="probe-chip-status"]')).not.toBeNull();
     const filterTrigger = document.body.querySelector<HTMLElement>('[data-testid="probe-filter"]');
     expect(filterTrigger?.className).toContain("border-transparent");
-    expect(filterTrigger?.className).toContain("bg-[var(--color-primary-bg)]");
+    expect(filterTrigger?.className).toContain("bg-[var(--color-surface-selected)]");
     click("probe-remove-status");
     expect(onChange).toHaveBeenCalledWith("status", []);
   });

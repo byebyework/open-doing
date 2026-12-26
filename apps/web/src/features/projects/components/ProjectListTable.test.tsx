@@ -19,6 +19,7 @@ import {
 } from "../actions";
 import {
   filterProjectRows,
+  getProjectFacetCounts,
   ProjectListTable,
   sortProjectRows,
   type ProjectListFilters,
@@ -176,6 +177,48 @@ describe("filterProjectRows（纯函数）", () => {
         priorities: ["low"],
       })).map((row) => row.id),
     ).toEqual(["c"]);
+  });
+});
+
+describe("getProjectFacetCounts", () => {
+  const tagOptions = [tag("t1", "核心目标"), tag("t2", "日常维护")];
+
+  it("counts options under other filters while clearing the field being counted", () => {
+    const counts = getProjectFacetCounts(
+      rows,
+      {
+        statuses: ["in_progress"],
+        priorities: [],
+        tagIds: [],
+        keyword: "alpha",
+      },
+      tagOptions,
+    );
+
+    expect(counts.status).toMatchObject({
+      backlog: 0,
+      planned: 0,
+      in_progress: 1,
+      completed: 0,
+      canceled: 0,
+    });
+    expect(counts.priority.high).toBe(1);
+    expect(counts.tag.t1).toBe(1);
+    expect(counts.tag.t2).toBe(0);
+  });
+
+  it("keeps cross-field AND constraints in facet counts", () => {
+    const counts = getProjectFacetCounts(
+      rows,
+      { statuses: [], priorities: ["low"], tagIds: [], keyword: "" },
+      tagOptions,
+    );
+
+    expect(counts.status.completed).toBe(1);
+    expect(counts.status.backlog).toBe(0);
+    expect(counts.priority.low).toBe(1);
+    expect(counts.tag.t1).toBe(1);
+    expect(counts.tag.t2).toBe(1);
   });
 });
 

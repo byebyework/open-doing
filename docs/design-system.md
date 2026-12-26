@@ -239,20 +239,27 @@ contracts; only the outer card border, radius, background, and shadow are remove
 sticky-header gates.
 
 **List filtering** — use `components/ui/FilterBar.tsx` for Linear-style list
-filters instead of a row of always-visible selects. The Filter entry opens
-field submenus; applied fields become compact chips with a one-field remove
-control and an optional Clear filters action. Multiple values in one field are
+filters instead of a row of always-visible selects. The quiet Filter entry
+opens a field list with semantic field icons and selected-value counts; each
+field opens a value panel with option icons, selected state, optional facet
+counts, and an optional local option search. Multiple values in one field are
 ORed, separate fields are ANDed, and selections stay open for multi-select.
-Search and `SortMenu` belong to the same trailing view-control cluster. Filter
-and sort triggers use the quiet L2 treatment: transparent by default,
-`--color-surface-hover` on hover/open, and `--color-primary-bg` /
-`--color-primary` for active filters; the resting search field uses a
-`--border-subtle` boundary and gains a white focus surface. Floating option
-menus keep their L5 surface and border. View state belongs in URL params where
-the list supports refresh/share; use `lib/list-view-url.ts` for
-scalar/repeated/comma-separated parsing. DataTable
-selection is scoped to the current page and clears on paging or
-`selectionResetKey` changes; batch actions use the shared bottom action bar.
+Applied fields become query tokens: a neutral `--color-surface` chip with a
+`--border-subtle` edge, muted field name, strong content label, optional
+`+N` overflow, a chevron that reopens the value panel, and a separate remove
+control. Do not use large purple-filled chips for ordinary applied filters;
+brand purple remains for focus, selected indicators, and small count accents.
+An optional Clear filters action follows the tokens. Search and `SortMenu`
+belong to the same trailing view-control cluster. Filter and sort triggers use
+the quiet L2 treatment: transparent by default, `--color-surface-hover` on
+hover/open, and `--color-surface-selected` for the active Filter trigger; the
+resting search field uses a `--border-subtle` boundary and gains a white focus
+surface. Floating field/value menus keep their L5 surface, border, and
+`--shadow-popover`. View state belongs in URL params where the list supports
+refresh/share; use `lib/list-view-url.ts` for scalar/repeated/comma-separated
+parsing. DataTable selection is scoped to the current page and clears on
+paging or `selectionResetKey` changes; batch actions use the shared bottom
+action bar.
 
 **Badges** — the vendored badge base IS the spec: pill (`--tag-radius`), tag font
 size (`--tag-font-size`), `px-2.5 py-0.5`; variants only override colors. Do not
