@@ -14,7 +14,7 @@ The Next.js web app of the monorepo: pages + Server Actions + Route Handlers + U
 
 ## Quick facts
 
-- Next.js App Router, React Server Components by default; mutations go through Server Actions (no public REST API — Route Handlers exist only for cron, notification polling (`api/notifications/`), and the document image upload/source endpoints `api/documents/images/`, which authenticate per request and stream multipart bodies / image bytes that Server Actions cannot carry).
+- Next.js App Router, React Server Components by default; mutations go through Server Actions. Route Handlers exist only for cron (`api/cron/`), notification polling (`api/notifications/`), and session-gated binary upload/download endpoints (`api/documents/images/`, `api/avatars/`, `api/task-attachments/`) — see `app/api/`; there is no public REST API.
 - PostgreSQL 16 via Drizzle ORM (`pg-core`); schema at `@open-doing/core` (`packages/core/src/server/db/schema.ts`), migrations in `packages/core/drizzle/` (drizzle-kit scripts live in `@open-doing/core`, invoked via root `pnpm db:generate` / `pnpm db:migrate`). Primary keys are native `uuid`s with `gen_random_uuid()`; timestamps are `timestamptz` (absolute instants, no custom timestamp type).
 - UI is the vendored shadcn/ui set (`src/components/ui/shadcn/`, Radix + cva) + Tailwind 4 (preflight enabled in `globals.css`); there is no runtime theme — colors come from design tokens in `src/app/tokens.css` (the sole visual baseline; see `docs/design-system.md`), and antd must not be reintroduced (a guard test pins this).
 - All UI animation is Motion (`motion/react`) — no CSS keyframes. Vendored overlays share the exit-hold bridge in `src/components/ui/overlay-motion.ts` (`createHeldOverlayRoot`: `onOpenChange` fires immediately, exiting content stays mounted 150–300ms; the pop family runs in immediate mode with a `forceMount` exit). Gate destructive/submit handlers on `open`/`loading` so they cannot double-fire during the exit window.
@@ -26,19 +26,21 @@ The Next.js web app of the monorepo: pages + Server Actions + Route Handlers + U
 
 ```
 app/            Routes: page.tsx (landing for anonymous / redirect for logged in),
-                (auth)/, (dashboard)/ (incl. the top-level documents module:
-                documents/page.tsx = /documents index + documents/[docId]/ = editor;
-                not a space module), api/cron/, api/notifications/ (badge/list
-                polling), api/documents/images/ (image upload POST ≤10MB allowlist +
-                [key]/ source GET; session-authenticated, immutable cache).
-                (dashboard) is guarded by requireUser()
-features/       Domain modules: auth, users, teams, projects, tasks, documents
-                (editor/index/share/link components + image upload helper),
-                kanban
-                (the tasks module's view implementation directory), calendar,
-                analysis, notifications, personal, dashboard, landing, mcp
-                (mcp integration page: actions.ts, McpIntegrationPanel,
-                GenerateTokenDialog, client-config).
+                (auth)/, (dashboard)/ (guarded by requireUser(); includes the
+                top-level documents module documents/page.tsx = /documents index +
+                documents/[docId]/ = editor, not a space module; personal settings
+                at top-level settings/; space/ with personal + [teamSlug] modules
+                and [teamSlug]/settings; mcp-integration, invites, teams, about),
+                admin/ (separate admin console layout, requireAdmin() guard, outside
+                AppShell / (dashboard)/layout.tsx), api/ (cron/, notifications/,
+                documents/images/, avatars/, task-attachments/)
+features/       Domain modules: admin, analysis, auth, calendar, dashboard, documents
+                (editor/index/share/link components + image upload helper), kanban
+                (the tasks module's view implementation directory), landing, mcp
+                (integration page: actions.ts, McpIntegrationPanel,
+                GenerateTokenDialog, client-config, tools-manifest), moments,
+                notifications, personal, projects, tags, task-attachments, tasks,
+                teams, users.
                 Each has actions.ts (Server Actions) / components/; domain
                 services (data access + business rules) live in
                 @open-doing/core (packages/core/src/features/) — web keeps only
@@ -58,7 +60,9 @@ i18n/           server.ts (request locale), messages/{zh,en}.json
 
 ## Env is resolved from this directory
 
-Next.js resolves `.env.local` from `apps/web`, not the repo root. Required to run the app:
+Next.js resolves `.env.local` from `apps/web`, not the repo root. Variable list lives in the repo-root `.env.example`.
+
+Required to run the app:
 
 ```
 DATABASE_URL=...
@@ -66,11 +70,24 @@ BETTER_AUTH_SECRET=...
 CRON_SECRET=...
 ```
 
+Optional: `BETTER_AUTH_URL` (inferred from the request when unset).
+
+Required for upload/attachment features (document images, avatars, task attachments) — `resolveStorageConfig()` throws at request time when missing. In dev the root `docker-compose.yml` runs MinIO on loopback (`127.0.0.1:9000`) and the bucket must be created once manually:
+
+```
+S3_ENDPOINT=http://localhost:9000
+S3_BUCKET=open-doing-attachments
+S3_ACCESS_KEY_ID=...
+S3_SECRET_ACCESS_KEY=...
+```
+
 Required only for database tests (Vitest) and e2e tooling — not used by the running app:
 
 ```
 TEST_DATABASE_URL=...
 ```
+
+Playwright injects `DATABASE_URL` (the separate `open_doing_e2e` db), `BETTER_AUTH_URL=http://localhost:3100`, test-only auth/cron secrets, and `S3_*` values defaulting to the dev MinIO/bucket (see `e2e/utils/env.ts`; e2e only truncates attachment rows and leaves orphan objects by design).
 
 Gotcha: vitest and drizzle-kit do NOT read `.env.local` — export the variables in the shell before running tests or migrations.
 
@@ -84,7 +101,9 @@ pnpm --filter @open-doing/web exec next typegen # generate route types BEFORE pn
 pnpm db:generate                               # generate a migration after editing packages/core schema.ts (forwards to @open-doing/core)
 pnpm db:migrate                                # applies migrations (forwards to @open-doing/core)
 pnpm --filter @open-doing/web db:seed          # idempotent sample data, development only
+pnpm register-codes 10                         # generate registration codes (or --list)
 pnpm --filter @open-doing/web test:e2e         # Playwright e2e, port 3100, separate DB open_doing_e2e
+pnpm --filter @open-doing/web test:e2e -- flows/04-cron-reminder.spec.ts   # a single e2e flow
 pnpm --filter @open-doing/web exec playwright install chromium   # first e2e run only
 ```
 
@@ -96,3 +115,26 @@ pnpm --filter @open-doing/web exec playwright install chromium   # first e2e run
 - Domain errors: service throws `<X>Error(zh fallback, field, { key, params })`; never display the constructor's Chinese directly — it is translated per request locale.
 - Routes use slugs for teams/projects and opaque IDs for task details and documents (`/documents/[docId]`). `personal` is a reserved spaceRef.
 - Component interaction tests use jsdom (`@vitest-environment jsdom` pragma) + `createRoot` + React `act` + `vi.useFakeTimers` — there is no @testing-library in this repo; static components may use `renderToStaticMarkup`. Overlay tests assert the exit-hold contract (content present during the hold window, removed after `OD_MS.* + 50`).
+
+## Design guards (`src/design/`)
+
+`color-guard` (no unwhitelisted hex/rgba literals or undefined `var()`), `overlay-shadow-guard` (no Tailwind built-in shadows in overlay files), `brand-gradient-guard` (gradient variant confined to brand-entry surfaces), plus `date-guard`, `dead-token-guard`, `dialog-guard`, `form-token`, `menu-surface-guard`, `tailwind-candidate-guard`, and `shell-contract` (guards against `${…}` interpolation in double-quoted `className` strings and pins the `AttrPill` focus ring — it is not the AppShell frozen-contract test; see `docs/design-system.md`). Also `components/ui/AtomsShadcn.test.tsx` bans `from "antd"` and hardcoded sr-only copy.
+
+## Avatars
+
+- `users.image` is written only by the avatar UI (personal settings `/settings` → `AvatarSetting`) and holds one of three values: `NULL` (default letter avatar), `/avatars/presets/{presetId}.svg` (one of the 12 preset ids in `packages/core/src/features/users/avatar.ts`; static SVGs in `apps/web/public/avatars/presets/`), or `/api/avatars/i/{uuid}.{ext}` (uploaded object stored at `avatars/{uuid}.{ext}` in MinIO).
+- Avatar routes live in `apps/web/src/app/api/avatars/`: `POST /api/avatars` uploads a multipart `file` (png/jpg/jpeg/gif/webp ≤ 2MB; svg rejected) and writes `users.image` — session-gated; upload is a Route Handler (not a Server Action) because Server Actions cap request bodies at 1MB. `GET /api/avatars/i/{key}` streams the uploaded object (session-gated, `private, max-age=31536000, immutable`, `nosniff`). `GET /api/avatars/u/{userId}` resolves a user's avatar: 302 to the stored preset/upload path; for null/unknown/malformed values (malformed userIds are rejected before querying) it returns a 200 transparent 1×1 GIF placeholder (not 404, which would render a broken-image icon over the initials); responses are `no-store` so avatar changes show on the next render. Presets and reset use `updateAvatarAction`; replaced uploaded objects are deleted best-effort.
+- `UserAvatar` (client component) keeps the initials + userId-hashed color underneath and overlays `<img src="/api/avatars/u/{userId}">`; with no avatar the transparent placeholder leaves the initials visible (a failed 401/network request likewise reveals them), so all existing call sites show custom avatars without threading `image` through data shapes. `bumpAvatarVersion()` makes mounted avatars refetch right after a change (`?v=N` cache-buster).
+
+## Task attachments
+
+- Core service/permissions/policy/storage in `packages/core/src/features/task-attachments/` (storage re-exports the documents S3 adapter); Server Actions, upload helper, and components in `apps/web/src/features/task-attachments/`; Route Handlers in `apps/web/src/app/api/task-attachments/` (`POST /api/task-attachments` multipart `file` + `taskId`; `GET /api/task-attachments/{attachmentId}/download` streams with `Content-Disposition: attachment` and `nosniff`) — Route Handlers because the 20MB limit exceeds the Server Action body cap.
+- Policy: ≤20MB, extension allowlist (`policy.ts`). Object key `task-attachments/{attachmentId}/{sanitizedFileName}` in the shared MinIO bucket; the metadata row persists `object_key`. Upload failure rolls back the stored object; deleting an attachment removes the object then the row; deleting the owning task cascades metadata and leaves objects orphaned. Task attachments are not exposed via MCP tools.
+
+## Tasks module URL contract
+
+`/space/{spaceRef}/tasks` is the single tasks surface: board by default, `?view=list` for the table, `?view=gantt` for the read-only Gantt timeline (three fixed left columns — title / due date / time remaining — grouped by project beside a density-switchable timeline; color encodes schedule health only — overdue red, due-soon amber, everything else neutral; older-done and unscheduled tasks collapse at the bottom; the status and project filters apply) (filters: `?project=`, `?assignee=unassigned`, `?status` / `?overdue` / `?dueSoon`). The list view paginates client-side (10 rows per page, 20 / 50 selectable) and carries its position only through task-detail origin params: `?from=tasks[&view=list&page&size]` on the detail link. `lib/task-origin.ts` is the single place that builds/parses these params; team and personal detail pages use it to render "← Back to tasks" (returning to the same list page) instead of "← Back to project". Entries from project / calendar / dashboard / notifications stay unchanged. The task list also carries a milestone column (`tasks.milestone_id` LEFT JOIN) and a milestone filter that renders only with project context (project detail tasks tab always; tasks module only when `?project=` is selected — options injected via `ListFiltersContextValue.milestoneOptions`); the project tab mirrors the milestone value into `?milestone=` alongside `?status=&priority=&tag=`.
+
+Project detail pages (`/space/{spaceRef}/projects/{slug}`) carry tabs `?tab=tasks|activity` (default overview; parser in `lib/project-tab.ts`, tab row in `ProjectDetailTabs`). The tasks tab is a **list-only** view (`SpaceTaskTable` via `ProjectTasksList`) with status/tag/priority filters whose values mirror into `?status=&priority=&tag=` (replaceState, restored on tab remount by `parseProjectTaskFilters`); links from it carry `?from=project[&view=list&page&size]` and the detail pages render "← Back to project" back to `?tab=tasks` at the same view position (`projectTasksBackHref` in `lib/task-origin.ts`). The activity tab renders `project_activities` (append-only diff-based audit rows written in the services) merged with `project_comments` via `listProjectTimeline` (`packages/core/src/features/projects/activities.ts`) — comments support **single-level replies** (`parent_id`, flattened to the root at write time, nested under the root at read time); comments are author-delete-only (deleting a root cascades its replies). The shared `TaskListFilters` dropdowns (status/priority/tag) also serve the tasks module list view, which passes its own `tagOptions` and keeps filters local (non-URL).
+
+Project **dependencies** (`project_dependencies`, `blocker_id`/`blocked_id`, pair-unique, no self-pairs) express inter-project blocking within one space: from a project's view the two directions are `blocking` (I block the other) and `blockedBy` (it blocks me). They are declared in the project form's dependencies menu (draft state, saved on submit) and add/remove immediately from the dependency rows on the detail page (overview + properties panel); the service enforces same-space candidates, validates pairs, and rejects cycles. Edit hosts mounting `ProjectForm` must pass `project.dependencies` — omitting the field means "don't touch" (the submit payload skips `dependencies` when the draft was not initialized from loaded data). The `project` prop identity must be stable, since the sync-props pattern resets the form draft whenever identity changes.
