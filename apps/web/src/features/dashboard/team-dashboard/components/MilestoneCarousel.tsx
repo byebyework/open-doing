@@ -16,7 +16,13 @@
  *
  * 纯客户端：tasks/today 由服务端 MilestoneList 以可序列化 props 传入。
  */
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import {
+  AlarmClock,
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  Hourglass,
+} from "lucide-react";
 import { motion } from "motion/react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -29,17 +35,17 @@ import { formatTaskDate } from "@/lib/date-display";
 /** 三态节点的原型配色与图标。 */
 const KIND_META = {
   overdue: {
-    icon: "⏰",
+    Icon: AlarmClock,
     color: "var(--status-overdue)",
     background: "var(--status-overdue-bg)",
   },
   dueSoon: {
-    icon: "⏳",
+    Icon: Hourglass,
     color: "var(--warning-600)",
     background: "var(--status-due-soon-bg)",
   },
   upcoming: {
-    icon: "📅",
+    Icon: CalendarDays,
     color: "var(--ink-500)",
     background: "var(--surface-inset)",
   },
@@ -82,6 +88,7 @@ export function MilestoneCarousel({
   const pageCount = Math.max(1, Math.ceil(tasks.length / PAGE_SIZE));
   const [page, setPage] = useState(0);
   const clamped = Math.min(page, pageCount - 1);
+  const hasPagedViewport = pageCount > 1;
 
   const paginate = (delta: number) => {
     setPage((current) => Math.min(Math.max(current + delta, 0), pageCount - 1));
@@ -96,7 +103,7 @@ export function MilestoneCarousel({
     <div className="mt-1 min-w-0">
       <div
         className="overflow-hidden"
-        style={{ height: VIEWPORT_HEIGHT }}
+        style={hasPagedViewport ? { height: VIEWPORT_HEIGHT } : undefined}
         aria-live="polite"
       >
         <motion.div
@@ -122,6 +129,8 @@ export function MilestoneCarousel({
               key={pageIndex}
               data-slot="milestone-page"
               data-current={pageIndex === clamped ? "true" : "false"}
+              inert={pageIndex === clamped ? undefined : true}
+              aria-hidden={pageIndex === clamped ? undefined : true}
               className="w-full flex-none px-px"
             >
               {pageTasks.map((task) => {
@@ -130,20 +139,17 @@ export function MilestoneCarousel({
                   task.kind === "overdue" ? daysBetween(today, task.dueDate) : 0;
 
                 return (
-                  <div
-                    key={task.id}
-                    className="border-t border-[var(--border-subtle)] first:border-t-0"
-                  >
+                  <div key={task.id} className="min-w-0">
                     <Link
                       href={task.href}
-                      className="flex min-w-0 items-start gap-2.5 rounded-md py-[11px] hover:bg-[var(--surface-subtle)]"
+                      className="-mx-1 flex min-w-0 items-start gap-2.5 rounded-[var(--radius-8)] px-1 py-2.5 transition-colors hover:bg-[var(--color-surface-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus-ring)]"
                     >
                       <span
                         aria-hidden="true"
-                        className="grid h-7 w-7 flex-none place-items-center rounded-lg text-[14px]"
+                        className="grid size-7 flex-none place-items-center rounded-[var(--radius-8)]"
                         style={{ background: meta.background, color: meta.color }}
                       >
-                        {meta.icon}
+                        <meta.Icon className="size-4" />
                       </span>
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-[13px] font-semibold leading-[1.35] text-[var(--ink-900)]">

@@ -2,7 +2,7 @@ import { displayName } from "@open-doing/types";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 
-import { CARD_SHELL } from "@/components/ui/card";
+import { SOFT_PANEL_SHELL } from "@/components/ui/card";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { Button } from "@/components/ui/shadcn/button";
@@ -74,7 +74,7 @@ export async function UsersTable({ users }: { users: AdminUserSummary[] }) {
   const t = await getTranslations("admin");
 
   return (
-    <section className={`min-w-0 overflow-x-auto ${CARD_SHELL} px-4 py-4 min-[861px]:px-5`}>
+    <section className={`min-w-0 overflow-x-auto ${SOFT_PANEL_SHELL} px-4 py-4 min-[861px]:px-5`}>
       <table className="w-full min-w-[720px] border-collapse text-left text-[13px]">
         <thead>
           <tr>

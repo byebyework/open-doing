@@ -139,7 +139,8 @@
     "removeFilter": "Remove filter: {label}",
     "sortBy": "Sort by",
     "filterOptionSearch": "Filter options",
-    "filterNoOptions": "No matching options"
+    "filterNoOptions": "No matching options",
+    "filterBackToFields": "Back to filter fields"
   },
   "errors": {
     "notLoggedIn": "Please sign in first",

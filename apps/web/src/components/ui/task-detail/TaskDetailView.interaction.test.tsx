@@ -18,6 +18,7 @@ const push = vi.fn();
 const refresh = vi.fn();
 const deleteTask = vi.fn(async () => {});
 const updateTask = vi.fn(async () => {});
+const updateStatus = vi.fn(async () => {});
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push, refresh }),
@@ -112,7 +113,7 @@ function render(
           ]}
           onAction={{
             toggleSubtask: async () => {},
-            updateStatus: async () => {},
+            updateStatus,
             updateTask,
             deleteTask,
             addComment: async () => {},
@@ -271,6 +272,34 @@ describe("TaskDetailView frameless actions", () => {
     expect(document.body.querySelector('[data-testid="task-status-toggle"]')).toBeNull();
   });
 
+  it("uses the status pill as the single accessible status menu trigger", async () => {
+    render(canEdit);
+
+    const trigger = document.body.querySelector<HTMLButtonElement>(
+      '[data-testid="detail-status-menu"]',
+    );
+    expect(trigger).not.toBeNull();
+    expect(trigger?.textContent).toContain("未开始");
+    expect(trigger?.getAttribute("aria-haspopup")).toBe("menu");
+    expect(trigger?.getAttribute("aria-label")).toContain("更改");
+
+    pointerDown(trigger!);
+    click(trigger!);
+    const inProgress = menuItem("进行中");
+    expect(inProgress).not.toBeNull();
+
+    click(inProgress!);
+    await flushAct();
+
+    expect(updateStatus).toHaveBeenCalledWith("in_progress");
+  });
+
+  it("does not render the status menu trigger for read-only users", () => {
+    render(readOnly);
+
+    expect(document.body.querySelector('[data-testid="detail-status-menu"]')).toBeNull();
+  });
+
   async function flushAct(): Promise<void> {
     await act(async () => {
       await Promise.resolve();
@@ -309,10 +338,16 @@ describe("TaskDetailView frameless actions", () => {
     const titleButton = titleView();
     expect(titleButton.className).toContain("text-[30px]");
     expect(titleButton.className).toContain("leading-[1.15]");
+    expect(titleButton.className).toContain("w-fit");
+    expect(titleButton.className).toContain("-mx-2");
+    expect(titleButton.className).toContain("px-2");
 
     click(titleButton);
     const titleInput = activeTextarea("task-title-inline");
     expect(titleInput.className).toContain("text-[30px]");
+    expect(titleInput.className).toContain("-mx-2");
+    expect(titleInput.className).toContain("px-2");
+    expect(titleInput.className).toContain("[field-sizing:content]");
     expect(titleInput.className).toContain("md:text-[30px]");
     expect(titleInput.className).toContain("leading-[1.15]");
     expect(titleInput.className).toContain("min-h-0");
@@ -475,13 +510,14 @@ describe("TaskDetailView frameless actions", () => {
     render(canEdit);
 
     const aside = document.body.querySelector("aside")!;
-    const statusBadge = aside.querySelector("[data-slot='badge']");
+    const statusMenu = document.body.querySelector<HTMLButtonElement>("[data-testid='detail-status-menu']");
     const prioritySelect = document.body.querySelector<HTMLButtonElement>("[data-testid='detail-priority-select']");
     const startDateButton = Array.from(aside.querySelectorAll("button")).find((button) =>
       button.textContent?.includes("设置日期"),
     );
 
-    expect(statusBadge?.className).toContain("-ml-2.5");
+    expect(statusMenu?.className).toContain("-ml-2");
+    expect(statusMenu?.className).toContain("px-2");
     expect(prioritySelect?.className).toContain("-ml-2");
     expect(prioritySelect?.className).toContain("px-2");
     expect(startDateButton?.className).toContain("-ml-2");

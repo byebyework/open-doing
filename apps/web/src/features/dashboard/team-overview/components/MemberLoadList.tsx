@@ -88,16 +88,13 @@ export function MemberLoadList({ members, today }: MemberLoadListProps) {
         const panelId = `member-load-${member.userId}`;
 
         return (
-          <li
-            key={member.userId}
-            className="border-t border-[var(--border-subtle)] first:border-t-0"
-          >
+          <li key={member.userId} className="min-w-0">
             <button
               type="button"
               aria-expanded={expanded}
               aria-controls={panelId}
               onClick={() => setExpandedUserId(expanded ? null : member.userId)}
-              className="flex w-full min-w-0 items-center gap-3 py-3 text-left hover:bg-[var(--surface-subtle)]"
+              className="-mx-2 flex w-[calc(100%+1rem)] min-w-0 items-center gap-3 rounded-[var(--radius-8)] px-2 py-3 text-left transition-colors hover:bg-[var(--color-surface-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus-ring)]"
             >
               <UserAvatar userId={member.userId} name={displayName(member)} />
               <div className="min-w-0 flex-1">
@@ -136,7 +133,7 @@ export function MemberLoadList({ members, today }: MemberLoadListProps) {
             {expanded ? (
               <div
                 id={panelId}
-                className="mb-3 min-w-0 rounded-lg bg-[var(--surface-subtle)] px-3 py-2"
+                className="mb-3 ml-0 min-w-0 rounded-[var(--radius-8)] bg-[var(--color-surface-subtle)] px-3 py-2 md:ml-11"
               >
                 {groups.length === 0 ? (
                   <p className="py-1 text-[13px] text-[var(--ink-400)]">
@@ -153,7 +150,7 @@ export function MemberLoadList({ members, today }: MemberLoadListProps) {
                           <li key={task.id} className="min-w-0">
                             <Link
                               href={task.href}
-                              className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-md px-1 py-1.5 hover:bg-white"
+                              className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-md px-1 py-1.5 transition-colors hover:bg-[var(--color-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus-ring)]"
                             >
                               <span className="w-full min-w-0 truncate text-[13px] text-[var(--ink-900)] min-[861px]:w-auto min-[861px]:flex-1">
                                 {task.title}

@@ -5,6 +5,7 @@ import {
   openDropdownMenu,
   createPersonalProject,
   createPersonalTask,
+  expectReactControlReady,
   openPersonalProject,
   openPersonalTask,
   personalProjectSlug,
@@ -189,6 +190,7 @@ test.describe("flow 7: 空间级 Calendar", () => {
     });
 
     await page.goto("/space/personal/calendar");
+    await expectReactControlReady(page, TEST_IDS.calendar.jumpDate);
 
     // 打开「跳转到指定日期」popover:面板内是迷你月历。
     await page.getByTestId(TEST_IDS.calendar.jumpDate).click();

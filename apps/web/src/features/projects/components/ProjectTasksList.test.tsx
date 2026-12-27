@@ -109,9 +109,13 @@ describe("ProjectTasksList", () => {
     return String(last[2]);
   }
 
-  it("子表格照常渲染", () => {
+  it("子表格照常渲染，筛选使用右侧数据工具条对齐", () => {
     render();
     expect(container.querySelector('[data-testid="table-slot"]')).not.toBeNull();
+    expect(container.querySelector('[data-align="right"]')).not.toBeNull();
+    expect(
+      container.querySelector('[data-testid="task-filter-entry"]')?.closest("[data-align]")?.getAttribute("data-align"),
+    ).toBe("right");
   });
 
   it("选状态筛选：URL 写入 status 且保留 tab；改回全部则删参", () => {

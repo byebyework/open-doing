@@ -72,7 +72,7 @@ test.describe("flow 22: MCP 集成", () => {
     const row = page.locator("li").filter({ hasText: tokenName });
     await expect(row).toBeVisible();
     await expect(row).toContainText(teamName);
-    await expect(row).toContainText("7 个方法");
+    await expect(row).toContainText("10 个方法");
     await expect(row).toContainText("全部项目");
     await expect(row).toContainText("正常");
     const configBlock = page.getByTestId("mcp-config-block");

@@ -4,7 +4,7 @@ import { displayName } from "@open-doing/types";
 import { useTranslations } from "next-intl";
 import { Fragment, useState } from "react";
 
-import { CARD_SHELL } from "@/components/ui/card";
+import { SOFT_PANEL_SHELL } from "@/components/ui/card";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { formatTaskTimestamp } from "@/lib/date-display";
 
@@ -52,7 +52,7 @@ export function CodesTable({ codes }: { codes: AdminCodeRow[] }) {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
 
   return (
-    <section className={`mt-6 min-w-0 overflow-x-auto ${CARD_SHELL} px-4 py-4 min-[861px]:px-5`}>
+    <section className={`mt-6 min-w-0 overflow-x-auto ${SOFT_PANEL_SHELL} px-4 py-4 min-[861px]:px-5`}>
       <table className="w-full min-w-[720px] border-collapse text-left text-[13px]">
         <thead>
           <tr>

@@ -17,6 +17,16 @@ describe("SectionHeading", () => {
     expect(html).toContain("text-[16px]");
   });
 
+  it("uses the larger dashboard partition hierarchy when requested", () => {
+    const html = renderToStaticMarkup(
+      <SectionHeading size="dashboard" title="Dashboard section" actions={<span>Hint</span>} />,
+    );
+
+    expect(html).toContain("text-[22px]");
+    expect(html).toContain("Dashboard section");
+    expect(html).toContain("Hint");
+  });
+
   it("merges caller class names", () => {
     const html = renderToStaticMarkup(<SectionHeading title="Subtasks" className="mt-8" />);
 

@@ -7,6 +7,8 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { EmptyState } from "@/components/ui/EmptyState";
+import { Panel } from "@/components/ui/Panel";
+import { SectionHeading } from "@/components/ui/SectionHeading";
 import { Checkbox } from "@/components/ui/shadcn/checkbox";
 import type { MyTaskListItem } from "@/features/dashboard/my-tasks/service";
 import { updatePersonalTaskAction } from "@/features/personal/tasks/actions";
@@ -85,7 +87,7 @@ function DueLabel({
   if (dueDate < today) {
     return (
       <span
-        className="whitespace-nowrap text-[13px] font-semibold text-[var(--status-overdue)]"
+        className="text-[12px] font-semibold leading-[1.45] text-[var(--status-overdue)] min-[861px]:whitespace-nowrap min-[861px]:text-[13px]"
         title={dueDate}
       >
         {t("dueOverdueBadge", { date: formatTaskDate(dueDate), days: daysBetween(today, dueDate) })}
@@ -95,7 +97,7 @@ function DueLabel({
 
   return (
     <span
-      className="whitespace-nowrap text-[13px] font-semibold text-[var(--warning-600)]"
+      className="text-[12px] font-semibold leading-[1.45] text-[var(--warning-600)] min-[861px]:whitespace-nowrap min-[861px]:text-[13px]"
       title={dueDate}
     >
       {formatTaskDate(dueDate)}
@@ -179,28 +181,31 @@ export function TodayTaskList({
   }
 
   return (
-    <section className="mt-5 min-w-0 rounded-xl border border-[var(--border-default)] bg-white shadow-[var(--shadow-rest)]">
-      <div className="flex min-w-0 flex-wrap items-center gap-2 px-4 pb-2 pt-4 min-[861px]:px-5">
-        <h2 className="text-[15px] font-bold text-[var(--ink-900)]">
-          {t("todayHeader", {
-            month: Number(today.slice(5, 7)),
-            day: Number(today.slice(8, 10)),
-            weekday: tDate(weekdayKey),
-          })}
-        </h2>
-        <span
-          className="ml-auto whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium"
-          style={{ background: "var(--status-overdue-bg)", color: "var(--status-overdue)" }}
-        >
-          {t("badgeOverdue", { count: overdueCount })}
-        </span>
-        <span
-          className="whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium"
-          style={{ background: "var(--status-due-soon-bg)", color: "var(--warning-600)" }}
-        >
-          {t("badgeToday", { count: todayCount })}
-        </span>
-      </div>
+    <Panel className="mt-8 min-w-0 p-4 min-[861px]:p-5">
+      <SectionHeading
+        size="dashboard"
+        title={t("todayHeader", {
+          month: Number(today.slice(5, 7)),
+          day: Number(today.slice(8, 10)),
+          weekday: tDate(weekdayKey),
+        })}
+        actions={
+          <>
+            <span
+              className="whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium"
+              style={{ background: "var(--status-overdue-bg)", color: "var(--status-overdue)" }}
+            >
+              {t("badgeOverdue", { count: overdueCount })}
+            </span>
+            <span
+              className="whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium"
+              style={{ background: "var(--status-due-soon-bg)", color: "var(--warning-600)" }}
+            >
+              {t("badgeToday", { count: todayCount })}
+            </span>
+          </>
+        }
+      />
 
       {tasks.length === 0 ? (
         <EmptyState
@@ -208,17 +213,14 @@ export function TodayTaskList({
           description={t("emptyTodayDescription")}
         />
       ) : (
-        <ul className="px-4 min-[861px]:px-5">
+        <ul>
           {tasks.map((task) => {
             const done = doneIds.has(task.id);
 
             return (
-              <li
-                key={task.id}
-                className="border-t border-[var(--border-subtle)] first:border-t-0"
-              >
+              <li key={task.id} className="min-w-0">
                 <div
-                  className={`flex min-w-0 items-start gap-3 py-3 transition-opacity ${
+                  className={`grid min-w-0 grid-cols-[16px_minmax(0,1fr)] items-start gap-x-3 gap-y-1 py-3 transition-opacity min-[861px]:grid-cols-[16px_minmax(0,1fr)_auto] ${
                     done ? "opacity-60" : ""
                   }`}
                 >
@@ -232,24 +234,23 @@ export function TodayTaskList({
                     className="mt-0.5 shrink-0"
                   />
 
-                  <div className="min-w-0 flex-1">
-                    <Link
-                      href={task.href}
-                      className={`block truncate text-[13px] font-medium ${
-                        done
-                          ? "text-[var(--ink-400)] line-through"
-                          : "text-[var(--ink-900)] no-underline hover:underline"
-                      }`}
-                    >
-                      {task.title}
-                    </Link>
-                    <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1.5 text-[12px] text-[var(--ink-500)]">
-                      <SourceTag task={task} />
-                      <span>{t("me")}</span>
-                    </div>
+                  <Link
+                    href={task.href}
+                    className={`col-start-2 row-start-1 line-clamp-2 min-w-0 break-words text-[13px] font-medium leading-[1.45] ${
+                      done
+                        ? "text-[var(--ink-400)] line-through"
+                        : "text-[var(--ink-900)] no-underline hover:underline"
+                    }`}
+                  >
+                    {task.title}
+                  </Link>
+
+                  <div className="col-start-2 row-start-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-[var(--ink-500)] min-[861px]:row-start-2">
+                    <SourceTag task={task} />
+                    <span>{t("me")}</span>
                   </div>
 
-                  <div className="shrink-0">
+                  <div className="col-start-2 row-start-3 min-w-0 min-[861px]:col-start-3 min-[861px]:row-start-1 min-[861px]:row-span-2 min-[861px]:flex min-[861px]:items-start">
                     <DueLabel dueDate={task.dueDate} today={today} />
                   </div>
                 </div>
@@ -260,10 +261,10 @@ export function TodayTaskList({
       )}
 
       {total > tasks.length ? (
-        <div className="border-t border-[var(--border-default)] px-4 py-3 min-[861px]:px-5">
+        <div className="pt-2">
           <Link
             href={moduleHref("personal", "tasks")}
-            className="text-[13px] text-[var(--purple-600)] no-underline hover:underline"
+            className="inline-flex min-h-8 items-center rounded-[var(--radius-btn)] px-2 -ml-2 text-[13px] font-medium text-[var(--purple-600)] no-underline transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--purple-700)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--purple-600)]"
           >
             {t("moreTasksFooter", {
               count: total - tasks.length,
@@ -271,6 +272,6 @@ export function TodayTaskList({
           </Link>
         </div>
       ) : null}
-    </section>
+    </Panel>
   );
 }

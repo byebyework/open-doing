@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
 
-import { CARD_SHELL } from "@/components/ui/card";
+import { Panel } from "@/components/ui/Panel";
+import { SectionHeading } from "@/components/ui/SectionHeading";
 import { buttonVariants } from "@/components/ui/shadcn/button-variants";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { moduleHref } from "@open-doing/core/lib/routes";
@@ -74,44 +75,49 @@ export async function MomentsWidget({
   };
 
   return (
-    <section className={`mt-4 min-w-0 ${CARD_SHELL}`}>
-      <div className="flex min-w-0 flex-wrap items-center gap-2 px-4 pb-2 pt-4 min-[861px]:px-5">
-        <svg
-          aria-hidden="true"
-          className="h-4 w-4 shrink-0 text-[var(--purple-600)]"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.9"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M12 3l1.9 5.7L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.9z" />
-          <path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" />
-        </svg>
-        <h2 className="text-[15px] font-bold text-[var(--ink-900)]">
-          {t("widget.title")}
-        </h2>
-        <Link
-          href={href}
-          className="ml-auto inline-flex items-center gap-0.5 whitespace-nowrap text-[13px] font-semibold text-[var(--purple-600)] no-underline transition-colors hover:text-[var(--purple-700)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--purple-600)]"
-        >
-          {t("widget.manage")}
-          <svg
-            aria-hidden="true"
-            width="13"
-            height="13"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
+    <Panel className="mt-8 min-w-0 p-4 min-[861px]:p-5">
+      <SectionHeading
+        size="dashboard"
+        title={
+          <span className="inline-flex min-w-0 items-center gap-2">
+            <svg
+              aria-hidden="true"
+              className="size-[18px] shrink-0 text-[var(--purple-600)]"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.9"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M12 3l1.9 5.7L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.9z" />
+              <path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" />
+            </svg>
+            <span className="truncate">{t("widget.title")}</span>
+          </span>
+        }
+        actions={
+          <Link
+            href={href}
+            className="inline-flex min-h-8 items-center gap-0.5 whitespace-nowrap rounded-[var(--radius-btn)] px-2 text-[13px] font-semibold text-[var(--purple-600)] no-underline transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--purple-700)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--purple-600)]"
           >
-            <path d="M5 12h14M12 5l7 7-7 7" />
-          </svg>
-        </Link>
-      </div>
+            {t("widget.manage")}
+            <svg
+              aria-hidden="true"
+              width="13"
+              height="13"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M5 12h14M12 5l7 7-7 7" />
+            </svg>
+          </Link>
+        }
+      />
 
       {moments.length === 0 ? (
         <EmptyState
@@ -126,7 +132,7 @@ export async function MomentsWidget({
       ) : (
         <ul
           role="list"
-          className="mt-3 grid grid-cols-1 gap-3 px-4 pb-4 min-[861px]:grid-cols-3 min-[861px]:px-5"
+          className="mt-4 grid grid-cols-1 gap-3 min-[861px]:grid-cols-3"
         >
           {moments.map((moment) => {
             const prefix =
@@ -176,6 +182,6 @@ export async function MomentsWidget({
           })}
         </ul>
       )}
-    </section>
+    </Panel>
   );
 }

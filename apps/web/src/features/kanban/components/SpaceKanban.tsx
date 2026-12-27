@@ -540,6 +540,7 @@ function SpaceKanbanColumn({
   const slotNode = showSlot ? (
     <div
       aria-hidden
+      data-testid="kanban-drop-slot"
       className="rounded-xl border-[1.5px] border-dashed border-[var(--purple-600)] bg-[var(--surface-cool)]"
       style={{ height: Math.max(dragging.height, 72) }}
     />
@@ -590,7 +591,9 @@ function SpaceKanbanColumn({
       </header>
 
       <div className="flex flex-col gap-2">
-        {status === "done" ? slotNode : null}
+        {/* 有卡片时按列类型把唯一落点槽放在 done 顶部 / 活跃列底部；
+            空列时槽体直接占据主体位置，避免空状态分支与列尾分支重复渲染。 */}
+        {status === "done" && cards.length > 0 ? slotNode : null}
         {cards.length === 0 ? (
           slotNode ?? (
             <p className="rounded-lg border border-dashed border-[var(--border-default)] px-3 py-4 text-center text-[13px] text-[var(--ink-400)]">
@@ -616,7 +619,7 @@ function SpaceKanbanColumn({
             );
           })
         )}
-        {status !== "done" ? slotNode : null}
+        {status !== "done" && cards.length > 0 ? slotNode : null}
 
         {status === "done" && (doneOlderCount > 0 || expanded) ? (
           <button

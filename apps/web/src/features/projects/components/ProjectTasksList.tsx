@@ -71,8 +71,8 @@ export function ProjectTasksList({
 
   return (
     <ListFiltersProvider value={{ filters, setFilter, tagOptions, milestoneOptions }}>
-      <div className="mt-1 flex flex-col gap-4">
-        <TaskListFilters />
+      <div className="flex min-w-0 flex-col gap-3">
+        <TaskListFilters align="right" />
         {children}
       </div>
     </ListFiltersProvider>

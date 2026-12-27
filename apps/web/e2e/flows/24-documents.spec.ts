@@ -1,6 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import {
+  expectReactControlReady,
+  expectTasksViewTabsReady,
   openDropdownMenu,
   personalProjectSlug,
   registerUser,
@@ -90,11 +92,12 @@ async function openTeamTaskDetail(
   await page.goto(
     `/space/${input.teamSlug}/projects/${personalProjectSlug(input.projectName)}`,
   );
+  await expectReactControlReady(page, TEST_IDS.tasks.newTaskButton);
   await page.getByTestId(TEST_IDS.tasks.newTaskButton).click();
 
   // 按可访问名限定：AttrPill 的 Popover content 也带 role="dialog"（forceMount 常驻）。
   const dialog = page.getByRole("dialog", { name: "新建任务" });
-  await expect(dialog).toBeVisible();
+  await expect(dialog).toBeVisible({ timeout: 60_000 });
   // 等弹窗动效与初始值同步完成后再填写（沿既有流惯例）。
   await page.waitForTimeout(500);
   await dialog.getByTestId(TEST_IDS.tasks.titleInput).fill(input.taskTitle);
@@ -104,6 +107,7 @@ async function openTeamTaskDetail(
   await page.goto(
     `/space/${input.teamSlug}/tasks?view=list&project=${personalProjectSlug(input.projectName)}`,
   );
+  await expectTasksViewTabsReady(page);
   await page
     .getByRole("link", { name: input.taskTitle, exact: true })
     .click();

@@ -1,3 +1,4 @@
+import { TopbarBreadcrumb } from "@/components/layout/TopbarBreadcrumb";
 import { PageContainer } from "@/components/ui/PageContainer";
 import type { Metadata } from "next";
 import { aggregateProjectProgress, displayName } from "@open-doing/types";
@@ -86,6 +87,7 @@ export default async function TeamTasksPage(
 
   const t = await getTranslations("kanban");
   const tNav = await getTranslations("nav");
+  const tCommon = await getTranslations("common");
   const user = await requireUser();
 
   // 团队不存在或非成员一律 404，不泄露存在性。
@@ -181,6 +183,10 @@ export default async function TeamTasksPage(
 
   return (
     <PageContainer>
+      <TopbarBreadcrumb
+        ariaLabel={tCommon("breadcrumb")}
+        items={[{ label: team.name }, { label: tNav("tasks") }]}
+      />
       <PageHeader
         title={tNav("tasks")}
         subtitle={t("teamSubtitle")}
@@ -216,14 +222,15 @@ export default async function TeamTasksPage(
         }}
       />
 
-      <SpaceKanbanFilterBar
-        basePath={moduleHref(team.slug, "tasks")}
-        unassignedOnly={unassignedOnly}
-      />
-
       <div className="mt-6">
         <TasksViewTabs
           initialView={initialView}
+          secondaryToolbar={
+            <SpaceKanbanFilterBar
+              basePath={moduleHref(team.slug, "tasks")}
+              unassignedOnly={unassignedOnly}
+            />
+          }
           projects={projects}
           tagOptions={taskTagPool.map(({ id, name }) => ({ id, name }))}
           milestoneOptions={milestoneOptions}

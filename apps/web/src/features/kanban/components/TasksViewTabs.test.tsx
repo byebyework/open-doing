@@ -109,6 +109,7 @@ function renderTabs(
   tagOptions?: { id: string; name: string }[],
   milestoneOptions?: { id: string; name: string }[],
   ganttSlot: ReactNode = <div data-testid="slot-gantt">甘特内容</div>,
+  secondaryToolbar?: ReactNode,
 ): void {
   act(() => {
     root.render(
@@ -121,6 +122,7 @@ function renderTabs(
           gantt={ganttSlot}
           tagOptions={tagOptions}
           milestoneOptions={milestoneOptions}
+          secondaryToolbar={secondaryToolbar}
         />
       </NextIntlClientProvider>,
     );
@@ -194,8 +196,8 @@ function probeRowCount(): number | null {
   return text ? Number(text) : null;
 }
 
-/** 打开统一筛选入口，再进入字段二级菜单。 */
-function openFilterMenu(field: keyof typeof FILTER_SELECTOR): void {
+/** 打开统一筛选入口的字段列表面板。 */
+function openFilterEntry(): void {
   const entry = document.querySelector<HTMLElement>(
     '[data-testid="task-filter-entry"]',
   );
@@ -204,7 +206,15 @@ function openFilterMenu(field: keyof typeof FILTER_SELECTOR): void {
     entry.dispatchEvent(
       new MouseEvent("pointerdown", { bubbles: true, cancelable: true }),
     );
+    entry.dispatchEvent(
+      new MouseEvent("click", { bubbles: true, cancelable: true }),
+    );
   });
+}
+
+/** 打开统一筛选入口，再进入指定字段的选项面板。 */
+function openFilterMenu(field: keyof typeof FILTER_SELECTOR): void {
+  openFilterEntry();
 
   const trigger = document.querySelector<HTMLElement>(FILTER_SELECTOR[field]);
   if (!trigger) throw new Error(`missing ${field} filter trigger`);
@@ -451,6 +461,9 @@ describe("TasksViewTabs（看板 / 列表 / 甘特图三视图壳）", () => {
 
     const board = panel("board");
     const list = panel("list");
+    const tabsShell = container.querySelector('[data-testid="tasks-view-tabs"]');
+
+    expect(tabsShell?.getAttribute("data-hydrated")).toBe("true");
 
     // 双面板常驻挂载：两个 slot 都在文档里。
     expect(container.querySelector('[data-testid="slot-board"]')).not.toBeNull();
@@ -470,6 +483,31 @@ describe("TasksViewTabs（看板 / 列表 / 甘特图三视图壳）", () => {
     expect(board.className).not.toContain("absolute");
     expect(list.className).toContain("absolute");
     expect(board.parentElement?.className).toContain("relative");
+  });
+
+  it("secondaryToolbar 位于主视图 Tab 上方的空间范围工具行", () => {
+    renderTabs(
+      "board",
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      <div data-testid="secondary-filter">空间筛选</div>,
+    );
+
+    const secondaryFilter = document.querySelector('[data-testid="secondary-filter"]');
+    const secondaryRow = document.querySelector(
+      '[data-testid="tasks-view-secondary-toolbar"]',
+    );
+    expect(secondaryFilter).not.toBeNull();
+    expect(secondaryRow?.contains(secondaryFilter)).toBe(true);
+    expect(secondaryRow?.compareDocumentPosition(tab("board"))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(secondaryRow?.compareDocumentPosition(panel("board"))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
   });
 
   it("点击列表 tab：list 变可见、board 变 inert，URL 同步为 ?view=list", () => {
@@ -665,7 +703,7 @@ describe("TasksViewTabs（看板 / 列表 / 甘特图三视图壳）", () => {
       document.querySelector('[data-testid="task-filter-project"]'),
     ).toBeNull();
 
-    openFilterMenu("status");
+    openFilterEntry();
     expect(
       document.querySelector('[data-testid="task-filter-status"]')?.textContent,
     ).toContain(zh.kanban.filterStatusLabel);
@@ -675,6 +713,19 @@ describe("TasksViewTabs（看板 / 列表 / 甘特图三视图壳）", () => {
     expect(
       document.querySelector('[data-testid="task-filter-project"]')?.textContent,
     ).toContain(zh.kanban.filterProjectLabel);
+
+    // 字段项点击后在同一浮层内钻取到选项，不再依赖易被裁剪的嵌套 SubMenu。
+    act(() => {
+      document
+        .querySelector<HTMLElement>('[data-testid="task-filter-status"]')
+        ?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    });
+    expect(
+      document.querySelector('[data-testid="task-filter-back"]'),
+    ).not.toBeNull();
+    expect(
+      document.querySelector('[data-testid="task-filter-status-option-todo"]'),
+    ).not.toBeNull();
 
     // 筛选组保持在工具栏右侧，不与视图 Tab 紧贴；窄屏下仍可折行。
     expect(entry?.closest(".ml-auto")).not.toBeNull();
@@ -740,8 +791,12 @@ describe("TasksViewTabs（看板 / 列表 / 甘特图三视图壳）", () => {
 
     openFilterMenu("milestone");
     expect(
-      document.querySelector('[data-testid="task-filter-milestone"]'),
-      "missing milestone filter",
+      document.querySelector('[data-testid="task-filter-back"]'),
+      "missing milestone option panel",
+    ).not.toBeNull();
+    expect(
+      document.querySelector('[data-testid="task-filter-milestone-option-ms1"]'),
+      "missing milestone option",
     ).not.toBeNull();
     clickFilterOption("milestone", "ms1");
     expect(
@@ -783,7 +838,7 @@ describe("TasksViewTabs（看板 / 列表 / 甘特图三视图壳）", () => {
       document.querySelector('[data-testid="task-filter-project"]'),
     ).toBeNull();
 
-    openFilterMenu("status");
+    openFilterEntry();
     expect(
       document.querySelector('[data-testid="task-filter-status"]'),
     ).not.toBeNull();
@@ -821,7 +876,7 @@ describe("TasksViewTabs（看板 / 列表 / 甘特图三视图壳）", () => {
         document.querySelector('[data-testid="task-filter-project"]'),
       ).toBeNull();
 
-      openFilterMenu("status");
+      openFilterEntry();
       expect(
         document.querySelector('[data-testid="task-filter-status"]'),
       ).not.toBeNull();

@@ -1,3 +1,4 @@
+import { TopbarBreadcrumb } from "@/components/layout/TopbarBreadcrumb";
 import { PageContainer } from "@/components/ui/PageContainer";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
@@ -41,6 +42,7 @@ export default async function PersonalTasksPage(
 ) {
   const t = await getTranslations("kanban");
   const tNav = await getTranslations("nav");
+  const tCommon = await getTranslations("common");
   const user = await requireUser();
   const today = todayInShanghai();
   const {
@@ -118,6 +120,10 @@ export default async function PersonalTasksPage(
 
   return (
     <PageContainer>
+      <TopbarBreadcrumb
+        ariaLabel={tCommon("breadcrumb")}
+        items={[{ label: tNav("personalSpace") }, { label: tNav("tasks") }]}
+      />
       <PageHeader
         title={tNav("tasks")}
         subtitle={t("personalSubtitle")}

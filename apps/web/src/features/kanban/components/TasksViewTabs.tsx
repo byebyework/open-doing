@@ -59,6 +59,8 @@ export interface TasksViewTabsProps {
   tagOptions?: { id: string; name: string }[];
   /** 里程碑筛选选项（当前项目里程碑）；缺省 / 空数组时不渲染里程碑下拉。 */
   milestoneOptions?: { id: string; name: string }[];
+  /** 空间范围筛选（如团队任务的全部 / 未指派）；位于主视图 Tab 上方。 */
+  secondaryToolbar?: ReactNode;
 }
 
 /**
@@ -210,6 +212,7 @@ export function TasksViewTabs({
   allProjectsProgress,
   tagOptions,
   milestoneOptions,
+  secondaryToolbar,
 }: TasksViewTabsProps) {
   const t = useTranslations("kanban");
   const router = useRouter();
@@ -307,8 +310,19 @@ export function TasksViewTabs({
   return (
     <ListFiltersProvider value={filtersContext}>
       <GanttControlsProvider value={ganttControls}>
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
+        <div
+          ref={(node) => node?.setAttribute("data-hydrated", "true")}
+          data-testid="tasks-view-tabs"
+        >
+          {secondaryToolbar ? (
+            <div
+              data-testid="tasks-view-secondary-toolbar"
+              className="mb-2.5 flex min-w-0 flex-wrap items-center gap-2"
+            >
+              {secondaryToolbar}
+            </div>
+          ) : null}
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
             <SegmentedControl
               semantics="tab"
               layoutId={ACTIVE_PILL_LAYOUT_ID}

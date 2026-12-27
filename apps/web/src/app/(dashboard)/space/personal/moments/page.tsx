@@ -1,3 +1,4 @@
+import { TopbarBreadcrumb } from "@/components/layout/TopbarBreadcrumb";
 import { PageContainer } from "@/components/ui/PageContainer";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
@@ -26,12 +27,21 @@ export async function generateMetadata(): Promise<Metadata> {
  */
 export default async function PersonalMomentsPage() {
   const t = await getTranslations("moments");
+  const tNav = await getTranslations("nav");
+  const tCommon = await getTranslations("common");
   const user = await requireUser();
   const today = todayInShanghai();
   const moments = await listMoments({ userId: user.id, today });
 
   return (
     <PageContainer>
+      <TopbarBreadcrumb
+        ariaLabel={tCommon("breadcrumb")}
+        items={[
+          { label: tNav("personalSpace") },
+          { label: t("page.title") },
+        ]}
+      />
       <PageHeader
         title={t("page.title")}
         subtitle={t("page.subtitle")}

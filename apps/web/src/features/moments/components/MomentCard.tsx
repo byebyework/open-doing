@@ -3,7 +3,7 @@
 import { PencilIcon, PinIcon, Trash2Icon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 
-import { CARD_SHELL } from "@/components/ui/card";
+import { SOFT_PANEL_SHELL } from "@/components/ui/card";
 import { Button } from "@/components/ui/shadcn/button";
 import { cn } from "@/lib/utils";
 import { WEEKDAY_KEYS } from "@open-doing/core/lib/today";
@@ -129,8 +129,8 @@ export function MomentCard({
     <article
       data-testid={`moment-card-${moment.id}`}
       className={cn(
-        "flex min-w-0 flex-col gap-2 p-5 transition-shadow hover:shadow-[var(--shadow-card-hover)]",
-        CARD_SHELL,
+        SOFT_PANEL_SHELL,
+        "flex min-w-0 flex-col gap-2 p-5 transition-colors hover:border-[var(--border-strong)]",
       )}
     >
       <div className="flex min-w-0 items-center gap-2">
@@ -170,7 +170,7 @@ export function MomentCard({
 
       <p className="text-[12px] text-[var(--ink-400)]">{subText}</p>
 
-      <div className="mt-2 flex items-center gap-1 border-t border-[var(--border-default)] pt-2">
+      <div className="mt-2 flex items-center gap-1 border-t border-[var(--border-subtle)] pt-2">
         <Button
           type="button"
           variant="ghost"

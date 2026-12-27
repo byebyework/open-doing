@@ -461,18 +461,18 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
     expect(table.querySelectorAll("th")[1]!.className).not.toContain("sticky top");
   });
 
-  it("overflow 门控：项目上下文用 976 阈值", () => {
+  it("overflow 门控：团队项目上下文用 980 阈值，与最小表宽一致", () => {
     renderTeamProject();
 
     const table = document.querySelector('[data-testid="space-task-table"]')!;
     expect(table.parentElement!.className).toContain(
-      "@min-[976px]:overflow-visible",
+      "@min-[980px]:overflow-visible",
     );
     expect(table.querySelectorAll("th")[1]!.className).toContain(
-      "@min-[976px]:sticky",
+      "@min-[980px]:sticky",
     );
     expect(table.querySelectorAll("th")[1]!.className).toContain(
-      "@min-[976px]:top-0",
+      "@min-[980px]:top-0",
     );
   });
 
@@ -488,15 +488,15 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
     expect(widths).toEqual([
       "auto",
       "auto",
-      "90px",
-      "100px",
-      "72px",
-      "100px",
-      "120px",
-      "156px",
-      "116px",
+      "84px",
+      "92px",
+      "68px",
+      "92px",
+      "112px",
+      "148px",
+      "112px",
     ]);
-    expect((table as HTMLTableElement).style.minWidth).toBe("1080px");
+    expect((table as HTMLTableElement).style.minWidth).toBe("980px");
   });
 
   it("个人任务表保留较窄的最小内容宽度", () => {
@@ -504,6 +504,22 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
 
     const table = document.querySelector<HTMLTableElement>('[data-testid="space-task-table"]')!;
     expect(table.style.minWidth).toBe("920px");
+  });
+
+  it("个人项目上下文使用更窄的 880 数据面门控", () => {
+    renderTable(
+      <SpaceTaskTable
+        variant="personal"
+        rows={[rowA]}
+        today={TODAY}
+        taskHrefs={{ [rowA.id]: `/personal/tasks/${rowA.id}` }}
+        taskOrigin="project"
+      />,
+    );
+
+    const table = document.querySelector<HTMLTableElement>('[data-testid="space-task-table"]')!;
+    expect(table.style.minWidth).toBe("880px");
+    expect(table.parentElement!.className).toContain("@min-[880px]:overflow-visible");
   });
 
   it("任务模块截止列保持全文可见：非紧凑列宽 180（全文 nowrap ~150px + padding）", () => {
@@ -943,7 +959,10 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
     });
 
     expect(
-      document.querySelector('[data-testid="task-filter-project"]'),
+      document.querySelector('[data-testid="task-filter-back"]'),
+    ).not.toBeNull();
+    expect(
+      document.querySelector('[data-testid="task-filter-status-option-todo"]'),
     ).not.toBeNull();
 
     const option = document.body.querySelector<HTMLElement>(

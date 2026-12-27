@@ -4,7 +4,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 
-import { CARD_SHELL } from "@/components/ui/card";
+import { SOFT_PANEL_SHELL } from "@/components/ui/card";
+import { TopbarBreadcrumb } from "@/components/layout/TopbarBreadcrumb";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { UserAvatar } from "@/components/ui/UserAvatar";
@@ -50,6 +51,7 @@ const JOIN_RESULT_KEYS = {
 export default async function InvitesPage() {
   const user = await requireUser();
   const t = await getTranslations("teams");
+  const tCommon = await getTranslations("common");
   const [received, myJoinRequests] = await Promise.all([
     listReceivedInvites(user.id),
     listMyJoinRequests(user.id),
@@ -84,6 +86,7 @@ export default async function InvitesPage() {
 
   return (
     <PageContainer width="medium" className="py-8 min-[861px]:py-10">
+      <TopbarBreadcrumb ariaLabel={tCommon("breadcrumb")} items={[{ label: t("invitesTitle") }]} />
       <PageHeader className="mb-6" title={t("invitesTitle")} subtitle={t("invitesSubtitle")} />
 
       {everythingEmpty ? (
@@ -113,7 +116,7 @@ export default async function InvitesPage() {
               {pending.map(({ invite, team, invitedBy, memberCount, memberAvatars }) => (
                 <div
                   key={invite.id}
-                  className={`flex items-center gap-3 ${CARD_SHELL} p-4`}
+                  className={`flex items-center gap-3 ${SOFT_PANEL_SHELL} p-4`}
                 >
                   <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-[var(--purple-14)] text-[14px] font-bold text-[var(--purple-600)]">
                     {team.name.slice(0, 1)}
@@ -167,7 +170,7 @@ export default async function InvitesPage() {
               {pendingJoin.map(({ request, team }) => (
                 <div
                   key={request.id}
-                  className={`flex items-center gap-3 ${CARD_SHELL} p-4`}
+                  className={`flex items-center gap-3 ${SOFT_PANEL_SHELL} p-4`}
                 >
                   <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-[var(--purple-14)] text-[14px] font-bold text-[var(--purple-600)]">
                     {team.name.slice(0, 1)}

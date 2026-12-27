@@ -128,7 +128,7 @@ export function AvatarSetting({ userId, name, image }: AvatarSettingProps) {
 
   return (
     <div
-      className="mb-4 flex items-center gap-4 border-b border-[var(--border-default)] pb-4"
+      className="mb-4 flex items-center gap-4 border-b border-[var(--border-subtle)] pb-4"
       data-testid="settings-avatar-row"
     >
       <span className="shrink-0" data-testid="settings-avatar-preview">

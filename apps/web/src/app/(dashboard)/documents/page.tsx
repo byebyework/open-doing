@@ -1,3 +1,4 @@
+import { TopbarBreadcrumb } from "@/components/layout/TopbarBreadcrumb";
 import { PageContainer } from "@/components/ui/PageContainer";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
@@ -24,6 +25,8 @@ export async function generateMetadata(): Promise<Metadata> {
  * 口径，聚合去重后仍是 viewer 可见的同一集合）；置顶卡片走用户级 pin。
  */
 export default async function DocumentsPage() {
+  const t = await getTranslations("documents");
+  const tCommon = await getTranslations("common");
   const user = await requireUser();
   const teams = await listTeamsForUser(user.id);
   const today = todayInShanghai();
@@ -54,6 +57,10 @@ export default async function DocumentsPage() {
 
   return (
     <PageContainer>
+      <TopbarBreadcrumb
+        ariaLabel={tCommon("breadcrumb")}
+        items={[{ label: t("indexTitle") }]}
+      />
       <DocsIndex
         documents={documents}
         pinnedDocuments={pinned}

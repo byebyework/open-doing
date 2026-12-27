@@ -85,6 +85,17 @@ describe("SubtaskList interaction contracts", () => {
     expect(input.value).toBe("");
   });
 
+  it("reveals the add action only after draft text exists", () => {
+    renderList({ subtasks: [], onAdd: async () => {} });
+
+    const input = document.body.querySelector<HTMLInputElement>('[data-testid="subtask-input"]')!;
+    expect(document.body.querySelector('[data-testid="subtask-add-button"]')).toBeNull();
+
+    setValue(input, "新子任务");
+
+    expect(document.body.querySelector('[data-testid="subtask-add-button"]')).not.toBeNull();
+  });
+
   it("adds from Enter key", async () => {
     const onAdd = vi.fn(async () => {});
     renderList({ subtasks: [], onAdd });
@@ -97,6 +108,19 @@ describe("SubtaskList interaction contracts", () => {
     });
 
     expect(onAdd).toHaveBeenCalledWith("键盘子任务");
+  });
+
+  it("Escape clears the subtask draft", () => {
+    renderList({ subtasks: [], onAdd: async () => {} });
+    const input = document.body.querySelector<HTMLInputElement>('[data-testid="subtask-input"]')!;
+    setValue(input, "临时子任务");
+
+    act(() => {
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    });
+
+    expect(input.value).toBe("");
+    expect(document.body.querySelector('[data-testid="subtask-add-button"]')).toBeNull();
   });
 
   it("removes a subtask", async () => {

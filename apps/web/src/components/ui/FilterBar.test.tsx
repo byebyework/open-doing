@@ -27,6 +27,7 @@ const LABELS = {
   filter: "Filter",
   clearAll: "Clear",
   removeField: (label: string) => `Remove ${label}`,
+  backToFieldsLabel: "Back to fields",
 };
 
 describe("FilterBar", () => {

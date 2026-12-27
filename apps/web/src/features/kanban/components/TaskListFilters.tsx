@@ -238,6 +238,7 @@ export function TaskListFilters({ projectField, align = "left" }: TaskListFilter
         removeField: (label) => tCommon("removeFilter", { label }),
         optionSearchPlaceholder: tCommon("filterOptionSearch"),
         noOptions: tCommon("filterNoOptions"),
+        backToFieldsLabel: tCommon("filterBackToFields"),
       }}
       testIdPrefix="task-filter"
       triggerTestId="task-filter-entry"

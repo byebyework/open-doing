@@ -26,6 +26,8 @@ export interface InlineEditableProps {
   /** 只读空值文案；缺省复用 placeholder。 */
   readOnlyEmptyText?: string;
   multiline?: boolean;
+  /** Title chrome hugs the text instead of spanning the whole content column. */
+  variant?: "default" | "title";
   allowEmpty?: boolean;
   maxLength?: number;
   testId?: string;
@@ -49,6 +51,7 @@ export function InlineEditable({
   placeholder,
   readOnlyEmptyText,
   multiline = false,
+  variant = "default",
   allowEmpty = false,
   maxLength,
   testId,
@@ -191,6 +194,8 @@ export function InlineEditable({
             data-testid={testId ? `${testId}-input` : undefined}
             className={cn(
               "m-0 min-h-0 w-full flex-1 resize-none overflow-hidden rounded-[var(--radius-sm)] border-0 bg-transparent p-0 shadow-none outline-none",
+              variant === "title" &&
+                "-mx-2 max-w-[calc(100%+1rem)] px-2 [@supports(field-sizing:content)]:w-auto [@supports(field-sizing:content)]:flex-none [@supports(field-sizing:content)]:[field-sizing:content]",
               "focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-bg)]",
               "disabled:cursor-default disabled:opacity-70",
               className,
@@ -245,6 +250,7 @@ export function InlineEditable({
       data-testid={testId}
       className={cn(
         "m-0 block w-full min-w-0 cursor-text rounded-[var(--radius-sm)] border-0 bg-transparent p-0 text-left transition-[background-color,box-shadow]",
+        variant === "title" && "w-fit max-w-full -mx-2 px-2",
         "hover:bg-[var(--color-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-bg)]",
         className,
         containerClassName,

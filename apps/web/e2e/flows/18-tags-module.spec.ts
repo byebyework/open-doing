@@ -3,7 +3,11 @@ import { expect, test } from "@playwright/test";
 import { TEST_IDS } from "../utils/testids";
 import {
   createPersonalProject,
+  expectReactControlReady,
+  expectReactLocatorReady,
+  openDropdownMenu,
   openPersonalProject,
+  personalProjectSlug,
   registerUser,
   uniqueLabel,
   uniqueUsername,
@@ -58,26 +62,39 @@ test.describe("flow 18: 标签模块", () => {
     await expect(page.getByTestId("tags-module-row").filter({ hasText: taskTagName })).toHaveCount(0);
     await page.getByTestId("tags-search-input").fill("");
 
-    // 4. 概览标签行打标（内联 Popover：勾选即保存，无编辑弹层）
+    // 4. 概览标签行打标（内联 Dropdown：勾选即保存，无编辑弹层）。
+    // 指针点击在高负载 dev 下可能被 Radix pointerup 补发事件对冲；菜单打开与
+    // 选项确认统一走键盘，确保只切换一次。
     await openPersonalProject(page, projectName);
+    await expectReactControlReady(page, "overview-labels-add");
+    await openDropdownMenu(page, "overview-labels-add");
     const labelsTrigger = page.getByTestId("overview-labels-add");
-    await labelsTrigger.click();
-    await page
+    const labelOption = page
       .locator('[data-testid^="overview-labels-option-"]')
-      .filter({ hasText: projTagName })
-      .click();
-    // 勾选即触发保存；等待保存完成（触发器保存期间禁用）再收起 Popover。
+      .filter({ hasText: projTagName });
+    await expect(labelOption).toBeVisible();
+    const saveResponse = page.waitForResponse(
+      (response) =>
+        response.request().method() === "POST" &&
+        response.url().includes(`/projects/${personalProjectSlug(projectName)}`) &&
+        response.ok(),
+    );
+    await labelOption.press("Enter");
+    await expect(labelOption).toHaveAttribute("aria-checked", "true");
+    await saveResponse;
     await expect(labelsTrigger).toBeEnabled({ timeout: 15_000 });
-    await labelsTrigger.click();
+    await page.keyboard.press("Escape");
+    await expect(labelOption).toHaveCount(0);
 
-    // 5. 项目标签关联保留：重新打开详情页，概览标签行显示该项目标签
+    // 5. 项目标签关联保留：重新打开详情页，右侧属性面板显示该项目标签
     await page.goto("/space/personal/projects");
-    await page
+    const projectRowLink = page
       .getByTestId(TEST_IDS.projects.projectsListRow)
       .filter({ hasText: projectName })
       .locator("a")
-      .first()
-      .click();
+      .first();
+    await expectReactLocatorReady(projectRowLink);
+    await projectRowLink.click();
     await expect(page).toHaveURL(/\/space\/personal\/projects\/[^/]+$/, { timeout: 30_000 });
     await expect(
       page

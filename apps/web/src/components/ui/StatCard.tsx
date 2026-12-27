@@ -1,5 +1,9 @@
 import type { ReactNode } from "react";
 
+import { cn } from "@/lib/utils";
+
+import { CARD_SHELL, SOFT_PANEL_SHELL } from "./card";
+
 /** 图标底色语义（管理概览的四张统计卡按原型使用不同色组）。 */
 export type StatCardIconTone = "purple" | "lavender" | "mint" | "info";
 
@@ -25,6 +29,12 @@ export interface StatCardProps {
   icon?: ReactNode;
   /** 图标底色语义；仅在传入 `icon` 时生效，缺省为品牌紫。 */
   iconTone?: StatCardIconTone;
+  /**
+   * card = 传统白色统计卡（Analysis / Admin 继续使用）；
+   * soft = Dashboard 淡框指标：白底、1px 弱边框、无阴影；
+   * quiet = 无框指标，仅用于低密度画布或文本化属性。
+   */
+  variant?: "card" | "soft" | "quiet";
 }
 
 /**
@@ -42,9 +52,18 @@ export function StatCard({
   color,
   icon,
   iconTone = "purple",
+  variant = "card",
 }: StatCardProps) {
   return (
-    <div className="min-w-0 rounded-xl border border-[var(--border-default)] bg-white p-4 shadow-[var(--shadow-rest)] min-[861px]:p-5">
+    <div
+      data-testid="stat-card"
+      className={cn(
+        "min-w-0",
+        variant === "card" &&
+          cn(CARD_SHELL, "p-4 min-[861px]:p-5"),
+        variant === "soft" && cn(SOFT_PANEL_SHELL, "p-4 min-[861px]:p-5"),
+      )}
+    >
       <div className="flex items-center gap-2">
         {icon ? (
           <span
@@ -53,17 +72,34 @@ export function StatCard({
             {icon}
           </span>
         ) : null}
-        <span className="text-[13px] font-medium text-[var(--ink-500)]">
+        <span
+          className={cn(
+            "min-w-0 truncate text-[13px] font-medium",
+            variant === "quiet"
+              ? "text-[var(--color-text-secondary)]"
+              : "text-[var(--ink-500)]",
+          )}
+        >
           {label}
         </span>
       </div>
       <div
-        className="mt-1 text-[30px] font-bold leading-none tracking-[-0.01em] text-[var(--ink-900)]"
+        className={cn(
+          "text-[30px] font-bold leading-none tracking-[-0.01em] text-[var(--ink-900)]",
+          variant === "quiet" ? "mt-2" : "mt-1",
+        )}
         style={color ? { color } : undefined}
       >
         {value}
       </div>
-      <div className="mt-2 text-[12px] text-[var(--ink-400)]">{hint}</div>
+      <div
+        className={cn(
+          "text-[12px] leading-[1.45] text-[var(--ink-400)]",
+          variant === "quiet" ? "mt-2" : "mt-2",
+        )}
+      >
+        {hint}
+      </div>
     </div>
   );
 }

@@ -664,6 +664,7 @@ export function ProjectListTable({
           removeField: (label) => tCommon("removeFilter", { label }),
           optionSearchPlaceholder: tCommon("filterOptionSearch"),
           noOptions: tCommon("filterNoOptions"),
+          backToFieldsLabel: tCommon("filterBackToFields"),
         }}
         testIdPrefix="project-filter"
         search={{

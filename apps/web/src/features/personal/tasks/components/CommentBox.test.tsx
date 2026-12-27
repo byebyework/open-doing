@@ -88,6 +88,19 @@ describe("CommentBox interaction contracts", () => {
     expect(Array.from(document.body.querySelectorAll("button")).filter((b) => b.textContent?.includes("删除"))).toHaveLength(1);
   });
 
+  it("reveals comment actions on focus and keeps them available with a draft", () => {
+    renderBox();
+
+    const textarea = document.body.querySelector("textarea")!;
+    expect(Array.from(document.body.querySelectorAll("button")).some((b) => b.textContent?.includes("发表评论"))).toBe(false);
+
+    act(() => {
+      textarea.focus();
+    });
+
+    expect(Array.from(document.body.querySelectorAll("button")).some((b) => b.textContent?.includes("发表评论"))).toBe(true);
+  });
+
   it("submits a trimmed comment and clears the editor", async () => {
     const onAdd = vi.fn(async () => {});
     renderBox({ onAdd });
@@ -97,6 +110,18 @@ describe("CommentBox interaction contracts", () => {
 
     expect(onAdd).toHaveBeenCalledWith("新评论内容");
     expect(textarea.value).toBe("");
+  });
+
+  it("Escape clears an expanded draft composer", () => {
+    renderBox();
+
+    const textarea = setTextarea("临时评论");
+    act(() => {
+      textarea.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    });
+
+    expect(textarea.value).toBe("");
+    expect(Array.from(document.body.querySelectorAll("button")).some((b) => b.textContent?.includes("发表评论"))).toBe(false);
   });
 
   it("cancel clears the draft", async () => {

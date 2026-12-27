@@ -5,3 +5,10 @@
  */
 export const CARD_SHELL =
   "rounded-xl border border-[var(--border-default)] bg-white shadow-[var(--shadow-rest)]";
+
+/**
+ * 淡框工作区面板：保留白底与 1px 常规弱边界，但去掉常驻阴影；
+ * 比 CARD_SHELL 更轻，同时保证白色 ShellCanvas 内的区域可辨识。用于 Dashboard 等高密度工作区的一级内容分组。
+ */
+export const SOFT_PANEL_SHELL =
+  "rounded-xl border border-[var(--border-default)] bg-[var(--surface-white)]";

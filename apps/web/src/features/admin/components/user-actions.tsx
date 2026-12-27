@@ -12,7 +12,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { CARD_SHELL } from "@/components/ui/card";
+import { SOFT_PANEL_SHELL } from "@/components/ui/card";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { Button } from "@/components/ui/shadcn/button";
 
@@ -151,7 +151,7 @@ export function UserActionsCard({
 
   return (
     <>
-      <section className={`${CARD_SHELL} px-4 py-4 min-[861px]:px-5`}>
+      <section className={`${SOFT_PANEL_SHELL} px-4 py-4 min-[861px]:px-5`}>
         <h2 className="mb-4 text-[15px] font-bold leading-tight text-[var(--ink-900)]">
           {t("detailActionsTitle")}
         </h2>

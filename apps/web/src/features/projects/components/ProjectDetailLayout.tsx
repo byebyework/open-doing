@@ -18,6 +18,13 @@ export interface ProjectDetailLayoutProps {
    * 侧栏是常驻 chrome 不随 tab 重放级联。
    */
   mainKey?: string;
+  /**
+   * reading = 概览/动态等阅读型内容，侧栏收起后保持 976px 居中列；
+   * data = 任务表等数据工作台，使用全宽数据面，避免表格被居中缩窄。
+   */
+  width?: "reading" | "data";
+  /** Tab 行由页面注入；侧栏开关与 Tab 共享同一工具行。 */
+  tabs?: ReactNode;
 }
 
 const SIDEBAR_HIDDEN_KEY = "project-detail-sidebar-hidden";
@@ -35,7 +42,7 @@ const SIDEBAR_STAGGER = 0.04;
  *
  * 动效范围：主列与侧栏卡片首次挂载级联入场；收起/展开本身保持瞬时。
  */
-export function ProjectDetailLayout({ sidebar, children, mainKey }: ProjectDetailLayoutProps) {
+export function ProjectDetailLayout({ sidebar, children, mainKey, width = "reading", tabs }: ProjectDetailLayoutProps) {
   const t = useTranslations("projects");
   const [hidden, setHidden] = useState<boolean>(() => {
     try {
@@ -65,27 +72,40 @@ export function ProjectDetailLayout({ sidebar, children, mainKey }: ProjectDetai
     </motion.div>
   );
 
+  const toggle = (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      data-testid="sidebar-toggle"
+      aria-label={t("sidebarToggle")}
+      aria-pressed={!hidden}
+      onClick={() => setHidden((current) => !current)}
+    >
+      <PanelRightIcon className="size-4" aria-hidden="true" />
+    </Button>
+  );
+
   return (
     <div>
-      <div className="flex justify-end">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          data-testid="sidebar-toggle"
-          aria-label={t("sidebarToggle")}
-          aria-pressed={!hidden}
-          onClick={() => setHidden((current) => !current)}
-        >
-          <PanelRightIcon className="size-4" aria-hidden="true" />
-        </Button>
-      </div>
-      {hidden ? (
-        // WHY: 976 = 容器1320 − 侧栏320 − gap24，与侧栏展开时主列同宽；
-        // 收起后主列不再撑满整页而是居中，评论输入等宽度保持不变。
-        <div className="mx-auto min-w-0 max-w-[976px]">{main}</div>
+      {tabs ? (
+        <div className="mt-4 mb-5 flex items-center justify-between gap-3">
+          <div className="min-w-0 flex-1">{tabs}</div>
+          <div className="flex size-9 shrink-0 items-center justify-center">{toggle}</div>
+        </div>
       ) : (
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="flex justify-end">{toggle}</div>
+      )}
+      {hidden ? (
+        width === "reading" ? (
+          // WHY: 976 = 容器1320 − 侧栏320 − gap24，与侧栏展开时阅读主列同宽；
+          // 收起后评论/概述等阅读内容保持稳定行宽。任务表走 data 分支全宽。
+          <div className="mx-auto min-w-0 max-w-[976px]">{main}</div>
+        ) : (
+          <div className="min-w-0">{main}</div>
+        )
+      ) : (
+        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
           {main}
           <motion.div
             initial={{ opacity: 0, y: 6 }}

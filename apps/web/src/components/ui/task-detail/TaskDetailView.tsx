@@ -16,6 +16,7 @@ import {
 import {
   CalendarDaysIcon,
   CheckCircle2Icon,
+  ChevronDownIcon,
   Clock3Icon,
   DiamondIcon,
   FlagIcon,
@@ -551,6 +552,7 @@ export function TaskDetailView({
               editLabel={t("editTaskAria", { title: titleValue })}
               placeholder={t("titlePlaceholder")}
               maxLength={TASK_TITLE_MAX_LENGTH}
+              variant="title"
               testId="task-title-inline"
               className="break-words text-[30px] font-bold leading-[1.15] tracking-[-0.01em] text-[var(--color-text)] md:text-[30px]"
             />
@@ -712,14 +714,24 @@ export function TaskDetailView({
               icon={<CheckCircle2Icon />}
               interactive={permissions.canEdit}
             >
-              <StatusTag status={status} className={PROPERTY_VALUE_BADGE_CLASS} />
-              {/* 只读（团队态非责任人 / 非管理员）时不给状态切换入口：
-                  服务层同样会拒绝，但界面不应先给出可点的假象。 */}
+              {/* 只读（团队态非责任人 / 非管理员）时只展示状态；可编辑时状态胶囊本身
+                  就是菜单触发器，避免状态值和“更改”按钮形成重复操作入口。 */}
               {permissions.canEdit ? (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild disabled={statusPending !== null}>
-                    <Button variant="quiet" size="sm" className="h-7 px-2">
-                      {t("change")}
+                    <Button
+                      variant="quiet"
+                      size="sm"
+                      data-testid="detail-status-menu"
+                      aria-label={`${t("change")} · ${t("statusLabel")} · ${tStatus(STATUS_LABEL_KEY[status])}`}
+                      className={`${PROPERTY_VALUE_CONTROL_CLASS} gap-1.5`}
+                    >
+                      <StatusTag status={status} />
+                      {statusPending === status ? (
+                        <Loader2Icon aria-hidden="true" className="size-3.5 animate-spin" />
+                      ) : (
+                        <ChevronDownIcon aria-hidden="true" className="size-3.5 text-[var(--color-text-faint)]" />
+                      )}
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="start">
@@ -727,7 +739,7 @@ export function TaskDetailView({
                       <DropdownMenuItem
                         key={candidate}
                         disabled={candidate === status}
-                        onClick={() => {
+                        onSelect={() => {
                           void changeStatus(candidate);
                         }}
                       >
@@ -736,7 +748,9 @@ export function TaskDetailView({
                     ))}
                   </DropdownMenuContent>
                 </DropdownMenu>
-              ) : null}
+              ) : (
+                <StatusTag status={status} className={PROPERTY_VALUE_BADGE_CLASS} />
+              )}
             </PropertyRow>
 
             <PropertyRow

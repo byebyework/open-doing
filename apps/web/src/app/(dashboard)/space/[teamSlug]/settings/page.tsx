@@ -1,3 +1,4 @@
+import { TopbarBreadcrumb } from "@/components/layout/TopbarBreadcrumb";
 import { PageContainer } from "@/components/ui/PageContainer";
 import { displayName } from "@open-doing/types";
 import type { Metadata } from "next";
@@ -7,7 +8,7 @@ import dayjs from "dayjs";
 
 import { formatTaskTimestamp } from "@/lib/date-display";
 import { requireUser } from "@/features/auth/session";
-import { CARD_SHELL } from "@/components/ui/card";
+import { SOFT_PANEL_SHELL } from "@/components/ui/card";
 import { HintBadge } from "@/components/ui/HintBadge";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { UserAvatar } from "@/components/ui/UserAvatar";
@@ -44,6 +45,8 @@ export default async function TeamSettingsPage(
   const { teamSlug } = await props.params;
   const user = await requireUser();
   const t = await getTranslations("teams");
+  const tNav = await getTranslations("nav");
+  const tCommon = await getTranslations("common");
 
   // 团队不存在或非成员一律 404，不泄露存在性。
   const team = await getTeamBySlug(teamSlug);
@@ -72,9 +75,10 @@ export default async function TeamSettingsPage(
 
   return (
     <PageContainer width="medium" className="py-8 min-[861px]:py-10">
-      <div className="mb-1 text-[13px] text-[var(--ink-400)]">
-        {team.name} <span className="mx-1">/</span> {t("settingsHeading")}
-      </div>
+      <TopbarBreadcrumb
+        ariaLabel={tCommon("breadcrumb")}
+        items={[{ label: team.name }, { label: tNav("teamManagement") }]}
+      />
       <PageHeader
         className="mb-8"
         title={t("settingsHeading")}
@@ -82,7 +86,7 @@ export default async function TeamSettingsPage(
       />
 
       {canManage ? (
-        <section className={`mb-5 ${CARD_SHELL} p-5`}>
+        <section className={`mb-6 ${SOFT_PANEL_SHELL} p-5`}>
           <h2 className="mb-1 text-[15px] font-bold text-[var(--ink-900)]">{t("teamInfoTitle")}</h2>
           <p className="mb-4 text-[13px] text-[var(--ink-400)]">
             {t("createdAtLine", { date: dayjs(team.createdAt).format("YYYY-MM-DD") })}
@@ -93,7 +97,7 @@ export default async function TeamSettingsPage(
       ) : null}
 
       {canManage ? (
-        <section className={`mb-5 ${CARD_SHELL} p-5`}>
+        <section className={`mb-6 ${SOFT_PANEL_SHELL} p-5`}>
           <div className="mb-4 flex items-center gap-2">
             <h2 className="text-[15px] font-bold text-[var(--ink-900)]">{t("inviteMembersTitle")}</h2>
             <HintBadge
@@ -136,7 +140,7 @@ export default async function TeamSettingsPage(
       ) : null}
 
       {canManage && joinSettings ? (
-        <section className={`mb-5 ${CARD_SHELL} p-5`}>
+        <section className={`mb-6 ${SOFT_PANEL_SHELL} p-5`}>
           <div className="mb-4 flex items-center gap-2">
             <h2 className="text-[15px] font-bold text-[var(--ink-900)]">{t("joinByCode")}</h2>
             <HintBadge
@@ -155,7 +159,7 @@ export default async function TeamSettingsPage(
       ) : null}
 
       {canManage ? (
-        <section className={`mb-5 ${CARD_SHELL} p-5`}>
+        <section className={`mb-6 ${SOFT_PANEL_SHELL} p-5`}>
           <h2 className="mb-4 text-[15px] font-bold text-[var(--ink-900)]">
             {t("joinRequestsHeading", { count: joinRequests.length })}
           </h2>
@@ -164,7 +168,7 @@ export default async function TeamSettingsPage(
         </section>
       ) : null}
 
-      <section className={`${CARD_SHELL} p-5`}>
+      <section className={`${SOFT_PANEL_SHELL} p-5`}>
         <h2 className="mb-4 text-[15px] font-bold text-[var(--ink-900)]">{t("membersHeading", { count: members.length })}</h2>
         <MemberList
           members={members}
@@ -174,7 +178,7 @@ export default async function TeamSettingsPage(
         />
       </section>
 
-      <section className={`mt-5 ${CARD_SHELL} p-5`}>
+      <section className={`mt-6 ${SOFT_PANEL_SHELL} p-5`}>
         <h2 className="mb-2 text-[15px] font-bold text-[var(--status-overdue)]">{t("dangerZoneTitle")}</h2>
 
         {canLeave ? (
@@ -196,7 +200,7 @@ export default async function TeamSettingsPage(
         ) : null}
 
         {canTransfer ? (
-          <div className={canLeave ? "flex items-center gap-4 border-t border-[var(--border-default)] py-3" : "flex items-center gap-4 py-3"}>
+          <div className={canLeave ? "flex items-center gap-4 border-t border-[var(--border-subtle)] py-3" : "flex items-center gap-4 py-3"}>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 text-[14px] font-semibold text-[var(--ink-900)]">
                 {t("transferTeam")}
@@ -214,7 +218,7 @@ export default async function TeamSettingsPage(
         ) : null}
 
         {canDissolve ? (
-          <div className="flex items-center gap-4 border-t border-[var(--border-default)] py-3">
+          <div className="flex items-center gap-4 border-t border-[var(--border-subtle)] py-3">
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 text-[14px] font-semibold text-[var(--ink-900)]">
                 {t("dissolveTeam")}

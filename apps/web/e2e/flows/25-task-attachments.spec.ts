@@ -5,6 +5,8 @@ import { expect, test } from "@playwright/test";
 import zhMessages from "../../src/i18n/messages/zh.json";
 import {
   createPersonalProject,
+  expectReactControlReady,
+  expectTasksViewTabsReady,
   openPersonalProject,
   personalProjectSlug,
   registerUser,
@@ -44,6 +46,7 @@ test.describe("flow 25: task attachments lifecycle", () => {
     await registerUser(page, username);
     await createPersonalProject(page, projectName);
     await openPersonalProject(page, projectName);
+    await expectReactControlReady(page, TEST_IDS.tasks.newTaskButton);
 
     await page.getByTestId(TEST_IDS.tasks.newTaskButton).click();
     const createDialog = page.getByRole("dialog", { name: zhMessages.tasks.newTaskTitle });
@@ -59,6 +62,7 @@ test.describe("flow 25: task attachments lifecycle", () => {
 
     const projectSlug = personalProjectSlug(projectName);
     await page.goto(`/space/personal/tasks?view=list&project=${projectSlug}`);
+    await expectTasksViewTabsReady(page);
     await page
       .getByRole("link", { name: taskTitle, exact: true })
       .click();
@@ -87,6 +91,7 @@ test.describe("flow 25: task attachments lifecycle", () => {
     // Mobile width keeps the attachment row and destructive action reachable.
     await page.setViewportSize({ width: 390, height: 844 });
     await page.reload();
+    await expectReactControlReady(page, TEST_IDS.tasks.editOpenButton);
     await expect(region).toBeVisible();
     await expect(
       region.getByRole("button", { name: `${zhMessages.taskAttachments.delete} ${FIRST_FILE.name}` }),
@@ -114,6 +119,7 @@ test.describe("flow 25: task attachments lifecycle", () => {
     await expect(region).not.toContainText(FIRST_FILE.name);
 
     // Invalid extensions fail client-side; cancel without saving the draft.
+    await expectReactControlReady(page, TEST_IDS.tasks.editOpenButton);
     await page.getByTestId(TEST_IDS.tasks.editOpenButton).click();
     await expect(editDialog).toBeVisible();
     await editDialog.locator('input[type="file"]').setInputFiles(BLOCKED_FILE);

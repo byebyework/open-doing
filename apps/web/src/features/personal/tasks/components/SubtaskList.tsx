@@ -134,8 +134,8 @@ export function SubtaskList({
       )}
 
       {onAdd ? (
-        <div className="mt-2 rounded-[var(--radius-8)] bg-[var(--surface-subtle)] p-1.5 transition-colors focus-within:bg-[var(--surface-white)] focus-within:ring-[3px] focus-within:ring-[var(--color-focus-ring)]">
-          <div className="flex items-center gap-2">
+        <div className="mt-1">
+          <div className="flex min-h-9 items-center gap-2 rounded-[var(--radius-8)] px-1 transition-colors hover:bg-[var(--color-surface-hover)] focus-within:bg-[var(--surface-white)] focus-within:ring-[3px] focus-within:ring-[var(--color-focus-ring)]">
             <Input
               value={draft}
               variant="bare"
@@ -151,21 +151,31 @@ export function SubtaskList({
                   event.preventDefault();
                   void handleAdd();
                 }
+                if (event.key === "Escape") {
+                  event.preventDefault();
+                  setDraft("");
+                  event.currentTarget.blur();
+                }
               }}
             />
-            <Button
-              size="sm"
-              data-testid="subtask-add-button"
-              onClick={() => {
-                void handleAdd();
-              }}
-              disabled={adding || !draft.trim()}
-            >
-              {adding ? <Loader2Icon className="animate-spin" aria-hidden="true" /> : null}
-              {t("add")}
-            </Button>
+            {draft.trim() ? (
+              <Button
+                size="sm"
+                variant="quiet"
+                data-testid="subtask-add-button"
+                onClick={() => {
+                  void handleAdd();
+                }}
+                disabled={adding}
+              >
+                {adding ? <Loader2Icon className="animate-spin" aria-hidden="true" /> : null}
+                {t("add")}
+              </Button>
+            ) : null}
           </div>
-          <CharCounter value={draft} max={SUBTASK_TITLE_MAX_LENGTH} className="mt-0.5 px-1" />
+          {draft.length > 0 ? (
+            <CharCounter value={draft} max={SUBTASK_TITLE_MAX_LENGTH} className="px-1" />
+          ) : null}
         </div>
       ) : null}
     </div>

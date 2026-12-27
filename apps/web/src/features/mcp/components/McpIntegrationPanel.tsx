@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { CARD_SHELL } from "@/components/ui/card";
+import { SOFT_PANEL_SHELL } from "@/components/ui/card";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -173,7 +173,7 @@ export function McpIntegrationPanel({
         }
       />
 
-      <section className={`${CARD_SHELL} p-5`}>
+      <section className={`${SOFT_PANEL_SHELL} p-5`}>
         <div className="mb-2 flex flex-wrap items-center gap-3">
           <h2 className="flex-1 text-[16px] font-semibold text-[var(--ink-900)]">
             {t("blockATitle")}
@@ -273,7 +273,7 @@ export function McpIntegrationPanel({
       </section>
 
       <section
-        className={`${CARD_SHELL} p-5`}
+        className={`${SOFT_PANEL_SHELL} p-5`}
         data-testid="mcp-client-config"
       >
         <div className="mb-1 flex flex-wrap items-center gap-3">
@@ -339,8 +339,8 @@ export function McpIntegrationPanel({
         </div>
       </section>
 
-      <section className={`${CARD_SHELL} p-5`}>
-        <div className="mb-4 flex items-center justify-between gap-2 border-b border-[var(--border-default)] pb-3">
+      <section className={`${SOFT_PANEL_SHELL} p-5`}>
+        <div className="mb-4 flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
           <div className="flex items-center gap-2">
             <svg
               className="h-4.5 w-4.5 text-[var(--purple-600)]"

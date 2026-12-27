@@ -1,3 +1,4 @@
+import { TopbarBreadcrumb } from "@/components/layout/TopbarBreadcrumb";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
@@ -41,6 +42,8 @@ export default async function TeamAnalysisPage(
   const { range: rangeParam } = await props.searchParams;
 
   const user = await requireUser();
+  const tNav = await getTranslations("nav");
+  const tCommon = await getTranslations("common");
 
   // 团队不存在或非成员一律 404，不泄露存在性。
   const team = await getTeamBySlug(teamSlug);
@@ -58,12 +61,18 @@ export default async function TeamAnalysisPage(
   });
 
   return (
-    <SpaceAnalysis
+    <>
+      <TopbarBreadcrumb
+        ariaLabel={tCommon("breadcrumb")}
+        items={[{ label: team.name }, { label: tNav("analysis") }]}
+      />
+      <SpaceAnalysis
       analysis={analysis}
       range={range}
       today={today}
       basePath={moduleHref(team.slug, "analysis")}
       spaceRef={team.slug}
-    />
+      />
+    </>
   );
 }

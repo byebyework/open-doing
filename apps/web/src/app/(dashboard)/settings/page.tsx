@@ -1,3 +1,4 @@
+import { TopbarBreadcrumb } from "@/components/layout/TopbarBreadcrumb";
 import { PageContainer } from "@/components/ui/PageContainer";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
@@ -5,7 +6,7 @@ import type { ReactNode } from "react";
 
 import { displayName } from "@open-doing/types";
 
-import { CARD_SHELL } from "@/components/ui/card";
+import { SOFT_PANEL_SHELL } from "@/components/ui/card";
 import { HintBadge } from "@/components/ui/HintBadge";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Alert } from "@/components/ui/shadcn/alert";
@@ -29,8 +30,8 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("personalSettingsTitle") };
 }
 
-/** 卡片外壳：与团队设置页保持一致的描边、圆角与阴影。 */
-const CARD_CLASS = `${CARD_SHELL} p-5`;
+/** 设置分区：淡框面板，保留表单边界但不使用常驻阴影。 */
+const CARD_CLASS = `${SOFT_PANEL_SHELL} p-5`;
 
 /** 卡片头部：左侧标题（可带 ⓘ 说明徽章）、右侧说明（对照原型 `.card-header`）。 */
 function SettingsCardHeader({
@@ -69,13 +70,18 @@ export default async function PersonalSettingsPage() {
   const userLanguage = await getUserLanguage(user.id);
   const t = await getTranslations("settings");
   const tProfile = await getTranslations("users.profile");
+  const tCommon = await getTranslations("common");
 
   return (
     // 单列收窄：容器贴合表单内容宽（~600px），输入框全宽填满卡片，避免右侧留白。
     <PageContainer width="narrow">
+      <TopbarBreadcrumb
+        ariaLabel={tCommon("breadcrumb")}
+        items={[{ label: t("title") }]}
+      />
       <PageHeader className="mb-6" title={t("title")} subtitle={t("subtitle")} />
 
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-6">
         <section className={CARD_CLASS}>
           <SettingsCardHeader
             title={tProfile("title")}
@@ -89,7 +95,7 @@ export default async function PersonalSettingsPage() {
           />
 
           <div
-            className="mb-4 flex items-center justify-between gap-4 border-b border-[var(--border-default)] pb-4"
+            className="mb-4 flex items-center justify-between gap-4 border-b border-[var(--border-subtle)] pb-4"
             data-testid="settings-username-row"
           >
             <span className="text-[13px] font-semibold text-[var(--ink-900)]">

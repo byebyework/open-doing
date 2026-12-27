@@ -378,14 +378,12 @@ test.describe("flow 8: 空间级 Analysis", () => {
 });
 
 /**
- * 统计卡根节点：分析页唯一 `rounded-xl` 容器即 `StatCard` 根。
- *
- * WHY: 项目概览卡的 KPI label 与统计卡 label 可能同文（如「本周期完成」），
- * 按 label 文本向上爬层级会同时命中两棵子树，改按卡根类名锚定。
+ * 统计卡根节点：使用组件级稳定 testid，避免与 AppShell 内容层、
+ * 项目概览 KPI 网格等同样使用 rounded-xl 的容器混淆。
  */
 function statCard(page: Page, label: string) {
   return page
-    .locator("div.rounded-xl")
+    .getByTestId("stat-card")
     .filter({ has: page.getByText(label, { exact: true }) });
 }
 

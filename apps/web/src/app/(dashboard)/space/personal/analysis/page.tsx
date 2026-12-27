@@ -1,3 +1,4 @@
+import { TopbarBreadcrumb } from "@/components/layout/TopbarBreadcrumb";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 
@@ -25,6 +26,8 @@ export default async function PersonalAnalysisPage(
   props: PageProps<"/space/personal/analysis">,
 ) {
   const user = await requireUser();
+  const tNav = await getTranslations("nav");
+  const tCommon = await getTranslations("common");
   const today = todayInShanghai();
   const { range: rangeParam } = await props.searchParams;
   const range = parseAnalysisRange(rangeParam);
@@ -32,12 +35,18 @@ export default async function PersonalAnalysisPage(
   const analysis = await getPersonalSpaceAnalysis(user.id, range, today);
 
   return (
-    <SpaceAnalysis
+    <>
+      <TopbarBreadcrumb
+        ariaLabel={tCommon("breadcrumb")}
+        items={[{ label: tNav("personalSpace") }, { label: tNav("analysis") }]}
+      />
+      <SpaceAnalysis
       analysis={analysis}
       range={range}
       today={today}
       basePath={moduleHref("personal", "analysis")}
       spaceRef="personal"
-    />
+      />
+    </>
   );
 }

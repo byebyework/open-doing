@@ -139,7 +139,8 @@
     "removeFilter": "移除筛选：{label}",
     "sortBy": "排序方式",
     "filterOptionSearch": "筛选选项",
-    "filterNoOptions": "没有匹配的选项"
+    "filterNoOptions": "没有匹配的选项",
+    "filterBackToFields": "返回筛选字段"
   },
   "errors": {
     "notLoggedIn": "请先登录",
