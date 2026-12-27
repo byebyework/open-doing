@@ -2,6 +2,7 @@
 
 import type {
   Tag,
+  TaskAttachmentItem,
   TaskDetailModel,
   TaskDetailPermissions,
   TaskDetailViewActions,
@@ -9,7 +10,8 @@ import type {
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import type { ReactNode } from "react";
+
+import type { BreadcrumbItem } from "@/components/ui/Breadcrumb";
 
 import { TaskDetailView } from "@/components/ui/task-detail/TaskDetailView";
 import type { ActionResult } from "@/features/auth/actions";
@@ -17,6 +19,7 @@ import { TaskTagsCell } from "@/features/tags/components/TaskTagsCell";
 import { teamTaskHref } from "@open-doing/core/lib/routes";
 
 import type { TaskFormSubmitValues } from "./TaskFormDialog";
+import { deleteTaskAttachmentAction } from "@/features/task-attachments/actions";
 import {
   addTeamCommentAction,
   addTeamSubtaskAction,
@@ -55,6 +58,10 @@ export interface TeamTaskDetailClientProps {
   backHref: string;
   /** 返回链接文案（缺省「← 返回项目」；任务模块来源传「← 返回任务」）。 */
   backLabel?: string;
+  /** 顶部面包屑层级。 */
+  breadcrumbItems?: BreadcrumbItem[];
+  /** 面包屑导航可访问名称。 */
+  breadcrumbAriaLabel?: string;
   /** 当前登录用户 ID（评论删除入口用）。 */
   currentUserId: string;
   /** 服务端按角色计算的权限位。 */
@@ -71,8 +78,8 @@ export interface TeamTaskDetailClientProps {
   projectOptions: { id: string; name: string; slug: string }[];
   /** 团队 slug（换项目后重建详情 URL 用）。 */
   teamSlug: string;
-  /** 文档卡片插槽（页面组装 DocumentsCard；缺省不渲染）。 */
-  documents?: ReactNode;
+  /** RSC 预取的任务附件。 */
+  attachments?: TaskAttachmentItem[];
 }
 
 /**
@@ -87,6 +94,8 @@ export function TeamTaskDetailClient({
   teamId,
   backHref,
   backLabel,
+  breadcrumbItems,
+  breadcrumbAriaLabel,
   currentUserId,
   permissions,
   assigneeOptions,
@@ -95,7 +104,7 @@ export function TeamTaskDetailClient({
   milestoneOptionsByProject,
   projectOptions,
   teamSlug,
-  documents,
+  attachments,
 }: TeamTaskDetailClientProps) {
   const router = useRouter();
   const tErrors = useTranslations("errors");
@@ -227,6 +236,26 @@ export function TeamTaskDetailClient({
     return result;
   }
 
+  async function handleDeleteAttachment(
+    attachmentId: string,
+  ): Promise<ActionResult<unknown>> {
+    try {
+      await runAction(() => deleteTaskAttachmentAction(attachmentId));
+      router.refresh();
+      return { ok: true, data: undefined };
+    } catch (error) {
+      return {
+        ok: false,
+        errors: {
+          form:
+            error instanceof Error
+              ? error.message
+              : tErrors("operationFailed"),
+        },
+      };
+    }
+  }
+
   return (
     <TaskDetailView
       task={task}
@@ -240,9 +269,13 @@ export function TeamTaskDetailClient({
       onSaveTask={handleSaveTask}
       backHref={backHref}
       backLabel={backLabel}
+      breadcrumbItems={breadcrumbItems}
+      breadcrumbAriaLabel={breadcrumbAriaLabel}
       currentUserId={currentUserId}
       assigneeOptions={assigneeOptions}
       projectOptions={projectOptions}
+      attachments={attachments}
+      onDeleteAttachment={handleDeleteAttachment}
       onAssign={handleAssign}
       metaExtra={
         tagPool ? (
@@ -256,7 +289,6 @@ export function TeamTaskDetailClient({
           />
         ) : undefined
       }
-      documents={documents}
     />
   );
 }

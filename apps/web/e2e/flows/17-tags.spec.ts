@@ -2,6 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { TEST_IDS } from "../utils/testids";
 import {
+  expectReactControlReady,
+  expectTasksViewTabsReady,
   openDropdownMenu,
   registerUser,
   uniqueLabel,
@@ -69,9 +71,10 @@ test.describe("flow 17: 任务标签", () => {
     // 2. 项目详情：新建任务并在弹窗打标
     const projectPath = `/space/${teamSlug}/projects/${projectSlug(projectName)}`;
     await page.goto(projectPath);
-    await page.getByTestId("new-task-button").click();
+    await expectReactControlReady(page, TEST_IDS.tasks.newTaskButton);
+    await page.getByTestId(TEST_IDS.tasks.newTaskButton).click();
     const taskDialog = page.getByRole("dialog");
-    await expect(taskDialog).toBeVisible();
+    await expect(taskDialog).toBeVisible({ timeout: 60_000 });
     await taskDialog.getByTestId("task-title-input").fill(taskTitle);
     await openDropdownMenu(taskDialog, "task-tag-picker-trigger");
     // 菜单 content 由 Radix portal 到 body，不在 dialog 作用域内——查询走 page。
@@ -89,6 +92,7 @@ test.describe("flow 17: 任务标签", () => {
     // 3. 表格标签列可见 pill（项目页只渲染概览：任务列表在任务模块 ?view=list）
     const taskListPath = `/space/${teamSlug}/tasks?view=list&project=${projectSlug(projectName)}`;
     await page.goto(taskListPath);
+    await expectTasksViewTabsReady(page);
     const taskRow = page
       .getByTestId(TEST_IDS.kanban.taskTable)
       .getByRole("row")
@@ -107,6 +111,7 @@ test.describe("flow 17: 任务标签", () => {
     await expect(page.getByTestId("tags-module-row")).toHaveCount(0);
 
     await page.goto(taskListPath);
+    await expectTasksViewTabsReady(page);
     await expect(
       page
         .getByTestId(TEST_IDS.kanban.taskTable)

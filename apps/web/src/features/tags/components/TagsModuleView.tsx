@@ -8,7 +8,7 @@ import { toast } from "sonner";
 
 import type { TagType, TagWithUsage } from "@open-doing/types";
 
-import { CARD_SHELL } from "@/components/ui/card";
+import { SOFT_PANEL_SHELL } from "@/components/ui/card";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { DataTable, type DataTableColumn } from "@/components/ui/DataTable";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
@@ -266,7 +266,7 @@ export function TagsModuleView({ space, initialTags, canManage }: TagsModuleView
 
   return (
     <div data-testid="tags-module-page">
-      <section className={cn(CARD_SHELL, "overflow-hidden")}>
+      <section className={cn(SOFT_PANEL_SHELL, "overflow-hidden")}>
         <div className="flex flex-wrap items-center gap-3 border-b border-[var(--border-subtle)] px-4 py-3">
           <SegmentedControl
             semantics="tab"

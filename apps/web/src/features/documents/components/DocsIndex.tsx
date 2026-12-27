@@ -22,7 +22,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { CARD_SHELL } from "@/components/ui/card";
+import { SOFT_PANEL_SHELL } from "@/components/ui/card";
+import { Panel } from "@/components/ui/Panel";
 import { DataTable, type DataTableColumn } from "@/components/ui/DataTable";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { DialogShell } from "@/components/ui/DialogShell";
@@ -458,7 +459,7 @@ export function DocsIndex({
                   <div
                     key={doc.id}
                     data-testid={`docs-pin-card-${doc.id}`}
-                    className={`${CARD_SHELL} group relative flex h-full min-h-[148px] flex-col gap-2 p-4 transition-[border-color,box-shadow,transform] duration-200 ease-out hover:-translate-y-px hover:border-[var(--border-strong)] hover:shadow-[var(--shadow-card-hover)] focus-within:border-[var(--purple-300)] focus-within:shadow-[var(--shadow-card-hover)]`}
+                    className={`${SOFT_PANEL_SHELL} group relative flex h-full min-h-[148px] flex-col gap-2 p-4 transition-[border-color] duration-200 ease-out hover:border-[var(--border-strong)] focus-within:border-[var(--purple-300)]`}
                   >
                     <div className="flex min-w-0 items-center gap-1.5 pr-8 text-[12px] leading-[18px] text-[var(--ink-500)]">
                       <DocLocationIcon
@@ -505,7 +506,8 @@ export function DocsIndex({
         )}
       </section>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <Panel className="overflow-hidden p-0">
+        <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border-subtle)] px-3 py-3">
         <div className="flex flex-wrap items-center gap-1">
           {DOCS_TABS.map((key) => (
             <button
@@ -722,9 +724,9 @@ export function DocsIndex({
             </PopoverContent>
           </Popover>
         </div>
-      </div>
+        </div>
 
-      <DataTable
+        <DataTable
         columns={columns}
         data={ordered}
         getRowId={(doc) => doc.id}
@@ -759,7 +761,9 @@ export function DocsIndex({
         caption={t("indexTitle")}
         minWidth={760}
         stickyHeader={false}
-      />
+        surface="bare"
+        />
+      </Panel>
 
       <DialogShell
         open={pickOpen}

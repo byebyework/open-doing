@@ -461,18 +461,18 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
     expect(table.querySelectorAll("th")[1]!.className).not.toContain("sticky top");
   });
 
-  it("overflow 门控：项目上下文用 976 阈值", () => {
+  it("overflow 门控：团队项目上下文用 980 阈值，与最小表宽一致", () => {
     renderTeamProject();
 
     const table = document.querySelector('[data-testid="space-task-table"]')!;
     expect(table.parentElement!.className).toContain(
-      "@min-[976px]:overflow-visible",
+      "@min-[980px]:overflow-visible",
     );
     expect(table.querySelectorAll("th")[1]!.className).toContain(
-      "@min-[976px]:sticky",
+      "@min-[980px]:sticky",
     );
     expect(table.querySelectorAll("th")[1]!.className).toContain(
-      "@min-[976px]:top-0",
+      "@min-[980px]:top-0",
     );
   });
 
@@ -488,14 +488,38 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
     expect(widths).toEqual([
       "auto",
       "auto",
-      "90px",
-      "100px",
-      "72px",
-      "100px",
-      "120px",
-      "140px",
-      "116px",
+      "84px",
+      "92px",
+      "68px",
+      "92px",
+      "112px",
+      "148px",
+      "112px",
     ]);
+    expect((table as HTMLTableElement).style.minWidth).toBe("980px");
+  });
+
+  it("个人任务表保留较窄的最小内容宽度", () => {
+    renderPersonal();
+
+    const table = document.querySelector<HTMLTableElement>('[data-testid="space-task-table"]')!;
+    expect(table.style.minWidth).toBe("920px");
+  });
+
+  it("个人项目上下文使用更窄的 880 数据面门控", () => {
+    renderTable(
+      <SpaceTaskTable
+        variant="personal"
+        rows={[rowA]}
+        today={TODAY}
+        taskHrefs={{ [rowA.id]: `/personal/tasks/${rowA.id}` }}
+        taskOrigin="project"
+      />,
+    );
+
+    const table = document.querySelector<HTMLTableElement>('[data-testid="space-task-table"]')!;
+    expect(table.style.minWidth).toBe("880px");
+    expect(table.parentElement!.className).toContain("@min-[880px]:overflow-visible");
   });
 
   it("任务模块截止列保持全文可见：非紧凑列宽 180（全文 nowrap ~150px + padding）", () => {
@@ -885,25 +909,61 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
     );
     expect(bodyRows()).toHaveLength(3);
 
-    // 项目筛选由 TasksViewTabs 的 TaskProjectFilter 承担（URL 驱动，三视图
-    // 常驻）：新触发器在（来自 TaskProjectFilter），旧命名不在（历史残留）。
+    // 列表视图使用统一筛选入口；项目字段收纳在二级菜单中，旧命名不残留。
+    expect(
+      document.querySelector('[data-testid="task-filter-entry"]'),
+    ).not.toBeNull();
     expect(
       document.querySelector('[data-testid="task-filter-project"]'),
-    ).not.toBeNull();
+    ).toBeNull();
     expect(
       document.querySelector('[data-testid="list-filter-project"]'),
     ).toBeNull();
 
-    // 打开状态筛选下拉（Radix 由 pointerdown 触发），点「待办」。
-    const trigger = document.querySelector<HTMLButtonElement>(
+    // 打开统一筛选入口，再进入状态字段二级菜单，点「待办」。
+    const entry = document.querySelector<HTMLButtonElement>(
+      '[data-testid="task-filter-entry"]',
+    );
+    if (!entry) throw new Error("missing task filter entry");
+    act(() => {
+      entry.dispatchEvent(
+        new MouseEvent("pointerdown", { bubbles: true, cancelable: true }),
+      );
+    });
+
+    const trigger = document.querySelector<HTMLElement>(
       '[data-testid="task-filter-status"]',
     );
     if (!trigger) throw new Error("missing status filter trigger");
     act(() => {
       trigger.dispatchEvent(
+        new PointerEvent("pointerenter", {
+          bubbles: true,
+          cancelable: true,
+          pointerType: "mouse",
+        }),
+      );
+      trigger.dispatchEvent(
+        new PointerEvent("pointermove", {
+          bubbles: true,
+          cancelable: true,
+          pointerType: "mouse",
+        }),
+      );
+      trigger.dispatchEvent(
         new MouseEvent("pointerdown", { bubbles: true, cancelable: true }),
       );
+      trigger.dispatchEvent(
+        new MouseEvent("click", { bubbles: true, cancelable: true }),
+      );
     });
+
+    expect(
+      document.querySelector('[data-testid="task-filter-back"]'),
+    ).not.toBeNull();
+    expect(
+      document.querySelector('[data-testid="task-filter-status-option-todo"]'),
+    ).not.toBeNull();
 
     const option = document.body.querySelector<HTMLElement>(
       '[data-testid="task-filter-status-option-todo"]',

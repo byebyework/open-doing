@@ -2,7 +2,7 @@ import { displayName } from "@open-doing/types";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 
-import { CARD_SHELL } from "@/components/ui/card";
+import { SOFT_PANEL_SHELL } from "@/components/ui/card";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { formatTaskTimestamp } from "@/lib/date-display";
@@ -39,13 +39,13 @@ function Card({
   footer?: ReactNode;
 }) {
   return (
-    <section className={`${CARD_SHELL} px-4 py-4 min-[861px]:px-5`}>
+    <section className={`${SOFT_PANEL_SHELL} px-4 py-4 min-[861px]:px-5`}>
       <h2 className="mb-4 text-[15px] font-bold leading-tight text-[var(--ink-900)]">
         {title}
       </h2>
       {children}
       {footer ? (
-        <footer className="mt-4 border-t border-[var(--border-default)] pt-4 text-[13px] text-[var(--muted-foreground)]">
+        <footer className="mt-4 border-t border-[var(--border-subtle)] pt-4 text-[13px] text-[var(--muted-foreground)]">
           {footer}
         </footer>
       ) : null}

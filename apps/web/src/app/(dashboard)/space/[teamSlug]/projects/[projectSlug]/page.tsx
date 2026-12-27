@@ -5,7 +5,7 @@ import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 
 import { PageHeader } from "@/components/ui/PageHeader";
-import { Breadcrumb } from "@/components/ui/Breadcrumb";
+import { TopbarBreadcrumb } from "@/components/layout/TopbarBreadcrumb";
 import { requireUser } from "@/features/auth/session";
 import { DocumentsCard } from "@/features/documents/components/DocumentsCard";
 import { listProjectDocuments } from "@open-doing/core/features/documents/service";
@@ -209,7 +209,7 @@ export default async function TeamProjectPage({
 
   return (
     <PageContainer>
-      <Breadcrumb
+      <TopbarBreadcrumb
         ariaLabel={tCommon("breadcrumb")}
         items={[
           { label: team.name },
@@ -220,7 +220,6 @@ export default async function TeamProjectPage({
 
       {/* 概览页 PageHeader 不带标题（title 显式 undefined）：概览面板内的项目名是唯一 h1。 */}
       <PageHeader
-        className="mt-2"
         title={undefined}
         actions={
           <TeamProjectHeader
@@ -246,12 +245,10 @@ export default async function TeamProjectPage({
         }
       />
 
-      <div className="mt-4">
-        <ProjectDetailTabs active={tab} />
-      </div>
-
       <ProjectDetailLayout
         mainKey={tab}
+        width={tab === "tasks" ? "data" : "reading"}
+        tabs={<ProjectDetailTabs active={tab} />}
         sidebar={
           <>
             <ProjectPropertiesPanel
@@ -281,7 +278,7 @@ export default async function TeamProjectPage({
           </>
         }
       >
-        <div className="mt-5">
+        <div>
           {tab === "tasks" ? (
             tasksTabContent
           ) : tab === "activity" ? (

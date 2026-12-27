@@ -55,9 +55,10 @@ export function SpaceKanbanFilterBar({
   }
 
   return (
-    <div className="mt-6 flex min-w-0 flex-wrap items-center gap-2.5">
+    <div className="flex min-w-0 flex-wrap items-center gap-2.5">
       <SegmentedControl
-        semantics="tab"
+        semantics="group"
+        size="sm"
         testId="kanban-assignee-filter"
         options={[
           { value: "all", label: t("allTasks"), testId: "kanban-assignee-filter-all" },

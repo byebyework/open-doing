@@ -188,10 +188,21 @@ test.describe("flow 14: 任务优先级", () => {
       // 详情页反向验证删除权限：owner 有「删除任务」入口，member 没有
       // （编辑 / 状态切换按钮同样只对有编辑权的一方渲染）。
       await ownerRow.getByRole("link").first().click();
+      await page.getByRole("button", { name: "更多操作" }).click();
+      const ownerDeleteMenuItem = page.getByRole("menuitem", {
+        name: "删除任务",
+      });
+      await expect(ownerDeleteMenuItem).toBeVisible();
+      await ownerDeleteMenuItem.click();
       await expect(
-        page.getByRole("button", { name: "删除任务" }),
+        page.getByRole("dialog").getByRole("heading", { name: "删除任务" }),
       ).toBeVisible();
+      await page.getByRole("button", { name: "取消" }).click();
+
       await guestRow.getByRole("link").first().click();
+      await expect(
+        guestPage.getByRole("button", { name: "更多操作" }),
+      ).toHaveCount(0);
       await expect(
         guestPage.getByRole("button", { name: "删除任务" }),
       ).toHaveCount(0);

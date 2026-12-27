@@ -3,6 +3,7 @@
 import { CheckIcon, ChevronDownIcon, TargetIcon } from "lucide-react";
 import { motion, type Variants } from "motion/react";
 import { useTranslations } from "next-intl";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useRef, useState, type ReactNode } from "react";
 
 import { OD_EASE, OD_MS } from "@/components/ui/overlay-motion";
@@ -58,6 +59,8 @@ export interface TasksViewTabsProps {
   tagOptions?: { id: string; name: string }[];
   /** 里程碑筛选选项（当前项目里程碑）；缺省 / 空数组时不渲染里程碑下拉。 */
   milestoneOptions?: { id: string; name: string }[];
+  /** 空间范围筛选（如团队任务的全部 / 未指派）；位于主视图 Tab 上方。 */
+  secondaryToolbar?: ReactNode;
 }
 
 /**
@@ -171,7 +174,7 @@ function GanttTabToolbar({ projectFilter }: { projectFilter?: ReactNode }) {
         type="button"
         data-testid="gantt-today-button"
         onClick={() => todayScrollRef.current?.()}
-        className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-[var(--radius-pill)] border border-[var(--primary)] bg-(--surface-white) px-2.5 text-[13px] leading-none text-primary transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--primary)]"
+        className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-[var(--radius-pill)] border border-transparent bg-[var(--color-primary-bg)] px-2.5 text-[13px] leading-none text-[var(--color-primary)] transition-colors hover:bg-[var(--color-primary-bg-hover)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--color-focus-ring)]"
       >
         <TargetIcon aria-hidden className="size-3.5" />
         {tDate("today")}
@@ -209,8 +212,12 @@ export function TasksViewTabs({
   allProjectsProgress,
   tagOptions,
   milestoneOptions,
+  secondaryToolbar,
 }: TasksViewTabsProps) {
   const t = useTranslations("kanban");
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const [view, setView] = useState<TasksView>(initialView);
   const [dir, setDir] = useState(1); // 视图序位移符号：+1 向左推进 / -1 向右回退
   // 列表本地筛选 state 归容器所有：provider 包住三视图，切 tab 重置
@@ -218,6 +225,31 @@ export function TasksViewTabs({
   const [filters, setFilters] = useState<ListFilters>(DEFAULT_LIST_FILTERS);
   const [ganttScale, setGanttScale] = useState<GanttScale>("month");
   const [ganttStatus, setGanttStatus] = useState<GanttStatusFilter>("all");
+
+  const activeProject = projects?.find(
+    (project) => project.slug === searchParams.get("project"),
+  );
+
+  function selectProject(slug: string | null) {
+    const params = new URLSearchParams(searchParams);
+    if (slug) {
+      params.set("project", slug);
+    } else {
+      params.delete("project");
+    }
+    const query = params.toString();
+    router.push(query ? `${pathname}?${query}` : pathname);
+  }
+
+  const listProjectField = projects?.length
+    ? {
+        projects,
+        activeSlug: activeProject?.slug ?? null,
+        projectProgress,
+        allProjectsProgress,
+        onSelect: selectProject,
+      }
+    : undefined;
   const todayScrollRef = useRef<(() => void) | null>(null);
 
   // WHY: 里程碑选项是项目级的，而筛选 state 跨 ?project= 切换不重置——
@@ -278,8 +310,19 @@ export function TasksViewTabs({
   return (
     <ListFiltersProvider value={filtersContext}>
       <GanttControlsProvider value={ganttControls}>
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
+        <div
+          ref={(node) => node?.setAttribute("data-hydrated", "true")}
+          data-testid="tasks-view-tabs"
+        >
+          {secondaryToolbar ? (
+            <div
+              data-testid="tasks-view-secondary-toolbar"
+              className="mb-2.5 flex min-w-0 flex-wrap items-center gap-2"
+            >
+              {secondaryToolbar}
+            </div>
+          ) : null}
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
             <SegmentedControl
               semantics="tab"
               layoutId={ACTIVE_PILL_LAYOUT_ID}
@@ -314,8 +357,13 @@ export function TasksViewTabs({
                   />
                 ) : (
                   <>
-                    {view === "list" ? <TaskListFilters /> : null}
-                    {projects?.length ? (
+                    {view === "list" ? (
+                      <TaskListFilters
+                        projectField={listProjectField}
+                        align="right"
+                      />
+                    ) : null}
+                    {view !== "list" && projects?.length ? (
                       <TaskProjectFilter
                         projects={projects}
                         projectProgress={projectProgress}

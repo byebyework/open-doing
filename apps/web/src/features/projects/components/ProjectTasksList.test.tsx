@@ -52,16 +52,47 @@ describe("ProjectTasksList", () => {
     });
   }
 
-  function openAndClick(triggerTestid: string, optionTestid: string) {
-    const trigger = container.querySelector<HTMLElement>(
+  function openField(triggerTestid: string) {
+    const entry = container.querySelector<HTMLElement>(
+      '[data-testid="task-filter-entry"]',
+    );
+    if (!entry) throw new Error("missing task-filter-entry");
+    act(() => {
+      entry.dispatchEvent(
+        new MouseEvent("pointerdown", { bubbles: true, cancelable: true }),
+      );
+    });
+
+    const trigger = document.body.querySelector<HTMLElement>(
       `[data-testid="${triggerTestid}"]`,
     );
     if (!trigger) throw new Error(`missing ${triggerTestid}`);
     act(() => {
       trigger.dispatchEvent(
+        new PointerEvent("pointerenter", {
+          bubbles: true,
+          cancelable: true,
+          pointerType: "mouse",
+        }),
+      );
+      trigger.dispatchEvent(
+        new PointerEvent("pointermove", {
+          bubbles: true,
+          cancelable: true,
+          pointerType: "mouse",
+        }),
+      );
+      trigger.dispatchEvent(
         new MouseEvent("pointerdown", { bubbles: true, cancelable: true }),
       );
+      trigger.dispatchEvent(
+        new MouseEvent("click", { bubbles: true, cancelable: true }),
+      );
     });
+  }
+
+  function openAndClick(triggerTestid: string, optionTestid: string) {
+    openField(triggerTestid);
     const option = document.body.querySelector<HTMLElement>(
       `[data-testid="${optionTestid}"]`,
     );
@@ -78,9 +109,13 @@ describe("ProjectTasksList", () => {
     return String(last[2]);
   }
 
-  it("子表格照常渲染", () => {
+  it("子表格照常渲染，筛选使用右侧数据工具条对齐", () => {
     render();
     expect(container.querySelector('[data-testid="table-slot"]')).not.toBeNull();
+    expect(container.querySelector('[data-align="right"]')).not.toBeNull();
+    expect(
+      container.querySelector('[data-testid="task-filter-entry"]')?.closest("[data-align]")?.getAttribute("data-align"),
+    ).toBe("right");
   });
 
   it("选状态筛选：URL 写入 status 且保留 tab；改回全部则删参", () => {
@@ -113,10 +148,15 @@ describe("ProjectTasksList", () => {
       [{ id: "msB", name: "现存里程碑" }],
       { status: "all", priority: "all", tag: "all", milestone: "msGone" },
     );
-    const trigger = container.querySelector('[data-testid="task-filter-milestone"]');
-    // 初次挂载即触发派生同步：失效 id 回 all，触发器显示「全部」且非激活态。
-    expect(trigger?.textContent).toContain("全部");
-    expect(trigger?.className).not.toContain("border-[var(--primary)]");
+    // 初次挂载即触发派生同步：失效 id 回 all，已选 chip 不渲染。
+    expect(
+      container.querySelector('[data-testid="task-filter-chip-milestone"]'),
+    ).toBeNull();
+    openField("task-filter-milestone");
+    const allOption = document.body.querySelector<HTMLElement>(
+      '[data-testid="task-filter-milestone-option-all"]',
+    );
+    expect(allOption?.getAttribute("aria-checked")).toBe("true");
   });
 
   it("选里程碑写入 ?milestone=，改回全部删参，tab 保留", () => {
@@ -133,8 +173,11 @@ describe("ProjectTasksList", () => {
     expect(url.searchParams.get("tab")).toBe("tasks");
   });
 
-  it("空标签池：不渲染标签下拉", () => {
+  it("空标签池：字段菜单不渲染标签项", () => {
     render([]);
-    expect(container.querySelector('[data-testid="task-filter-tag"]')).toBeNull();
+    openField("task-filter-status");
+    expect(
+      document.body.querySelector('[data-testid="task-filter-tag"]'),
+    ).toBeNull();
   });
 });

@@ -81,6 +81,8 @@ export const TEST_IDS = {
     taskFilterPriority: "task-filter-priority",
     /** 项目筛选（TaskProjectFilter，URL 驱动、两视图常驻）触发器。 */
     taskFilterProject: "task-filter-project",
+    /** 三视图壳根节点：data-hydrated=true 表示客户端事件已就绪。 */
+    viewTabs: "tasks-view-tabs",
     /** 看板 / 列表 / 甘特三视图切换 tab（TasksViewTabs）。 */
     viewTabBoard: "tasks-view-tab-board",
     viewTabList: "tasks-view-tab-list",

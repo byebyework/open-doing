@@ -2,6 +2,8 @@ import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 
 import { EmptyState } from "@/components/ui/EmptyState";
+import { Panel } from "@/components/ui/Panel";
+import { SectionHeading } from "@/components/ui/SectionHeading";
 import type { MilestoneTaskItem } from "@open-doing/core/features/dashboard/team-overview/service";
 import { moduleHref } from "@open-doing/core/lib/routes";
 
@@ -32,15 +34,12 @@ export async function MilestoneList({
   const t = await getTranslations("dashboard");
 
   return (
-    <section className="flex min-w-0 flex-col rounded-xl border border-[var(--border-default)] bg-white p-4 shadow-[var(--shadow-rest)] min-[861px]:p-5">
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <h2 className="text-[15px] font-bold text-[var(--ink-900)]">
-          {t("milestonesTitle")}
-        </h2>
-        <span className="ml-auto text-[12px] text-[var(--ink-400)]">
-          {t("milestonesHint")}
-        </span>
-      </div>
+    <Panel className="flex min-w-0 flex-col p-4 min-[861px]:p-5">
+      <SectionHeading
+        size="dashboard"
+        title={t("milestonesTitle")}
+        actions={<span>{t("milestonesHint")}</span>}
+      />
 
       {tasks.length === 0 ? (
         <EmptyState
@@ -51,14 +50,14 @@ export async function MilestoneList({
         <MilestoneCarousel tasks={tasks} today={today} />
       )}
 
-      <div className="-mx-4 mt-auto border-t border-[var(--border-default)] px-4 pt-2.5 min-[861px]:-mx-5 min-[861px]:px-5">
+      <div className="mt-3">
         <Link
           href={moduleHref(teamSlug, "tasks")}
-          className="text-[13px] font-medium text-[var(--purple-600)] hover:underline"
+          className="inline-flex min-h-8 items-center rounded-[var(--radius-btn)] px-2 -ml-2 text-[13px] font-medium text-[var(--purple-600)] no-underline transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--purple-700)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--purple-600)]"
         >
           {t("viewAllTasks")}
         </Link>
       </div>
-    </section>
+    </Panel>
   );
 }

@@ -3,8 +3,12 @@
 import type { ProjectMemberRef, ProjectStatus, Tag, TaskPriority } from "@open-doing/types";
 import { PROJECT_STATUSES } from "@open-doing/types";
 import {
+  CircleDotIcon,
   ListTodoIcon,
   MoreHorizontalIcon,
+  SignalHighIcon,
+  TagIcon,
+  TagsIcon,
   Trash2Icon,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -25,7 +29,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/shadcn/dropdown-menu";
 import { UserAvatar } from "@/components/ui/UserAvatar";
-import { PriorityChip } from "@/components/ui/PriorityChip";
+import { PriorityChip, PriorityDot } from "@/components/ui/PriorityChip";
 import {
   deletePersonalProjectAction,
   deletePersonalProjectsAction,
@@ -46,7 +50,7 @@ import {
   type ProjectSort,
 } from "@/lib/project-list-view";
 import type { ProjectFormSpace } from "./ProjectForm";
-import { ProjectStatusPill } from "./ProjectStatusPill";
+import { ProjectStatusIcon, ProjectStatusPill } from "./ProjectStatusPill";
 
 /** 每页行数（客户端分页；筛选变化重置页码）。 */
 const PAGE_SIZE = 10;
@@ -102,6 +106,48 @@ export function filterProjectRows(
     if (keyword && !row.name.toLowerCase().includes(keyword)) return false;
     return true;
   });
+}
+
+export interface ProjectFacetCounts {
+  status: Record<ProjectStatus, number>;
+  priority: Record<TaskPriority, number>;
+  tag: Record<string, number>;
+}
+
+/**
+ * Facet counts for Linear-style filter panels. Each field's own selection is
+ * cleared while counting it, so a status panel still shows all status totals
+ * under the other active filters/search.
+ */
+export function getProjectFacetCounts(
+  rows: ProjectListRow[],
+  filters: ProjectListFilters,
+  tagOptions: Tag[],
+): ProjectFacetCounts {
+  const statusScoped = filterProjectRows(rows, { ...filters, statuses: [] });
+  const priorityScoped = filterProjectRows(rows, { ...filters, priorities: [] });
+  const tagScoped = filterProjectRows(rows, { ...filters, tagIds: [] });
+
+  return {
+    status: Object.fromEntries(
+      PROJECT_STATUSES.map((status) => [
+        status,
+        statusScoped.filter((row) => row.status === status).length,
+      ]),
+    ) as Record<ProjectStatus, number>,
+    priority: Object.fromEntries(
+      (["high", "medium", "low"] as const).map((priority) => [
+        priority,
+        priorityScoped.filter((row) => row.priority === priority).length,
+      ]),
+    ) as Record<TaskPriority, number>,
+    tag: Object.fromEntries(
+      tagOptions.map((tag) => [
+        tag.id,
+        tagScoped.filter((row) => row.tags.some((rowTag) => rowTag.id === tag.id)).length,
+      ]),
+    ) as Record<string, number>,
+  };
 }
 
 const priorityRank: Record<TaskPriority, number> = { high: 0, medium: 1, low: 2 };
@@ -360,28 +406,55 @@ export function ProjectListTable({
   const priorityLabel = (priority: TaskPriority) =>
     t(priority === "high" ? "priorityHigh" : priority === "medium" ? "priorityMedium" : "priorityLow");
 
+  const facetCounts = useMemo(
+    () =>
+      getProjectFacetCounts(
+        rows,
+        {
+          statuses: view.statuses,
+          priorities: view.priorities,
+          tagIds: view.tagIds,
+          keyword: view.keyword,
+        },
+        tagOptions,
+      ),
+    [rows, tagOptions, view.keyword, view.priorities, view.statuses, view.tagIds],
+  );
+
   const filterFields = [
     {
       id: "status",
       label: t("colStatus"),
+      icon: <CircleDotIcon />,
       options: PROJECT_STATUSES.map((status) => ({
         value: status,
         label: statusLabel(status),
+        icon: <ProjectStatusIcon status={status} />,
+        count: facetCounts.status[status] || undefined,
       })),
     },
     {
       id: "priority",
       label: t("colPriority"),
+      icon: <SignalHighIcon />,
       options: (["high", "medium", "low"] as const).map((priority) => ({
         value: priority,
         label: priorityLabel(priority),
+        icon: <PriorityDot priority={priority} />,
+        count: facetCounts.priority[priority] || undefined,
       })),
     },
     ...(tagOptions.length > 0
       ? [{
           id: "tag",
           label: t("colTags"),
-          options: tagOptions.map((tag) => ({ value: tag.id, label: tag.name })),
+          icon: <TagsIcon />,
+          options: tagOptions.map((tag) => ({
+            value: tag.id,
+            label: tag.name,
+            icon: <TagIcon className="size-3.5 text-[var(--color-text-faint)]" />,
+            count: facetCounts.tag[tag.id] || undefined,
+          })),
         }]
       : []),
   ];
@@ -444,7 +517,7 @@ export function ProjectListTable({
     {
       accessorKey: "progressPercent",
       header: t("colProgress"),
-      meta: { width: 176 },
+      meta: { width: 156 },
       cell: ({ row: { original: project } }) => (
         <span className="flex items-center gap-2 whitespace-nowrap">
           <span
@@ -453,7 +526,7 @@ export function ProjectListTable({
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={project.progressPercent}
-            className="h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-[var(--color-surface-inset)]"
+            className="h-1.5 w-12 shrink-0 overflow-hidden rounded-full bg-[var(--color-surface-inset)]"
           >
             <span
               className="block h-full rounded-full"
@@ -495,7 +568,7 @@ export function ProjectListTable({
     {
       accessorKey: "endDate",
       header: t("colDueDate"),
-      meta: { width: 120 },
+      meta: { width: 112 },
       cell: ({ row: { original: project } }) =>
         project.endDate ? (
           <span
@@ -519,7 +592,7 @@ export function ProjectListTable({
     {
       accessorKey: "status",
       header: t("colStatus"),
-      meta: { width: 144 },
+      meta: { width: 132 },
       cell: ({ row: { original: project } }) => (
         <div className="-ml-3 whitespace-nowrap">
           <ProjectStatusPill
@@ -536,7 +609,7 @@ export function ProjectListTable({
     {
       id: "actions",
       header: t("colActions"),
-      meta: { width: 64, align: "right" },
+      meta: { width: 56, align: "right" },
       cell: ({ row: { original: project, index } }) => {
         const rowIndex = index - (page - 1) * PAGE_SIZE;
         return (
@@ -549,7 +622,7 @@ export function ProjectListTable({
                 aria-label={t("rowActions", { name: project.name })}
                 data-testid={`project-row-actions-${rowIndex}`}
                 disabled={deleting}
-                className="size-8 text-[var(--color-text-muted)] hover:text-[var(--color-text)] [@media(pointer:coarse)]:size-10"
+                className="size-8 text-[var(--color-text-muted)] opacity-100 transition-opacity hover:text-[var(--color-text)] focus-visible:opacity-100 data-[state=open]:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:group-focus-within:opacity-100 [@media(pointer:coarse)]:size-10"
               >
                 <MoreHorizontalIcon className="size-4" aria-hidden="true" />
               </Button>
@@ -581,6 +654,7 @@ export function ProjectListTable({
   return (
     <div className="flex flex-col gap-4">
       <FilterBar
+        align="right"
         fields={filterFields}
         values={filterValues}
         onChange={changeFilter}
@@ -588,6 +662,9 @@ export function ProjectListTable({
           filter: tCommon("filters"),
           clearAll: tCommon("clearFilters"),
           removeField: (label) => tCommon("removeFilter", { label }),
+          optionSearchPlaceholder: tCommon("filterOptionSearch"),
+          noOptions: tCommon("filterNoOptions"),
+          backToFieldsLabel: tCommon("filterBackToFields"),
         }}
         testIdPrefix="project-filter"
         search={{
@@ -620,6 +697,9 @@ export function ProjectListTable({
         getRowId={(project) => project.id}
         minWidth={880}
         caption={t("listTitle")}
+        surface="bare"
+        tableTestId="project-data-table"
+        rowClassName={() => "group"}
         stickyHeader={false}
         empty={{
           title: t("filterEmpty"),

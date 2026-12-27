@@ -1,3 +1,4 @@
+import { TopbarBreadcrumb } from "@/components/layout/TopbarBreadcrumb";
 import { PageContainer } from "@/components/ui/PageContainer";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
@@ -8,6 +9,8 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { HintBadge } from "@/components/ui/HintBadge";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { ProgressBar } from "@/components/ui/ProgressBar";
+import { SectionHeading } from "@/components/ui/SectionHeading";
+import { Panel } from "@/components/ui/Panel";
 import { StatCard } from "@/components/ui/StatCard";
 import { requireUser } from "@/features/auth/session";
 import { MemberLoadList } from "@/features/dashboard/team-overview/components/MemberLoadList";
@@ -60,6 +63,7 @@ export default async function TeamDashboardPage(
 
   const t = await getTranslations("dashboard");
   const tNav = await getTranslations("nav");
+  const tCommon = await getTranslations("common");
   const today = todayInShanghai();
   const overview = await getTeamOverview({
     teamId: team.id,
@@ -69,27 +73,35 @@ export default async function TeamDashboardPage(
 
   return (
     <PageContainer width="admin">
+      <TopbarBreadcrumb
+        ariaLabel={tCommon("breadcrumb")}
+        items={[{ label: team.name }, { label: tNav("dashboard") }]}
+      />
       <PageHeader title={tNav("dashboard")} subtitle={t("teamSubtitle")} />
 
-      <div className="mt-6 grid grid-cols-2 gap-3 min-[861px]:grid-cols-4 min-[861px]:gap-4">
+      <div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-6 min-[861px]:grid-cols-4 min-[861px]:gap-x-6 min-[861px]:gap-y-8">
         <StatCard
+          variant="soft"
           label={t("statProjects")}
           value={overview.teamStats.projectCount}
           hint={t("statProjectsHint")}
         />
         <StatCard
+          variant="soft"
           label={t("statOverallProgress")}
           value={`${Math.round(overview.teamStats.avgProgress * 100)}%`}
           hint={t("statOverallProgressHint")}
           color="var(--purple-600)"
         />
         <StatCard
+          variant="soft"
           label={t("statDueSoonTasks")}
           value={overview.teamStats.dueSoonCount}
           hint={t("statDueSoonTasksHint")}
           color="var(--warning-600)"
         />
         <StatCard
+          variant="soft"
           label={t("statOverdue")}
           value={overview.teamStats.overdueCount}
           hint={t("statOverdueTasksHint")}
@@ -97,16 +109,13 @@ export default async function TeamDashboardPage(
         />
       </div>
 
-      <div className="mt-6 grid min-w-0 grid-cols-1 gap-4 min-[861px]:grid-cols-2">
-        <section className="min-w-0 rounded-xl border border-[var(--border-default)] bg-white p-4 shadow-[var(--shadow-rest)] min-[861px]:p-5">
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <h2 className="text-[15px] font-bold text-[var(--ink-900)]">
-              {t("healthTitle")}
-            </h2>
-            <span className="ml-auto text-[12px] text-[var(--ink-400)]">
-              {t("healthHint")}
-            </span>
-          </div>
+      <div className="mt-8 grid min-w-0 grid-cols-1 gap-10 min-[861px]:grid-cols-2 min-[861px]:gap-x-12 min-[861px]:gap-y-12">
+        <Panel className="min-w-0 p-4 min-[861px]:p-5">
+          <SectionHeading
+            size="dashboard"
+            title={t("healthTitle")}
+            actions={<span>{t("healthHint")}</span>}
+          />
 
           {overview.projects.length === 0 ? (
             <EmptyState
@@ -114,7 +123,7 @@ export default async function TeamDashboardPage(
               description={t("emptyProjectsDescription")}
             />
           ) : (
-            <ul className="mt-3 flex flex-col gap-3">
+            <ul className="flex flex-col gap-2">
               {overview.projects.map((project) => {
                 const level = resolveProjectHealthLevel(
                   project.hasOverdue,
@@ -163,7 +172,7 @@ export default async function TeamDashboardPage(
               })}
             </ul>
           )}
-        </section>
+        </Panel>
 
         <MilestoneList
           teamSlug={team.slug}
@@ -172,20 +181,17 @@ export default async function TeamDashboardPage(
         />
       </div>
 
-      <section className="mt-5 min-w-0 rounded-xl border border-[var(--border-default)] bg-white p-4 shadow-[var(--shadow-rest)] min-[861px]:p-5">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <h2 className="text-[15px] font-bold text-[var(--ink-900)]">
-            {t("memberLoadTitle")}
-          </h2>
-          <span className="ml-auto text-[12px] text-[var(--ink-400)]">
-            {t("memberLoadHint")}
-          </span>
-        </div>
+      <Panel className="mt-12 min-w-0 p-4 min-[861px]:p-5">
+        <SectionHeading
+          size="dashboard"
+          title={t("memberLoadTitle")}
+          actions={<span>{t("memberLoadHint")}</span>}
+        />
         <MemberLoadList members={overview.members} today={today} />
 
         {/* 未指派信息块收敛为 ⓘ 徽章：触发摘要保留实时计数，
             完整说明与 Kanban 跳转留在弹层。 */}
-        <div className="mt-3 flex justify-end">
+        <div className="mt-6 flex justify-end">
           <HintBadge
             ariaLabel={t("unassignedHintAria")}
             summary={t("unassignedHintSummary", {
@@ -203,7 +209,7 @@ export default async function TeamDashboardPage(
             {t("unassignedHintTail")}
           </HintBadge>
         </div>
-      </section>
+      </Panel>
     </PageContainer>
   );
 }

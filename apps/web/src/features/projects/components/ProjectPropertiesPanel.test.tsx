@@ -299,12 +299,13 @@ describe("ProjectPropertiesPanel 成员行", () => {
       );
     });
 
-    // testid 在状态 pill 上；行容器靠 .justify-between 上溯，行内首个 span 即 label。
-    const pill = document.querySelector(
-      '[data-testid="properties-status-pill"]',
+    // 状态行使用与任务详情属性栏一致的固定 label 列和 36px 行节奏。
+    const rowEl = document.querySelector(
+      '[data-testid="properties-status-row"]',
     )!;
-    const rowEl = pill.closest(".justify-between")!;
     const label = rowEl.querySelector(":scope > span")!;
+    expect(rowEl.className).toContain("grid-cols-[var(--task-detail-label-width)_minmax(0,1fr)]");
+    expect(rowEl.className).toContain("min-h-[var(--task-detail-property-row-height)]");
     expect(label.className).toContain("text-[12px]");
     expect(label.className).not.toContain("text-[13px]");
   });

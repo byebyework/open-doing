@@ -212,6 +212,15 @@ describe("DocsIndex", () => {
     expect(rowIds()).toEqual(["doc-a", "doc-c", "doc-b"]);
     const groups = all('[data-testid="docs-group-row"]').map((row) => row.textContent);
     expect(groups).toEqual(["今天 1", "更早 2"]);
+
+    const table = q<HTMLTableElement>('[data-testid="docs-table"]')!;
+    const tablePanel = table.closest("section");
+    expect(tablePanel?.className).toContain("rounded-xl");
+    expect(tablePanel?.className).toContain("border-[var(--border-default)]");
+    expect(tablePanel?.className).not.toContain("shadow-[var(--shadow-rest)]");
+    expect(tablePanel?.querySelector(".border-b")?.className).toContain(
+      "border-[var(--border-subtle)]",
+    );
   });
 
   it("我的文档 / 共享给我 tab 按创建人过滤并写回 URL", async () => {
@@ -318,7 +327,11 @@ describe("DocsIndex", () => {
 
     renderDocsIndex({ pinnedDocuments: [pinnedDoc] });
 
-    const card = q('[data-testid="docs-pin-card-doc-c"]')!;
+    const card = q<HTMLElement>('[data-testid="docs-pin-card-doc-c"]')!;
+    expect(card.className).toContain("rounded-xl");
+    expect(card.className).toContain("border-[var(--border-default)]");
+    expect(card.className).not.toContain("shadow-[var(--shadow-rest)]");
+    expect(card.className).not.toContain("shadow-[var(--shadow-card-hover)]");
     expect(card.textContent).toContain("团队");
     expect(
       card.querySelector('[data-testid="docs-pin-excerpt-doc-c"]')?.textContent,

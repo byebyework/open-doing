@@ -1,3 +1,4 @@
+import { TopbarBreadcrumb } from "@/components/layout/TopbarBreadcrumb";
 import { PageContainer } from "@/components/ui/PageContainer";
 import { averageProjectProgress, displayName } from "@open-doing/types";
 import type { Metadata } from "next";
@@ -52,6 +53,8 @@ export default async function TeamProjectsPage(
   const { teamSlug } = await props.params;
   const searchParams = await props.searchParams;
   const t = await getTranslations("projects");
+  const tNav = await getTranslations("nav");
+  const tCommon = await getTranslations("common");
   const user = await requireUser();
 
   // 团队不存在或非成员一律 404，不泄露存在性。
@@ -112,11 +115,15 @@ export default async function TeamProjectsPage(
 
   return (
     <PageContainer data-testid="projects-list-page">
+      <TopbarBreadcrumb
+        ariaLabel={tCommon("breadcrumb")}
+        items={[{ label: team.name }, { label: tNav("projects") }]}
+      />
       <PageHeader
         title={
           <>
             {t("listTitle")}{" "}
-            <span className="inline-flex items-center rounded-full bg-[var(--color-primary-bg)] px-2.5 py-0.5 align-middle text-[13px] font-medium text-[var(--color-primary)]">
+            <span className="ml-2 align-middle text-[13px] font-normal text-[var(--color-text-muted)]">
               {t("headerBadge", { count: rows.length, percent: overallPercent })}
             </span>
           </>

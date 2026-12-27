@@ -34,6 +34,7 @@ const SRC_WHITELIST: ReadonlyArray<{ prefix: string; reason: string }> = [
   { prefix: "packages/core/src/features/documents/storage.ts", reason: "S3 环境变量缺失的启动期 throw + S3 对象内部错误（开发者面向，无 UI）" },
   { prefix: "packages/core/src/features/documents/service.ts", reason: "DocumentError zh 兜底（构造参数均携带 documents i18n key）" },
   { prefix: "packages/core/src/features/tasks/service.ts", reason: "DomainError zh 兜底 + 校验标签" },
+  { prefix: "packages/core/src/features/task-attachments/service.ts", reason: "TaskAttachmentError zh 兜底（构造参数均携带 taskAttachments i18n key）" },
   { prefix: "packages/core/src/features/tasks/permissions.ts", reason: "TaskPermissionError zh 兜底（action 层按 errors.forbidden 渲染）" },
   { prefix: "packages/core/src/features/teams/service.ts", reason: "TeamError zh 兜底" },
   { prefix: "apps/web/src/features/admin/service.ts", reason: "AdminError zh 兜底（构造参数均携带 admin i18n key）" },

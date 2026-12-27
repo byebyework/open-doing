@@ -3,14 +3,13 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 
 import { requireUser } from "@/features/auth/session";
-import { DocumentsCard } from "@/features/documents/components/DocumentsCard";
-import { listTaskDocuments } from "@open-doing/core/features/documents/service";
 import { listTags } from "@open-doing/core/features/tags/service";
-import { personalProjectHref, spaceDashboardHref } from "@open-doing/core/lib/routes";
+import { moduleHref, personalProjectHref } from "@open-doing/core/lib/routes";
 import { parseTaskOrigin, projectTasksBackHref, taskModuleBackHref } from "@/lib/task-origin";
 import { listPersonalProjects, listPersonalProjectMilestones } from "@open-doing/core/features/personal/projects/service";
 import { TaskDetailClient } from "@/features/personal/tasks/components/TaskDetailClient";
 import { getPersonalTaskDetail } from "@open-doing/core/features/personal/tasks/service";
+import { listTaskAttachments } from "@open-doing/core/features/task-attachments/service";
 
 interface PersonalTaskDetailPageProps {
   /** Next 16：动态路由参数为 Promise，必须 await。 */
@@ -34,29 +33,52 @@ export default async function PersonalTaskDetailPage({
 
   const user = await requireUser();
   const t = await getTranslations("tasks");
+  const tNav = await getTranslations("nav");
+  const tCommon = await getTranslations("common");
   const task = await getPersonalTaskDetail(user.id, taskId);
 
   if (!task) notFound();
 
+  const attachments = await listTaskAttachments(task.id, user.id);
+
   const projects = await listPersonalProjects(user.id);
+
+  const project = task.projectId
+    ? projects.find((item) => item.id === task.projectId)
+    : undefined;
 
   // 返回地址：任务模块来源回到任务列表同一页；否则回所属个人项目页，
   // 不属于项目时回到「我的任务」。
-  let backHref = spaceDashboardHref("personal");
-  let backLabel = task.projectId ? t("backToProject") : t("backToMyTasks");
+  let backHref = project
+    ? personalProjectHref(project.slug)
+    : moduleHref("personal", "tasks");
+  let backLabel = project ? t("backToProject") : t("backToMyTasks");
   if (origin.fromTasks) {
     backHref = taskModuleBackHref("personal", origin);
     backLabel = t("backToTasks");
-  } else if (task.projectId) {
-    const project = projects.find((item) => item.id === task.projectId);
-    if (project) {
-      const base = personalProjectHref(project.slug);
-      // 项目详情任务 tab 来源：回到 ?tab=tasks 同视图；否则回项目概览。
-      backHref = origin.fromProject
-        ? projectTasksBackHref(base, origin)
-        : base;
-    }
+  } else if (project && origin.fromProject) {
+    // 项目详情任务 tab 来源：回到 ?tab=tasks 同视图；否则回项目概览。
+    backHref = projectTasksBackHref(personalProjectHref(project.slug), origin);
   }
+
+  const breadcrumbItems = origin.fromTasks
+    ? [
+        { label: tNav("personalSpace") },
+        { label: tNav("tasks"), href: backHref },
+        { label: task.title },
+      ]
+    : project
+      ? [
+          { label: tNav("personalSpace") },
+          { label: tNav("projects"), href: moduleHref("personal", "projects") },
+          { label: project.name, href: backHref },
+          { label: task.title },
+        ]
+      : [
+          { label: tNav("personalSpace") },
+          { label: tNav("tasks"), href: moduleHref("personal", "tasks") },
+          { label: task.title },
+        ];
 
   // 任务打标只接受 task 类型标签。
   const taskTagPool = (await listTags({ ownerId: user.id })).filter(
@@ -79,27 +101,19 @@ export default async function PersonalTaskDetailPage({
   const milestoneOptions = task.projectId
     ? (milestoneOptionsByProject[task.projectId] ?? [])
     : [];
-  const documents = await listTaskDocuments(taskId, user.id);
-
   return (
     <TaskDetailClient
       task={{ ...task, creatorName: displayName(user) }}
       milestoneOptions={milestoneOptions}
       milestoneOptionsByProject={milestoneOptionsByProject}
       projectOptions={projects.map(({ id, name, slug }) => ({ id, name, slug }))}
-      documents={
-        <DocumentsCard
-          documents={documents}
-          target={{ kind: "task", taskId: task.id }}
-          space={{ kind: "personal" }}
-          canLink
-          viewerId={user.id}
-        />
-      }
       backHref={backHref}
       backLabel={backLabel}
+      breadcrumbItems={breadcrumbItems}
+      breadcrumbAriaLabel={tCommon("breadcrumb")}
       currentUserId={user.id}
       tagPool={taskTagPool}
+      attachments={attachments}
     />
   );
 }

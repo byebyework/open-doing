@@ -1,3 +1,4 @@
+import { TopbarBreadcrumb } from "@/components/layout/TopbarBreadcrumb";
 import { PageContainer } from "@/components/ui/PageContainer";
 import type { Metadata } from "next";
 import { displayName } from "@open-doing/types";
@@ -49,6 +50,7 @@ export default async function TeamCalendarPage(
 
   const t = await getTranslations("calendar");
   const tNav = await getTranslations("nav");
+  const tCommon = await getTranslations("common");
   const user = await requireUser();
 
   // 团队不存在或非成员一律 404，不泄露存在性。
@@ -98,6 +100,10 @@ export default async function TeamCalendarPage(
 
   return (
     <PageContainer>
+      <TopbarBreadcrumb
+        ariaLabel={tCommon("breadcrumb")}
+        items={[{ label: team.name }, { label: tNav("calendar") }]}
+      />
       <PageHeader title={tNav("calendar")} subtitle={t("teamSubtitle")} />
 
       <div className="mt-5">

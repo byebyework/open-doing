@@ -14,6 +14,7 @@ import { useTranslations } from "next-intl";
 
 import { PROJECT_STATUS_COLORS } from "@open-doing/core/features/projects/constants";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/shadcn/dropdown-menu";
+import { cn } from "@/lib/utils";
 
 import { attrPillTriggerClass } from "./AttrPill";
 
@@ -25,6 +26,27 @@ const STATUS_ICONS: Record<ProjectStatus, React.ReactNode> = {
   completed: <CircleCheckIcon className="size-3.5" aria-hidden="true" />,
   canceled: <CircleXIcon className="size-3.5" aria-hidden="true" />,
 };
+
+export function ProjectStatusIcon({
+  status,
+  className,
+}: {
+  status: ProjectStatus;
+  className?: string;
+}) {
+  return (
+    <span
+      className={cn(
+        "inline-flex size-4 shrink-0 items-center justify-center [&_svg]:size-3.5",
+        className,
+      )}
+      style={{ color: PROJECT_STATUS_COLORS[status] }}
+      aria-hidden="true"
+    >
+      {STATUS_ICONS[status]}
+    </span>
+  );
+}
 
 export interface ProjectStatusPillProps {
   status: ProjectStatus;
@@ -72,7 +94,7 @@ export function ProjectStatusPill({
           data-testid={testid}
           className={attrPillTriggerClass(quiet, quiet ? "" : "min-w-24")}
         >
-          <span style={{ color: PROJECT_STATUS_COLORS[status] }}>{STATUS_ICONS[status]}</span>
+          <ProjectStatusIcon status={status} />
           <span>{statusLabel(status)}</span>
         </button>
       </DropdownMenuTrigger>
@@ -85,9 +107,7 @@ export function ProjectStatusPill({
               if (onChange) void onChange(kind);
             }}
           >
-            <span style={{ color: PROJECT_STATUS_COLORS[kind] }}>
-              {STATUS_ICONS[kind]}
-            </span>
+            <ProjectStatusIcon status={kind} />
             <span className="flex-1">{statusLabel(kind)}</span>
             {kind === status ? (
               <CheckIcon className="size-3.5 text-[var(--color-text)]" aria-hidden="true" />

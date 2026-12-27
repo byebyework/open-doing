@@ -1,3 +1,4 @@
+import { TopbarBreadcrumb } from "@/components/layout/TopbarBreadcrumb";
 import { PageContainer } from "@/components/ui/PageContainer";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
@@ -34,6 +35,8 @@ export default async function TeamTagsPage(
 ) {
   const { teamSlug } = await props.params;
   const t = await getTranslations("labels");
+  const tNav = await getTranslations("nav");
+  const tCommon = await getTranslations("common");
   const user = await requireUser();
 
   const team = await getTeamBySlug(teamSlug);
@@ -44,8 +47,12 @@ export default async function TeamTagsPage(
 
   return (
     <PageContainer>
+      <TopbarBreadcrumb
+        ariaLabel={tCommon("breadcrumb")}
+        items={[{ label: team.name }, { label: tNav("tags") }]}
+      />
       <PageHeader title={t("title")} subtitle={t("subtitle")} />
-      <div className="mt-6">
+      <div className="mt-8">
         <TagsModuleView
           space={{ kind: "team", teamId: team.id }}
           initialTags={tags}

@@ -2,7 +2,7 @@
 
 import { Loader2Icon } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { Button } from "@/components/ui/shadcn/button";
@@ -60,8 +60,11 @@ export function CommentBox({
   const t = useTranslations("tasks");
   const tCommon = useTranslations("common");
   const [draft, setDraft] = useState("");
+  const [focused, setFocused] = useState(false);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [submitting, setSubmitting] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const expanded = focused || draft.trim().length > 0 || submitting;
 
   async function handleSubmit() {
     const content = draft.trim();
@@ -71,6 +74,8 @@ export function CommentBox({
     try {
       await onAdd(content);
       setDraft("");
+      setFocused(false);
+      textareaRef.current?.blur();
     } catch {
       // 错误提示由调用方负责。
     } finally {
@@ -118,7 +123,7 @@ export function CommentBox({
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="ml-auto text-destructive opacity-0 hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100"
+                      className="ml-auto text-destructive opacity-0 hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-100"
                       disabled={deletingId === comment.id}
                       onClick={() => {
                         void handleDelete(comment.id);
@@ -141,36 +146,68 @@ export function CommentBox({
         </div>
       )}
 
-      <div className="mt-5">
+      <div
+        className={
+          expanded
+            ? "mt-5 rounded-[var(--radius-8)] bg-[var(--surface-subtle)] p-2 transition-colors focus-within:bg-[var(--surface-white)] focus-within:ring-[3px] focus-within:ring-[var(--color-focus-ring)]"
+            : "mt-5 rounded-[var(--radius-8)] transition-colors focus-within:bg-[var(--surface-subtle)]"
+        }
+      >
         <Textarea
+          ref={textareaRef}
           value={draft}
-          rows={3}
+          variant="subtle"
+          rows={expanded ? 3 : 1}
           maxLength={COMMENT_MAX_LENGTH}
           aria-label={t("commentAria")}
           placeholder={t("commentPlaceholder")}
           disabled={submitting}
+          onFocus={() => setFocused(true)}
+          onBlur={() => {
+            if (!draft.trim()) setFocused(false);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              event.preventDefault();
+              setDraft("");
+              setFocused(false);
+              textareaRef.current?.blur();
+            }
+          }}
           onChange={(event) => setDraft(event.target.value)}
+          className={
+            expanded
+              ? "min-h-0"
+              : "min-h-0 border-transparent bg-transparent shadow-none hover:bg-transparent focus-visible:border-transparent focus-visible:ring-0"
+          }
         />
-        <CharCounter value={draft} max={COMMENT_MAX_LENGTH} />
-
-        <div className="mt-2.5 flex justify-end gap-2">
-          <Button
-            variant="outline"
-            disabled={submitting || draft.length === 0}
-            onClick={() => setDraft("")}
-          >
-            {tCommon("cancel")}
-          </Button>
-          <Button
-            disabled={submitting || !draft.trim()}
-            onClick={() => {
-              void handleSubmit();
-            }}
-          >
-            {submitting ? <Loader2Icon className="animate-spin" aria-hidden="true" /> : null}
-            {t("postComment")}
-          </Button>
-        </div>
+        {expanded ? (
+          <>
+            <CharCounter value={draft} max={COMMENT_MAX_LENGTH} />
+            <div className="mt-2.5 flex justify-end gap-2">
+              <Button
+                variant="quiet"
+                disabled={submitting || draft.length === 0}
+                onClick={() => {
+                  setDraft("");
+                  setFocused(false);
+                  textareaRef.current?.blur();
+                }}
+              >
+                {tCommon("cancel")}
+              </Button>
+              <Button
+                disabled={submitting || !draft.trim()}
+                onClick={() => {
+                  void handleSubmit();
+                }}
+              >
+                {submitting ? <Loader2Icon className="animate-spin" aria-hidden="true" /> : null}
+                {t("postComment")}
+              </Button>
+            </div>
+          </>
+        ) : null}
       </div>
     </div>
   );

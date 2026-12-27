@@ -19,6 +19,7 @@ import {
 } from "../actions";
 import {
   filterProjectRows,
+  getProjectFacetCounts,
   ProjectListTable,
   sortProjectRows,
   type ProjectListFilters,
@@ -179,6 +180,48 @@ describe("filterProjectRows（纯函数）", () => {
   });
 });
 
+describe("getProjectFacetCounts", () => {
+  const tagOptions = [tag("t1", "核心目标"), tag("t2", "日常维护")];
+
+  it("counts options under other filters while clearing the field being counted", () => {
+    const counts = getProjectFacetCounts(
+      rows,
+      {
+        statuses: ["in_progress"],
+        priorities: [],
+        tagIds: [],
+        keyword: "alpha",
+      },
+      tagOptions,
+    );
+
+    expect(counts.status).toMatchObject({
+      backlog: 0,
+      planned: 0,
+      in_progress: 1,
+      completed: 0,
+      canceled: 0,
+    });
+    expect(counts.priority.high).toBe(1);
+    expect(counts.tag.t1).toBe(1);
+    expect(counts.tag.t2).toBe(0);
+  });
+
+  it("keeps cross-field AND constraints in facet counts", () => {
+    const counts = getProjectFacetCounts(
+      rows,
+      { statuses: [], priorities: ["low"], tagIds: [], keyword: "" },
+      tagOptions,
+    );
+
+    expect(counts.status.completed).toBe(1);
+    expect(counts.status.backlog).toBe(0);
+    expect(counts.priority.low).toBe(1);
+    expect(counts.tag.t1).toBe(1);
+    expect(counts.tag.t2).toBe(1);
+  });
+});
+
 describe("sortProjectRows", () => {
   it("sorts by creation, priority and due date with missing dates last", () => {
     expect(sortProjectRows(rows, "created_desc").map((row) => row.id)).toEqual(["c", "b", "a"]);
@@ -268,6 +311,17 @@ describe("ProjectListTable（DOM 探针）", () => {
     expect(queryAll("project-row")).toHaveLength(3);
     const link = document.body.querySelector<HTMLAnchorElement>('a[data-testid="project-row-0"]');
     expect(link?.getAttribute("href")).toBe("/space/growth/projects/alpha");
+    const table = document.body.querySelector<HTMLTableElement>('[data-testid="project-data-table"]');
+    expect(table).not.toBeNull();
+    expect(table?.parentElement?.className).toContain("relative");
+    expect(table?.parentElement?.className).toContain("overflow-x-auto");
+    expect(table?.parentElement?.className).not.toContain("rounded-xl");
+    expect(table?.parentElement?.className).not.toContain("shadow-[var(--shadow-rest)]");
+    const row = document.body.querySelector<HTMLElement>('[data-testid="project-row"]');
+    expect(row?.className).toContain("group");
+    const actions = document.body.querySelector<HTMLElement>('[data-testid="project-row-actions-0"]');
+    expect(actions?.className).toContain("group-hover:opacity-100");
+    expect(actions?.className).toContain("group-focus-within:opacity-100");
   });
 
   it("团队表格包含选择列与 7 个业务列（负责人/截止时间在列）", () => {

@@ -1,3 +1,4 @@
+import { TopbarBreadcrumb } from "@/components/layout/TopbarBreadcrumb";
 import { PageContainer } from "@/components/ui/PageContainer";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
@@ -31,6 +32,7 @@ export default async function PersonalCalendarPage(
 ) {
   const t = await getTranslations("calendar");
   const tNav = await getTranslations("nav");
+  const tCommon = await getTranslations("common");
   const user = await requireUser();
   const today = todayInShanghai();
   const { month: monthParam } = await props.searchParams;
@@ -69,6 +71,13 @@ export default async function PersonalCalendarPage(
 
   return (
     <PageContainer>
+      <TopbarBreadcrumb
+        ariaLabel={tCommon("breadcrumb")}
+        items={[
+          { label: tNav("personalSpace") },
+          { label: tNav("calendar") },
+        ]}
+      />
       <PageHeader title={tNav("calendar")} subtitle={t("personalSubtitle")} />
 
       <div className="mt-5">

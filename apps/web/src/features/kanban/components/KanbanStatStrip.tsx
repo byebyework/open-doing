@@ -6,8 +6,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 
 import type { TaskStatus } from "@open-doing/types";
 
-import { CARD_SHELL } from "@/components/ui/card";
 import { HintBadge } from "@/components/ui/HintBadge";
+import { cn } from "@/lib/utils";
 
 import type { KanbanStats } from "@open-doing/core/features/kanban/service";
 
@@ -40,8 +40,9 @@ interface StatChip {
   valueClass?: string;
 }
 
-/** chip 卡片外壳（对照原型 `.card .stat`：描边圆角卡、左对齐三行）。 */
-const CHIP_CLASS = `${CARD_SHELL} px-4 py-3 text-left transition-colors hover:border-[var(--primary)]`;
+/** Quiet filter metric: spacing/hover separate values; no card border or shadow. */
+const CHIP_CLASS =
+  "group flex min-h-[72px] flex-col justify-between gap-1 rounded-[var(--radius-12)] px-3 py-2 text-left transition-colors duration-150 hover:bg-[var(--color-surface-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus-ring)] active:bg-[var(--color-surface-selected)]";
 
 /**
  * 看板统计带（对照 `space-kanban-*.html` 的 `.kb-stats`）。
@@ -132,7 +133,7 @@ export function KanbanStatStrip({
   return (
     <div className="mt-6">
       {/* 口径说明收敛为 ⓘ 徽章：静态说明，触发器只留短摘要。 */}
-      <div className="mb-3 flex justify-end">
+      <div className="mb-2 flex justify-end">
         <HintBadge
           ariaLabel={t("statsHintAria")}
           summary={t("statsHintSummary")}
@@ -144,7 +145,11 @@ export function KanbanStatStrip({
           ]}
         />
       </div>
-      <div className="grid grid-cols-2 gap-3 min-[481px]:grid-cols-3 min-[861px]:grid-cols-5">
+      <div
+        role="group"
+        aria-label={t("statsHintAria")}
+        className="grid grid-cols-2 gap-2 min-[481px]:grid-cols-3 min-[861px]:grid-cols-5"
+      >
         {chips.map((chip) => {
           const pressed = isActive(chip);
 
@@ -155,23 +160,28 @@ export function KanbanStatStrip({
               data-filter={chip.filter}
               aria-pressed={pressed}
               onClick={() => toggle(chip)}
-              className={`${CHIP_CLASS} ${
-                pressed
-                  ? "border-[var(--primary)] shadow-[inset_0_0_0_1px_var(--primary)]"
-                  : ""
-              }`}
+              className={cn(
+                CHIP_CLASS,
+                pressed &&
+                  "bg-[var(--color-surface-selected)] hover:bg-[var(--color-surface-selected)]",
+              )}
             >
-              <div className="text-[13px] font-medium text-[var(--ink-500)]">
+              <div className="truncate text-[12px] font-medium text-[var(--color-text-muted)]">
                 {chip.label}
               </div>
               <div
-                className={`my-1.5 text-[30px] font-extrabold leading-[1.1] tracking-[-0.02em] ${
-                  chip.valueClass ?? "text-[var(--ink-900)]"
+                className={`text-[20px] font-semibold leading-6 tracking-[-0.02em] tabular-nums ${
+                  chip.valueClass ?? "text-[var(--color-text)]"
                 }`}
               >
                 {chip.value}
               </div>
-              <div className="text-[12px] text-[var(--ink-400)]">{chip.delta}</div>
+              <div
+                title={chip.delta}
+                className="truncate text-[11px] leading-4 text-[var(--color-text-faint)]"
+              >
+                {chip.delta}
+              </div>
             </button>
           );
         })}

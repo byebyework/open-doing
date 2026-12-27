@@ -20,13 +20,119 @@ vi.mock("next/navigation", () => ({
 }));
 
 vi.mock("next/link", () => ({
-  default: ({ href, children }: { href: string; children: React.ReactNode }) => (
-    <a href={href}>{children}</a>
+  default: ({
+    href,
+    children,
+    ...rest
+  }: {
+    href: string;
+    children: React.ReactNode;
+  } & React.AnchorHTMLAttributes<HTMLAnchorElement>) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
   ),
   useLinkStatus: () => ({ pending: false }),
 }));
 
-const { SpaceNavMenu } = await import("./SpaceNavMenu");
+const { SpaceNavMenu, resolveActiveSpaceModule } = await import("./SpaceNavMenu");
+
+(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+function renderSpaceNav() {
+  const container = document.createElement("div");
+  document.body.appendChild(container);
+  const root = createRoot(container);
+  act(() => {
+    root.render(
+      <NextIntlClientProvider locale={"zh" as AppLocale} messages={zh}>
+        <SpaceNavMenu
+          data={{
+            teams: [{ slug: "growth", name: "增长突击队" }],
+            pendingInviteCount: 0,
+            loggedIn: true,
+            isAdmin: false,
+          }}
+        />
+      </NextIntlClientProvider>,
+    );
+  });
+  return { container, root };
+}
+
+describe("SpaceNavMenu 任务详情来源高亮", () => {
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  it("从任务模块进入项目下任务详情时高亮任务导航", () => {
+    navigation.pathname =
+      "/space/growth/projects/website-redesign/tasks/task-1";
+    navigation.search = "from=tasks&view=list&page=2";
+
+    expect(
+      resolveActiveSpaceModule(
+        navigation.pathname,
+        new URLSearchParams(navigation.search),
+      ),
+    ).toBe("tasks");
+
+    const { container, root } = renderSpaceNav();
+    const tasksLink = container.querySelector<HTMLAnchorElement>(
+      'a[href="/space/growth/tasks"]',
+    );
+    const projectsLink = container.querySelector<HTMLAnchorElement>(
+      'a[href="/space/growth/projects"]',
+    );
+
+    expect(tasksLink?.getAttribute("aria-current")).toBe("page");
+    expect(tasksLink?.className).toContain("text-[var(--purple-600)]");
+    expect(projectsLink?.getAttribute("aria-current")).toBeNull();
+
+    act(() => root.unmount());
+    container.remove();
+  });
+
+  it("从项目上下文进入任务详情时保持项目导航高亮", () => {
+    navigation.pathname =
+      "/space/growth/projects/website-redesign/tasks/task-1";
+    navigation.search = "from=project&tab=tasks";
+
+    const { container, root } = renderSpaceNav();
+    const tasksLink = container.querySelector<HTMLAnchorElement>(
+      'a[href="/space/growth/tasks"]',
+    );
+    const projectsLink = container.querySelector<HTMLAnchorElement>(
+      'a[href="/space/growth/projects"]',
+    );
+
+    expect(projectsLink?.getAttribute("aria-current")).toBe("page");
+    expect(tasksLink?.getAttribute("aria-current")).toBeNull();
+
+    act(() => root.unmount());
+    container.remove();
+  });
+
+  it("无来源参数的项目任务详情保持项目导航高亮", () => {
+    navigation.pathname =
+      "/space/growth/projects/website-redesign/tasks/task-1";
+    navigation.search = "";
+
+    const { container, root } = renderSpaceNav();
+    const tasksLink = container.querySelector<HTMLAnchorElement>(
+      'a[href="/space/growth/tasks"]',
+    );
+    const projectsLink = container.querySelector<HTMLAnchorElement>(
+      'a[href="/space/growth/projects"]',
+    );
+
+    expect(projectsLink?.getAttribute("aria-current")).toBe("page");
+    expect(tasksLink?.getAttribute("aria-current")).toBeNull();
+
+    act(() => root.unmount());
+    container.remove();
+  });
+});
 
 describe("SpaceNavMenu 系统页空间上下文", () => {
   let container: HTMLDivElement;

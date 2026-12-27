@@ -3,22 +3,22 @@
 import {
   ArrowUpDownIcon,
   ChevronDownIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   ListFilterIcon,
   SearchIcon,
   XIcon,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/shadcn/dropdown-menu";
 import { Input } from "@/components/ui/shadcn/input";
@@ -27,12 +27,22 @@ import { cn } from "@/lib/utils";
 export interface FilterOption {
   value: string;
   label: string;
+  /** Optional semantic icon rendered before the option label. */
+  icon?: ReactNode;
+  /** Optional facet count shown as muted trailing metadata. */
+  count?: number;
 }
 
 export interface FilterField {
   id: string;
   label: string;
+  /** Optional field icon shown in the field list and applied token. */
+  icon?: ReactNode;
   options: FilterOption[];
+  /** Render value choices as single-select semantics while keeping the shared panel. */
+  singleSelect?: boolean;
+  /** Optional reset row label (for legacy filters whose empty value is "all"). */
+  allLabel?: string;
 }
 
 export type FilterValues = Record<string, string[]>;
@@ -41,10 +51,15 @@ export interface FilterBarLabels {
   filter: string;
   clearAll: string;
   removeField: (label: string) => string;
+  /** When both option-search labels are supplied, long value lists get a filter input. */
+  optionSearchPlaceholder?: string;
+  noOptions?: string;
+  /** Accessible label for returning from the option list to the field list. */
+  backToFieldsLabel: string;
 }
 
 const triggerClass =
-  "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[var(--radius-btn)] border px-2.5 text-[12px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--color-focus-ring)]";
+  "inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-btn)] border border-transparent bg-transparent px-2.5 text-[12px] font-medium text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--color-focus-ring)] data-[state=open]:bg-[var(--color-surface-hover)] data-[state=open]:text-[var(--color-text)]";
 
 /**
  * Linear-style filter controls: one Add-filter entry plus compact field chips.
@@ -57,6 +72,9 @@ export function FilterBar({
   onChange,
   labels,
   testIdPrefix,
+  triggerTestId,
+  testIdLayout = "grouped",
+  align = "left",
   search,
   sort,
   className,
@@ -66,6 +84,12 @@ export function FilterBar({
   onChange: (fieldId: string, next: string[]) => void;
   labels: FilterBarLabels;
   testIdPrefix: string;
+  /** Override the closed-state entry testid. */
+  triggerTestId?: string;
+  /** grouped = FilterBar native ids; flat preserves legacy `<prefix>-<field>-option-*` ids. */
+  testIdLayout?: "grouped" | "flat";
+  /** Toolbar placement. Right-aligned toolbars use an in-panel field/options rail. */
+  align?: "left" | "right";
   search?: {
     value: string;
     onChange: (value: string) => void;
@@ -81,58 +105,111 @@ export function FilterBar({
     (count, field) => count + (values[field.id]?.length ?? 0),
     0,
   );
+  const fieldTestId = (fieldId: string) =>
+    testIdLayout === "flat"
+      ? `${testIdPrefix}-${fieldId}`
+      : `${testIdPrefix}-field-${fieldId}`;
+  const optionTestId = (fieldId: string, value: string) =>
+    testIdLayout === "flat"
+      ? `${testIdPrefix}-${fieldId}-option-${value}`
+      : `${testIdPrefix}-option-${fieldId}-${value}`;
+  const rightAligned = align === "right";
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [activeFieldId, setActiveFieldId] = useState<string | null>(null);
+  const activeField = fields.find((field) => field.id === activeFieldId) ?? null;
 
   return (
-    <div className={cn("flex flex-wrap items-center gap-2", className)}>
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-        <DropdownMenu>
+    <div
+      data-align={rightAligned ? "right" : "left"}
+      className={cn(
+        "flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:gap-2",
+        className,
+      )}
+    >
+      <div
+        className={cn(
+          "flex min-w-0 flex-1 flex-wrap items-center gap-2",
+          rightAligned && "justify-end",
+        )}
+      >
+        <DropdownMenu
+          open={menuOpen}
+          onOpenChange={(open) => {
+            setMenuOpen(open);
+            if (!open) setActiveFieldId(null);
+          }}
+        >
           <DropdownMenuTrigger asChild>
             <button
               type="button"
-              data-testid={`${testIdPrefix}-filter`}
+              data-testid={triggerTestId ?? `${testIdPrefix}-filter`}
               aria-label={labels.filter}
               className={cn(
                 triggerClass,
                 activeCount > 0
-                  ? "border-[var(--color-primary)] bg-[var(--color-primary-bg)] text-[var(--color-primary)]"
-                  : "border-[var(--border-default)] bg-[var(--card)] text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]",
+                  ? "bg-[var(--color-surface-selected)] text-[var(--color-text)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)] data-[state=open]:bg-[var(--color-surface-hover)] data-[state=open]:text-[var(--color-text)]"
+                  : "",
               )}
             >
               <ListFilterIcon className="size-3.5" aria-hidden="true" />
               <span>{labels.filter}</span>
               {activeCount > 0 ? (
-                <span className="min-w-4 rounded-full bg-[var(--color-primary)] px-1 text-center text-[10px] font-semibold leading-4 text-[var(--color-text-on-primary)]">
+                <span className="min-w-4 rounded-full bg-[var(--color-primary-bg)] px-1 text-center text-[10px] font-semibold leading-4 text-[var(--color-primary)]">
                   {activeCount}
                 </span>
               ) : null}
             </button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-52">
-            {fields.map((field) => {
-              const selected = values[field.id] ?? [];
-              return (
-                <DropdownMenuSub key={field.id}>
-                  <DropdownMenuSubTrigger
-                    data-testid={`${testIdPrefix}-field-${field.id}`}
+<DropdownMenuContent
+            align={rightAligned ? "end" : "start"}
+            aria-label={labels.filter}
+            className="max-h-[min(24rem,var(--radix-dropdown-menu-content-available-height))] w-60 overflow-y-auto p-1.5"
+          >
+            {activeField ? (
+              <FilterFieldPanel
+                field={activeField}
+                selected={values[activeField.id] ?? []}
+                onChange={onChange}
+                labels={labels}
+                optionTestId={optionTestId}
+                backTestId={`${testIdPrefix}-back`}
+                onBack={() => setActiveFieldId(null)}
+              />
+            ) : (
+              fields.map((field) => {
+                const selected = values[field.id] ?? [];
+                return (
+                  <DropdownMenuItem
+                    key={field.id}
+                    data-testid={fieldTestId(field.id)}
+                    onSelect={(event) => {
+                      event.preventDefault();
+                      setActiveFieldId(field.id);
+                    }}
+                    className="min-h-9 gap-2 rounded-[var(--radius-8)] px-2"
                   >
-                    <span className="flex-1">{field.label}</span>
+                    {field.icon ? (
+                      <span
+                        className="flex size-4 shrink-0 items-center justify-center text-[var(--color-text-muted)] [&_svg]:size-4"
+                        aria-hidden="true"
+                      >
+                        {field.icon}
+                      </span>
+                    ) : null}
+                    <span className="flex-1 truncate">{field.label}</span>
                     {selected.length > 0 ? (
-                      <span className="pr-1 text-[12px] tabular-nums text-[var(--color-text-muted)]">
+                      <span className="rounded-full bg-[var(--color-primary-bg)] px-1.5 text-[11px] font-medium leading-[18px] tabular-nums text-[var(--color-primary)]">
                         {selected.length}
                       </span>
                     ) : null}
-                  </DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent className="max-h-80 min-w-52 overflow-y-auto p-1.5">
-                    <FilterOptions
-                      field={field}
-                      selected={selected}
-                      onChange={onChange}
-                      testIdPrefix={testIdPrefix}
+                    <ChevronRightIcon
+                      className="size-4 shrink-0 text-[var(--color-text-faint)]"
+                      aria-hidden="true"
                     />
-                  </DropdownMenuSubContent>
-                </DropdownMenuSub>
-              );
-            })}
+                  </DropdownMenuItem>
+                );
+              })
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
 
@@ -144,6 +221,7 @@ export function FilterBar({
             onChange={onChange}
             labels={labels}
             testIdPrefix={testIdPrefix}
+            optionTestId={optionTestId}
           />
         ))}
 
@@ -154,7 +232,7 @@ export function FilterBar({
             onClick={() => {
               for (const field of activeFields) onChange(field.id, []);
             }}
-            className="h-8 cursor-pointer rounded-[var(--radius-btn)] px-2 text-[12px] font-medium text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--color-focus-ring)]"
+            className="h-8 shrink-0 cursor-pointer whitespace-nowrap rounded-[var(--radius-btn)] px-2 text-[12px] font-medium text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--color-focus-ring)]"
           >
             {labels.clearAll}
           </button>
@@ -162,9 +240,9 @@ export function FilterBar({
       </div>
 
       {search || sort ? (
-        <div className="flex flex-wrap items-center gap-2 lg:ml-auto">
+        <div className="flex w-full flex-wrap items-center gap-2 md:w-auto md:flex-nowrap lg:ml-auto">
           {search ? (
-            <label className="relative block">
+            <label className="relative block min-w-0 flex-1 md:flex-none">
               <SearchIcon
                 className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-[var(--color-text-faint)]"
                 aria-hidden="true"
@@ -176,7 +254,7 @@ export function FilterBar({
                 placeholder={search.placeholder}
                 aria-label={search.ariaLabel ?? search.placeholder}
                 data-testid={search.testId}
-                className="h-8 w-full rounded-[var(--radius-btn)] bg-[var(--card)] pl-8 text-[13px] sm:w-52"
+                className="h-8 w-full min-w-0 rounded-[var(--radius-btn)] border-[var(--border-subtle)] bg-transparent pl-8 text-[13px] shadow-none hover:border-[var(--border-default)] hover:bg-[var(--color-surface-hover)] focus-visible:border-transparent focus-visible:bg-[var(--color-surface)] md:w-52 md:flex-none"
               />
             </label>
           ) : null}
@@ -193,35 +271,46 @@ function ActiveFilterChip({
   onChange,
   labels,
   testIdPrefix,
+  optionTestId,
 }: {
   field: FilterField;
   selected: string[];
   onChange: (fieldId: string, next: string[]) => void;
   labels: FilterBarLabels;
   testIdPrefix: string;
+  optionTestId: (fieldId: string, value: string) => string;
 }) {
   const selectedOptions = field.options.filter((option) => selected.includes(option.value));
   const firstLabel = selectedOptions[0]?.label ?? selected[0];
+  const leadingIcon = selectedOptions[0]?.icon ?? field.icon;
   const remaining = selected.length - 1;
 
   return (
     <div
       data-testid={`${testIdPrefix}-chip-${field.id}`}
-      className="inline-flex h-8 max-w-64 items-center rounded-[var(--radius-btn)] border border-[var(--border-default)] bg-[var(--card)] text-[12px]"
+      className="inline-flex h-8 max-w-[min(17rem,72vw)] shrink-0 items-center whitespace-nowrap rounded-[var(--radius-btn)] border border-[var(--border-subtle)] bg-[var(--color-surface)] text-[12px] text-[var(--color-text-secondary)] transition-colors hover:border-[var(--border-default)]"
     >
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <button
             type="button"
             data-testid={`${testIdPrefix}-chip-trigger-${field.id}`}
-            className="flex h-full min-w-0 cursor-pointer items-center gap-1.5 rounded-l-[var(--radius-btn)] px-2.5 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--color-focus-ring)]"
+            className="flex h-full min-w-0 cursor-pointer items-center gap-1.5 rounded-l-[var(--radius-btn)] py-1 pr-1 pl-2 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--color-focus-ring)]"
           >
+            {leadingIcon ? (
+              <span
+                className="flex size-4 shrink-0 items-center justify-center text-[var(--color-text-muted)] [&_svg]:size-3.5"
+                aria-hidden="true"
+              >
+                {leadingIcon}
+              </span>
+            ) : null}
             <span className="shrink-0 text-[var(--color-text-muted)]">{field.label}</span>
-            <span className="max-w-32 truncate font-medium text-[var(--color-text)]">
+            <span className="max-w-[min(8rem,36vw)] truncate font-medium text-[var(--color-text)]">
               {firstLabel}
             </span>
             {remaining > 0 ? (
-              <span className="shrink-0 font-medium text-[var(--color-text-muted)]">
+              <span className="shrink-0 rounded-full bg-[var(--color-surface-hover)] px-1.5 text-[11px] font-medium leading-[18px] tabular-nums text-[var(--color-text-secondary)]">
                 +{remaining}
               </span>
             ) : null}
@@ -231,22 +320,25 @@ function ActiveFilterChip({
             />
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="max-h-80 min-w-52 overflow-y-auto p-1.5">
+        <DropdownMenuContent
+          align="start"
+          className="max-h-[min(24rem,var(--radix-dropdown-menu-content-available-height))] min-w-60 overflow-y-auto p-1.5"
+        >
           <FilterOptions
             field={field}
             selected={selected}
             onChange={onChange}
-            testIdPrefix={testIdPrefix}
+            labels={labels}
+            optionTestId={optionTestId}
           />
         </DropdownMenuContent>
       </DropdownMenu>
-      <span className="h-3.5 w-px bg-[var(--border-subtle)]" aria-hidden="true" />
       <button
         type="button"
         data-testid={`${testIdPrefix}-remove-${field.id}`}
         aria-label={labels.removeField(field.label)}
         onClick={() => onChange(field.id, [])}
-        className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-r-[var(--radius-btn)] text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--color-focus-ring)]"
+        className="m-0.5 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-sm)] text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--color-focus-ring)]"
       >
         <XIcon className="size-3.5" aria-hidden="true" />
       </button>
@@ -254,39 +346,181 @@ function ActiveFilterChip({
   );
 }
 
-function FilterOptions({
+function FilterFieldPanel({
   field,
   selected,
   onChange,
-  testIdPrefix,
+  labels,
+  optionTestId,
+  backTestId,
+  onBack,
 }: {
   field: FilterField;
   selected: string[];
   onChange: (fieldId: string, next: string[]) => void;
-  testIdPrefix: string;
+  labels: FilterBarLabels;
+  optionTestId: (fieldId: string, value: string) => string;
+  backTestId: string;
+  onBack: () => void;
 }) {
   return (
     <>
-      <DropdownMenuLabel>{field.label}</DropdownMenuLabel>
-      {field.options.map((option) => {
-        const checked = selected.includes(option.value);
-        return (
-          <DropdownMenuCheckboxItem
-            key={option.value}
-            checked={checked}
-            data-testid={`${testIdPrefix}-option-${field.id}-${option.value}`}
-            onSelect={(event) => event.preventDefault()}
-            onCheckedChange={(nextChecked) => {
-              const next = nextChecked
-                ? [...selected, option.value]
-                : selected.filter((value) => value !== option.value);
-              onChange(field.id, next);
+      <DropdownMenuItem
+        data-testid={backTestId}
+        aria-label={labels.backToFieldsLabel}
+        onSelect={(event) => {
+          event.preventDefault();
+          onBack();
+        }}
+        className="min-h-9 gap-1.5 rounded-[var(--radius-8)] px-2 text-[var(--color-text-muted)]"
+      >
+        <ChevronLeftIcon className="size-4 shrink-0" aria-hidden="true" />
+        <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-[var(--color-text)]">
+          {field.label}
+        </span>
+      </DropdownMenuItem>
+      <FilterOptions
+        field={field}
+        selected={selected}
+        onChange={onChange}
+        labels={labels}
+        optionTestId={optionTestId}
+        showLabel={false}
+      />
+    </>
+  );
+}
+
+function FilterOptions({
+  field,
+  selected,
+  onChange,
+  labels,
+  optionTestId,
+  showLabel = true,
+}: {
+  field: FilterField;
+  selected: string[];
+  onChange: (fieldId: string, next: string[]) => void;
+  labels: FilterBarLabels;
+  optionTestId: (fieldId: string, value: string) => string;
+  showLabel?: boolean;
+}) {
+  const [query, setQuery] = useState("");
+  const keyword = query.trim().toLocaleLowerCase();
+  const filteredOptions = useMemo(() => {
+    if (!keyword) return field.options;
+    return field.options.filter(
+      (option) =>
+        option.label.toLocaleLowerCase().includes(keyword) ||
+        option.value.toLocaleLowerCase().includes(keyword),
+    );
+  }, [field.options, keyword]);
+  // 短选项列表（状态 / 优先级等）直接点选即可；搜索框只在长列表中出现，避免无意义层级。
+  const searchable = Boolean(
+    labels.optionSearchPlaceholder &&
+      labels.noOptions &&
+      field.options.length >= 8,
+  );
+  const allSelected = selected.length === 0;
+
+  return (
+    <>
+      {showLabel ? (
+        <DropdownMenuLabel className="flex items-center gap-2 px-2 pt-1 pb-1.5">
+          {field.icon ? (
+            <span
+              className="flex size-4 shrink-0 items-center justify-center text-[var(--color-text-muted)] [&_svg]:size-4"
+              aria-hidden="true"
+            >
+              {field.icon}
+            </span>
+          ) : null}
+          <span className="truncate">{field.label}</span>
+        </DropdownMenuLabel>
+      ) : null}
+      {searchable ? (
+        <div className="relative mb-1 px-0.5">
+          <SearchIcon
+            className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-[var(--color-text-faint)]"
+            aria-hidden="true"
+          />
+          <Input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={labels.optionSearchPlaceholder}
+            aria-label={labels.optionSearchPlaceholder}
+            className="h-8 rounded-[var(--radius-8)] border-[var(--border-subtle)] bg-[var(--color-surface)] pl-8 text-[12px] shadow-none focus-visible:border-transparent focus-visible:bg-[var(--color-surface)]"
+            onKeyDown={(event) => {
+              // Keep text-editing keys/typeahead local to the search input;
+              // Escape continues to bubble so Radix can close the open layer.
+              if (event.key !== "Escape") event.stopPropagation();
             }}
-          >
-            <span className="flex-1 truncate">{option.label}</span>
-          </DropdownMenuCheckboxItem>
-        );
-      })}
+          />
+        </div>
+      ) : null}
+      {field.allLabel ? (
+        <DropdownMenuCheckboxItem
+          checked={allSelected}
+          data-testid={optionTestId(field.id, "all")}
+          onSelect={(event) => {
+            if (!field.singleSelect) event.preventDefault();
+          }}
+          onCheckedChange={(nextChecked) => {
+            if (nextChecked) onChange(field.id, []);
+          }}
+          className="min-h-9 gap-2 rounded-[var(--radius-8)] py-1.5 pr-9 pl-2 data-[state=checked]:bg-[var(--color-surface-selected)] [&>span:first-child]:left-auto [&>span:first-child]:right-2.5 [&>span:first-child]:text-[var(--color-primary)]"
+        >
+          <span className="flex-1 truncate">{field.allLabel}</span>
+        </DropdownMenuCheckboxItem>
+      ) : null}
+      {filteredOptions.length === 0 ? (
+        <div className="px-2.5 py-6 text-center text-[12px] text-[var(--color-text-muted)]">
+          {labels.noOptions}
+        </div>
+      ) : (
+        filteredOptions.map((option) => {
+          const checked = selected.includes(option.value);
+          return (
+            <DropdownMenuCheckboxItem
+              key={option.value}
+              checked={checked}
+              data-testid={optionTestId(field.id, option.value)}
+              onSelect={(event) => {
+                if (!field.singleSelect) event.preventDefault();
+              }}
+              onCheckedChange={(nextChecked) => {
+                if (field.singleSelect) {
+                  // Single-select legacy filters always retain one value.
+                  onChange(field.id, [option.value]);
+                  return;
+                }
+                const next = nextChecked
+                  ? [...selected, option.value]
+                  : selected.filter((value) => value !== option.value);
+                onChange(field.id, next);
+              }}
+              className="min-h-9 gap-2 rounded-[var(--radius-8)] py-1.5 pr-9 pl-2 data-[state=checked]:bg-[var(--color-surface-selected)] [&>span:first-child]:left-auto [&>span:first-child]:right-2.5 [&>span:first-child]:text-[var(--color-primary)]"
+            >
+              {option.icon ? (
+                <span
+                  className="flex size-4 shrink-0 items-center justify-center text-[var(--color-text-muted)] [&_svg]:size-3.5"
+                  aria-hidden="true"
+                >
+                  {option.icon}
+                </span>
+              ) : null}
+              <span className="flex-1 truncate">{option.label}</span>
+              {typeof option.count === "number" ? (
+                <span className="shrink-0 text-[11px] tabular-nums text-[var(--color-text-faint)]">
+                  {option.count}
+                </span>
+              ) : null}
+            </DropdownMenuCheckboxItem>
+          );
+        })
+      )}
     </>
   );
 }
@@ -318,10 +552,7 @@ export function SortMenu({
           type="button"
           data-testid={`${testIdPrefix}-sort`}
           aria-label={label}
-          className={cn(
-            triggerClass,
-            "border-[var(--border-default)] bg-[var(--card)] text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]",
-          )}
+          className={triggerClass}
         >
           <ArrowUpDownIcon className="size-3.5" aria-hidden="true" />
           <span className="hidden max-w-36 truncate md:inline">{current?.label}</span>

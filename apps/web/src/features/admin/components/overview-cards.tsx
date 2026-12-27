@@ -3,7 +3,7 @@ import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 
 import { type StatCardIconTone, StatCard } from "@/components/ui/StatCard";
-import { CARD_SHELL } from "@/components/ui/card";
+import { SOFT_PANEL_SHELL } from "@/components/ui/card";
 import { Alert } from "@/components/ui/shadcn/alert";
 import { Badge } from "@/components/ui/shadcn/badge";
 
@@ -113,7 +113,7 @@ const STATUS_PROGRESS_COLOR: Record<CodeStatus, string> = {
 };
 
 /** 卡片内边距与卡片标题样式（原型 .card / .card-header / .card-title）。 */
-const CARD_CLASS = `${CARD_SHELL} p-5`;
+const CARD_CLASS = `${SOFT_PANEL_SHELL} p-5`;
 const CARD_TITLE_CLASS =
   "text-[16px] font-bold leading-[1.2] text-[var(--ink-900)]";
 
@@ -137,7 +137,7 @@ const STAT_CARDS: {
 /** 汇总卡的一行（原型 .sum-row：左键右值，行间分隔线）。 */
 function SumRow({ label, value, color }: { label: string; value: number; color?: string }) {
   return (
-    <div className="flex items-baseline gap-3 border-t border-[var(--border-default)] py-3 first:border-t-0">
+    <div className="flex items-baseline gap-3 border-t border-[var(--border-subtle)] py-3 first:border-t-0">
       <span className="flex-1 text-[13px] text-[var(--muted-foreground)]">{label}</span>
       <span
         className="text-[22px] font-extrabold tracking-[-0.02em] [font-variant-numeric:tabular-nums]"
@@ -200,6 +200,7 @@ export async function OverviewCards({
         {STAT_CARDS.map(({ labelKey, hintKey, icon: Icon, iconTone }) => (
           <StatCard
             key={labelKey}
+            variant="soft"
             icon={<Icon />}
             iconTone={iconTone}
             label={t(labelKey)}
@@ -295,7 +296,7 @@ export async function OverviewCards({
               color="var(--success)"
             />
           </div>
-          <div className="mt-4 border-t border-[var(--border-default)] pt-4 text-[12px] text-[var(--ink-400)]">
+          <div className="mt-4 border-t border-[var(--border-subtle)] pt-4 text-[12px] text-[var(--ink-400)]">
             {t("regCodesSummaryHint")}
           </div>
         </section>

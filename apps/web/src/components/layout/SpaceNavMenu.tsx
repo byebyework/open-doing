@@ -14,6 +14,7 @@ import {
   resolveAmbientSpaceRef,
   type SpaceModule,
 } from "@open-doing/core/lib/routes";
+import { parseTaskOrigin } from "@/lib/task-origin";
 
 import type { SpaceNavData } from "./SpaceNavData";
 
@@ -389,6 +390,38 @@ export function resolveSpaceLocation(pathname: string): {
 }
 
 /**
+ * 团队任务详情物理上嵌套在项目路由下：
+ * `/space/{space}/projects/{project}/tasks/{task}`。
+ *
+ * 从任务模块（看板 / 列表）进入时 URL 携带 `from=tasks`，侧栏应高亮
+ * 「任务」；从项目任务 tab、项目概览、日历、通知等入口进入时仍按物理
+ * 路由高亮「项目」。个人任务详情本身位于 `/space/personal/tasks/{id}`，
+ * 不需要这个覆盖。
+ */
+export function resolveActiveSpaceModule(
+  pathname: string,
+  search: URLSearchParams,
+): string | null {
+  const { module: pathModule } = resolveSpaceLocation(pathname);
+  const segments = pathname.split("/").filter(Boolean);
+  const isNestedProjectTaskDetail =
+    segments[0] === "space" &&
+    segments[2] === "projects" &&
+    segments[4] === "tasks" &&
+    Boolean(segments[5]);
+
+  if (
+    pathModule === "projects" &&
+    isNestedProjectTaskDetail &&
+    parseTaskOrigin(Object.fromEntries(search.entries())).fromTasks
+  ) {
+    return "tasks";
+  }
+
+  return pathModule;
+}
+
+/**
  * 当前空间显示名：团队取团队名；个人空间与未知 slug 返回 null，
  * 由调用方用 `nav.personalSpace` 翻译兜底（本函数保持纯函数、不依赖 hook）。
  */
@@ -419,8 +452,8 @@ export function SpaceNavMenu({ data }: SpaceNavMenuProps) {
 
   if (!data.loggedIn) return null;
 
-  const { spaceRef: pathnameSpace, module: activeModule } =
-    resolveSpaceLocation(pathname);
+  const { spaceRef: pathnameSpace } = resolveSpaceLocation(pathname);
+  const activeModule = resolveActiveSpaceModule(pathname, searchParams);
   // 系统页（/documents、/invites、/about 等）的空间上下文由链接携带的
   // ?space= 参数解析，经白名单校验（不信任 URL 输入）；空间路由以 pathname 为准。
   // cookie 方案在多标签页下会互相覆盖（cookie 是浏览器全局的），URL 携带

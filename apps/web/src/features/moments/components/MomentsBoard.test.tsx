@@ -204,7 +204,12 @@ describe("MomentsBoard", () => {
       }),
     ]);
 
-    const weekly = find('[data-testid="moment-card-距离周末"]');
+    const weekly = find<HTMLElement>('[data-testid="moment-card-距离周末"]');
+    expect(weekly?.className).toContain("rounded-xl");
+    expect(weekly?.className).toContain("border-[var(--border-default)]");
+    expect(weekly?.className).not.toContain("shadow-[var(--shadow-rest)]");
+    expect(weekly?.className).not.toContain("shadow-[var(--shadow-card-hover)]");
+    expect(weekly?.parentElement?.className).toContain("mt-8");
     expect(weekly?.textContent).toContain("置顶");
     expect(weekly?.textContent).toContain("每周五 · 循环");
     expect(weekly?.textContent).toContain("还有");

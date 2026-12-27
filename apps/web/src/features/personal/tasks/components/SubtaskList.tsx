@@ -116,7 +116,7 @@ export function SubtaskList({
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="ml-auto text-destructive opacity-0 hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100"
+                  className="ml-auto text-destructive opacity-0 hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-100"
                   disabled={pendingId === subtask.id}
                   onClick={() => {
                     void handleRemove(subtask.id);
@@ -134,35 +134,48 @@ export function SubtaskList({
       )}
 
       {onAdd ? (
-        <div className="mt-2">
-          <div className="flex items-center gap-2">
+        <div className="mt-1">
+          <div className="flex min-h-9 items-center gap-2 rounded-[var(--radius-8)] px-1 transition-colors hover:bg-[var(--color-surface-hover)] focus-within:bg-[var(--surface-white)] focus-within:ring-[3px] focus-within:ring-[var(--color-focus-ring)]">
             <Input
               value={draft}
+              variant="bare"
               data-testid="subtask-input"
               placeholder={t("subtaskPlaceholder")}
               aria-label={t("subtaskAria")}
               maxLength={SUBTASK_TITLE_MAX_LENGTH}
               disabled={adding}
+              className="h-8 bg-transparent focus-visible:ring-0"
               onChange={(event) => setDraft(event.target.value)}
               onKeyDown={(event) => {
                 if (event.key === "Enter") {
                   event.preventDefault();
                   void handleAdd();
                 }
+                if (event.key === "Escape") {
+                  event.preventDefault();
+                  setDraft("");
+                  event.currentTarget.blur();
+                }
               }}
             />
-            <Button
-              data-testid="subtask-add-button"
-              onClick={() => {
-                void handleAdd();
-              }}
-              disabled={adding || !draft.trim()}
-            >
-              {adding ? <Loader2Icon className="animate-spin" aria-hidden="true" /> : null}
-              {t("add")}
-            </Button>
+            {draft.trim() ? (
+              <Button
+                size="sm"
+                variant="quiet"
+                data-testid="subtask-add-button"
+                onClick={() => {
+                  void handleAdd();
+                }}
+                disabled={adding}
+              >
+                {adding ? <Loader2Icon className="animate-spin" aria-hidden="true" /> : null}
+                {t("add")}
+              </Button>
+            ) : null}
           </div>
-          <CharCounter value={draft} max={SUBTASK_TITLE_MAX_LENGTH} />
+          {draft.length > 0 ? (
+            <CharCounter value={draft} max={SUBTASK_TITLE_MAX_LENGTH} className="px-1" />
+          ) : null}
         </div>
       ) : null}
     </div>

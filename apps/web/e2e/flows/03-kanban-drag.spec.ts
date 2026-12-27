@@ -88,6 +88,12 @@ test.describe("flow 3: 看板拖拽", () => {
     }).toPass({ timeout: 2_000 });
 
     await page.mouse.move(endX, endY, { steps: 20 });
+
+    // 空目标列只能渲染一个落点槽：空列占位与列尾落点不能同时输出重复节点。
+    await expect(
+      inProgressColumn.getByTestId("kanban-drop-slot"),
+    ).toHaveCount(1);
+
     await page.mouse.up();
 
     await expect(

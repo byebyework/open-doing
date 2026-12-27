@@ -7,6 +7,8 @@ import {
   openDropdownMenu,
   createPersonalProject,
   createPersonalTask,
+  expectReactControlReady,
+  expectTasksViewTabsReady,
   openPersonalProject,
   personalProjectSlug,
   registerUser,
@@ -131,6 +133,7 @@ test.describe("flow 6: 空间级 Kanban", () => {
     const guestPage = await guestContext.newPage();
 
     async function createTeamTask(title: string, assignee?: string) {
+      await expectReactControlReady(page, TEST_IDS.tasks.newTaskButton);
       await page.getByTestId(TEST_IDS.tasks.newTaskButton).click();
 
       // 按可访问名限定：AttrPill 的 Popover content 也带 role="dialog"（forceMount 常驻）。
@@ -302,7 +305,7 @@ test.describe("flow 6: 空间级 Kanban", () => {
 
     // 把完成时间挪到 7 天窗口外，构造「更早」块（UI 无改完成时间的入口，
     // 只能直接改 e2e 库的 updated_at；其它状态字段不动）。
-    await ageTaskUpdatedAt(taskTitle, 10);
+    await ageCompletedTask(taskTitle, 10);
     await page.reload();
 
     await expect(done.getByText(taskTitle, { exact: true })).toHaveCount(0);
@@ -330,21 +333,25 @@ test.describe("flow 6: 空间级 Kanban", () => {
 });
 
 /**
- * 把指定标题任务的 `updated_at` 前移 N 天。
+ * 把指定已完成任务的完成时间前移 N 天。
  *
- * done 列的「近 7 天」窗口按 `updated_at` 计算，而任何 UI 操作都会把该列
- * 刷成当前时间；e2e 需要一张「7 天前完成」的卡来验证「查看更早」，因此
- * 仅在 e2e 库上做这一处窄定位更新（标题全局唯一，行数保护见 assert）。
+ * done 列的「近 7 天」窗口按真实 `completed_at` 计算（`updated_at` 仅表示
+ * 内容更新），而任何 UI 完成操作都会写入当前 `completed_at`；e2e 需要一张
+ * 「7 天前完成」的卡来验证「查看更早」，因此仅在 e2e 库上做这一处窄定位
+ * 更新（标题全局唯一，行数保护见 assert）。
  */
-async function ageTaskUpdatedAt(title: string, days: number): Promise<void> {
+async function ageCompletedTask(title: string, days: number): Promise<void> {
   assertE2EDatabaseUrl(E2E_DATABASE_URL);
 
   const client = postgres(E2E_DATABASE_URL, { max: 1, onnotice: () => {} });
   try {
     const updated = await client`
       UPDATE tasks
-      SET updated_at = now() - ${`${days} days`}::interval
+      SET
+        completed_at = now() - ${`${days} days`}::interval,
+        updated_at = now() - ${`${days} days`}::interval
       WHERE title = ${title}
+        AND status = 'done'
       RETURNING id
     `;
     expect(updated.length).toBe(1);
@@ -463,6 +470,7 @@ test.describe("flow 6: 任务页三视图", () => {
     // 只有这张卡，无需卡片级定位）。
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto("/space/personal/tasks");
+    await expectTasksViewTabsReady(page);
     await page
       .getByTestId(TEST_IDS.kanban.spaceColumnTodo)
       .getByTestId(TEST_IDS.tasks.cardStatusButton("done"))
@@ -479,6 +487,7 @@ test.describe("flow 6: 任务页三视图", () => {
     await page.goto("/space/personal/tasks");
     await expect(page.getByTestId(TEST_IDS.kanban.viewPanelBoard)).toBeVisible();
     await expect(page).toHaveURL(/\/space\/personal\/tasks$/);
+    await expectTasksViewTabsReady(page);
 
     // 2. 切列表：表格可见、?view=list 入 URL；Tab 遍历不落入看板面板。
     await page.getByTestId(TEST_IDS.kanban.viewTabList).click();
@@ -521,7 +530,7 @@ test.describe("flow 6: 任务页三视图", () => {
 
     // 5. 窗口外已完成：列表可见，看板 done 列（未展开）不可见。
     await page.goto("/space/personal/tasks?view=list");
-    await ageTaskUpdatedAt(doneTask, 10);
+    await ageCompletedTask(doneTask, 10);
     await page.reload();
     await expect(table.getByText(doneTask, { exact: true })).toBeVisible();
     await expect(page.getByTestId(TEST_IDS.kanban.spaceColumnDone).getByText(doneTask, { exact: true })).toHaveCount(0);
@@ -547,6 +556,7 @@ test.describe("flow 6: 任务页三视图", () => {
     //    任务标题出现在甘特行内（三面板常驻，标题断言锚定甘特面板）。
     await page.goto("/space/personal/tasks");
     await expect(page).toHaveURL(/\/space\/personal\/tasks$/);
+    await expectTasksViewTabsReady(page);
     const ganttTab = page.getByTestId(TEST_IDS.kanban.viewTabGantt);
     const ganttPanel = page.getByTestId(TEST_IDS.kanban.viewPanelGantt);
     const gantt = page.getByTestId(TEST_IDS.kanban.ganttPanel);
@@ -609,6 +619,7 @@ test.describe("flow 6: 任务页三视图", () => {
     // 7. 行点击导航。
     // WHY: pointerdown 提前 setPointerCapture 会把兼容 mouseup/click 重定向到滚动容器，行 <a> 的 Next-Link onClick 永远不触发。
     await page.goto("/space/personal/tasks?view=gantt");
+    await expectTasksViewTabsReady(page);
     const row = gantt.locator('[data-testid="gantt-row"]', { hasText: taskTitle });
     await expect(row).toHaveCount(1);
     const rowHref = await row.getAttribute("href");
@@ -692,6 +703,7 @@ test.describe("flow 6: 任务页三视图", () => {
       await expect(dialog).toBeHidden();
 
       // 成功后出现在列表视图（router.refresh 已带回新数据）。
+      await expectTasksViewTabsReady(memberPage);
       await memberPage.getByTestId(TEST_IDS.kanban.viewTabList).click();
       await expect(
         memberPage
@@ -723,13 +735,17 @@ test.describe("flow 6: 任务页三视图", () => {
     await page.goto("/space/personal/tasks?view=list");
     const listTable = page.getByTestId(TEST_IDS.kanban.taskTable);
     await expect(listTable.locator("tbody tr")).toHaveCount(2);
+    const projectSlug = personalProjectSlug(projectName);
+    await page.getByTestId("task-filter-entry").click();
     await page.getByTestId(TEST_IDS.kanban.taskFilterProject).click();
     await page
-      .getByRole("menuitem", { name: new RegExp(`^${projectName}`) })
+      .getByTestId(`task-filter-project-option-${projectSlug}`)
       .click();
-    await expect(
-      page).toHaveURL(new RegExp(`project=${personalProjectSlug(projectName)}`));
+    await expect(page).toHaveURL(new RegExp(`project=${projectSlug}`));
     await expect(page).toHaveURL(/view=list/);
+    await expect(page.getByTestId("task-filter-chip-project")).toContainText(
+      projectName,
+    );
     await expect(listTable.locator("tbody tr")).toHaveCount(1);
     await expect(
       listTable.getByRole("link", { name: projectTask, exact: true }),
@@ -741,6 +757,7 @@ test.describe("flow 6: 任务页三视图", () => {
     // 刷新还原同一服务端筛选（深链语义不变）。
     await page.reload();
     await expect(listTable.locator("tbody tr")).toHaveCount(1);
+    await expectTasksViewTabsReady(page);
 
     // 切看板：项目筛选仍在，看板列只剩项目内任务卡（URL 未被 tab 切换改动）。
     await page.getByTestId(TEST_IDS.kanban.viewTabBoard).click();
@@ -789,9 +806,10 @@ test.describe("flow 6: 任务页三视图", () => {
     await expect(page.getByTestId(TEST_IDS.kanban.taskPagePrev)).toBeEnabled();
     await expect(page.getByTestId(TEST_IDS.kanban.taskPageNext)).toBeDisabled();
 
-    // 任务模块来源：详情返回链接是「← 返回任务」，带回列表同一页。
+    // 任务模块来源：顶部面包屑的「任务」层级带回列表同一页。
     await table.locator("tbody tr td:nth-child(2) a").first().click();
-    const backToTasks = page.getByRole("link", { name: "← 返回任务" });
+    const breadcrumb = page.getByRole("navigation", { name: "面包屑" });
+    const backToTasks = breadcrumb.getByRole("link", { name: "任务" });
     await expect(backToTasks).toBeVisible();
     await expect(page).toHaveURL(/from=tasks&view=list&page=2$/);
 

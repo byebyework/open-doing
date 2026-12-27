@@ -1,3 +1,4 @@
+import { TopbarBreadcrumb } from "@/components/layout/TopbarBreadcrumb";
 import { PageContainer } from "@/components/ui/PageContainer";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
@@ -23,6 +24,8 @@ export async function generateMetadata(): Promise<Metadata> {
  */
 export default async function McpIntegrationPage() {
   const user = await requireUser();
+  const tNav = await getTranslations("nav");
+  const tCommon = await getTranslations("common");
   const [keys, teams, mcpEnabled, requestHeaders] = await Promise.all([
     listApiKeys(user.id),
     listTeamsForUser(user.id),
@@ -36,6 +39,10 @@ export default async function McpIntegrationPage() {
 
   return (
     <PageContainer width="medium">
+      <TopbarBreadcrumb
+        ariaLabel={tCommon("breadcrumb")}
+        items={[{ label: tNav("mcpIntegration") }]}
+      />
       <McpIntegrationPanel
         keys={keys}
         teams={teams.map((team) => ({ id: team.id, name: team.name }))}

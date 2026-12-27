@@ -1,3 +1,4 @@
+import { TopbarBreadcrumb } from "@/components/layout/TopbarBreadcrumb";
 import { PageContainer } from "@/components/ui/PageContainer";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
@@ -57,6 +58,7 @@ function daysBetween(later: string, earlier: string): number {
 export default async function PersonalDashboardPage() {
   const t = await getTranslations("dashboard");
   const tNav = await getTranslations("nav");
+  const tCommon = await getTranslations("common");
   const user = await requireUser();
   const today = todayInShanghai();
   const weekStart = getWeekStart(today);
@@ -129,6 +131,10 @@ export default async function PersonalDashboardPage() {
 
   return (
     <PageContainer width="admin">
+      <TopbarBreadcrumb
+        ariaLabel={tCommon("breadcrumb")}
+        items={[{ label: tNav("personalSpace") }, { label: tNav("dashboard") }]}
+      />
       <WelcomeToast name={displayName(user)} />
       <PageHeader
         title={tNav("dashboard")}
@@ -150,8 +156,9 @@ export default async function PersonalDashboardPage() {
         }
       />
 
-      <div className="mt-6 grid grid-cols-2 gap-3 min-[861px]:grid-cols-4 min-[861px]:gap-4">
+      <div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-6 min-[861px]:grid-cols-4 min-[861px]:gap-x-6 min-[861px]:gap-y-8">
         <StatCard
+          variant="soft"
           label={t("statInProgress")}
           value={stats.inProgress}
           hint={t("statInProgressHint", {
@@ -160,6 +167,7 @@ export default async function PersonalDashboardPage() {
           })}
         />
         <StatCard
+          variant="soft"
           label={t("statDueSoon")}
           value={stats.dueSoon}
           hint={t("statDueSoonHint", {
@@ -169,12 +177,14 @@ export default async function PersonalDashboardPage() {
           color="var(--warning-600)"
         />
         <StatCard
+          variant="soft"
           label={t("statOverdue")}
           value={stats.overdue}
           hint={overdueHint}
           color="var(--status-overdue)"
         />
         <StatCard
+          variant="soft"
           label={t("statDoneThisWeek")}
           value={stats.doneThisWeek}
           hint={t("statDoneThisWeekHint", { date: weekStart.slice(5) })}
@@ -193,7 +203,7 @@ export default async function PersonalDashboardPage() {
       />
 
       {/* 列表口径说明收敛为 ⓘ 徽章（触发摘要短句，明细在弹层）。 */}
-      <div className="mt-4 flex justify-end">
+      <div className="mt-6 flex justify-end">
         <HintBadge
           ariaLabel={t("listHintAria")}
           summary={t("listHintSummary")}

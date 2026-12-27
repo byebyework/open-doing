@@ -4,7 +4,7 @@ import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { CARD_SHELL } from "@/components/ui/card";
+import { SOFT_PANEL_SHELL } from "@/components/ui/card";
 import { HintBadge } from "@/components/ui/HintBadge";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatCard } from "@/components/ui/StatCard";
@@ -41,8 +41,8 @@ export interface SpaceAnalysisProps {
   spaceRef: SpaceRef;
 }
 
-/** 讨论 / 统计卡的统一外观（与 Dashboard 卡片一致）。 */
-const CARD_CLASS = `${CARD_SHELL} min-w-0 p-4 min-[861px]:p-5`;
+/** Analysis 工作区面板：与 Dashboard 共用淡框壳，内边距由数据密度统一控制。 */
+const PANEL_CLASS = `${SOFT_PANEL_SHELL} min-w-0 p-4 min-[861px]:p-5`;
 
 /** 原型 `.callout.info` 的配色（设计令牌 info 系列）。 */
 const INFO_CALLOUT_STYLE = {
@@ -206,7 +206,7 @@ async function MemberLoadSection({
   }));
 
   return (
-    <section className={`${CARD_CLASS} mt-4`}>
+    <section className={`${PANEL_CLASS} mt-8`}>
       <CardHeader
         title={t("memberLoadTitle")}
         caption={t("memberLoadCaption")}
@@ -245,7 +245,7 @@ async function TagStatsSection({
   const t = await getTranslations("analysis");
 
   return (
-    <section className={`${CARD_CLASS} mt-4`}>
+    <section className={`${PANEL_CLASS} mt-8`}>
       <CardHeader
         title={t("tagStatsTitle")}
         caption={t("tagStatsCaptionPersonal", { range })}
@@ -314,8 +314,9 @@ async function AnalysisBody({
 
   return (
     <>
-      <div className="mt-6 grid grid-cols-2 gap-3 min-[861px]:grid-cols-4 min-[861px]:gap-4">
+      <div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-6 min-[861px]:grid-cols-4 min-[861px]:gap-x-6 min-[861px]:gap-y-8">
         <StatCard
+          variant="soft"
           label={t("statInProgress")}
           value={stats.inProgress}
           hint={
@@ -323,12 +324,14 @@ async function AnalysisBody({
           }
         />
         <StatCard
+          variant="soft"
           label={t("statDoneThisPeriod")}
           value={stats.doneThisWeek}
           hint={t("sinceDate", { date: weekStart })}
           color="var(--success-500)"
         />
         <StatCard
+          variant="soft"
           label={t("statOverdueNow")}
           value={stats.overdue}
           hint={
@@ -339,6 +342,7 @@ async function AnalysisBody({
           color="var(--status-overdue)"
         />
         <StatCard
+          variant="soft"
           label={t("onTimeRate")}
           value={rateValue}
           hint={rateHint}
@@ -346,7 +350,7 @@ async function AnalysisBody({
         />
       </div>
 
-      <section className={`${CARD_CLASS} mt-5`}>
+      <section className={`${PANEL_CLASS} mt-8`}>
         <CardHeader
           title={t("trendTitle")}
           caption={
@@ -392,7 +396,7 @@ async function AnalysisBody({
               {range !== 7 ? <ThroughputLegend /> : null}
             </div>
           </div>
-          <div className="flex flex-col justify-center gap-3 min-[861px]:border-l min-[861px]:border-[var(--border-default)] min-[861px]:pl-4">
+          <div className="flex flex-col justify-center gap-3 min-[861px]:border-l min-[861px]:border-[var(--border-subtle)] min-[861px]:pl-4">
             <PaceCard
               label={t("paceAvgLabel")}
               value={t("paceAvgValue", { value: pace.averagePerDay })}
@@ -416,7 +420,7 @@ async function AnalysisBody({
         </div>
       </section>
 
-      <section className={`${CARD_CLASS} mt-4`}>
+      <section className={`${PANEL_CLASS} mt-8`}>
         <CardHeader
           title={t("projectOverviewTitle")}
           caption={
@@ -444,8 +448,8 @@ async function AnalysisBody({
         )}
       </section>
 
-      <div className="mt-4 grid grid-cols-1 gap-4 min-[861px]:grid-cols-2">
-        <section className={CARD_CLASS}>
+      <div className="mt-8 grid grid-cols-1 gap-6 min-[861px]:grid-cols-2">
+        <section className={PANEL_CLASS}>
           <CardHeader
             title={t("flowTitle")}
             extra={
@@ -488,7 +492,7 @@ async function AnalysisBody({
           </div>
         </section>
 
-        <section className={CARD_CLASS}>
+        <section className={PANEL_CLASS}>
           <CardHeader
             title={t("futureTitle")}
             caption={
@@ -524,7 +528,7 @@ async function AnalysisBody({
         <TagStatsSection analysis={analysis} range={range} />
       )}
 
-      <section className={`${CARD_CLASS} mt-4`}>
+      <section className={`${PANEL_CLASS} mt-8`}>
         <CardHeader
           title={t("zombieTitle")}
           caption={t("zombieCaption")}
@@ -539,7 +543,7 @@ async function AnalysisBody({
             {analysis.zombieTasks.map((task) => (
               <div
                 key={task.id}
-                className="flex min-w-0 items-start gap-2.5 border-t border-[var(--border-default)] py-[11px] first:border-t-0"
+                className="flex min-w-0 items-start gap-2.5 border-t border-[var(--border-subtle)] py-3 first:border-t-0"
               >
                 <span
                   className="grid h-7 w-7 flex-none place-items-center rounded-lg text-[14px]"
@@ -575,7 +579,7 @@ async function AnalysisBody({
           </div>
         )}
 
-        <div className="mt-3 border-t border-[var(--border-default)] pt-2.5">
+        <div className="mt-3 border-t border-[var(--border-subtle)] pt-3">
           <Link
             href={kanbanHref}
             className="text-[13px] font-medium text-[var(--purple-600)] no-underline hover:underline"

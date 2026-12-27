@@ -10,7 +10,14 @@ import type { Tag } from "@open-doing/types";
 import type { AppLocale } from "@open-doing/core/i18n/config";
 import zh from "@/i18n/messages/zh.json";
 
+(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
 import { TaskFormDialog, type TaskFormDialogProps } from "./TaskFormDialog";
+import { uploadTaskAttachment } from "@/features/task-attachments/upload-task-attachment";
+
+vi.mock("@/features/task-attachments/upload-task-attachment", () => ({
+  uploadTaskAttachment: vi.fn(),
+}));
 
 /** Radix Popper 在 layout 阶段无条件 new ResizeObserver（jsdom 未实现）。 */
 class ResizeObserverStub {
@@ -290,5 +297,181 @@ describe("TaskFormDialog", () => {
     expect(
       document.body.querySelector('[data-testid="task-milestone-select"]'),
     ).not.toBeNull();
+  });
+});
+
+
+describe("TaskFormDialog attachments orchestration", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+  const uploadMock = vi.mocked(uploadTaskAttachment);
+
+  beforeEach(() => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    uploadMock.mockReset();
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+    vi.clearAllMocks();
+  });
+
+  function renderDialog(overrides: Partial<TaskFormDialogProps> = {}) {
+    const props: TaskFormDialogProps = {
+      ...baseProps,
+      ...overrides,
+    };
+    act(() => {
+      root.render(
+        <NextIntlClientProvider locale={"zh" as AppLocale} messages={zh}>
+          <TaskFormDialog {...props} />
+        </NextIntlClientProvider>,
+      );
+    });
+    return props;
+  }
+
+  async function selectFile(name = "需求.txt") {
+    const input = document.body.querySelector<HTMLInputElement>('input[type="file"]')!;
+    const file = new File(["hello"], name, { type: "text/plain" });
+    Object.defineProperty(input, "files", { value: [file], configurable: true });
+    await act(async () => {
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  }
+
+  async function submit() {
+    await act(async () => {
+      const button = document.body.querySelector<HTMLButtonElement>('[data-testid="task-submit-button"]')!;
+      button.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+  }
+
+  it("creates the task first and uploads staged files with the returned id", async () => {
+    const onSubmit = vi.fn().mockResolvedValue({ ok: true, data: { id: "task-new" } });
+    const onSuccess = vi.fn();
+    const onAttachmentsCommitted = vi.fn();
+    uploadMock.mockResolvedValue({ id: "att-1" } as never);
+    renderDialog({
+      mode: "create",
+      initialValues: { title: "新任务" },
+      onSubmit,
+      onSuccess,
+      onAttachmentsCommitted,
+    });
+
+    await selectFile();
+    await submit();
+
+    expect(onSubmit).toHaveBeenCalledOnce();
+    expect(uploadMock).toHaveBeenCalledWith(expect.objectContaining({ taskId: "task-new" }));
+    expect(onAttachmentsCommitted).toHaveBeenCalledOnce();
+    expect(onSuccess).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the created task when an upload fails and retries only the failed upload", async () => {
+    const onSubmit = vi.fn().mockResolvedValue({ ok: true, data: { id: "task-new" } });
+    const onSuccess = vi.fn();
+    uploadMock
+      .mockRejectedValueOnce(new Error("upload failed"))
+      .mockResolvedValueOnce({ id: "att-1" } as never);
+    renderDialog({ initialValues: { title: "新任务" }, onSubmit, onSuccess });
+
+    await selectFile();
+    await submit();
+
+    expect(onSubmit).toHaveBeenCalledOnce();
+    expect(onSuccess).not.toHaveBeenCalled();
+    expect(document.body.querySelector('[data-testid^="task-attachment-retry-"]')).not.toBeNull();
+
+    await act(async () => {
+      document.body
+        .querySelector<HTMLButtonElement>('[data-testid^="task-attachment-retry-"]')!
+        .dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+
+    expect(uploadMock).toHaveBeenCalledTimes(2);
+    expect(onSubmit).toHaveBeenCalledOnce();
+    expect(onSuccess).toHaveBeenCalledOnce();
+  });
+
+  it("defers existing attachment deletion until task update succeeds", async () => {
+    const onDeleteAttachment = vi.fn().mockResolvedValue({ ok: true, data: { id: "a1" } });
+    const onSubmit = vi.fn().mockResolvedValue({ ok: true, data: null });
+    const onSuccess = vi.fn();
+    renderDialog({
+      mode: "edit",
+      initialValues: { title: "编辑任务" },
+      attachmentTaskId: "task-existing",
+      attachments: [
+        {
+          id: "a1",
+          taskId: "task-existing",
+          uploaderId: "u1",
+          uploaderName: "林夏",
+          fileName: "old.txt",
+          mimeType: "text/plain",
+          sizeBytes: 10,
+          createdAt: "2026-12-26T00:00:00.000Z",
+          canDelete: true,
+        },
+      ],
+      onDeleteAttachment,
+      onSubmit,
+      onSuccess,
+    });
+
+    await act(async () => {
+      document.body
+        .querySelector<HTMLButtonElement>('[data-testid="task-attachment-delete-a1"]')!
+        .dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(onDeleteAttachment).not.toHaveBeenCalled();
+
+    await submit();
+    expect(onSubmit).toHaveBeenCalledOnce();
+    expect(onDeleteAttachment).toHaveBeenCalledWith("a1");
+    expect(onSuccess).toHaveBeenCalledOnce();
+  });
+
+  it("does not sync attachments when task field submission fails", async () => {
+    const onDeleteAttachment = vi.fn();
+    const onSubmit = vi.fn().mockResolvedValue({ ok: false, errors: { title: "required" } });
+    const onSuccess = vi.fn();
+    renderDialog({
+      mode: "edit",
+      initialValues: { title: "编辑任务" },
+      attachmentTaskId: "task-existing",
+      attachments: [
+        {
+          id: "a1",
+          taskId: "task-existing",
+          uploaderId: "u1",
+          uploaderName: "林夏",
+          fileName: "old.txt",
+          mimeType: "text/plain",
+          sizeBytes: 10,
+          createdAt: "2026-12-26T00:00:00.000Z",
+          canDelete: true,
+        },
+      ],
+      onDeleteAttachment,
+      onSubmit,
+      onSuccess,
+    });
+
+    await act(async () => {
+      document.body
+        .querySelector<HTMLButtonElement>('[data-testid="task-attachment-delete-a1"]')!
+        .dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    await submit();
+
+    expect(onDeleteAttachment).not.toHaveBeenCalled();
+    expect(uploadMock).not.toHaveBeenCalled();
+    expect(onSuccess).not.toHaveBeenCalled();
   });
 });

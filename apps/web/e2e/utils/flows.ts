@@ -13,16 +13,16 @@ export const E2E_PASSWORD = "e2e-password-123";
  * 键盘开启让 Radix 自动聚焦首项，随后的选项 click 落在 content（pointer-events:auto）内。
  */
 export async function openDropdownMenu(
-  scope: Locator,
+  scope: Page | Locator,
   testId: string,
 ): Promise<void> {
+  const page = "keyboard" in scope ? scope : scope.page();
   const trigger = scope.getByTestId(testId);
   await trigger.focus();
-  const keyboard = scope.page().keyboard;
-  await keyboard.press("Enter");
+  await page.keyboard.press("Enter");
   // 等开菜单动画稳定：入场期间 item 会位移，Playwright 的 pointerdown 落空而
   // pointerup 命中，Radix 的 pointerup 补发 click + 真实 click 会双重切换。
-  await scope.page().waitForTimeout(400);
+  await page.waitForTimeout(400);
 }
 
 
@@ -87,6 +87,67 @@ export async function loginUser(
   await expect(page).toHaveURL(/\/space\/personal\/dashboard$/, {
     timeout: 30_000,
   });
+}
+
+
+/**
+ * 等待指定 testid 控件完成 React 客户端绑定。
+ *
+ * dev server + 全量 E2E 高负载时，Playwright 的可见/稳定检查通过仍可能早于
+ * hydration；点击服务端 HTML 不会打开 Dialog/Popover。React 会在已水合的
+ * DOM 节点上挂 `__reactProps$...`，用它作为事件已绑定的测试侧信号。
+ */
+export async function expectReactControlReady(
+  page: Page,
+  testId: string,
+): Promise<void> {
+  await page.waitForFunction(
+    (id) => {
+      const element = document.querySelector<HTMLElement>(
+        `[data-testid="${id}"]`,
+      );
+      return (
+        !!element &&
+        Object.keys(element).some((key) => key.startsWith("__reactProps$"))
+      );
+    },
+    testId,
+    { timeout: 30_000 },
+  );
+}
+
+/**
+ * 等待任务三视图壳完成客户端水合。
+ *
+ * Playwright 的可操作性检查不会等待 React hydration；全量 E2E 高负载下，
+ * 服务端输出的 Tab 可能在事件绑定前被点击。data-hydrated 是明确的就绪信号，
+ * 比固定 sleep 更快也更可靠。
+ */
+export async function expectTasksViewTabsReady(page: Page): Promise<void> {
+  await expect(page.getByTestId(TEST_IDS.kanban.viewTabs)).toHaveAttribute(
+    "data-hydrated",
+    "true",
+    { timeout: 30_000 },
+  );
+}
+
+/**
+ * 等待任意定位器指向的元素完成 React 事件绑定。
+ * 用于没有稳定 testid、但必须点击的链接/行元素，避免 dev 高负载下点到 SSR 静态节点。
+ */
+export async function expectReactLocatorReady(locator: Locator): Promise<void> {
+  await expect(locator).toBeVisible({ timeout: 30_000 });
+  await expect
+    .poll(
+      async () =>
+        locator.evaluateAll((elements) =>
+          elements.some((element) =>
+            Object.keys(element).some((key) => key.startsWith("__reactProps$")),
+          ),
+        ),
+      { timeout: 30_000 },
+    )
+    .toBe(true);
 }
 
 /**
@@ -155,11 +216,14 @@ export async function createPersonalTask(
   page: Page,
   input: { title: string; dueDate?: string; priority?: "low" | "medium" | "high" },
 ): Promise<void> {
+  await expectReactControlReady(page, TEST_IDS.tasks.newTaskButton);
   await page.getByTestId(TEST_IDS.tasks.newTaskButton).click();
 
   // 按可访问名限定：AttrPill 的 Popover content 也带 role="dialog"（forceMount 常驻）。
   const dialog = page.getByRole("dialog", { name: "新建任务" });
-  await expect(dialog).toBeVisible();
+  // dev 全量高负载时第一次打开可能触发 TaskFormDialog 按需编译；水合就绪只保证
+  // 点击事件已绑定，弹窗 chunk/动画仍可能超过默认 10s，因此这里给足冷启动时间。
+  await expect(dialog).toBeVisible({ timeout: 60_000 });
   // 同上：等 afterOpenChange 的 resetFields 执行完再填写。
   await page.waitForTimeout(500);
   await dialog.getByTestId(TEST_IDS.tasks.titleInput).fill(input.title);

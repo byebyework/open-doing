@@ -5,6 +5,8 @@ import {
   E2E_PASSWORD,
   createPersonalProject,
   createPersonalTask,
+  expectReactControlReady,
+  expectTasksViewTabsReady,
   openPersonalProject,
   openPersonalTask,
   registerUser,
@@ -43,12 +45,15 @@ interface InCardScrollExemption {
   count: number;
   /** 豁免理由（与上方清单一致）。 */
   reason: string;
+  /** 选择器命中的是内部表格时，改为校验其最近的横向滚动父层。 */
+  resolveScrollParent?: boolean;
 }
 
 /** `/space/{spaceRef}/tasks?view=list`：一张卡内横滚表格。 */
 const SPACE_TASK_TABLE: InCardScrollExemption = {
-  container: "div.overflow-x-auto",
+  container: '[data-testid="space-task-table"]',
   count: 1,
+  resolveScrollParent: true,
   reason:
     "SpaceTaskTable 在卡片内横向滚动（min-w-[920px] 表格 + overflow-x-auto），页面不横向溢出",
 };
@@ -139,11 +144,19 @@ async function assertNoPageOverflow(
       `${label}：豁免容器 ${exemption.container} 数量应为 ${exemption.count}（${exemption.reason}）`,
     ).toHaveCount(exemption.count);
 
-    const scrollState = await containers.first().evaluate((element) => ({
-      scrollWidth: element.scrollWidth,
-      clientWidth: element.clientWidth,
-      overflowX: getComputedStyle(element).overflowX,
-    }));
+    const scrollState = await containers.first().evaluate((element, resolveScrollParent) => {
+      const target = resolveScrollParent
+        ? element.closest<HTMLElement>(".overflow-x-auto")
+        : element;
+      if (!target) {
+        throw new Error(`Missing overflow-x-auto parent for ${exemption.container}`);
+      }
+      return {
+        scrollWidth: target.scrollWidth,
+        clientWidth: target.clientWidth,
+        overflowX: getComputedStyle(target).overflowX,
+      };
+    }, exemption.resolveScrollParent ?? false);
 
     expect(
       scrollState.overflowX,
@@ -306,6 +319,7 @@ test.describe("375px 无横向溢出", () => {
         data.teamProjectPath = pathOf(pageA);
         expect(data.teamProjectPath).not.toMatch(/\/projects\/new$/);
 
+        await expectReactControlReady(pageA, TEST_IDS.tasks.newTaskButton);
         await pageA.getByTestId(TEST_IDS.tasks.newTaskButton).click();
         const teamTaskDialog = pageA.getByRole("dialog");
         await expect(teamTaskDialog).toBeVisible();
@@ -317,6 +331,7 @@ test.describe("375px 无横向溢出", () => {
         // 项目页已收敛为概览（不渲染任务列表）：到团队任务模块「列表」视图
         // 点任务链接。
         await pageA.goto(`${data.teamPath}/tasks?view=list`);
+        await expectTasksViewTabsReady(pageA);
         await pageA
           .getByTestId(TEST_IDS.kanban.taskTable)
           .getByRole("link", { name: data.teamTaskTitle, exact: true })

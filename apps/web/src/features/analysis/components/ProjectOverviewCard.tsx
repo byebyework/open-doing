@@ -418,13 +418,13 @@ export function ProjectOverviewCard({
     showRibbon && row.drillDown.tagStats.some((stat) => stat.doneCount > 0);
 
   return (
-    <motion.article
+    <article
       data-testid={`project-card-${row.projectId ?? "none"}`}
-      className={`flex flex-col rounded-[18px] border border-[var(--border-default)] shadow-[var(--shadow-rest)] hover:shadow-[var(--shadow-card-hover)] ${
-        isNoProject ? "border-dashed bg-[var(--surface-subtle)]" : "bg-[var(--surface-white)]"
+      className={`flex flex-col rounded-[var(--radius-12)] border ${
+        isNoProject
+          ? "border-dashed border-[var(--border-default)] bg-[var(--surface-subtle)]"
+          : "border-[var(--border-subtle)] bg-[var(--surface-white)]"
       }`}
-      whileHover={{ y: -2, boxShadow: "var(--shadow-card-hover)" }}
-      transition={{ type: "spring", stiffness: 260, damping: 24 }}
     >
       <div className="flex items-center gap-2 px-[22px] pt-[18px]">
         <span className="min-w-0 flex-none truncate text-[15.5px] font-bold tracking-[-0.01em] text-[var(--ink-900)]">
@@ -486,6 +486,6 @@ export function ProjectOverviewCard({
           {t("tagRibbonEmpty")}
         </div>
       )}
-    </motion.article>
+    </article>
   );
 }

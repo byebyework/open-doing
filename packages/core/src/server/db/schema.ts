@@ -30,6 +30,7 @@
 import { isNotNull, sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
+  bigint,
   boolean,
   check,
   date,
@@ -697,6 +698,35 @@ export const documentLinks = pgTable(
     uniqueIndex("document_links_document_task_unique")
       .on(t.documentId, t.taskId)
       .where(isNotNull(t.taskId)),
+  ],
+);
+
+/**
+ * 任务附件：仅任务维度的二进制文件元数据。
+ *
+ * 与 `document_links` 不同，本表对应经 Web 代理上传到 S3/MinIO 的实体文件；
+ * 任务删除时级联删除元数据，对象存储中的残留对象由运维清理策略处理。
+ */
+export const taskAttachments = pgTable(
+  "task_attachments",
+  {
+    id: uuidPk(),
+    taskId: uuidRef("task_id")
+      .notNull()
+      .references(() => tasks.id, { onDelete: "cascade" }),
+    // 沿用历史附件策略：上传者记录不随用户硬删除级联，避免审计元数据意外消失。
+    uploaderId: uuidRef("uploader_id")
+      .notNull()
+      .references(() => users.id),
+    fileName: text("file_name").notNull(),
+    objectKey: text("object_key").notNull().unique(),
+    mimeType: text("mime_type").notNull(),
+    sizeBytes: bigint("size_bytes", { mode: "number" }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("task_attachments_task_id_idx").on(t.taskId),
+    index("task_attachments_uploader_id_idx").on(t.uploaderId),
   ],
 );
 

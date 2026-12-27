@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 
 import { CARD_SHELL } from "@/components/ui/card";
-import { Breadcrumb } from "@/components/ui/Breadcrumb";
+import { TopbarBreadcrumb } from "@/components/layout/TopbarBreadcrumb";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { requireUser } from "@/features/auth/session";
 import { TeamProjectCreatePanel } from "@/features/projects/components/TeamProjectForm";
@@ -55,7 +55,7 @@ export default async function NewTeamProjectPage({
 
   return (
     <PageContainer width="form">
-      <Breadcrumb
+      <TopbarBreadcrumb
         ariaLabel={tCommon("breadcrumb")}
         items={[
           { label: team.name },

@@ -27,6 +27,7 @@ const LABELS = {
   filter: "Filter",
   clearAll: "Clear",
   removeField: (label: string) => `Remove ${label}`,
+  backToFieldsLabel: "Back to fields",
 };
 
 describe("FilterBar", () => {
@@ -83,6 +84,9 @@ describe("FilterBar", () => {
 
     expect(document.body.textContent).toContain("+1");
     expect(document.body.querySelector('[data-testid="probe-chip-status"]')).not.toBeNull();
+    const filterTrigger = document.body.querySelector<HTMLElement>('[data-testid="probe-filter"]');
+    expect(filterTrigger?.className).toContain("border-transparent");
+    expect(filterTrigger?.className).toContain("bg-[var(--color-surface-selected)]");
     click("probe-remove-status");
     expect(onChange).toHaveBeenCalledWith("status", []);
   });
@@ -93,6 +97,32 @@ describe("FilterBar", () => {
     click("probe-clear");
     expect(onChange).toHaveBeenCalledWith("status", []);
     expect(onChange).toHaveBeenCalledWith("priority", []);
+  });
+
+  it("packs the filter cluster to the trailing edge when align is right", () => {
+    act(() => {
+      root.render(
+        <FilterBar
+          fields={FIELDS}
+          values={{}}
+          onChange={vi.fn()}
+          labels={LABELS}
+          testIdPrefix="probe-right"
+          align="right"
+          search={{
+            value: "",
+            onChange: vi.fn(),
+            placeholder: "Search",
+            testId: "probe-right-search",
+          }}
+        />,
+      );
+    });
+
+    const trigger = document.body.querySelector<HTMLElement>('[data-testid="probe-right-filter"]')!;
+    const toolbar = trigger.closest("[data-align]");
+    expect(toolbar?.getAttribute("data-align")).toBe("right");
+    expect(trigger.parentElement?.className).toContain("justify-end");
   });
 
   it("emits search edits", () => {

@@ -120,7 +120,7 @@ export function MomentsBoard({ initialMoments }: MomentsBoardProps) {
           />
         </div>
       ) : (
-        <div className="mt-6 grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(300px,1fr))]">
+        <div className="mt-8 grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(300px,1fr))]">
           {moments.map((moment) => (
             <MomentCard
               key={moment.id}

@@ -21,6 +21,8 @@ const buttonVariants = cva(
           "bg-destructive text-white shadow-xs hover:bg-destructive/90",
         outline:
           "border border-border bg-card shadow-xs hover:bg-accent hover:text-accent-foreground",
+        quiet:
+          "border-transparent bg-transparent text-[var(--color-text-secondary)] shadow-none hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]",
         secondary:
           "bg-secondary text-secondary-foreground shadow-xs hover:bg-secondary/80",
         ghost: "hover:bg-accent hover:text-accent-foreground",

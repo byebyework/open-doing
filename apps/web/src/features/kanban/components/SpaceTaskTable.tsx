@@ -418,11 +418,33 @@ export function SpaceTaskTable({
   // 对应断点后放开 overflow，让表头随应用主滚动区吸顶。类名必须保持完整
   // 字面量，Tailwind 才能提取容器查询变体。
   const isProjectContext = taskOrigin === "project";
+  // 项目详情是单项目数据面：使用更紧凑但不删列的列节奏，并让容器门控与
+  // 表格真实 minWidth 同源，避免「已解除内滚但表格仍宽于容器」的裁切。
+  const projectMinWidth = variant === "team" ? 980 : 880;
+  const tableMinWidth = isProjectContext
+    ? projectMinWidth
+    : variant === "team"
+      ? 1080
+      : 920;
+  const projectColumnWidths = {
+    milestone: 84,
+    tags: 92,
+    priority: 68,
+    status: 92,
+    assignee: 112,
+    progress: 148,
+    due: 112,
+  } as const;
+  // 类名保留完整字面量，Tailwind 容器查询变体才能在扫描期生成。
   const stickyHeader = isProjectContext
-    ? "@min-[976px]:sticky @min-[976px]:top-0"
-    : "@min-[861px]:sticky @min-[861px]:top-0";
+    ? variant === "team"
+      ? "@min-[980px]:sticky @min-[980px]:top-0 @min-[980px]:bg-[var(--card)]"
+      : "@min-[880px]:sticky @min-[880px]:top-0 @min-[880px]:bg-[var(--card)]"
+    : "@min-[861px]:sticky @min-[861px]:top-0 @min-[861px]:bg-[var(--card)]";
   const overflowGate = isProjectContext
-    ? "@min-[976px]:overflow-visible"
+    ? variant === "team"
+      ? "@min-[980px]:overflow-visible"
+      : "@min-[880px]:overflow-visible"
     : "@min-[861px]:overflow-visible";
 
   const columns: DataTableColumn<TaskRow>[] = [
@@ -467,7 +489,7 @@ export function SpaceTaskTable({
     {
       id: "milestone",
       header: t("colMilestone"),
-      meta: { width: 90, headerClassName: stickyHeader },
+      meta: { width: isProjectContext ? projectColumnWidths.milestone : 90, headerClassName: stickyHeader },
       cell: ({ row: { original: row } }) =>
         row.milestoneName ? (
           <span className="block truncate text-[13px] text-[var(--color-text-secondary)]">
@@ -480,10 +502,10 @@ export function SpaceTaskTable({
     {
       id: "tags",
       header: tTags("tagNameLabel"),
-      meta: { width: 100, headerClassName: stickyHeader },
+      meta: { width: isProjectContext ? projectColumnWidths.tags : 100, headerClassName: stickyHeader },
       cell: ({ row: { original: row } }) =>
         (row.tags ?? []).length > 0 ? (
-          <TaskTags tags={row.tags ?? []} />
+          <TaskTags tags={row.tags ?? []} max={2} />
         ) : (
           <span className="text-[13px] text-[var(--ink-400)]">—</span>
         ),
@@ -491,13 +513,13 @@ export function SpaceTaskTable({
     {
       accessorKey: "priority",
       header: t("priority"),
-      meta: { width: 72, headerClassName: stickyHeader },
+      meta: { width: isProjectContext ? projectColumnWidths.priority : 72, headerClassName: stickyHeader },
       cell: ({ row: { original: row } }) => <PriorityChip priority={row.priority} />,
     },
     {
       accessorKey: "status",
       header: t("statusLabel"),
-      meta: { width: 100, headerClassName: stickyHeader },
+      meta: { width: isProjectContext ? projectColumnWidths.status : 100, headerClassName: stickyHeader },
       cell: ({ row: { original: row } }) => (
         <TaskRowStatusPill
           row={row}
@@ -514,7 +536,7 @@ export function SpaceTaskTable({
           id: "assignee",
           header: t("assigneeLabel"),
           meta: {
-            width: 120,
+            width: isProjectContext ? projectColumnWidths.assignee : 120,
             headerClassName: stickyHeader,
             cellClassName: "whitespace-nowrap",
           },
@@ -540,7 +562,7 @@ export function SpaceTaskTable({
       id: "progress",
       header: t("colProgress"),
       meta: {
-        width: 140,
+        width: isProjectContext ? projectColumnWidths.progress : 156,
         headerClassName: stickyHeader,
         cellClassName: "whitespace-nowrap",
       },
@@ -555,26 +577,39 @@ export function SpaceTaskTable({
             (_, index) => ({ completed: index < row.subtaskDone }),
           ),
         });
+        const percent = Math.round(progress * 100);
+        const subtaskLabel = t("tableSubtasksProgress", {
+          completed: row.subtaskDone,
+          total: row.subtaskTotal,
+          percent,
+        });
+        const compactSubtaskLabel = `${row.subtaskDone}/${row.subtaskTotal} · ${percent}%`;
+        const noSubtaskLabel = t("noSubtasksProgress", { percent });
         return done ? (
           <span className="text-[13px] text-[var(--ink-400)]">—</span>
         ) : row.subtaskTotal > 0 ? (
-          <div>
-            <div className="mb-1 w-[110px]">
+          <div
+            className="flex min-w-0 items-center gap-2"
+            title={subtaskLabel}
+          >
+            <div className="w-12 shrink-0">
               <ProgressBar value={progress} />
             </div>
-            <span className="whitespace-normal text-[12px] text-[var(--ink-400)]">
-              {t("tableSubtasksProgress", {
-                completed: row.subtaskDone,
-                total: row.subtaskTotal,
-                percent: Math.round(progress * 100),
-              })}
+            <span
+              aria-hidden="true"
+              className="shrink-0 text-[12px] tabular-nums text-[var(--color-text-muted)]"
+            >
+              {compactSubtaskLabel}
             </span>
+            <span className="sr-only">{subtaskLabel}</span>
           </div>
         ) : (
-          <span className="whitespace-normal text-[12px] text-[var(--ink-400)]">
-            {t("noSubtasksProgress", {
-              percent: Math.round(progress * 100),
-            })}
+          <span
+            title={noSubtaskLabel}
+            aria-label={noSubtaskLabel}
+            className="text-[12px] tabular-nums text-[var(--color-text-muted)]"
+          >
+            {percent}%
           </span>
         );
       },
@@ -583,7 +618,7 @@ export function SpaceTaskTable({
       accessorKey: "dueDate",
       header: t("dueDateLabel"),
       meta: {
-        width: taskOrigin === "project" ? 116 : 180,
+        width: taskOrigin === "project" ? projectColumnWidths.due : 180,
         headerClassName: stickyHeader,
         cellClassName: "whitespace-nowrap",
       },
@@ -605,7 +640,7 @@ export function SpaceTaskTable({
       columns={columns}
       data={visibleRows}
       getRowId={(row) => row.id}
-      minWidth={920}
+      minWidth={tableMinWidth}
       surface="bare"
       stickyHeader={false}
       className="@container"

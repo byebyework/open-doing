@@ -17,6 +17,20 @@ export interface TaskDetailComment {
  * 可选扩展：原型详情页的「创建人」行需要展示用户名，个人任务恒为本人，
  * 团队任务由调用方按需填充（缺省时该行不渲染）。
  */
+/** 任务附件元数据（二进制对象存放在 S3/MinIO，数据库只存对象键）。 */
+export interface TaskAttachmentItem {
+  id: string;
+  taskId: string;
+  uploaderId: string;
+  uploaderName: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  createdAt: string;
+  /** 当前查看者是否可删除：上传者本人或团队 owner/admin；个人空间为 owner。 */
+  canDelete: boolean;
+}
+
 export interface TaskDetailModel {
   id: string;
   projectId: string | null;

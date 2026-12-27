@@ -101,6 +101,12 @@ describe("TagsModuleView", () => {
     expect(document.querySelectorAll('[data-testid="tags-module-row"]')).toHaveLength(2);
     expect(document.querySelector('[data-testid="tags-table"] thead')).not.toBeNull();
 
+    const panel = document.querySelector('[data-testid="tags-module-page"] > section');
+    expect(panel?.className).toContain("rounded-xl");
+    expect(panel?.className).toContain("border-[var(--border-default)]");
+    expect(panel?.className).toContain("bg-[var(--surface-white)]");
+    expect(panel?.className).not.toContain("shadow-[var(--shadow-rest)]");
+
     click("tags-tab-project");
 
     const rows = Array.from(document.querySelectorAll('[data-testid="tags-module-row"]'));

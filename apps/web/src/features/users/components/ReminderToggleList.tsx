@@ -87,7 +87,7 @@ export function ReminderToggleList({ prefs }: ReminderToggleListProps) {
         />
       </div>
 
-      <div className="flex items-center gap-4 border-t border-[var(--border-default)] py-[15px]">
+      <div className="flex items-center gap-4 border-t border-[var(--border-subtle)] py-[15px]">
         <div className="min-w-0 flex-1 leading-[1.45]">
           <div className="text-[13px] font-semibold text-[var(--ink-900)]">
             {t("overdueReminder")}

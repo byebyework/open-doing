@@ -101,6 +101,7 @@ describe("TaskProjectFilter（URL 驱动的项目筛选）", () => {
     expect(t).not.toBeNull();
     expect(t?.textContent).toContain(zh.kanban.filterProjectLabel);
     expect(t?.textContent).toContain(zh.kanban.filterAll);
+    expect(t?.className).toContain("border-transparent");
     expect(t?.className).not.toContain("border-[var(--primary)]");
   });
 
@@ -127,6 +128,7 @@ describe("TaskProjectFilter（URL 驱动的项目筛选）", () => {
     render(<TaskProjectFilter projects={PROJECTS} />);
 
     expect(trigger()?.textContent).toContain("项目A");
+    expect(trigger()?.className).toContain("bg-[var(--color-primary-bg)]");
 
     openMenu();
     clickOption("task-filter-project-option-all");

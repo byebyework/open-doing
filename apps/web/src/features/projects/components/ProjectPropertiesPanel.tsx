@@ -98,8 +98,11 @@ export function ProjectPropertiesPanel({
   const memberOverflow = memberRefs.length - visibleMembers.length;
 
   const row = (label: string, value: React.ReactNode, testid?: string) => (
-    <div className="flex items-center justify-between gap-2 py-1.5" data-testid={testid}>
-      <span className="text-[12px] text-[var(--color-text-muted)]">{label}</span>
+    <div
+      className="grid min-h-[var(--task-detail-property-row-height)] grid-cols-[var(--task-detail-label-width)_minmax(0,1fr)] items-center gap-3"
+      data-testid={testid}
+    >
+      <span className="min-w-0 truncate text-[12px] leading-5 text-[var(--color-text-muted)]">{label}</span>
       <span className="flex min-w-0 items-center justify-end">{value}</span>
     </div>
   );
@@ -136,6 +139,7 @@ export function ProjectPropertiesPanel({
             testid="properties-status-pill"
             quiet
           />,
+          "properties-status-row",
         )}
         {row(
           t("colPriority"),

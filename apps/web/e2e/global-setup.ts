@@ -22,6 +22,7 @@ const TRUNCATE_TABLES = [
   "documents",
   "project_comments",
   "subtasks",
+  "task_attachments",
   "tasks",
   "team_invites",
   "team_join_requests",

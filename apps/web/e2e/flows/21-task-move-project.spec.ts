@@ -1,7 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { TEST_IDS } from "../utils/testids";
-import { registerUser, uniqueLabel, uniqueUsername } from "../utils/flows";
+import {
+  expectReactLocatorReady,
+  registerUser,
+  uniqueLabel,
+  uniqueUsername,
+} from "../utils/flows";
 
 /**
  * 关键流 21：任务编辑弹窗更改所属项目（纠错场景）。
@@ -80,11 +85,12 @@ test.describe("flow 21: 任务换项目", () => {
     const slugB = await createTeamProject(page, teamSlug, projectB);
 
     await page.goto(`/space/${teamSlug}/projects/${slugA}?tab=tasks`);
-    await page
+    const taskLink = page
       .locator("a")
       .filter({ hasText: taskTitle })
-      .first()
-      .click();
+      .first();
+    await expectReactLocatorReady(taskLink);
+    await taskLink.click();
     await expect(page).toHaveURL(
       new RegExp(`/space/${teamSlug}/projects/${slugA}/tasks/[0-9a-f-]+`),
     );
@@ -108,7 +114,8 @@ test.describe("flow 21: 任务换项目", () => {
     await expect(
       page.getByRole("heading", { name: taskTitle, level: 1 }),
     ).toBeVisible();
-    const back = page.getByRole("link", { name: "返回项目" });
+    const breadcrumb = page.getByRole("navigation", { name: "面包屑" });
+    const back = breadcrumb.getByRole("link", { name: projectB });
     await expect(back).toHaveAttribute(
       "href",
       new RegExp(`/projects/${slugB}(\\?|$)`),

@@ -101,6 +101,22 @@ describe("ProjectOverviewCard（项目概览 Bento 卡）", () => {
     expect(text).not.toContain("项目进度");
   });
 
+  it("使用嵌套淡框：12px 弱边框、白底，且没有常驻/悬浮阴影", () => {
+    const html = renderCard(makeRow());
+
+    expect(html).toContain("rounded-[var(--radius-12)]");
+    expect(html).toContain("border-[var(--border-subtle)]");
+    expect(html).toContain("bg-[var(--surface-white)]");
+    expect(html).not.toContain("shadow-[var(--shadow-rest)]");
+    expect(html).not.toContain("shadow-[var(--shadow-card-hover)]");
+
+    const emptyHtml = renderCard(
+      makeRow({ projectId: null, projectName: "" }),
+    );
+    expect(emptyHtml).toContain("border-dashed");
+    expect(emptyHtml).toContain("bg-[var(--surface-subtle)]");
+  });
+
   it("描边用品牌紫→青渐变（linearGradient 令牌色），健康语义只在徽标", () => {
     const row = makeRow({ progressPercent: 52 });
     const html = renderCard(row);

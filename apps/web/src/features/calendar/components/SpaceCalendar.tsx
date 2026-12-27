@@ -15,6 +15,7 @@ import {
 } from "react";
 import { DayPicker, type DayProps } from "react-day-picker";
 
+import { SOFT_PANEL_SHELL } from "@/components/ui/card";
 import { HintBadge } from "@/components/ui/HintBadge";
 import { LocalizedCalendar } from "@/components/ui/date-picker";
 import {
@@ -880,7 +881,7 @@ export function SpaceCalendar({
           </div>
 
           {/* 卡片只包住星期表头 + 网格本体。 */}
-          <div className="overflow-hidden rounded-2xl border border-[var(--border-default)] bg-white shadow-[var(--shadow-rest)]">
+          <div className={`${SOFT_PANEL_SHELL} overflow-hidden`}>
             <div className="relative">
               {/* 窄视口下 7 列 × 6 行在卡内横向滚动，最右列始终可到达。 */}
               <div
@@ -946,7 +947,7 @@ export function SpaceCalendar({
           {/* 本周任务：竖向时间线（脊线 + 日节点，今天为紫色发光点）。 */}
           <section
             data-testid="calendar-week-card"
-            className="rounded-xl border border-[var(--border-default)] bg-white p-4 shadow-[var(--shadow-rest)]"
+            className={`${SOFT_PANEL_SHELL} p-4`}
           >
             <div className="mb-3 flex items-baseline">
               <h3 className="text-[14px] font-semibold text-[var(--ink-900)]">
@@ -1027,7 +1028,7 @@ export function SpaceCalendar({
           </section>
 
           {/* 本月即将到期：迷你日期块列表；桌面端 flex-1 填满侧栏剩余高度，与月历底边对齐。 */}
-          <section className="min-[861px]:flex-1 rounded-xl border border-[var(--border-default)] bg-white p-4 shadow-[var(--shadow-rest)]">
+          <section className={`${SOFT_PANEL_SHELL} min-[861px]:flex-1 p-4`}>
             <div className="mb-2 flex items-baseline">
               <h3 className="text-[14px] font-semibold text-[var(--ink-900)]">
                 {tCalendar("upcomingTitle")}
@@ -1055,7 +1056,7 @@ export function SpaceCalendar({
                 ))}
 
                 {upcomingRest > 0 ? (
-                  <div className="mt-2 border-t border-[var(--border-default)] pt-2 text-[12px]">
+                  <div className="mt-2 border-t border-[var(--border-subtle)] pt-2 text-[12px]">
                     <button
                       type="button"
                       className="font-medium text-[var(--purple-600)] hover:underline"

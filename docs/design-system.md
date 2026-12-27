@@ -122,7 +122,9 @@ surfaces only (login/register, landing, 404) — enforced by
 `apps/web/src/design/brand-gradient-guard.test.ts` (new brand-entry files must be
 registered in its `BRAND_ENTRY` list). Never hand-write `bg-gradient-to-r` or inline
 brand-gradient styles. Decorative (non-clickable) gradient surfaces may use
-`var(--brand-gradient)` directly.
+`var(--brand-gradient)` directly. `variant="quiet"` is an opt-in lightweight action
+for open detail canvases: transparent by default with hover/focus surface feedback;
+it does not replace primary actions in forms, dialogs, or the main task workflow.
 
 **Overlays (menus / popovers / dialogs)** — shadows come only from tokens: menus,
 popovers, tooltips and select panels use `shadow-[var(--shadow-popover)]`; dialogs,
@@ -203,7 +205,12 @@ has no consumers left and stays as vendored library code.
 `select`'s `data-[size=sm]:h-8` is the named **compact input tier (32px)** for filter
 bars. Focus ring is uniform family-wide:
 `focus-visible:border-ring focus-visible:ring-ring/40 focus-visible:ring-[3px]`, with
-`aria-invalid` using the `--error` ring.
+`aria-invalid` using the `--error` ring. Opt-in detail-canvas variants are not global
+defaults: `Input variant="bare"` is borderless/transparent for lightweight composers,
+`Textarea variant="subtle"` rests on `--surface-subtle` and gains a white focus surface,
+and `SelectTrigger variant="ghost"` is text-like until hover/focus. These variants keep
+the same disabled, error, keyboard, and focus-visible contracts; structured forms and
+overlay forms continue to use the default bordered control.
 
 **Tables** — new business lists use `components/ui/DataTable.tsx` (TanStack Table)
 rather than copying page-specific `<table>` markup. Columns own their layout through
@@ -224,19 +231,62 @@ status editing, origin-aware links and task filtering in the feature layer,
 while DataTable owns pagination, column geometry, selection and batch UI.
 `TagsModuleView` uses the same shell for tag type/search filtering and batch
 deletion without introducing a second table implementation.
-Embedded tabs may use `surface="bare"`; `scrollClassName` and
-`meta.headerClassName` preserve container-query sticky-header gates.
+Embedded tabs and canvas-first list pages may use `surface="bare"`; the project
+list is the first full-page consumer. Bare tables keep the same header and row
+separators, hover/selection states, pagination, batch bar, and horizontal scroll
+contracts; only the outer card border, radius, background, and shadow are removed.
+`scrollClassName` and `meta.headerClassName` preserve container-query
+sticky-header gates. Bare full-page rows may use `rowClassName` to add a row
+interaction group: trailing row actions can rest at opacity 0 only on
+hover-capable precise pointers, and must reappear on row hover, keyboard
+focus-within, trigger focus-visible, and open-menu state; coarse pointers keep
+the actions visible.
+
+Project detail's Tasks tab is a data work surface, not a reading column: when the
+project Inspector is hidden it uses the full `PageContainer` content width instead
+of the overview/activity `max-width: 976px; margin-inline: auto` reading measure.
+The tab row owns the Inspector toggle on its trailing edge; the task filter bar uses
+`align="right"` and shares the table's left/right content edges. The project Inspector
+sits beside the data surface from `xl` upward and stacks below it on smaller tablets.
+Project-context `SpaceTaskTable` uses denser fixed columns (team `min-width: 980px`,
+personal `880px`) and its container-query overflow/sticky gate matches that minimum
+width, so the table either fits the data surface or scrolls inside its own region
+without pushing the page canvas horizontally. Overview and activity tabs retain the
+centered reading measure.
+
+Task view toolbars separate space scope from view switching: URL-driven scope
+such as team assignee uses a smaller segmented control on the first row, while
+the board/list/gantt tabs own the next leading row. List-local filters, project
+filters, search, and sort remain in the trailing cluster of the view-tab row.
+On narrow viewports rows and clusters may wrap, but controls retain their test
+ids, URL contracts, keyboard semantics, and no-page-horizontal-overflow behavior.
 
 **List filtering** — use `components/ui/FilterBar.tsx` for Linear-style list
-filters instead of a row of always-visible selects. The Filter entry opens
-field submenus; applied fields become compact chips with a one-field remove
-control and an optional Clear filters action. Multiple values in one field are
-ORed, separate fields are ANDed, and selections stay open for multi-select.
-Search and `SortMenu` belong to the same trailing view-control cluster. View
-state belongs in URL params where the list supports refresh/share; use
-`lib/list-view-url.ts` for scalar/repeated/comma-separated parsing. DataTable
-selection is scoped to the current page and clears on paging or
-`selectionResetKey` changes; batch actions use the shared bottom action bar.
+filters instead of a row of always-visible selects. The quiet Filter entry
+opens a familiar field menu with semantic field icons and selected-value
+counts; each field opens a nested value menu with option icons, selected state,
+and optional facet counts. The option search appears only for long option lists
+so short status/priority menus stay directly scannable. Set `align="right"` for
+a trailing list toolbar: the filter/applied-chip cluster packs toward the
+search and sort controls, and menus use end alignment without introducing a
+separate two-pane filter surface. Multiple values in one field are ORed,
+separate fields are ANDed, and selections stay open for multi-select. Legacy single-value filters may set `singleSelect` plus an `allLabel`; the shared panel preserves “All / one value” semantics with the same entry, tokens, keyboard behavior, and floating surfaces.
+Applied fields become query tokens: a neutral `--color-surface` chip with a
+`--border-subtle` edge, muted field name, strong content label, optional
+`+N` overflow, a chevron that reopens the value panel, and a separate remove
+control. Do not use large purple-filled chips for ordinary applied filters;
+brand purple remains for focus, selected indicators, and small count accents.
+An optional Clear filters action follows the tokens. Search and `SortMenu`
+belong to the same trailing view-control cluster. Filter and sort triggers use
+the quiet L2 treatment: transparent by default, `--color-surface-hover` on
+hover/open, and `--color-surface-selected` for the active Filter trigger; the
+resting search field uses a `--border-subtle` boundary and gains a white focus
+surface. Floating field/value menus keep their L5 surface, border, and
+`--shadow-popover`. View state belongs in URL params where the list supports
+refresh/share; use `lib/list-view-url.ts` for scalar/repeated/comma-separated
+parsing. DataTable selection is scoped to the current page and clears on
+paging or `selectionResetKey` changes; batch actions use the shared bottom
+action bar.
 
 **Badges** — the vendored badge base IS the spec: pill (`--tag-radius`), tag font
 size (`--tag-font-size`), `px-2.5 py-0.5`; variants only override colors. Do not
@@ -254,14 +304,197 @@ adds `border-[var(--error)] ring-[3px] ring-[var(--error)]/25`, matching the for
 (avatar rows, inline-edit titles, detail grids) keep a custom layout but must copy
 PageHeader's exact title classes, with a `// WHY:` comment pointing at PageHeader.
 
-**CARD_SHELL** (`components/ui/card.ts`) — the single card shell (12px radius +
-`--border-default` + white + `--shadow-rest`). Padding stays caller-supplied (p-4
-default per spacing rules). Never re-inline the shell class string.
+**CARD_SHELL** (`components/ui/card.ts`) — the elevated card shell (12px radius +
+`--border-default` + white + `--shadow-rest`). `SOFT_PANEL_SHELL` is its light-frame
+sibling for dashboard/workspace panels: same radius, border, and white surface, but no
+resting shadow. Padding stays caller-supplied (p-4 default per spacing rules). Never
+re-inline either shell class string.
 
 **PageContainer** (`components/ui/PageContainer.tsx`) — page max-width + centering:
-`default` 1320 / `admin` 1080 / `medium` 820 / `form` 680 / `narrow` 600 / `xs` 520,
-values in `--content-max-width*`. Every dashboard page's outer container uses it;
-landing keeps its own 1120px width (out of scope, not a token tier).
+`default` 1320 / `taskDetail` 1160 / `admin` 1080 / `medium` 820 / `form` 680 /
+`narrow` 600 / `xs` 520, values in `--content-max-width*`. Every dashboard page's outer
+container uses it; landing keeps its own 1120px width (out of scope, not a token tier).
+
+**Dashboard / workspace overview pilot** — personal and team Dashboard routes use
+`PageContainer width="admin"`. Visual review moved the pilot from fully open sections to
+**soft frames**: the shell canvas is already a white surface, so transparent sections did
+not group dashboard panels strongly enough. Primary dashboard regions use `Panel`
+(`SOFT_PANEL_SHELL` in `components/ui/card.ts`): 12px radius, white surface, 1px
+`--border-default`, caller-supplied padding, and no resting shadow. This is a lighter
+sibling of `CARD_SHELL`, which keeps `--border-default` plus `--shadow-rest` for surfaces
+that need stronger elevation. The four top metrics use `StatCard variant="soft"` with the
+same frame language, 13px secondary labels, 30px values, and 12px hints. The default
+`StatCard` variant remains `card` for compatibility; Dashboard, Analysis, Admin
+overview, and other workspace panels use `soft`; `quiet` remains
+available for genuinely borderless prose/property surfaces. Dashboard primary regions use
+`SectionHeading size="dashboard"` (22px bold H2 + optional right-aligned hint/action), with
+32px above primary regions and 48px between the paired desktop overview columns. Lists
+inside a `Panel` stay open at row level: rows use spacing, restrained hover/focus feedback,
+and no mandatory top divider; the panel border supplies the region boundary. Expanded
+member-load detail and semantic moment pills may retain L3 subtle/tinted surfaces. On
+screens below `861px`, task-row due dates move into the wrapping metadata row instead of
+occupying a permanent nowrap trailing column, so long task titles retain the available
+content width. Carousel pages that are not current must be inert/hidden from assistive
+technology and keyboard tab order; pager controls remain ordinary accessible buttons.
+
+**Analysis workspace pilot** — personal and team Analysis routes reuse the same soft-frame
+language for the four top metrics and every chart, project-overview, member-load, tag,
+and stale-task region. Outer regions use `SOFT_PANEL_SHELL` with 32px vertical rhythm;
+internal row separators and the pace-column divider use `--border-subtle` rather than
+`--border-default`. Project overview tiles are nested frames: 12px radius, white surface,
+1px `--border-subtle`, and no resting/hover shadow or lift; the empty/no-project tile uses
+a dashed `--border-default` boundary on `--surface-subtle`. Chart tooltips and other
+floating data tips retain their own elevated overlay treatment.
+
+**Settings, tags, and team administration** — ordinary settings groups, the tags
+table shell, and team-management sections use the same `SOFT_PANEL_SHELL` language.
+Page-level groups use 24px vertical rhythm; avatar/UID/reminder/member/danger-zone row
+separators and table rows use `--border-subtle`. Forms, confirmation dialogs, dropdowns,
+and tag edit dialogs retain their existing input/focus/overlay boundaries; the soft
+panel is only the page-level grouping surface.
+
+**Account, invitation, About, MCP, and Admin surfaces** — account `/settings`,
+`/invites`, `/about`, and `/mcp-integration` use the same soft-panel language for
+ordinary information groups. MCP token/config/capability sections keep their dark code
+surface, nested configuration border, dialogs, and copy/reveal controls. The standalone
+`/admin` console uses `SOFT_PANEL_SHELL` and `StatCard variant="soft"` for overview,
+table, filter, code, and detail regions while retaining its own AdminSidebar layout; it
+does not mount the dashboard Topbar slot. Internal footer/summary separators use
+`--border-subtle`.
+
+**Calendar, Moments, and Documents workspace pilot** — Calendar's month grid,
+week agenda, and upcoming list use `SOFT_PANEL_SHELL` (12px radius, 1px
+`--border-default`, no resting shadow); the calendar grid keeps `overflow-hidden`
+and its narrow-viewport horizontal scroll, while internal expand/collapse separators
+use `--border-subtle`. Moment cards use the same soft frame and a border-color-only
+hover response; the card wall keeps its responsive auto-fill grid with 32px top rhythm.
+The Documents index groups its tabs/search/filter/settings toolbar and `DataTable` in
+one `Panel` with `p-0` and `overflow-hidden`; the toolbar is separated from rows by
+`--border-subtle`, and the table uses `surface="bare"` so it does not nest a second
+card. Pinned document tiles use `SOFT_PANEL_SHELL` without lift or hover shadow.
+Document editor paper, project-detail attachment `DocumentsCard`, dialogs, popovers,
+calendars, and drag/overlay surfaces retain their established stronger boundaries.
+
+**Task detail / frameless workspace pilot** — the personal and team task detail routes
+use `PageContainer width="taskDetail"` and a content-first grid:
+`minmax(0, 1fr) var(--task-detail-aside-width)` (272px aside) with
+`gap-x: var(--task-detail-grid-gap)` (`clamp(32px, 4vw, 64px)`), collapsing to one
+column below the `1180px` layout breakpoint. The title is the page's first H1; ordinary
+sections use `SectionHeading` (16px) plus spacing rather than cards, borders, or
+shadows. Right-side properties use `PropertyList` / `PropertyRow`: the label column is
+`--task-detail-label-width` (88px), each row has
+`min-height: var(--task-detail-property-row-height)` (36px), and interactive values use
+transparent L2 surfaces with hover/focus feedback. Read-only permissions must render
+plain values without an edit affordance.
+
+The task detail title and description use the local `InlineEditable` primitive. Its
+view state is a text-like button with an explicit accessible name. The description uses
+the full content width, while the title uses `variant="title"`: matching negative
+horizontal margins and padding make the hover/focus chrome hug the title text in both
+view and edit states without shifting the glyph baseline. Editing must stay in place:
+the editor reuses the same font size, weight, line height, tracking, color, width, and
+zero text padding as the view state, and renders an auto-growing `Textarea
+variant="bare"` with no minimum field height, border, background, or shadow. In engines
+that support `field-sizing: content`, the title editor also hugs its one-line content
+width and wraps only after reaching the available column width; unsupported engines keep
+the stable full-width fallback. The only field-like feedback is a restrained 2px token
+focus ring with a matching offset;
+the pending spinner sits beside the text rather than overlaying long content. The
+single-line title commits on Enter (including Shift+Enter, so no newline is inserted) or
+blur; the multi-line description preserves line breaks and commits on Cmd/Ctrl+Enter or
+blur. Escape cancels and restores the last server value. Key handling must ignore IME
+composition Enter events. Saves go through the existing `onAction.updateTask` / Server
+Action path with optimistic local values and rollback; there is no debounce autosave. If
+a save fails, the editor stays open, shows a `role="alert"` error, and returns focus to
+the field. The retained full edit dialog remains available from the header.
+
+The header keeps the durable task actions visible: the full edit dialog, complete/reopen,
+and the more menu. Destructive deletion stays in the more menu but retains its
+confirmation modal. The title-meta `StatusTag` is a non-interactive scanning readout;
+the Inspector status value itself is the single full-status menu trigger, using the same
+status visual with a quiet hover/focus surface and chevron. The header complete/reopen
+action remains a high-frequency binary shortcut, not a second full status menu. Property
+rows, subtask composer, and comment composer remain transparent or subtle L2/L3 surfaces;
+floating menus, date calendars, dialogs, and delete confirmation keep L5/L6 boundaries.
+
+All primary `(dashboard)` workspace routes use the Topbar breadcrumb pattern rather than
+an in-flow breadcrumb above the page header: personal and team Dashboard, Projects,
+Tasks, Calendar, Analysis, Tags, Settings/Team Administration, Moments, Documents,
+Account Settings, Invites, About, and MCP Integration. The client `TopbarBreadcrumb`
+component owns the portal into the Topbar's stable `data-app-topbar-context` mount point
+and falls back to normal document flow when that slot is absent; `AppShell` props and the
+frozen dashboard layout imports remain unchanged. Task detail keeps the same portal
+behavior inside `TaskDetailView`. RSC pages assemble localized items from existing
+`nav`/page copy. Task-module origin renders `Space / Tasks / Task`, while
+project/default origin renders `Space / Projects / Project / Task`; project detail
+renders `Space / Projects / Project`. The contextual `Tasks` or `Project` crumb reuses the
+existing `backHref`, so list page, filters, and the project `tab=tasks` state survive
+the round trip. The shared space navigation uses the same origin contract: a nested team
+task-detail route with `from=tasks` highlights the Tasks module, while `from=project`
+and default project-scoped entries keep Projects highlighted. Every segment can shrink
+and truncate for long project/task names; links keep a 32px minimum hit area and visible
+focus ring. The final item is truncated and carries `aria-current="page"`. The standalone
+`/admin` console keeps its separate sidebar layout and does not use the AppShell Topbar.
+
+The title meta row carries status, due date, overdue/due-soon markers, and tag editing
+in the main content column. The right rail is an Inspector-style property list: a
+`Properties` heading, 14px decorative Lucide icons beside labels, aligned label/value
+columns, and no card border, shadow, or row dividers. Property values share the `dd`
+zero-x text baseline: plain text and links start at that edge; padded controls use
+`PROPERTY_VALUE_CONTROL_CLASS` (`-ml-2` plus `px-2`, preserving the hover/focus hit area
+while returning their text to the baseline); read-only status badges use
+`PROPERTY_VALUE_BADGE_CLASS` (`-ml-2.5`, matching Badge's `px-2.5`), while the editable
+status menu uses `PROPERTY_VALUE_CONTROL_CLASS` around its status badge and chevron. A stacked control
+wrapper (for example assignee plus email) takes the full `dd` width with `w-full min-w-0`,
+which prevents a `w-fit` Select trigger and its column wrapper from shrink-to-fit cycling
+and clipping a short placeholder such as “Unassigned”. Start/due dates use
+the existing `DatePicker` through a transparent trigger surface; an empty date first
+renders a quiet `Set date` action and only mounts the date input after activation,
+avoiding the native empty-date placeholder. Date picker popovers, dropdown menus,
+confirmation dialogs, and the full task edit dialog keep their L5/L6 boundaries.
+
+The surface hierarchy remains explicit: L0 page canvas and L1 sections are transparent;
+L2 controls are transparent until hover/focus; L3 composers/editing wells use
+`--surface-subtle`; L4 bordered cards remain available where a boundary is useful (for
+example project detail's default `DocumentsCard variant="card"`); L5 popovers/dropdowns
+and L6 dialogs/modals keep their borders and shadows. Task detail routes no longer mount
+a documents attachment region; project detail keeps the default `DocumentsCard` placement
+and its linking, private-document upgrade, and unlink flows. The documents domain model,
+existing task-document links, Server Actions, and MCP read tools remain intact for
+compatibility; removing the task module UI entry does not delete historical associations.
+Subtask and comment composers use progressive disclosure rather than permanently framed
+forms. The subtask composer is a one-row ghost field: the quiet Add action appears only
+after non-empty draft text exists, Enter submits, and Escape clears/blurs. The comment
+composer starts as a one-line ghost field; focus or draft text expands the L3 subtle well,
+character counter, Cancel, and Post actions. Escape clears and collapses an empty/cancelled
+draft. Row-level destructive actions remain keyboard reachable, become visible on focus
+and coarse pointers, and task deletion still opens the existing `ConfirmModal`. These
+interactions use the existing callbacks and explicit submit/blur semantics; they do not
+introduce debounced autosave, alter Server Actions/permissions/progress logic, or roll out
+to other modules.
+
+Task attachments belong to the same open content canvas, not to a restored ordinary
+Card. The detail route always renders the attachment region when attachment data is
+available, including an empty existing task: the empty state is a compact L3 dashed
+upload well rather than a bordered content Card, while a populated section exposes the
+same upload action as a quiet heading icon button. Detail-canvas file selection uploads
+immediately through the dedicated attachment API and refreshes the RSC attachment list
+after success; it does not open the task edit dialog, save task fields, or introduce task
+autosave. File rows use a transparent L2 surface and reveal
+`--color-surface-subtle` on hover, with 14px medium file names, 12px metadata,
+truncation, and persistent download/delete hit areas. The create/edit dialog also owns
+an uploading workflow for new tasks and staged edits: its dropzone is an L3
+`--color-surface-subtle` well with one explicit dashed `--color-border` boundary, and it
+remains operable through click, keyboard, and the separate upload button. Upload progress
+uses a semantic `role="progressbar"`; failed drafts expose an inline error plus retry and
+remove actions; existing files marked for deletion in the dialog show reduced emphasis,
+strikethrough, and an undo action until the task form is saved. Detail-level deletion
+uses the existing danger `ConfirmModal`; a failed action keeps that modal open and leaves
+the server state unchanged. Attachment upload/download uses the dedicated task-attachment
+Route Handlers, and deletion uses a dedicated Server Action; this additive boundary does
+not change the existing task create/update actions, progress calculation, or permission
+model. No new visual token is required: the region reuses the semantic surface, text,
+border, primary, error, radius, and focus-ring tokens above.
 
 **Color guard** — `pnpm vitest run apps/web/src/design/color-guard.test.ts`. To add a
 whitelisted literal, extend `WHITELIST` with a `why`; to retire one, delete the entry.
