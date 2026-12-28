@@ -10,7 +10,7 @@ import {
   DialogTitle,
 } from "@/components/ui/shadcn/dialog";
 
-export type DialogShellSize = "confirm" | "form" | "structured";
+export type DialogShellSize = "confirm" | "form" | "structured" | "structuredCompact";
 
 export type DialogShellContentProps = Omit<
   ComponentProps<typeof DialogContent>,
@@ -28,6 +28,7 @@ export interface DialogShellProps {
   onSubmit?: (event: FormEvent<HTMLFormElement>) => void;
   contentProps?: DialogShellContentProps;
   showCloseButton?: boolean;
+  headerActions?: ReactNode;
 }
 
 const SIZE_CLASS: Record<DialogShellSize, string> = {
@@ -35,6 +36,7 @@ const SIZE_CLASS: Record<DialogShellSize, string> = {
   form: "sm:max-w-[520px]",
   structured:
     "flex h-[min(90dvh,880px)] w-full flex-col gap-3 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:max-w-[900px]",
+  structuredCompact: "flex w-full flex-col gap-3 sm:max-w-[680px]",
 };
 
 export function DialogShell({
@@ -47,6 +49,7 @@ export function DialogShell({
   onSubmit,
   contentProps,
   showCloseButton = true,
+  headerActions,
 }: DialogShellProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -55,6 +58,11 @@ export function DialogShell({
         showCloseButton={showCloseButton}
         className={SIZE_CLASS[size]}
       >
+        {headerActions ? (
+          <div className="absolute top-4 right-10 flex items-center gap-1">
+            {headerActions}
+          </div>
+        ) : null}
         {title ? (
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>

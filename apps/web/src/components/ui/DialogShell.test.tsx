@@ -59,6 +59,21 @@ describe("DialogShell", () => {
     structured.unmount();
   });
 
+  it("size=structuredCompact 输出 680 宽度且不固定高度，并渲染 headerActions", () => {
+    const harness = renderShell({
+      size: "structuredCompact",
+      children: "body",
+      headerActions: <button data-testid="shell-header-action">expand</button>,
+    });
+
+    expect(harness.content?.className).toContain("sm:max-w-[680px]");
+    expect(harness.content?.className).not.toContain("h-[min(90dvh,880px)]");
+    expect(
+      harness.content?.querySelector('[data-testid="shell-header-action"]'),
+    ).not.toBeNull();
+    harness.unmount();
+  });
+
   it("提供 onSubmit 时 children 与 footer 在同一个 form 内", () => {
     const onSubmit = vi.fn();
     const harness = renderShell({
