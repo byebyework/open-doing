@@ -64,7 +64,7 @@ export function DialogShell({
         className={SIZE_CLASS[size]}
       >
         {headerActions ? (
-          <div className="absolute top-4 right-10 flex items-center gap-1">
+          <div className="absolute top-4 right-10 flex h-4 items-center gap-1">
             {headerActions}
           </div>
         ) : null}

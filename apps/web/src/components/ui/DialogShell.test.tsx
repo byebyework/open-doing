@@ -68,9 +68,11 @@ describe("DialogShell", () => {
 
     expect(harness.content?.className).toContain("sm:max-w-[680px]");
     expect(harness.content?.className).not.toContain("h-[min(90dvh,880px)]");
-    expect(
-      harness.content?.querySelector('[data-testid="shell-header-action"]'),
-    ).not.toBeNull();
+    const action = harness.content?.querySelector('[data-testid="shell-header-action"]');
+    expect(action).not.toBeNull();
+    expect(action?.parentElement?.className).toContain("top-4");
+    expect(action?.parentElement?.className).toContain("h-4");
+    expect(action?.parentElement?.className).toContain("items-center");
     harness.unmount();
   });
 
