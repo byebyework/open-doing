@@ -303,15 +303,68 @@ describe("TaskFormDialog", () => {
     );
   });
 
-  it("里程碑 pill 只在所选项目有选项时显示，顺序位于项目与责任人之间", () => {
+  it("低频属性默认收进更多菜单，主 pill 顺序为优先级→责任人→项目→标签", () => {
     render();
 
-    const ids = [
-      "task-project-select",
-      "task-milestone-select",
-      "task-assignee-select",
+    const primaryIds = [
       "task-priority-select",
+      "task-assignee-select",
+      "task-project-select",
       "task-tag-picker-trigger",
+    ];
+    const nodes = primaryIds.map((id) =>
+      document.body.querySelector(`[data-testid="${id}"]`),
+    );
+    nodes.forEach((node, index) => {
+      expect(node, primaryIds[index]).not.toBeNull();
+    });
+    for (let index = 1; index < nodes.length; index += 1) {
+      expect(
+        nodes[index - 1]!.compareDocumentPosition(nodes[index]!) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    }
+
+    expect(document.body.querySelector('[data-testid="task-milestone-select"]')).toBeNull();
+    expect(document.body.querySelector('[data-testid="task-start-date-input"]')).toBeNull();
+    expect(document.body.querySelector('[data-testid="task-due-date-input"]')).toBeNull();
+
+    const more = document.body.querySelector<HTMLButtonElement>(
+      '[data-testid="task-more-props"]',
+    );
+    expect(more).not.toBeNull();
+    expect(more?.getAttribute("aria-label")).toBe(zh.tasks.moreProperties);
+
+    openMenu("task-more-props");
+    expect(document.body.querySelector('[data-testid="task-more-milestone"]')).not.toBeNull();
+    expect(document.body.querySelector('[data-testid="task-more-start-date"]')).not.toBeNull();
+    expect(document.body.querySelector('[data-testid="task-more-due-date"]')).not.toBeNull();
+
+    click("task-more-due-date");
+    expect(document.body.querySelector('[data-testid="task-due-date-input"]')).not.toBeNull();
+    expect(document.body.querySelector('[data-testid="task-start-date-input"]')).toBeNull();
+
+    openMenu("task-more-props");
+    expect(document.body.querySelector('[data-testid="task-more-due-date"]')).toBeNull();
+    click("task-more-start-date");
+    expect(document.body.querySelector('[data-testid="task-start-date-input"]')).not.toBeNull();
+  });
+
+  it("展开低频属性后 pill 顺序：主属性在前，里程碑/开始/截止依次在后", () => {
+    render();
+    openMenu("task-more-props");
+    click("task-more-milestone");
+    openMenu("task-more-props");
+    click("task-more-start-date");
+    openMenu("task-more-props");
+    click("task-more-due-date");
+
+    const ids = [
+      "task-priority-select",
+      "task-assignee-select",
+      "task-project-select",
+      "task-tag-picker-trigger",
+      "task-milestone-select",
       "task-start-date-input",
       "task-due-date-input",
     ];

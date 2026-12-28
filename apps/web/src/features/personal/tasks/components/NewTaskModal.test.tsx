@@ -101,6 +101,8 @@ describe("NewTaskModal（个人）空标签池", () => {
   it("无项目时隐藏里程碑 pill（即使项目有选项）", () => {
     render({ p1: [{ id: "m1", name: "里程碑一" }] });
 
+    openMenu("task-more-props");
+    click("task-more-milestone");
     expect(document.querySelector('[data-testid="task-milestone-select"]')).not.toBeNull();
 
     openMenu("task-project-select");
@@ -109,11 +111,14 @@ describe("NewTaskModal（个人）空标签池", () => {
     expect(document.querySelector('[data-testid="task-milestone-select"]')).toBeNull();
   });
 
-  it("结构对齐项目弹窗：900px 壳、内联大标题、属性胶囊行、footer 右对齐", () => {
+  it("结构对齐项目弹窗：默认紧凑壳（680px，可展开 900px）、内联大标题、属性胶囊行、footer 右对齐", () => {
     render();
 
     const dialog = document.body.querySelector('[role="dialog"]')!;
-    expect(dialog.className).toContain("sm:max-w-[900px]");
+    expect(dialog.className).toContain("sm:max-w-[680px]");
+    expect(
+      document.body.querySelector('[data-testid="task-dialog-expand-toggle"]'),
+    ).not.toBeNull();
 
     const title = document.body.querySelector<HTMLInputElement>(
       '[data-testid="task-title-input"]',
@@ -122,11 +127,10 @@ describe("NewTaskModal（个人）空标签池", () => {
     expect(title.closest("label")).toBeNull();
 
     for (const id of [
-      "task-project-select",
       "task-priority-select",
+      "task-project-select",
       "task-tag-picker-trigger",
-      "task-start-date-input",
-      "task-due-date-input",
+      "task-more-props",
     ]) {
       expect(document.body.querySelector(`[data-testid="${id}"]`), id).not.toBeNull();
     }
@@ -138,8 +142,13 @@ describe("NewTaskModal（个人）空标签池", () => {
     expect(footer.className).toContain("justify-end");
   });
 
-  it("起止日期并入属性胶囊行，与 AttrPill 同风格", () => {
+  it("起止日期可从更多菜单展开到属性胶囊行，与 AttrPill 同风格", () => {
     render();
+
+    openMenu("task-more-props");
+    click("task-more-start-date");
+    openMenu("task-more-props");
+    click("task-more-due-date");
 
     const row = document.body.querySelector(
       '[data-testid="task-project-select"]',

@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { CheckIcon, DiamondIcon, FlagIcon, FolderIcon, Loader2Icon, Maximize2, Minimize2, UserIcon } from "lucide-react";
+import { CalendarPlusIcon, CheckIcon, DiamondIcon, FlagIcon, FolderIcon, Loader2Icon, Maximize2, Minimize2, MoreHorizontal, UserIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
@@ -13,7 +13,13 @@ import { DatePill } from "@/components/ui/date-picker";
 import { priorityLabelKey } from "@/components/ui/PriorityChip";
 import { Alert } from "@/components/ui/shadcn/alert";
 import { Button } from "@/components/ui/shadcn/button";
-import { DropdownMenuItem, DropdownMenuLabel } from "@/components/ui/shadcn/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@/components/ui/shadcn/dropdown-menu";
 import { DialogFooter } from "@/components/ui/shadcn/dialog";
 import { Input } from "@/components/ui/shadcn/input";
 import { Textarea } from "@/components/ui/shadcn/textarea";
@@ -336,6 +342,11 @@ function TaskFormBody({
 
   const [assigneeId, setAssigneeId] = useState(initial.assigneeId);
   const [tagIds, setTagIds] = useState<string[]>(initial.tagIds);
+  const [shownOptional, setShownOptional] = useState(() => ({
+    milestone: Boolean(initial.form.milestoneId),
+    startDate: Boolean(initial.form.startDate),
+    dueDate: Boolean(initial.form.dueDate),
+  }));
 
   const contextKey = `${space}:${teamId ?? ""}`;
   const [syncedContextKey, setSyncedContextKey] = useState(contextKey);
@@ -682,6 +693,10 @@ function TaskFormBody({
     { key: "startDate", message: errors.startDate?.message },
     { key: "dueDate", message: errors.dueDate?.message },
   ];
+  const hasHiddenOptional =
+    (showMilestone && !shownOptional.milestone) ||
+    !shownOptional.startDate ||
+    !shownOptional.dueDate;
 
   return (
     <form
@@ -735,148 +750,34 @@ function TaskFormBody({
 
       <div className="flex flex-wrap items-center gap-2">
         <AttrPillMenu
-          testid={`${testIdPrefix}-project-select`}
-          icon={<FolderIcon className="size-3.5" aria-hidden="true" />}
-          label={
-            projectMenuLabel ??
-            (space === "team" ? t("projectLabel") : t("spaceProjectLabel"))
-          }
-          value={projectDisplayValue()}
-          valueActive={Boolean(projectGroups)}
+          testid={`${testIdPrefix}-priority-select`}
+          icon={<FlagIcon className="size-4" aria-hidden="true" />}
+          label={t("priority")}
+          value={t(priorityLabelKey(priorityValue as TaskPriority))}
+          valueActive
           disabled={submitting}
         >
-          {projectGroups ? (
-            projectGroups.map((group, index) => (
-              <div key={`${group.label}-${index}`}>
-                <DropdownMenuLabel>{group.label}</DropdownMenuLabel>
-                {group.options.map((option) => {
-                  const value = option.projectId ?? NO_PROJECT;
-                  return (
-                    <DropdownMenuItem
-                      key={value}
-                      data-testid={`${testIdPrefix}-project-option-${value}`}
-                      onSelect={() => {
-                        selectProject(option.projectId);
-                      }}
-                    >
-                      <FolderIcon
-                        className="size-3.5 text-[var(--color-text-muted)]"
-                        aria-hidden="true"
-                      />
-                      <span className="flex-1">{option.label}</span>
-                      {projectValue === value ? (
-                        <CheckIcon
-                          className="size-3.5 text-[var(--color-text)]"
-                          aria-hidden="true"
-                        />
-                      ) : null}
-                    </DropdownMenuItem>
-                  );
-                })}
-              </div>
-            ))
-          ) : (
-            <>
-              {projects.map((project) => (
-                <DropdownMenuItem
-                  key={project.id}
-                  data-testid={`${testIdPrefix}-project-option-${project.id}`}
-                  onSelect={() => {
-                    selectProject(project.id);
-                  }}
-                >
-                  <FolderIcon
-                    className="size-3.5 text-[var(--color-text-muted)]"
-                    aria-hidden="true"
-                  />
-                  <span className="flex-1">
-                    {space === "team"
-                      ? project.name
-                      : t("personalProjectOption", { name: project.name })}
-                  </span>
-                  {projectValue === project.id ? (
-                    <CheckIcon
-                      className="size-3.5 text-[var(--color-text)]"
-                      aria-hidden="true"
-                    />
-                  ) : null}
-                </DropdownMenuItem>
-              ))}
-              {allowNoProject && space !== "team" ? (
-                <DropdownMenuItem
-                  data-testid={`${testIdPrefix}-project-option-${NO_PROJECT}`}
-                  onSelect={() => {
-                    selectProject(null);
-                  }}
-                >
-                  <FolderIcon
-                    className="size-3.5 text-[var(--color-text-muted)]"
-                    aria-hidden="true"
-                  />
-                  <span className="flex-1">{t("personalLooseOption")}</span>
-                  {projectValue === NO_PROJECT ? (
-                    <CheckIcon
-                      className="size-3.5 text-[var(--color-text)]"
-                      aria-hidden="true"
-                    />
-                  ) : null}
-                </DropdownMenuItem>
-              ) : null}
-            </>
-          )}
-        </AttrPillMenu>
-
-        {showMilestone ? (
-          <AttrPillMenu
-            testid={`${testIdPrefix}-milestone-select`}
-            icon={<DiamondIcon className="size-3.5" aria-hidden="true" />}
-            label={t("milestoneLabel")}
-            value={
-              milestoneOptions.find((milestone) => milestone.id === milestoneValue)
-                ?.name ?? t("milestoneNone")
-            }
-            disabled={submitting}
-          >
+          {TASK_PRIORITIES.map((candidate) => (
             <DropdownMenuItem
-              data-testid={`${testIdPrefix}-milestone-option-none`}
+              key={candidate}
+              data-testid={`${testIdPrefix}-priority-option-${candidate}`}
               onSelect={() => {
-                setValue("milestoneId", "");
+                setValue("priority", candidate);
               }}
             >
-              <DiamondIcon
-                className="size-3.5 text-[var(--color-text-muted)]"
+              <FlagIcon
+                className="size-4 text-[var(--color-text-muted)]"
                 aria-hidden="true"
               />
-              {t("milestoneNone")}
+              {t(priorityLabelKey(candidate))}
             </DropdownMenuItem>
-            {milestoneOptions.map((milestone) => (
-              <DropdownMenuItem
-                key={milestone.id}
-                data-testid={`${testIdPrefix}-milestone-option-${milestone.id}`}
-                onSelect={() => {
-                  setValue("milestoneId", milestone.id);
-                }}
-              >
-                <DiamondIcon
-                  className="size-3.5 text-[var(--color-text-muted)]"
-                  aria-hidden="true"
-                />
-                <span className="flex-1">{milestone.name}</span>
-                {milestoneValue === milestone.id ? (
-                  <CheckIcon
-                    className="size-3.5 text-[var(--color-text)]"
-                    aria-hidden="true"
-                  />
-                ) : null}
-              </DropdownMenuItem>
-            ))}
-          </AttrPillMenu>
-        ) : null}
+          ))}
+        </AttrPillMenu>
 
         {showAssignee ? (
           <AttrPillMenu
             testid={`${testIdPrefix}-assignee-select`}
-            icon={<UserIcon className="size-3.5" aria-hidden="true" />}
+            icon={<UserIcon className="size-4" aria-hidden="true" />}
             label={t("assigneeLabel")}
             value={assigneeDisplay}
             disabled={submitting}
@@ -897,7 +798,7 @@ function TaskFormBody({
                 </span>
                 {assigneeId === member.id ? (
                   <CheckIcon
-                    className="size-3.5 text-[var(--color-text)]"
+                    className="size-4 text-[var(--color-text)]"
                     aria-hidden="true"
                   />
                 ) : null}
@@ -907,28 +808,95 @@ function TaskFormBody({
         ) : null}
 
         <AttrPillMenu
-          testid={`${testIdPrefix}-priority-select`}
-          icon={<FlagIcon className="size-3.5" aria-hidden="true" />}
-          label={t("priority")}
-          value={t(priorityLabelKey(priorityValue as TaskPriority))}
-          valueActive
+          testid={`${testIdPrefix}-project-select`}
+          icon={<FolderIcon className="size-4" aria-hidden="true" />}
+          label={
+            projectMenuLabel ??
+            (space === "team" ? t("projectPillLabel") : t("spaceProjectLabel"))
+          }
+          value={projectDisplayValue()}
+          valueActive={Boolean(projectGroups)}
           disabled={submitting}
         >
-          {TASK_PRIORITIES.map((candidate) => (
-            <DropdownMenuItem
-              key={candidate}
-              data-testid={`${testIdPrefix}-priority-option-${candidate}`}
-              onSelect={() => {
-                setValue("priority", candidate);
-              }}
-            >
-              <FlagIcon
-                className="size-3.5 text-[var(--color-text-muted)]"
-                aria-hidden="true"
-              />
-              {t(priorityLabelKey(candidate))}
-            </DropdownMenuItem>
-          ))}
+          {projectGroups ? (
+            projectGroups.map((group, index) => (
+              <div key={`${group.label}-${index}`}>
+                <DropdownMenuLabel>{group.label}</DropdownMenuLabel>
+                {group.options.map((option) => {
+                  const value = option.projectId ?? NO_PROJECT;
+                  return (
+                    <DropdownMenuItem
+                      key={value}
+                      data-testid={`${testIdPrefix}-project-option-${value}`}
+                      onSelect={() => {
+                        selectProject(option.projectId);
+                      }}
+                    >
+                      <FolderIcon
+                        className="size-4 text-[var(--color-text-muted)]"
+                        aria-hidden="true"
+                      />
+                      <span className="flex-1">{option.label}</span>
+                      {projectValue === value ? (
+                        <CheckIcon
+                          className="size-4 text-[var(--color-text)]"
+                          aria-hidden="true"
+                        />
+                      ) : null}
+                    </DropdownMenuItem>
+                  );
+                })}
+              </div>
+            ))
+          ) : (
+            <>
+              {projects.map((project) => (
+                <DropdownMenuItem
+                  key={project.id}
+                  data-testid={`${testIdPrefix}-project-option-${project.id}`}
+                  onSelect={() => {
+                    selectProject(project.id);
+                  }}
+                >
+                  <FolderIcon
+                    className="size-4 text-[var(--color-text-muted)]"
+                    aria-hidden="true"
+                  />
+                  <span className="flex-1">
+                    {space === "team"
+                      ? project.name
+                      : t("personalProjectOption", { name: project.name })}
+                  </span>
+                  {projectValue === project.id ? (
+                    <CheckIcon
+                      className="size-4 text-[var(--color-text)]"
+                      aria-hidden="true"
+                    />
+                  ) : null}
+                </DropdownMenuItem>
+              ))}
+              {allowNoProject && space !== "team" ? (
+                <DropdownMenuItem
+                  data-testid={`${testIdPrefix}-project-option-${NO_PROJECT}`}
+                  onSelect={() => {
+                    selectProject(null);
+                  }}
+                >
+                  <FolderIcon
+                    className="size-4 text-[var(--color-text-muted)]"
+                    aria-hidden="true"
+                  />
+                  <span className="flex-1">{t("personalLooseOption")}</span>
+                  {projectValue === NO_PROJECT ? (
+                    <CheckIcon
+                      className="size-4 text-[var(--color-text)]"
+                      aria-hidden="true"
+                    />
+                  ) : null}
+                </DropdownMenuItem>
+              ) : null}
+            </>
+          )}
         </AttrPillMenu>
 
         {/* 空池也渲染：TaskTagPicker 自带 tags.emptyPool 空态（入口常显）。 */}
@@ -944,36 +912,148 @@ function TaskFormBody({
           canEdit={!submitting}
         />
 
-        <Controller
-          control={control}
-          name="startDate"
-          render={({ field }) => (
-            <DatePill
-              id={startDateId}
-              testid={`${testIdPrefix}-start-date-input`}
-              label={t("startDateLabel")}
-              value={field.value ?? ""}
-              onChange={field.onChange}
-              disabled={submitting}
-              invalid={errors.startDate ? true : undefined}
-            />
-          )}
-        />
-        <Controller
-          control={control}
-          name="dueDate"
-          render={({ field }) => (
-            <DatePill
-              id={dueDateId}
-              testid={`${testIdPrefix}-due-date-input`}
-              label={t("dueDateLabel")}
-              value={field.value ?? ""}
-              onChange={field.onChange}
-              disabled={submitting}
-              invalid={errors.dueDate ? true : undefined}
-            />
-          )}
-        />
+        {showMilestone && shownOptional.milestone ? (
+          <AttrPillMenu
+            testid={`${testIdPrefix}-milestone-select`}
+            icon={<DiamondIcon className="size-4" aria-hidden="true" />}
+            label={t("milestoneLabel")}
+            value={
+              milestoneOptions.find((milestone) => milestone.id === milestoneValue)
+                ?.name ?? t("milestoneNone")
+            }
+            disabled={submitting}
+          >
+            <DropdownMenuItem
+              data-testid={`${testIdPrefix}-milestone-option-none`}
+              onSelect={() => {
+                setValue("milestoneId", "");
+              }}
+            >
+              <DiamondIcon
+                className="size-4 text-[var(--color-text-muted)]"
+                aria-hidden="true"
+              />
+              {t("milestoneNone")}
+            </DropdownMenuItem>
+            {milestoneOptions.map((milestone) => (
+              <DropdownMenuItem
+                key={milestone.id}
+                data-testid={`${testIdPrefix}-milestone-option-${milestone.id}`}
+                onSelect={() => {
+                  setValue("milestoneId", milestone.id);
+                }}
+              >
+                <DiamondIcon
+                  className="size-4 text-[var(--color-text-muted)]"
+                  aria-hidden="true"
+                />
+                <span className="flex-1">{milestone.name}</span>
+                {milestoneValue === milestone.id ? (
+                  <CheckIcon
+                    className="size-4 text-[var(--color-text)]"
+                    aria-hidden="true"
+                  />
+                ) : null}
+              </DropdownMenuItem>
+            ))}
+          </AttrPillMenu>
+        ) : null}
+
+        {shownOptional.startDate ? (
+          <Controller
+            control={control}
+            name="startDate"
+            render={({ field }) => (
+              <DatePill
+                id={startDateId}
+                testid={`${testIdPrefix}-start-date-input`}
+                label={t("startDateLabel")}
+                value={field.value ?? ""}
+                onChange={field.onChange}
+                disabled={submitting}
+                invalid={errors.startDate ? true : undefined}
+              />
+            )}
+          />
+        ) : null}
+        {shownOptional.dueDate ? (
+          <Controller
+            control={control}
+            name="dueDate"
+            render={({ field }) => (
+              <DatePill
+                id={dueDateId}
+                testid={`${testIdPrefix}-due-date-input`}
+                label={t("dueDateLabel")}
+                value={field.value ?? ""}
+                onChange={field.onChange}
+                disabled={submitting}
+                invalid={errors.dueDate ? true : undefined}
+              />
+            )}
+          />
+        ) : null}
+
+        {hasHiddenOptional ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                data-testid={`${testIdPrefix}-more-props`}
+                aria-label={t("moreProperties")}
+                title={t("moreProperties")}
+                disabled={submitting}
+                className="inline-flex size-8 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--card)] text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus-ring)] disabled:opacity-50"
+              >
+                <MoreHorizontal className="size-4" aria-hidden="true" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-44">
+              {showMilestone && !shownOptional.milestone ? (
+                <DropdownMenuItem
+                  data-testid={`${testIdPrefix}-more-milestone`}
+                  onSelect={() =>
+                    setShownOptional((current) => ({ ...current, milestone: true }))
+                  }
+                >
+                  <DiamondIcon
+                    className="size-4 text-[var(--color-text-muted)]"
+                    aria-hidden="true"
+                  />
+                  {t("setMilestone")}
+                </DropdownMenuItem>
+              ) : null}
+              {!shownOptional.startDate ? (
+                <DropdownMenuItem
+                  data-testid={`${testIdPrefix}-more-start-date`}
+                  onSelect={() =>
+                    setShownOptional((current) => ({ ...current, startDate: true }))
+                  }
+                >
+                  <CalendarPlusIcon
+                    className="size-4 text-[var(--color-text-muted)]"
+                    aria-hidden="true"
+                  />
+                  {t("setStartDate")}
+                </DropdownMenuItem>
+              ) : null}
+              {!shownOptional.dueDate ? (
+                <DropdownMenuItem
+                  data-testid={`${testIdPrefix}-more-due-date`}
+                  onSelect={() =>
+                    setShownOptional((current) => ({ ...current, dueDate: true }))
+                  }
+                >
+                  <CalendarPlusIcon
+                    className="size-4 text-[var(--color-text-muted)]"
+                    aria-hidden="true"
+                  />
+                  {t("setDueDate")}
+                </DropdownMenuItem>
+              ) : null}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : null}
       </div>
 
       {pillFieldErrors.map(({ key, message }) =>

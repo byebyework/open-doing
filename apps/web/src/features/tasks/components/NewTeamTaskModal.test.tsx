@@ -58,6 +58,24 @@ describe("NewTeamTaskModal 空标签池", () => {
     });
   }
 
+  function openMenu(testid: string) {
+    const trigger = document.body.querySelector(`[data-testid="${testid}"]`);
+    if (!trigger) throw new Error(`missing trigger ${testid}`);
+    act(() => {
+      trigger.dispatchEvent(
+        new MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0 }),
+      );
+    });
+  }
+
+  function click(testid: string) {
+    const target = document.body.querySelector(`[data-testid="${testid}"]`);
+    if (!target) throw new Error(`missing target ${testid}`);
+    act(() => {
+      target.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+  }
+
   it("空标签池：标签选择区仍渲染，打开显示空态文案", () => {
     render();
 
@@ -83,17 +101,14 @@ describe("NewTeamTaskModal 空标签池", () => {
     ).toBeNull();
   });
 
-  it("有项目且里程碑选项非空时渲染里程碑 pill，顺序位于项目与责任人之间", () => {
+  it("主 pill 按优先级→责任人→项目→标签排列，里程碑与日期收进更多菜单", () => {
     render({ p1: [{ id: "m1", name: "里程碑一" }] });
 
     const ids = [
-      "task-project-select",
-      "task-milestone-select",
-      "task-assignee-select",
       "task-priority-select",
+      "task-assignee-select",
+      "task-project-select",
       "task-tag-picker-trigger",
-      "task-start-date-input",
-      "task-due-date-input",
     ];
     const nodes = ids.map((id) =>
       document.body.querySelector(`[data-testid="${id}"]`),
@@ -108,14 +123,17 @@ describe("NewTeamTaskModal 空标签池", () => {
       ).toBeTruthy();
     }
 
-    const select = document.querySelector<HTMLButtonElement>(
-      '[data-testid="task-milestone-select"]',
-    )!;
-    act(() => {
-      select.dispatchEvent(
-        new MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0 }),
-      );
-    });
+    expect(document.querySelector('[data-testid="task-milestone-select"]')).toBeNull();
+    expect(document.querySelector('[data-testid="task-start-date-input"]')).toBeNull();
+    expect(document.querySelector('[data-testid="task-due-date-input"]')).toBeNull();
+
+    openMenu("task-more-props");
+    expect(document.body.querySelector('[data-testid="task-more-milestone"]')).not.toBeNull();
+    expect(document.body.querySelector('[data-testid="task-more-start-date"]')).not.toBeNull();
+    expect(document.body.querySelector('[data-testid="task-more-due-date"]')).not.toBeNull();
+
+    click("task-more-milestone");
+    openMenu("task-milestone-select");
     const items = document.body.querySelectorAll(
       '[data-testid^="task-milestone-option-"]',
     );
@@ -139,12 +157,11 @@ describe("NewTeamTaskModal 空标签池", () => {
     expect(title.closest("label")).toBeNull();
 
     for (const id of [
-      "task-project-select",
-      "task-assignee-select",
       "task-priority-select",
+      "task-assignee-select",
+      "task-project-select",
       "task-tag-picker-trigger",
-      "task-start-date-input",
-      "task-due-date-input",
+      "task-more-props",
     ]) {
       expect(document.body.querySelector(`[data-testid="${id}"]`), id).not.toBeNull();
     }
@@ -163,8 +180,13 @@ describe("NewTeamTaskModal 空标签池", () => {
     expect(assigneePill.textContent).toContain("（我）");
   });
 
-  it("起止日期并入属性胶囊行，与 AttrPill 同风格", () => {
+  it("起止日期可从更多菜单展开到属性胶囊行，与 AttrPill 同风格", () => {
     render();
+
+    openMenu("task-more-props");
+    click("task-more-start-date");
+    openMenu("task-more-props");
+    click("task-more-due-date");
 
     const row = document.body.querySelector(
       '[data-testid="task-project-select"]',

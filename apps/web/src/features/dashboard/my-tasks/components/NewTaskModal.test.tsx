@@ -173,6 +173,9 @@ describe("dashboard NewTaskModal 跨空间", () => {
       document.body.querySelector('[data-testid="task-assignee-select"]'),
     ).not.toBeNull();
 
+    openMenu("task-more-props");
+    click("task-more-milestone");
+
     openMenu("task-milestone-select");
     expect(
       document.body.querySelector('[data-testid="task-milestone-option-m-team"]'),

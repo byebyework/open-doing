@@ -140,7 +140,7 @@ export function TaskTagPicker({
             aria-label={t("editTags")}
           >
             <span className="text-[var(--color-text-muted)]">
-              <TagIcon className="size-3.5" aria-hidden />
+              <TagIcon className="size-4" aria-hidden />
             </span>
             {selected.length === 0 ? (
               <span>{t("tagPickerEmpty")}</span>

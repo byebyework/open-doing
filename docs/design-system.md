@@ -304,9 +304,16 @@ override radius/padding per call site. `TagPill`'s 13px md tier is a named excep
 
 **Attribute pills** — the Linear-style form attribute rows use a **compact pill tier
 (~30px, `attrPillTriggerClass`)**, deliberately smaller than the 36px input tier;
-`DatePill`/`TaskTagPicker`/`AttrPillMenu` share that one shell constant. Invalid state
-adds `border-[var(--error)] ring-[3px] ring-[var(--error)]/25`, matching the form
-`aria-invalid` spec.
+`DatePill`/`TaskTagPicker`/`AttrPillMenu` share that one shell constant with 16px line
+icons (`size-4`) beside 13px labels. Invalid state adds
+`border-[var(--error)] ring-[3px] ring-[var(--error)]/25`, matching the form
+`aria-invalid` spec. In `TaskFormDialog` the primary pill row orders high-frequency
+attributes as Priority → Assignee (team) → Project → Labels; low-frequency attributes
+(Milestone, Start date, Due date) are omitted by default and revealed inline from a
+circular `…` (`MoreHorizontal`) overflow button at the row's end, whose menu lists
+"设置里程碑 / 设置开始时间 / 设置截止日期" for any still-hidden attribute. Prefilled
+values (edit mode or `defaultDueDate`) render their pill immediately; revealed pills
+stay in the row for the open dialog.
 
 **PageHeader** — the only page-level H1 on dashboard/space/admin pages (30px H1 +
 13px subtitle + right-aligned actions). Pages whose header embeds non-text content

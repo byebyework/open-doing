@@ -268,7 +268,7 @@ export function DatePill({
           "border-[var(--error)] ring-[3px] ring-[var(--error)]/25",
       )}
     >
-      <CalendarPlusIcon className="size-3.5 text-[var(--color-text-muted)]" aria-hidden />
+      <CalendarPlusIcon className="size-4 text-[var(--color-text-muted)]" aria-hidden />
       {label ? <span>{label}</span> : null}
       <DatePicker
         id={id}

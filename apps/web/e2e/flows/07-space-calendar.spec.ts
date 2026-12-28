@@ -462,6 +462,9 @@ async function createTeamTask(
   // 等弹窗动效与初始值同步完成后再填写。
   await page.waitForTimeout(500);
   await dialog.getByTestId(TEST_IDS.tasks.titleInput).fill(input.title);
+  await openDropdownMenu(dialog, "task-more-props");
+  await page.getByTestId("task-more-due-date").click();
+  await page.waitForTimeout(150);
   await dialog.getByTestId(TEST_IDS.tasks.dueDateInput).fill(input.dueDate);
 
   if (input.assignee) {

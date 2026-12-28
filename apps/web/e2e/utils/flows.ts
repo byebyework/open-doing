@@ -25,6 +25,19 @@ export async function openDropdownMenu(
   await page.waitForTimeout(400);
 }
 
+/**
+ * 低频属性（里程碑/开始/截止）默认收进「更多属性」菜单；e2e 填值前先展开。
+ */
+export async function revealTaskOptionalField(
+  dialog: Locator,
+  field: "milestone" | "start-date" | "due-date",
+): Promise<void> {
+  await openDropdownMenu(dialog, "task-more-props");
+  const page = dialog.page();
+  await page.getByTestId(`task-more-${field}`).click();
+  await page.waitForTimeout(150);
+}
+
 
 /**
  * e2e 注册码（封测注册必须凭码）：由 global-setup 在每次运行开始时
@@ -232,6 +245,7 @@ export async function createPersonalTask(
     await page.getByTestId(`task-priority-option-${input.priority}`).click();
   }
   if (input.dueDate) {
+    await revealTaskOptionalField(dialog, "due-date");
     await dialog.getByTestId(TEST_IDS.tasks.dueDateInput).fill(input.dueDate);
   }
   await dialog.getByTestId(TEST_IDS.tasks.createSubmitButton).click();

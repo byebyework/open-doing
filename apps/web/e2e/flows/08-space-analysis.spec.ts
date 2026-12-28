@@ -422,8 +422,8 @@ function cardStatusButton(
 /**
  * 在团队项目页经「新建任务」弹窗创建任务。
  *
- * 沿 flow 6 的团队建任务路径；弹窗的截止日期是原生 date input，可直接
- * `fill("YYYY-MM-DD")`（个人任务 helper 同款）。`tagNames` 走弹窗内标签
+ * 沿 flow 6 的团队建任务路径；弹窗的截止日期需先从「更多属性」菜单展开，
+ * 再 `fill("YYYY-MM-DD")`（个人任务 helper 同款）。`tagNames` 走弹窗内标签
  * 下拉勾选（flow 17 同款键盘开启 + aria-checked 重试）。项目页已收敛为
  * 概览（不渲染任务列表）：创建后到团队任务模块「列表」视图断言任务行
  * 出现，再回项目页。
@@ -443,6 +443,9 @@ async function createTeamTask(
   await page.waitForTimeout(500);
   await dialog.getByTestId(TEST_IDS.tasks.titleInput).fill(input.title);
   if (input.dueDate) {
+    await openDropdownMenu(dialog, "task-more-props");
+    await page.getByTestId("task-more-due-date").click();
+    await page.waitForTimeout(150);
     await dialog.getByTestId(TEST_IDS.tasks.dueDateInput).fill(input.dueDate);
   }
   for (const tagName of input.tagNames ?? []) {

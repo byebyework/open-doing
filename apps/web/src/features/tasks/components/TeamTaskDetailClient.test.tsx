@@ -116,7 +116,7 @@ describe("TeamTaskDetailClient 保存 projectId", () => {
 
     expect(
       document.body.querySelector('[role="dialog"]')?.textContent ?? "",
-    ).toContain(zh.tasks.projectLabel);
+    ).toContain(zh.tasks.projectPillLabel);
 
     const save = document.body.querySelector<HTMLButtonElement>(
       '[data-testid="task-edit-save"]',

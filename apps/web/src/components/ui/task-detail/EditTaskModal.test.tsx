@@ -179,13 +179,13 @@ describe("编辑任务弹窗", () => {
     });
   }
 
-  it("编辑弹窗为 900 档、含项目/里程碑/责任人/优先级/标签/起止/描述字段并预填 task 当前值", () => {
+  it("编辑弹窗默认紧凑壳（可展开 900px）、含项目/里程碑/责任人/优先级/标签/起止/描述字段并预填 task 当前值", () => {
     renderDetail();
     openModal();
 
     const dialog = find<HTMLElement>('[role="dialog"]');
     if (!dialog) throw new Error("missing dialog");
-    expect(dialog.className).toContain("sm:max-w-[900px]");
+    expect(dialog.className).toContain("sm:max-w-[680px]");
     expect(dialog.textContent).toContain(zh.tasks.editTask);
 
     expect(find<HTMLInputElement>('[data-testid="task-edit-title"]')?.value).toBe(
