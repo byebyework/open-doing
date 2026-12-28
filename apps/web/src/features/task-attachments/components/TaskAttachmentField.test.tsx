@@ -80,6 +80,7 @@ describe("TaskAttachmentField", () => {
     expect(pick?.textContent?.trim()).toBe("");
     expect(pick?.getAttribute("aria-label")).toBe(zh.taskAttachments.add);
     expect(pick?.className).toContain("rounded-full");
+    expect(pick?.className).toContain("size-9");
     expect(pick?.querySelector("svg")).not.toBeNull();
     expect(document.body.textContent).not.toContain(zh.taskAttachments.dropzone);
   });

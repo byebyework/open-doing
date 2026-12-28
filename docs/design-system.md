@@ -508,7 +508,7 @@ autosave. File rows use a transparent L2 surface and reveal
 `--color-surface-subtle` on hover, with 14px medium file names, 12px metadata,
 truncation, and persistent download/delete hit areas. The create/edit dialog also owns
 an uploading workflow for new tasks and staged edits: its attach trigger is a compact
-icon-only circular paperclip button (44px hit area, 1px `--border-default` border on
+icon-only circular paperclip button (36px, matching the default submit button height, 1px `--border-default` border on
 `--surface-white`, `--color-surface-subtle` hover, `--primary` focus ring, accessible
 name from `taskAttachments.add`), matching the prototype; drag-and-drop remains supported
 on the trigger wrapper, and selected/uploaded files render in the list below. Upload progress
