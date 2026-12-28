@@ -7,6 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import type { TaskStatus } from "@open-doing/types";
 
 import { HintBadge } from "@/components/ui/HintBadge";
+import { StatStrip } from "@/components/ui/StatStrip";
 import { cn } from "@/lib/utils";
 
 import type { KanbanStats } from "@open-doing/core/features/kanban/service";
@@ -40,9 +41,8 @@ interface StatChip {
   valueClass?: string;
 }
 
-/** Quiet filter metric: spacing/hover separate values; no card border or shadow. */
 const CHIP_CLASS =
-  "group flex min-h-[72px] flex-col justify-between gap-1 rounded-[var(--radius-12)] px-3 py-2 text-left transition-colors duration-150 hover:bg-[var(--color-surface-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus-ring)] active:bg-[var(--color-surface-selected)]";
+  "group flex min-h-[72px] min-w-0 flex-col justify-between gap-1 bg-[var(--surface-white)] p-4 text-left transition-colors duration-150 hover:bg-[var(--color-surface-hover)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--color-focus-ring)] active:bg-[var(--color-surface-selected)] min-[861px]:p-5";
 
 /**
  * 看板统计带（对照 `space-kanban-*.html` 的 `.kb-stats`）。
@@ -145,11 +145,7 @@ export function KanbanStatStrip({
           ]}
         />
       </div>
-      <div
-        role="group"
-        aria-label={t("statsHintAria")}
-        className="grid grid-cols-2 gap-2 min-[481px]:grid-cols-3 min-[861px]:grid-cols-5"
-      >
+      <StatStrip columns={5} ariaLabel={t("statsHintAria")}>
         {chips.map((chip) => {
           const pressed = isActive(chip);
 
@@ -185,7 +181,7 @@ export function KanbanStatStrip({
             </button>
           );
         })}
-      </div>
+      </StatStrip>
     </div>
   );
 }
