@@ -213,6 +213,7 @@ export function TaskFormDialog({
       onOpenChange={onOpenChange}
       size={expanded ? "structured" : "structuredCompact"}
       animatedSize
+      hideTitle
       title={mode === "edit" ? t("editTask") : t("newTaskTitle")}
       headerActions={
         <button
@@ -719,7 +720,7 @@ function TaskFormBody({
         aria-invalid={errors.title ? true : undefined}
         aria-describedby={errors.title ? titleErrorId : undefined}
         disabled={submitting}
-        className="h-auto border-none bg-transparent px-0 text-[22px] font-semibold shadow-none focus-visible:ring-0 dark:bg-transparent"
+        className="h-auto border-none bg-transparent px-0 text-[24px] font-semibold tracking-[-0.01em] shadow-none placeholder:font-medium placeholder:text-[var(--ink-400)] focus-visible:ring-0 dark:bg-transparent md:text-[24px]"
         {...register("title")}
       />
       {errors.title ? (
@@ -728,19 +729,25 @@ function TaskFormBody({
         </p>
       ) : null}
 
-      <div className={expanded ? "flex min-h-0 flex-1 flex-col" : "flex flex-col"}>
+      <div
+        className={
+          expanded ? "mt-1 flex min-h-0 flex-1 flex-col" : "mt-1 flex flex-col"
+        }
+      >
         <Textarea
           id={descriptionId}
           placeholder={t("descriptionPlaceholder")}
           aria-invalid={errors.description ? true : undefined}
           aria-describedby={errors.description ? descriptionErrorId : undefined}
           disabled={submitting}
-          className={`resize-none border-none bg-transparent px-0 text-[14px] leading-relaxed shadow-none focus-visible:ring-0 dark:bg-transparent ${
+          className={`resize-none border-none bg-transparent px-0 py-1 text-[15px] leading-relaxed shadow-none placeholder:text-[var(--ink-400)] focus-visible:ring-0 dark:bg-transparent md:text-[15px] ${
             expanded ? "min-h-[120px] flex-1" : "min-h-[72px]"
           }`}
           {...register("description")}
         />
-        <CharCounter value={descriptionValue ?? ""} max={TASK_DESCRIPTION_MAX_LENGTH} />
+        {(descriptionValue?.length ?? 0) > 0 || expanded ? (
+          <CharCounter value={descriptionValue ?? ""} max={TASK_DESCRIPTION_MAX_LENGTH} />
+        ) : null}
       </div>
       {errors.description ? (
         <p id={descriptionErrorId} className="text-[13px] text-[var(--error)]">
@@ -754,7 +761,6 @@ function TaskFormBody({
           icon={<FlagIcon className="size-4" aria-hidden="true" />}
           label={t("priority")}
           value={t(priorityLabelKey(priorityValue as TaskPriority))}
-          valueActive
           disabled={submitting}
         >
           {TASK_PRIORITIES.map((candidate) => (

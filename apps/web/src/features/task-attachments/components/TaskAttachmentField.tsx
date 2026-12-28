@@ -125,7 +125,7 @@ export function TaskAttachmentField({
           disabled={disabled}
           onClick={openPicker}
           className={cn(
-            "grid size-9 place-items-center rounded-full border bg-[var(--surface-white)] text-[var(--ink-500)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-900)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] disabled:cursor-not-allowed disabled:opacity-60",
+            "grid size-8 place-items-center rounded-full border bg-[var(--surface-white)] text-[var(--ink-500)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-900)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] disabled:cursor-not-allowed disabled:opacity-60",
             dragActive
               ? "border-[var(--primary)] bg-[var(--color-surface-selected)] text-[var(--color-text)]"
               : "border-[var(--border-default)]",

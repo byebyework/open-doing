@@ -186,12 +186,16 @@ forms (`TaskFormDialog`, `ProjectForm`), form-level errors render as
 error element (e.g. `TagFormDialog`'s `<p role="alert">`). Field errors are 13px
 `--error` copy tight below the field; in `TaskFormDialog`, pill-row field errors
 stack as a 13px `--error` list below the pill row. `TaskFormDialog` (create and edit)
-orders fields title → description → attribute pill row → attachments → footer, with no
-divider between description and pills; the description textarea is compact
-(`min-h-[72px]`) in the default `structuredCompact` size and grows (`min-h-[120px]
-flex-1`) in the expanded `structured` size. Task and project description
+hides the DialogTitle visually (`sr-only`, keeps the accessible name) so the 24px
+light-gray inline title placeholder is the modal hero; description uses 15px
+`--ink-400` placeholder. It orders fields title → description → attribute pill row →
+attachments → footer, with no divider between description and pills; the description
+textarea is compact (`min-h-[72px]`) in the default `structuredCompact` size and grows
+(`min-h-[120px] flex-1`) in the expanded `structured` size. Task and project description
 fields (`TaskFormDialog`, `ProjectForm`) carry `CharCounter` (right-aligned
-`value / max` below the textarea); existing title counters stay unchanged.
+`value / max` below the textarea); in the compact task form the counter appears once
+the description has content or the form is expanded; existing title counters stay
+unchanged.
 
 **Date components** — one family only, exported from
 `components/ui/date-picker.tsx`: `DatePicker` (native input + Popover calendar, for
@@ -515,7 +519,7 @@ autosave. File rows use a transparent L2 surface and reveal
 `--color-surface-subtle` on hover, with 14px medium file names, 12px metadata,
 truncation, and persistent download/delete hit areas. The create/edit dialog also owns
 an uploading workflow for new tasks and staged edits: its attach trigger is a compact
-icon-only circular paperclip button (36px, matching the default submit button height, 1px `--border-default` border on
+icon-only circular paperclip button (32px, aligned with the 30px pill row, 1px `--border-default` border on
 `--surface-white`, `--color-surface-subtle` hover, `--primary` focus ring, accessible
 name from `taskAttachments.add`), matching the prototype; drag-and-drop remains supported
 on the trigger wrapper, and selected/uploaded files render in the list below. Upload progress

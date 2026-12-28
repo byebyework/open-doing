@@ -30,6 +30,7 @@ export interface DialogShellProps {
   showCloseButton?: boolean;
   headerActions?: ReactNode;
   animatedSize?: boolean;
+  hideTitle?: boolean;
 }
 
 const SIZE_CLASS: Record<DialogShellSize, string> = {
@@ -52,6 +53,7 @@ export function DialogShell({
   showCloseButton = true,
   headerActions,
   animatedSize = false,
+  hideTitle = false,
 }: DialogShellProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -67,9 +69,13 @@ export function DialogShell({
           </div>
         ) : null}
         {title ? (
-          <DialogHeader>
-            <DialogTitle>{title}</DialogTitle>
-          </DialogHeader>
+          hideTitle ? (
+            <DialogTitle className="sr-only">{title}</DialogTitle>
+          ) : (
+            <DialogHeader>
+              <DialogTitle>{title}</DialogTitle>
+            </DialogHeader>
+          )
         ) : null}
         {onSubmit ? (
           <form

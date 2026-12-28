@@ -153,7 +153,7 @@ describe("NewTeamTaskModal 空标签池", () => {
     const title = document.body.querySelector<HTMLInputElement>(
       '[data-testid="task-title-input"]',
     )!;
-    expect(title.className).toContain("text-[22px]");
+    expect(title.className).toContain("text-[24px]");
     expect(title.closest("label")).toBeNull();
 
     for (const id of [
