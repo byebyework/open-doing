@@ -125,6 +125,7 @@ afterEach(() => {
     root?.unmount();
   });
   container?.remove();
+  document.body.querySelector("[data-app-topbar-context]")?.remove();
   container = null;
   root = null;
   vi.clearAllMocks();
@@ -208,6 +209,23 @@ async function typeTitle(value: string): Promise<void> {
 }
 
 describe("DocumentEditor", () => {
+  it("存在 Topbar 上下文插槽时把面包屑与头部操作传送至顶栏，与任务模块对齐", () => {
+    const slot = document.createElement("div");
+    slot.setAttribute("data-app-topbar-context", "");
+    document.body.appendChild(slot);
+
+    renderDocumentEditor({ doc: docUntitled });
+
+    expect(slot.querySelector('nav[aria-label="Breadcrumb"]')).not.toBeNull();
+    expect(slot.querySelector('[data-testid="doc-crumb-current"]')?.textContent).toBe(
+      "无标题文档",
+    );
+    expect(slot.querySelector('[data-testid="doc-save-chip"]')).not.toBeNull();
+    expect(slot.querySelector('[data-testid="doc-share-trigger"]')).not.toBeNull();
+    expect(container?.querySelector('nav[aria-label="Breadcrumb"]')).toBeNull();
+    expect(container?.querySelector("header")).toBeNull();
+  });
+
   it("空标题：标题占位「无标题文档」+ byline 与私有标记；面包屑含文档与位置段", () => {
     renderDocumentEditor({ doc: docUntitled });
 

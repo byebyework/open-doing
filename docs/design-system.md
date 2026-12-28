@@ -385,6 +385,10 @@ one `Panel` with `p-0` and `overflow-hidden`; the toolbar is separated from rows
 card. Pinned document tiles use `SOFT_PANEL_SHELL` without lift or hover shadow.
 Document editor paper, project-detail attachment `DocumentsCard`, dialogs, popovers,
 calendars, and drag/overlay surfaces retain their established stronger boundaries.
+The document editor header (breadcrumb, save status, more menu, Share) portals into the
+AppShell Topbar context slot like the task detail breadcrumb, so its breadcrumb aligns
+with the Tasks module and the Documents index; when the slot is absent it falls back to
+an in-flow header.
 
 **Task detail / frameless workspace pilot** — the personal and team task detail routes
 use `PageContainer width="taskDetail"` and a content-first grid:

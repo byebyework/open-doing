@@ -35,6 +35,7 @@ import { useRef, useState, type ComponentType } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { toast } from "sonner";
 
+import { TopbarContextSlot } from "@/components/layout/TopbarContextSlot";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { Button } from "@/components/ui/shadcn/button";
 import {
@@ -419,20 +420,19 @@ export function DocumentEditor({
           rootDoc.locationProjectId ??
           "");
 
-  return (
-    <div className="-mx-4 -my-6 flex min-h-[calc(100dvh-78px)] flex-col bg-[var(--surface-subtle)] min-[861px]:-mx-6">
-      <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-[var(--border-subtle)] bg-[var(--surface-white)]/95 px-4 backdrop-blur min-[861px]:px-6">
-        <nav aria-label="Breadcrumb" className="flex min-w-0 flex-1 items-center gap-1.5 text-[13px]">
+  const headerContent = (
+    <>
+        <nav aria-label="Breadcrumb" className="flex min-w-0 flex-1 items-center gap-2 text-[13px] text-[var(--ink-400)]">
           <Link
             href={indexHref}
             data-testid="doc-crumb"
-            className="flex shrink-0 items-center gap-1.5 text-[var(--ink-500)] no-underline transition-colors hover:text-[var(--primary)]"
+            className="-mx-1 inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-[var(--radius-8)] px-1 py-1 text-[var(--ink-400)] no-underline transition-colors hover:text-[var(--purple-600)] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40"
           >
             <FileText aria-hidden className="size-3.5" />
             {t("indexTitle")}
           </Link>
-          <span aria-hidden className="shrink-0 text-[var(--ink-400)]">/</span>
-          <span data-testid="doc-crumb" className="flex min-w-0 items-center gap-1.5 text-[var(--ink-500)]">
+          <span aria-hidden className="shrink-0">/</span>
+          <span data-testid="doc-crumb" className="flex min-w-0 items-center gap-1.5">
             {rootDoc.locationType === "private" ? (
               <Lock aria-hidden className="size-3.5 shrink-0" />
             ) : rootDoc.locationType === "team" ? (
@@ -444,10 +444,10 @@ export function DocumentEditor({
           </span>
           {parentChain.map((ancestor) => (
             <span key={ancestor.id} className="flex min-w-0 items-center gap-1.5">
-              <span aria-hidden className="shrink-0 text-[var(--ink-400)]">/</span>
+              <span aria-hidden className="shrink-0">/</span>
               <Link
                 href={docHref(ancestor.id)}
-                className="truncate text-[var(--ink-500)] no-underline transition-colors hover:text-[var(--primary)]"
+                className="-mx-1 inline-flex min-h-8 min-w-0 items-center truncate rounded-[var(--radius-8)] px-1 py-1 text-[var(--ink-400)] no-underline transition-colors hover:text-[var(--purple-600)] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40"
               >
                 {displayDocTitle(ancestor, untitled)}
               </Link>
@@ -456,7 +456,7 @@ export function DocumentEditor({
           <span aria-hidden className="shrink-0 text-[var(--ink-400)]">/</span>
           <span
             data-testid="doc-crumb-current"
-            className="truncate font-semibold text-[var(--ink-900)]"
+            className="min-w-0 truncate font-semibold text-[var(--ink-900)]"
           >
             {displayTitle}
           </span>
@@ -559,7 +559,20 @@ export function DocumentEditor({
             />
           ) : null}
         </div>
-      </header>
+    </>
+  );
+
+  return (
+    <div className="-mx-4 -my-6 flex min-h-[calc(100dvh-78px)] flex-col bg-[var(--surface-subtle)] min-[861px]:-mx-6">
+      <TopbarContextSlot
+        fallback={
+          <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-[var(--border-subtle)] bg-[var(--surface-white)]/95 px-4 backdrop-blur min-[861px]:px-6">
+            {headerContent}
+          </header>
+        }
+      >
+        <div className="flex min-w-0 flex-1 items-center gap-2">{headerContent}</div>
+      </TopbarContextSlot>
 
       <div className="flex-1 px-4 py-6 min-[861px]:px-10 min-[861px]:py-10">
         <article
