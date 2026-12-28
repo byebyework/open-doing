@@ -1,13 +1,14 @@
 import { PageContainer } from "@/components/ui/PageContainer";
 import { addDays, displayName } from "@open-doing/types";
 import { getTranslations } from "next-intl/server";
+import { CircleAlert, CircleCheck, ListTodo, Target } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { SOFT_PANEL_SHELL } from "@/components/ui/card";
 import { HintBadge } from "@/components/ui/HintBadge";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { StatCard } from "@/components/ui/StatCard";
+import { StatStrip, StatStripCell } from "@/components/ui/StatStrip";
 import { moduleHref, type SpaceRef } from "@open-doing/core/lib/routes";
 import { computeThroughputPace } from "@open-doing/core/features/analysis/pace";
 import { getWeekStart } from "@open-doing/core/lib/today";
@@ -314,24 +315,24 @@ async function AnalysisBody({
 
   return (
     <>
-      <div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-6 min-[861px]:grid-cols-4 min-[861px]:gap-x-6 min-[861px]:gap-y-8">
-        <StatCard
-          variant="soft"
+      <StatStrip className="mt-8">
+        <StatStripCell
           label={t("statInProgress")}
           value={stats.inProgress}
           hint={
             analysis.variant === "personal" ? t("statInProgressHint") : ""
           }
+          icon={<ListTodo />}
         />
-        <StatCard
-          variant="soft"
+        <StatStripCell
           label={t("statDoneThisPeriod")}
           value={stats.doneThisWeek}
           hint={t("sinceDate", { date: weekStart })}
           color="var(--success-500)"
+          icon={<CircleCheck />}
+          tone="success"
         />
-        <StatCard
-          variant="soft"
+        <StatStripCell
           label={t("statOverdueNow")}
           value={stats.overdue}
           hint={
@@ -340,15 +341,18 @@ async function AnalysisBody({
               : tDashboard("overdueHintNone")
           }
           color="var(--status-overdue)"
+          icon={<CircleAlert />}
+          tone="overdue"
         />
-        <StatCard
-          variant="soft"
+        <StatStripCell
           label={t("onTimeRate")}
           value={rateValue}
           hint={rateHint}
           color="var(--purple-600)"
+          icon={<Target />}
+          tone="purple"
         />
-      </div>
+      </StatStrip>
 
       <section className={`${PANEL_CLASS} mt-8`}>
         <CardHeader
