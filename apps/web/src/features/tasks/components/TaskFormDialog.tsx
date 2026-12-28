@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { CheckIcon, DiamondIcon, FlagIcon, FolderIcon, Loader2Icon, UserIcon } from "lucide-react";
+import { CheckIcon, DiamondIcon, FlagIcon, FolderIcon, Loader2Icon, Maximize2, Minimize2, UserIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
@@ -190,9 +190,13 @@ export function TaskFormDialog({
   const tCommon = useTranslations("common");
   const [generation, setGeneration] = useState(0);
   const [syncedOpen, setSyncedOpen] = useState(open);
+  const [expanded, setExpanded] = useState(false);
   if (open !== syncedOpen) {
     setSyncedOpen(open);
-    if (open) setGeneration((current) => current + 1);
+    if (open) {
+      setGeneration((current) => current + 1);
+      setExpanded(false);
+    }
   }
   const resolvedSubmitLabel =
     submitLabel ?? (mode === "edit" ? tCommon("save") : t("okCreateTask"));
@@ -201,12 +205,29 @@ export function TaskFormDialog({
     <DialogShell
       open={open}
       onOpenChange={onOpenChange}
-      size="structured"
+      size={expanded ? "structured" : "structuredCompact"}
       title={mode === "edit" ? t("editTask") : t("newTaskTitle")}
+      headerActions={
+        <button
+          type="button"
+          data-testid="task-dialog-expand-toggle"
+          aria-expanded={expanded}
+          aria-label={expanded ? t("collapseDialog") : t("expandDialog")}
+          onClick={() => setExpanded((current) => !current)}
+          className="grid size-6 place-items-center rounded-[var(--radius-4)] text-[var(--ink-500)] opacity-70 transition-colors hover:bg-[var(--surface-subtle)] hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--primary)]"
+        >
+          {expanded ? (
+            <Minimize2 className="size-4" aria-hidden="true" />
+          ) : (
+            <Maximize2 className="size-4" aria-hidden="true" />
+          )}
+        </button>
+      }
     >
       <TaskFormBody
         key={generation}
         open={open}
+        expanded={expanded}
         onOpenChange={onOpenChange}
         mode={mode}
         space={space}
@@ -237,10 +258,11 @@ export function TaskFormDialog({
   );
 }
 
-type TaskFormBodyProps = TaskFormDialogProps;
+type TaskFormBodyProps = TaskFormDialogProps & { expanded: boolean };
 
 function TaskFormBody({
   open,
+  expanded,
   onOpenChange,
   mode,
   space,
@@ -690,6 +712,26 @@ function TaskFormBody({
         </p>
       ) : null}
 
+      <div className={expanded ? "flex min-h-0 flex-1 flex-col" : "flex flex-col"}>
+        <Textarea
+          id={descriptionId}
+          placeholder={t("descriptionPlaceholder")}
+          aria-invalid={errors.description ? true : undefined}
+          aria-describedby={errors.description ? descriptionErrorId : undefined}
+          disabled={submitting}
+          className={`resize-none border-none bg-transparent px-0 text-[14px] leading-relaxed shadow-none focus-visible:ring-0 dark:bg-transparent ${
+            expanded ? "min-h-[120px] flex-1" : "min-h-[72px]"
+          }`}
+          {...register("description")}
+        />
+        <CharCounter value={descriptionValue ?? ""} max={TASK_DESCRIPTION_MAX_LENGTH} />
+      </div>
+      {errors.description ? (
+        <p id={descriptionErrorId} className="text-[13px] text-[var(--error)]">
+          {errors.description.message}
+        </p>
+      ) : null}
+
       <div className="flex flex-wrap items-center gap-2">
         <AttrPillMenu
           testid={`${testIdPrefix}-project-select`}
@@ -944,26 +986,6 @@ function TaskFormBody({
           </p>
         ) : null,
       )}
-
-      <div className="border-t border-[var(--border)]" />
-
-      <div className="flex min-h-0 flex-1 flex-col">
-        <Textarea
-          id={descriptionId}
-          placeholder={t("descriptionPlaceholder")}
-          aria-invalid={errors.description ? true : undefined}
-          aria-describedby={errors.description ? descriptionErrorId : undefined}
-          disabled={submitting}
-          className="min-h-[120px] flex-1 resize-none border-none bg-transparent px-0 text-[14px] leading-relaxed shadow-none focus-visible:ring-0 dark:bg-transparent"
-          {...register("description")}
-        />
-        <CharCounter value={descriptionValue ?? ""} max={TASK_DESCRIPTION_MAX_LENGTH} />
-      </div>
-      {errors.description ? (
-        <p id={descriptionErrorId} className="text-[13px] text-[var(--error)]">
-          {errors.description.message}
-        </p>
-      ) : null}
 
       <TaskAttachmentField
         existing={existingAttachments}

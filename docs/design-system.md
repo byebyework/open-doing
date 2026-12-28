@@ -151,13 +151,15 @@ re-introduce a third hover color or hand-written overlay shadows.
 
 **Dialogs** — `DialogShell` (`components/ui/DialogShell.tsx`) is the only dialog shell;
 business code must not mount `DialogContent` / `AlertDialogContent` directly. It
-carries `--radius-12` + `shadow-[var(--shadow-modal)]` + `p-6 gap-4` and three width
+carries `--radius-12` + `shadow-[var(--shadow-modal)]` + `p-6 gap-4` and four width
 tiers mapped by **purpose** (width follows purpose): `confirm` 440px (confirmation /
 short prompt dialogs, including `ConfirmModal`, whose `AlertDialogContent` mirrors the
-440 width), `form` 520px (simple forms / settings / link pickers), and `structured`
-900px (structured project / task forms, with the fixed `min(90dvh,880px)` shell). The
-900px shell class string lives only inside `DialogShell`; callers pass `size` plus
-`title` / `footer` / `onSubmit`. Footer spacing is owned by `DialogFooter` (and
+440 width), `form` 520px (simple forms / settings / link pickers), `structured`
+900px (structured project / task forms, with the fixed `min(90dvh,880px)` shell), and
+`structuredCompact` 680px (compact structured forms, auto height — the default task
+form size, expanded to `structured` via a `headerActions` toggle beside the close
+button). The 900px shell class string lives only inside `DialogShell`; callers pass
+`size` plus `title` / `footer` / `onSubmit` / `headerActions`. Footer spacing is owned by `DialogFooter` (and
 `DialogShell`'s footer) — callers must not add `mt-*` to it. In submit-style form
 dialogs (`TaskFormDialog`, `ProjectForm`), footer order is secondary left → primary
 right: cancel (`variant="outline"`) first, submit (`default`) last; while submitting,
@@ -180,7 +182,11 @@ forms (`TaskFormDialog`, `ProjectForm`), form-level errors render as
 `<Alert variant="destructive" role="alert">`; 520px narrow forms keep their local
 error element (e.g. `TagFormDialog`'s `<p role="alert">`). Field errors are 13px
 `--error` copy tight below the field; in `TaskFormDialog`, pill-row field errors
-stack as a 13px `--error` list below the pill row. Task and project description
+stack as a 13px `--error` list below the pill row. `TaskFormDialog` (create and edit)
+orders fields title → description → attribute pill row → attachments → footer, with no
+divider between description and pills; the description textarea is compact
+(`min-h-[72px]`) in the default `structuredCompact` size and grows (`min-h-[120px]
+flex-1`) in the expanded `structured` size. Task and project description
 fields (`TaskFormDialog`, `ProjectForm`) carry `CharCounter` (right-aligned
 `value / max` below the textarea); existing title counters stay unchanged.
 

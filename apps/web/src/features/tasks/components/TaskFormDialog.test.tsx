@@ -112,6 +112,56 @@ describe("TaskFormDialog", () => {
     });
   }
 
+  it("表单顺序：标题 → 描述 → 属性 pill 行（新建与编辑一致）", () => {
+    for (const mode of ["create", "edit"] as const) {
+      render({ mode, initialValues: { title: "标题" } });
+
+      const title = document.body.querySelector('[data-testid="task-title-input"]');
+      const description = document.body.querySelector("textarea");
+      const project = document.body.querySelector('[data-testid="task-project-select"]');
+      expect(title, mode).not.toBeNull();
+      expect(description, mode).not.toBeNull();
+      expect(project, mode).not.toBeNull();
+
+      expect(
+        title!.compareDocumentPosition(description!) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(
+        description!.compareDocumentPosition(project!) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+
+      act(() => root.unmount());
+      root = createRoot(container);
+    }
+  });
+
+  it("默认紧凑尺寸，点击展开按钮切换为展开态并可收起", () => {
+    render();
+    const content = () =>
+      document.body.querySelector('[data-slot="dialog-content"]');
+    const toggle = () =>
+      document.body.querySelector<HTMLButtonElement>(
+        '[data-testid="task-dialog-expand-toggle"]',
+      );
+
+    expect(content()?.className).toContain("sm:max-w-[680px]");
+    expect(content()?.className).not.toContain("h-[min(90dvh,880px)]");
+    expect(toggle()?.getAttribute("aria-expanded")).toBe("false");
+    expect(toggle()?.getAttribute("aria-label")).toBe(zh.tasks.expandDialog);
+
+    click("task-dialog-expand-toggle");
+
+    expect(content()?.className).toContain("sm:max-w-[900px]");
+    expect(content()?.className).toContain("h-[min(90dvh,880px)]");
+    expect(toggle()?.getAttribute("aria-expanded")).toBe("true");
+    expect(toggle()?.getAttribute("aria-label")).toBe(zh.tasks.collapseDialog);
+
+    click("task-dialog-expand-toggle");
+
+    expect(content()?.className).toContain("sm:max-w-[680px]");
+    expect(toggle()?.getAttribute("aria-expanded")).toBe("false");
+  });
+
   it("团队形态渲染责任人 pill，个人形态不渲染", () => {
     render();
     expect(

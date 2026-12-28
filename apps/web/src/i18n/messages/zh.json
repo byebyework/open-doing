@@ -451,6 +451,8 @@
     "filteredEmpty": "没有符合筛选条件的任务",
     "totalCount": "共 {count} 条",
     "newTaskTitle": "新建任务",
+    "expandDialog": "展开表单",
+    "collapseDialog": "收起表单",
     "okCreateTask": "创建任务",
     "teamGroupLabel": "团队",
     "personalSpaceGroup": "个人空间",

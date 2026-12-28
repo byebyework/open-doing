@@ -123,11 +123,14 @@ describe("NewTeamTaskModal 空标签池", () => {
     expect(document.body.textContent).toContain("里程碑一");
   });
 
-  it("结构对齐项目弹窗：900px 壳、内联大标题、属性胶囊行、footer 右对齐", () => {
+  it("结构对齐项目弹窗：默认紧凑壳（680px，可展开 900px）、内联大标题、属性胶囊行、footer 右对齐", () => {
     render();
 
     const dialog = document.body.querySelector('[role="dialog"]')!;
-    expect(dialog.className).toContain("sm:max-w-[900px]");
+    expect(dialog.className).toContain("sm:max-w-[680px]");
+    expect(
+      document.body.querySelector('[data-testid="task-dialog-expand-toggle"]'),
+    ).not.toBeNull();
 
     const title = document.body.querySelector<HTMLInputElement>(
       '[data-testid="task-title-input"]',

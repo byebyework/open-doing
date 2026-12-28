@@ -451,6 +451,8 @@
     "filteredEmpty": "No tasks match the current filters",
     "totalCount": "{count} in total",
     "newTaskTitle": "New task",
+    "expandDialog": "Expand form",
+    "collapseDialog": "Collapse form",
     "okCreateTask": "Create task",
     "teamGroupLabel": "Team",
     "personalSpaceGroup": "Personal space",
