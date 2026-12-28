@@ -94,9 +94,11 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  layout = false,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean;
+  layout?: boolean;
 }) {
   const t = useTranslations("common");
   const visible = React.useContext(DialogVisibleContext);
@@ -106,6 +108,7 @@ function DialogContent({
       <DialogPrimitive.Content asChild {...props}>
         <motion.div
           data-slot="dialog-content"
+          layout={layout}
           className={cn(
             "bg-card fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] max-h-[calc(100dvh-4rem)] overflow-y-auto gap-4 rounded-[var(--radius-12)] p-6 shadow-[var(--shadow-modal)] sm:max-w-lg",
             className,

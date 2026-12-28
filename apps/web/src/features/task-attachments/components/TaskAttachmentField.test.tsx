@@ -70,6 +70,20 @@ describe("TaskAttachmentField", () => {
     expect(clickSpy).toHaveBeenCalledOnce();
   });
 
+  it("renders the attach trigger as a compact icon-only button", () => {
+    render();
+    const pick = document.body.querySelector<HTMLButtonElement>(
+      '[data-testid="task-attachment-pick"]',
+    );
+    expect(pick).not.toBeNull();
+    expect(pick?.tagName).toBe("BUTTON");
+    expect(pick?.textContent?.trim()).toBe("");
+    expect(pick?.getAttribute("aria-label")).toBe(zh.taskAttachments.add);
+    expect(pick?.className).toContain("rounded-full");
+    expect(pick?.querySelector("svg")).not.toBeNull();
+    expect(document.body.textContent).not.toContain(zh.taskAttachments.dropzone);
+  });
+
   it("renders existing attachments and marks pending deletion with undo", () => {
     const onMark = vi.fn();
     const onUndo = vi.fn();

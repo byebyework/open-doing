@@ -206,6 +206,7 @@ export function TaskFormDialog({
       open={open}
       onOpenChange={onOpenChange}
       size={expanded ? "structured" : "structuredCompact"}
+      animatedSize
       title={mode === "edit" ? t("editTask") : t("newTaskTitle")}
       headerActions={
         <button

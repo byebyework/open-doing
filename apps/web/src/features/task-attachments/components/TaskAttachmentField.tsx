@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
+import { useId, useRef, useState, type DragEvent } from "react";
 import {
   AlertTriangleIcon,
   DownloadIcon,
@@ -80,13 +80,6 @@ export function TaskAttachmentField({
     if (!disabled) inputRef.current?.click();
   }
 
-  function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      openPicker();
-    }
-  }
-
   function handleDrop(event: DragEvent<HTMLDivElement>) {
     event.preventDefault();
     setDragActive(false);
@@ -114,12 +107,7 @@ export function TaskAttachmentField({
       />
 
       <div
-        role="button"
-        tabIndex={disabled ? -1 : 0}
-        aria-label={t("add")}
         data-testid="task-attachment-dropzone"
-        onClick={openPicker}
-        onKeyDown={handleKeyDown}
         onDragEnter={(event) => {
           event.preventDefault();
           if (!disabled) setDragActive(true);
@@ -127,30 +115,24 @@ export function TaskAttachmentField({
         onDragOver={(event) => event.preventDefault()}
         onDragLeave={() => setDragActive(false)}
         onDrop={handleDrop}
-        className={cn(
-          "flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[var(--radius-8)] border border-dashed px-3 py-2 text-[13px] text-[var(--color-text-muted)] transition-colors",
-          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-2",
-          dragActive
-            ? "border-[var(--color-primary)] bg-[var(--color-surface-selected)] text-[var(--color-text)]"
-            : "border-[var(--color-border)] bg-[var(--color-surface-subtle)] hover:bg-[var(--color-surface-hover)]",
-          disabled && "cursor-not-allowed opacity-60",
-        )}
+        className="inline-flex"
       >
-        <PaperclipIcon className="size-4 shrink-0" aria-hidden="true" />
-        <span className="min-w-0 flex-1 truncate">{t("dropzone")}</span>
-        <Button
+        <button
           type="button"
-          variant="outline"
-          size="sm"
-          disabled={disabled}
           data-testid="task-attachment-pick"
-          onClick={(event) => {
-            event.stopPropagation();
-            openPicker();
-          }}
+          aria-label={t("add")}
+          title={t("add")}
+          disabled={disabled}
+          onClick={openPicker}
+          className={cn(
+            "grid size-11 place-items-center rounded-full border bg-[var(--surface-white)] text-[var(--ink-500)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-900)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] disabled:cursor-not-allowed disabled:opacity-60",
+            dragActive
+              ? "border-[var(--primary)] bg-[var(--color-surface-selected)] text-[var(--color-text)]"
+              : "border-[var(--border-default)]",
+          )}
         >
-          {t("upload")}
-        </Button>
+          <PaperclipIcon className="size-[18px]" aria-hidden="true" />
+        </button>
       </div>
 
       {existing.length > 0 || drafts.length > 0 ? (

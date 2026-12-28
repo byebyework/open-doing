@@ -27,6 +27,7 @@ export const OD_MS = {
   overlayOut: 200,
   modalIn: 420,
   modalOut: 200,
+  modalResize: 220,
   popIn: 280,
   popOut: 150,
   sheetIn: 400,
@@ -63,12 +64,17 @@ export const modalVariants: Variants = {
       duration: OD_MS.modalIn / 1000,
       ease: OD_EASE.springIn,
       opacity: { times: [0, 0.6, 1], duration: OD_MS.modalIn / 1000, ease: OD_EASE.springIn },
+      layout: { duration: OD_MS.modalResize / 1000, ease: OD_EASE.standard },
     },
   },
   closed: {
     opacity: 0,
     scale: 0.92,
-    transition: { duration: OD_MS.modalOut / 1000, ease: OD_EASE.accelerate },
+    transition: {
+      duration: OD_MS.modalOut / 1000,
+      ease: OD_EASE.accelerate,
+      layout: { duration: OD_MS.modalResize / 1000, ease: OD_EASE.standard },
+    },
   },
 };
 

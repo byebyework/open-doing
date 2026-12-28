@@ -159,7 +159,10 @@ short prompt dialogs, including `ConfirmModal`, whose `AlertDialogContent` mirro
 `structuredCompact` 680px (compact structured forms, auto height — the default task
 form size, expanded to `structured` via a `headerActions` toggle beside the close
 button). The 900px shell class string lives only inside `DialogShell`; callers pass
-`size` plus `title` / `footer` / `onSubmit` / `headerActions`. Footer spacing is owned by `DialogFooter` (and
+`size` plus `title` / `footer` / `onSubmit` / `headerActions`. Passing `animatedSize`
+enables the Motion layout transition (`OD_MS.modalResize` 220ms, `OD_EASE.standard`,
+gated by `MotionConfig reducedMotion="user"`) so size changes such as the task form
+expand/collapse animate instead of snapping. Footer spacing is owned by `DialogFooter` (and
 `DialogShell`'s footer) — callers must not add `mt-*` to it. In submit-style form
 dialogs (`TaskFormDialog`, `ProjectForm`), footer order is secondary left → primary
 right: cancel (`variant="outline"`) first, submit (`default`) last; while submitting,
@@ -504,9 +507,11 @@ after success; it does not open the task edit dialog, save task fields, or intro
 autosave. File rows use a transparent L2 surface and reveal
 `--color-surface-subtle` on hover, with 14px medium file names, 12px metadata,
 truncation, and persistent download/delete hit areas. The create/edit dialog also owns
-an uploading workflow for new tasks and staged edits: its dropzone is an L3
-`--color-surface-subtle` well with one explicit dashed `--color-border` boundary, and it
-remains operable through click, keyboard, and the separate upload button. Upload progress
+an uploading workflow for new tasks and staged edits: its attach trigger is a compact
+icon-only circular paperclip button (44px hit area, 1px `--border-default` border on
+`--surface-white`, `--color-surface-subtle` hover, `--primary` focus ring, accessible
+name from `taskAttachments.add`), matching the prototype; drag-and-drop remains supported
+on the trigger wrapper, and selected/uploaded files render in the list below. Upload progress
 uses a semantic `role="progressbar"`; failed drafts expose an inline error plus retry and
 remove actions; existing files marked for deletion in the dialog show reduced emphasis,
 strikethrough, and an undo action until the task form is saved. Detail-level deletion

@@ -29,6 +29,7 @@ export interface DialogShellProps {
   contentProps?: DialogShellContentProps;
   showCloseButton?: boolean;
   headerActions?: ReactNode;
+  animatedSize?: boolean;
 }
 
 const SIZE_CLASS: Record<DialogShellSize, string> = {
@@ -50,12 +51,14 @@ export function DialogShell({
   contentProps,
   showCloseButton = true,
   headerActions,
+  animatedSize = false,
 }: DialogShellProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         {...contentProps}
         showCloseButton={showCloseButton}
+        layout={animatedSize}
         className={SIZE_CLASS[size]}
       >
         {headerActions ? (
