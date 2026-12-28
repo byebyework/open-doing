@@ -322,11 +322,15 @@ not group dashboard panels strongly enough. Primary dashboard regions use `Panel
 (`SOFT_PANEL_SHELL` in `components/ui/card.ts`): 12px radius, white surface, 1px
 `--border-default`, caller-supplied padding, and no resting shadow. This is a lighter
 sibling of `CARD_SHELL`, which keeps `--border-default` plus `--shadow-rest` for surfaces
-that need stronger elevation. The four top metrics use `StatCard variant="soft"` with the
-same frame language, 13px secondary labels, 30px values, and 12px hints. The default
-`StatCard` variant remains `card` for compatibility; Dashboard, Analysis, Admin
-overview, and other workspace panels use `soft`; `quiet` remains
-available for genuinely borderless prose/property surfaces. Dashboard primary regions use
+that need stronger elevation. The four top metrics use one segmented `StatStrip` panel
+(`components/ui/StatStrip.tsx`): a single `SOFT_PANEL_SHELL` containing 4 (Dashboard /
+Analysis) or 5 (Tasks) responsive cells separated by `--border-subtle` lines (2 columns
+below `861px`; Tasks adds a 3-column step at `481px`). Each `StatStripCell` uses 13px
+secondary labels, 30px values, 12px hints, and an optional 16px line icon in a semantic
+token tone without a colored background. The default `StatCard` variant remains `card`
+for compatibility; the Admin overview and other workspace panels use `soft`; `quiet`
+remains available for genuinely borderless prose/property surfaces. Dashboard primary
+regions use
 `SectionHeading size="dashboard"` (22px bold H2 + optional right-aligned hint/action), with
 32px above primary regions and 48px between the paired desktop overview columns. Lists
 inside a `Panel` stay open at row level: rows use spacing, restrained hover/focus feedback,
@@ -338,13 +342,20 @@ content width. Carousel pages that are not current must be inert/hidden from ass
 technology and keyboard tab order; pager controls remain ordinary accessible buttons.
 
 **Analysis workspace pilot** — personal and team Analysis routes reuse the same soft-frame
-language for the four top metrics and every chart, project-overview, member-load, tag,
-and stale-task region. Outer regions use `SOFT_PANEL_SHELL` with 32px vertical rhythm;
+language for the four top metrics (one segmented `StatStrip`) and every chart,
+project-overview, member-load, tag, and stale-task region. Outer regions use
+`SOFT_PANEL_SHELL` with 32px vertical rhythm;
 internal row separators and the pace-column divider use `--border-subtle` rather than
 `--border-default`. Project overview tiles are nested frames: 12px radius, white surface,
 1px `--border-subtle`, and no resting/hover shadow or lift; the empty/no-project tile uses
 a dashed `--border-default` boundary on `--surface-subtle`. Chart tooltips and other
 floating data tips retain their own elevated overlay treatment.
+
+**Tasks stat strip** — the Tasks `KanbanStatStrip` reuses the same segmented `StatStrip`
+shell (5 cells, 2/3/5 responsive columns) while each cell remains a filter button:
+`aria-pressed` marks the active filter, hover/selected surfaces use the existing
+`--color-surface-hover` / `--color-surface-selected` tokens, and URL filter/view behavior
+is unchanged. Its `HintBadge` stays above the strip.
 
 **Settings, tags, and team administration** — ordinary settings groups, the tags
 table shell, and team-management sections use the same `SOFT_PANEL_SHELL` language.
