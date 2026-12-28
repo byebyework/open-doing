@@ -22,7 +22,7 @@ const GRID_CLASS: Record<StatStripColumns, string> = {
 };
 
 const DIVIDER_CLASS: Record<StatStripColumns, string> = {
-  4: "[&>*]:border-[var(--border-subtle)] [&>*:nth-child(2)]:border-l [&>*:nth-child(3)]:border-t [&>*:nth-child(3)]:border-l min-[861px]:[&>*:nth-child(3)]:border-t-0 [&>*:nth-child(4)]:border-t [&>*:nth-child(4)]:border-l min-[861px]:[&>*:nth-child(4)]:border-t-0",
+  4: "[&>*]:border-[var(--border-subtle)] [&>*:nth-child(2)]:border-l [&>*:nth-child(3)]:border-t min-[861px]:[&>*:nth-child(3)]:border-t-0 min-[861px]:[&>*:nth-child(3)]:border-l [&>*:nth-child(4)]:border-t [&>*:nth-child(4)]:border-l min-[861px]:[&>*:nth-child(4)]:border-t-0",
   5: "[&>*]:border-[var(--border-subtle)] [&>*:nth-child(2)]:border-l [&>*:nth-child(3)]:border-t min-[481px]:[&>*:nth-child(3)]:border-t-0 min-[481px]:[&>*:nth-child(3)]:border-l [&>*:nth-child(4)]:border-t [&>*:nth-child(4)]:border-l min-[481px]:[&>*:nth-child(4)]:border-l-0 min-[861px]:[&>*:nth-child(4)]:border-l min-[861px]:[&>*:nth-child(4)]:border-t-0 [&>*:nth-child(5)]:border-t min-[481px]:[&>*:nth-child(5)]:border-l min-[861px]:[&>*:nth-child(5)]:border-t-0",
 };
 

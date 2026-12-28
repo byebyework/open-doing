@@ -21,6 +21,9 @@ describe("StatStrip", () => {
     expect(html).toContain("min-[861px]:grid-cols-4");
     expect(html).toContain("[&amp;&gt;*:nth-child(2)]:border-l");
     expect(html).toContain("[&amp;&gt;*:nth-child(3)]:border-t");
+    // 2-column wrap: cell 3 is row 2 col 1, so its left border must only apply at 4-column desktop.
+    expect(html).not.toContain(" [&amp;&gt;*:nth-child(3)]:border-l");
+    expect(html).toContain("min-[861px]:[&amp;&gt;*:nth-child(3)]:border-l");
     expect(html).not.toContain("shadow-[var(--shadow-rest)]");
     expect(html.match(/data-testid="stat-card"/g)).toHaveLength(4);
     expect(html).toContain("truncate");
