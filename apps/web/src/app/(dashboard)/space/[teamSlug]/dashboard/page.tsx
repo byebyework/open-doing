@@ -2,6 +2,7 @@ import { TopbarBreadcrumb } from "@/components/layout/TopbarBreadcrumb";
 import { PageContainer } from "@/components/ui/PageContainer";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
+import { CircleAlert, Clock, FolderKanban, Target } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -11,7 +12,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { Panel } from "@/components/ui/Panel";
-import { StatCard } from "@/components/ui/StatCard";
+import { StatStrip, StatStripCell } from "@/components/ui/StatStrip";
 import { requireUser } from "@/features/auth/session";
 import { MemberLoadList } from "@/features/dashboard/team-overview/components/MemberLoadList";
 import {
@@ -79,35 +80,38 @@ export default async function TeamDashboardPage(
       />
       <PageHeader title={tNav("dashboard")} subtitle={t("teamSubtitle")} />
 
-      <div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-6 min-[861px]:grid-cols-4 min-[861px]:gap-x-6 min-[861px]:gap-y-8">
-        <StatCard
-          variant="soft"
+      <StatStrip className="mt-8">
+        <StatStripCell
           label={t("statProjects")}
           value={overview.teamStats.projectCount}
           hint={t("statProjectsHint")}
+          icon={<FolderKanban />}
         />
-        <StatCard
-          variant="soft"
+        <StatStripCell
           label={t("statOverallProgress")}
           value={`${Math.round(overview.teamStats.avgProgress * 100)}%`}
           hint={t("statOverallProgressHint")}
           color="var(--purple-600)"
+          icon={<Target />}
+          tone="purple"
         />
-        <StatCard
-          variant="soft"
+        <StatStripCell
           label={t("statDueSoonTasks")}
           value={overview.teamStats.dueSoonCount}
           hint={t("statDueSoonTasksHint")}
           color="var(--warning-600)"
+          icon={<Clock />}
+          tone="warning"
         />
-        <StatCard
-          variant="soft"
+        <StatStripCell
           label={t("statOverdue")}
           value={overview.teamStats.overdueCount}
           hint={t("statOverdueTasksHint")}
           color="var(--status-overdue)"
+          icon={<CircleAlert />}
+          tone="overdue"
         />
-      </div>
+      </StatStrip>
 
       <div className="mt-8 grid min-w-0 grid-cols-1 gap-10 min-[861px]:grid-cols-2 min-[861px]:gap-x-12 min-[861px]:gap-y-12">
         <Panel className="min-w-0 p-4 min-[861px]:p-5">

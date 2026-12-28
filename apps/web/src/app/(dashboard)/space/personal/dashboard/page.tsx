@@ -2,11 +2,12 @@ import { TopbarBreadcrumb } from "@/components/layout/TopbarBreadcrumb";
 import { PageContainer } from "@/components/ui/PageContainer";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
+import { CircleAlert, CircleCheck, Clock, ListTodo } from "lucide-react";
 
 import { HintBadge } from "@/components/ui/HintBadge";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { WelcomeToast } from "@/features/dashboard/personal-dashboard/WelcomeToast";
-import { StatCard } from "@/components/ui/StatCard";
+import { StatStrip, StatStripCell } from "@/components/ui/StatStrip";
 import { requireUser } from "@/features/auth/session";
 import { displayName } from "@open-doing/types";
 import {
@@ -156,18 +157,17 @@ export default async function PersonalDashboardPage() {
         }
       />
 
-      <div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-6 min-[861px]:grid-cols-4 min-[861px]:gap-x-6 min-[861px]:gap-y-8">
-        <StatCard
-          variant="soft"
+      <StatStrip className="mt-8">
+        <StatStripCell
           label={t("statInProgress")}
           value={stats.inProgress}
           hint={t("statInProgressHint", {
             personal: stats.inProgressPersonal,
             team: stats.inProgressTeam,
           })}
+          icon={<ListTodo />}
         />
-        <StatCard
-          variant="soft"
+        <StatStripCell
           label={t("statDueSoon")}
           value={stats.dueSoon}
           hint={t("statDueSoonHint", {
@@ -175,22 +175,26 @@ export default async function PersonalDashboardPage() {
             tomorrow: tomorrowCount,
           })}
           color="var(--warning-600)"
+          icon={<Clock />}
+          tone="warning"
         />
-        <StatCard
-          variant="soft"
+        <StatStripCell
           label={t("statOverdue")}
           value={stats.overdue}
           hint={overdueHint}
           color="var(--status-overdue)"
+          icon={<CircleAlert />}
+          tone="overdue"
         />
-        <StatCard
-          variant="soft"
+        <StatStripCell
           label={t("statDoneThisWeek")}
           value={stats.doneThisWeek}
           hint={t("statDoneThisWeekHint", { date: weekStart.slice(5) })}
           color="var(--success-500)"
+          icon={<CircleCheck />}
+          tone="success"
         />
-      </div>
+      </StatStrip>
 
       <MomentsWidget moments={moments} today={today} />
 
