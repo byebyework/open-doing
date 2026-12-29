@@ -15,14 +15,16 @@ import {
 const ACTOR = "user-actor";
 const OTHER = "user-other";
 
-const roles = ["owner", "admin", "member"] as const;
+const memberRoles = ["owner", "admin", "member"] as const;
 
-describe("团队任务权限", () => {
-  it("任何成员都能建任务与评论，非成员不能", () => {
-    for (const role of roles) {
+describe("工作空间任务权限", () => {
+  it("owner / admin / member 能建任务与评论，guest 与非成员不能", () => {
+    for (const role of memberRoles) {
       expect(canCreateTask(role)).toBe(true);
       expect(canComment(role)).toBe(true);
     }
+    expect(canCreateTask("guest")).toBe(false);
+    expect(canComment("guest")).toBe(false);
     expect(canCreateTask(null)).toBe(false);
     expect(canComment(null)).toBe(false);
   });
@@ -48,6 +50,14 @@ describe("团队任务权限", () => {
     for (const check of [canEditTask, canDeleteTask, canAssignTask]) {
       expect(check({ role: "member", actorId: ACTOR, assigneeId: OTHER })).toBe(false);
       expect(check({ role: "member", actorId: ACTOR, assigneeId: null })).toBe(false);
+    }
+  });
+
+  it("guest 一律拒绝，即使任务指派给 guest 本人", () => {
+    for (const check of [canEditTask, canDeleteTask, canAssignTask]) {
+      expect(check({ role: "guest", actorId: ACTOR, assigneeId: ACTOR })).toBe(false);
+      expect(check({ role: "guest", actorId: ACTOR, assigneeId: OTHER })).toBe(false);
+      expect(check({ role: "guest", actorId: ACTOR, assigneeId: null })).toBe(false);
     }
   });
 

@@ -1,4 +1,4 @@
-import type { TeamRole } from "../teams/permissions";
+import type { WorkspaceRole } from "../workspaces/permissions";
 
 /**
  * 任务附件权限上下文。
@@ -8,15 +8,16 @@ import type { TeamRole } from "../teams/permissions";
  */
 export type TaskAttachmentContext =
   | { kind: "personal" }
-  | { kind: "team"; role: TeamRole | null };
+  | { kind: "team"; role: WorkspaceRole | null };
 
-/** 上传附件：个人 owner 或任意团队成员（对齐团队协作/评论语义）。 */
+/** 上传附件：个人 owner 或 owner / admin / member；guest 只读。 */
 export function canUploadTaskAttachment(context: TaskAttachmentContext): boolean {
   if (context.kind === "personal") return true;
-  return context.role !== null;
+  const { role } = context;
+  return role === "owner" || role === "admin" || role === "member";
 }
 
-/** 删除附件：个人 owner；团队 owner/admin 任意，member 仅限本人上传。 */
+/** 删除附件：个人 owner；工作空间 owner/admin 任意，member 仅限本人上传；guest 不可删。 */
 export function canDeleteTaskAttachment(input: {
   context: TaskAttachmentContext;
   actorId: string;
