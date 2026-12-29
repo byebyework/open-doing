@@ -139,6 +139,6 @@ CREATE TABLE "workspace_guest_projects" (
 	"project_id" uuid NOT NULL,
 	CONSTRAINT "workspace_guest_projects_membership_id_project_id_pk" PRIMARY KEY("membership_id","project_id")
 );--> statement-breakpoint
-ALTER TABLE "workspace_guest_projects" ADD CONSTRAINT "workspace_guest_projects_membership_id_workspace_memberships_id_fk" FOREIGN KEY ("membership_id") REFERENCES "public"."workspace_memberships"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "workspace_guest_projects" ADD CONSTRAINT "workspace_guest_projects_membership_id_fk" FOREIGN KEY ("membership_id") REFERENCES "public"."workspace_memberships"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "workspace_guest_projects" ADD CONSTRAINT "workspace_guest_projects_project_id_projects_id_fk" FOREIGN KEY ("project_id") REFERENCES "public"."projects"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "workspace_guest_projects_project_id_idx" ON "workspace_guest_projects" USING btree ("project_id");

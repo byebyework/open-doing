@@ -1,5 +1,5 @@
 {
-  "id": "895e4167-5835-4fdd-b61a-de8fb6cc1bf9",
+  "id": "564b8e9c-ad3a-4910-8fde-e4b7094a9261",
   "prevId": "d38db122-dee9-4e5c-9096-d22279ea2e88",
   "version": "7",
   "dialect": "postgresql",
@@ -2851,12 +2851,12 @@
         }
       },
       "foreignKeys": {
-        "workspace_guest_projects_membership_id_workspace_memberships_id_fk": {
-          "name": "workspace_guest_projects_membership_id_workspace_memberships_id_fk",
+        "workspace_guest_projects_project_id_projects_id_fk": {
+          "name": "workspace_guest_projects_project_id_projects_id_fk",
           "tableFrom": "workspace_guest_projects",
-          "tableTo": "workspace_memberships",
+          "tableTo": "projects",
           "columnsFrom": [
-            "membership_id"
+            "project_id"
           ],
           "columnsTo": [
             "id"
@@ -2864,12 +2864,12 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "workspace_guest_projects_project_id_projects_id_fk": {
-          "name": "workspace_guest_projects_project_id_projects_id_fk",
+        "workspace_guest_projects_membership_id_fk": {
+          "name": "workspace_guest_projects_membership_id_fk",
           "tableFrom": "workspace_guest_projects",
-          "tableTo": "projects",
+          "tableTo": "workspace_memberships",
           "columnsFrom": [
-            "project_id"
+            "membership_id"
           ],
           "columnsTo": [
             "id"

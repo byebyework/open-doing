@@ -35,6 +35,7 @@ import {
   boolean,
   check,
   date,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -302,9 +303,7 @@ export const workspaceJoinRequests = pgTable(
 export const workspaceGuestProjects = pgTable(
   "workspace_guest_projects",
   {
-    membershipId: uuidRef("membership_id")
-      .notNull()
-      .references(() => workspaceMemberships.id, { onDelete: "cascade" }),
+    membershipId: uuidRef("membership_id").notNull(),
     projectId: uuidRef("project_id")
       .notNull()
       .references(() => projects.id, { onDelete: "cascade" }),
@@ -314,6 +313,12 @@ export const workspaceGuestProjects = pgTable(
       name: "workspace_guest_projects_membership_id_project_id_pk",
       columns: [t.membershipId, t.projectId],
     }),
+    // 显式短名：drizzle 自动名超过 PostgreSQL 63 字节标识符上限会被截断。
+    foreignKey({
+      name: "workspace_guest_projects_membership_id_fk",
+      columns: [t.membershipId],
+      foreignColumns: [workspaceMemberships.id],
+    }).onDelete("cascade"),
     index("workspace_guest_projects_project_id_idx").on(t.projectId),
   ],
 );
