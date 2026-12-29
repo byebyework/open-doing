@@ -523,6 +523,43 @@ describe.skipIf(!hasTestDatabase)("工作空间 service", () => {
         ),
       ).rejects.toMatchObject({ action: "workspace:transfer" });
     });
+
+    it("并发转让：行锁保证仅一个请求成功，工作空间内恰一个 owner", async () => {
+      const owner = await createUser(db, "owner");
+      const firstTarget = await createUser(db, "target1");
+      const secondTarget = await createUser(db, "target2");
+      const workspace = await createWorkspace({ name: "Growth Squad" }, owner.id, db);
+      await db.insert(workspaceMemberships).values([
+        { workspaceId: workspace.id, userId: firstTarget.id, role: "member" },
+        { workspaceId: workspace.id, userId: secondTarget.id, role: "member" },
+      ]);
+
+      const results = await Promise.allSettled([
+        transferWorkspace(
+          { workspaceId: workspace.id, actorId: owner.id, targetUserId: firstTarget.id },
+          db,
+        ),
+        transferWorkspace(
+          { workspaceId: workspace.id, actorId: owner.id, targetUserId: secondTarget.id },
+          db,
+        ),
+      ]);
+
+      expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+      const rejected = results.filter((result) => result.status === "rejected");
+      expect(rejected).toHaveLength(1);
+      expect(rejected[0]!.reason).toBeInstanceOf(WorkspacePermissionError);
+
+      const memberships = await db
+        .select()
+        .from(workspaceMemberships)
+        .where(eq(workspaceMemberships.workspaceId, workspace.id));
+      const owners = memberships.filter((membership) => membership.role === "owner");
+      expect(owners).toHaveLength(1);
+
+      const [row] = await db.select().from(workspaces).where(eq(workspaces.id, workspace.id));
+      expect(row!.ownerId).toBe(owners[0]!.userId);
+    });
   });
 
   describe("listMembers / listGuestProjects", () => {

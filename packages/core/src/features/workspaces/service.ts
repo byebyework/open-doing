@@ -17,6 +17,11 @@ export { NAME_MAX_LENGTH, NAME_MIN_LENGTH } from "./constants";
 const MAX_SLUG_SCAN = 50;
 const MAX_SLUG_ATTEMPTS = 5;
 
+/** 调用方传入的是否已是事务 client（drizzle 事务对象带 rollback 方法）。 */
+function isTransactionClient(client: DbClient): boolean {
+  return typeof (client as { rollback?: unknown }).rollback === "function";
+}
+
 export type WorkspaceErrorCode = "VALIDATION" | "SLUG_FAILED" | "NOT_FOUND";
 
 export type WorkspaceErrorField = "name" | "form";
@@ -156,13 +161,13 @@ export async function createWorkspace(
   };
 
   // 已在事务内（嵌套调用）时直接复用，避免重复开事务。
-  if (client !== db) {
+  if (isTransactionClient(client)) {
     return attemptInsert(client);
   }
 
   for (let attempt = 1; attempt <= MAX_SLUG_ATTEMPTS; attempt += 1) {
     try {
-      return await db.transaction(attemptInsert);
+      return await client.transaction(attemptInsert);
     } catch (error) {
       if (!isUniqueViolation(error)) throw error;
       // slug / join_code 并发冲突：重扫计数后重试。
@@ -297,13 +302,13 @@ export async function createDefaultWorkspaceForUser(
     return toWorkspace(workspaceRow!);
   };
 
-  if (client !== db) {
+  if (isTransactionClient(client)) {
     return attemptInsert(client);
   }
 
   for (let attempt = 1; attempt <= MAX_SLUG_ATTEMPTS; attempt += 1) {
     try {
-      return await db.transaction(attemptInsert);
+      return await client.transaction(attemptInsert);
     } catch (error) {
       if (!isUniqueViolation(error)) throw error;
       // slug / join_code 并发冲突：重扫计数后重试。
@@ -360,7 +365,7 @@ export async function dissolveWorkspace(
     await tx.delete(workspaces).where(eq(workspaces.id, input.workspaceId));
   };
 
-  return client === db ? db.transaction(run) : run(client);
+  return isTransactionClient(client) ? run(client) : client.transaction(run);
 }
 
 /**
@@ -379,7 +384,8 @@ export async function transferWorkspace(
       .select()
       .from(workspaces)
       .where(eq(workspaces.id, input.workspaceId))
-      .limit(1);
+      .limit(1)
+      .for("update");
     if (!workspace) {
       throw new WorkspaceError("NOT_FOUND", "工作空间不存在", "form", { key: "workspaceMissing" });
     }
@@ -414,6 +420,9 @@ export async function transferWorkspace(
       .set({ ownerId: input.targetUserId })
       .where(eq(workspaces.id, input.workspaceId))
       .returning();
+    if (!updated) {
+      throw new WorkspaceError("NOT_FOUND", "工作空间不存在", "form", { key: "workspaceMissing" });
+    }
     await tx
       .update(workspaceMemberships)
       .set({ role: "owner" })
@@ -433,10 +442,10 @@ export async function transferWorkspace(
         ),
       );
 
-    return toWorkspace(updated!);
+    return toWorkspace(updated);
   };
 
-  return client === db ? db.transaction(run) : run(client);
+  return isTransactionClient(client) ? run(client) : client.transaction(run);
 }
 
 /** 成员视图：成员关系 + 展示用的用户信息。 */

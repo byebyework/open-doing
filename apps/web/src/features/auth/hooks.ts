@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq, gt, sql } from "drizzle-orm";
 import type { BetterAuthOptions } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 
@@ -80,6 +80,36 @@ export const authRequestHooks: NonNullable<BetterAuthOptions["hooks"]> = {
     (ctx.body as Record<string, unknown>).registrationCode = code;
   }),
 };
+
+/**
+ * 回滚注册时退回已扣减的注册码名额（best-effort）：按 user.registrationCodeId
+ * 定位，缺失时回退到请求体里的注册码；`used_count > 0` 防止重复退回。
+ */
+async function restoreRegistrationCodeQuota(
+  user: Record<string, unknown>,
+  context: { body?: unknown } | null | undefined,
+): Promise<void> {
+  const codeId = typeof user.registrationCodeId === "string" ? user.registrationCodeId : null;
+  const decrement = {
+    usedCount: sql`${registrationCodes.usedCount} - 1`,
+  };
+
+  if (codeId) {
+    await db
+      .update(registrationCodes)
+      .set(decrement)
+      .where(and(eq(registrationCodes.id, codeId), gt(registrationCodes.usedCount, 0)));
+    return;
+  }
+
+  const body = (context?.body ?? {}) as Record<string, unknown>;
+  const code = normalizeRegistrationCode(body.registrationCode);
+  if (!code) return;
+  await db
+    .update(registrationCodes)
+    .set(decrement)
+    .where(and(eq(registrationCodes.code, code), gt(registrationCodes.usedCount, 0)));
+}
 
 /**
  * 用户创建前的注册钩子（随 better-auth 的 user.create 生命周期执行）：
@@ -164,8 +194,21 @@ export const authDatabaseHooks: NonNullable<BetterAuthOptions["databaseHooks"]> 
           );
         } catch (error) {
           // WHY: after hook 在 better-auth 事务提交后执行；建默认工作空间失败时
-          // 删除已落库用户（账号/会话随外键级联）以回滚本次注册。
-          await db.delete(users).where(eq(users.id, user.id)).catch(() => {});
+          // 删除已落库用户（账号/会话随外键级联）并退回注册码名额，以回滚本次注册。
+          let rolledBack = false;
+          try {
+            await db.delete(users).where(eq(users.id, user.id));
+            rolledBack = true;
+          } catch (deleteError) {
+            console.error("[auth/hooks] 回滚注册删除用户失败", deleteError);
+          }
+          if (rolledBack) {
+            try {
+              await restoreRegistrationCodeQuota(user, context);
+            } catch (restoreError) {
+              console.error("[auth/hooks] 退回注册码名额失败", restoreError);
+            }
+          }
           throw error;
         }
       },

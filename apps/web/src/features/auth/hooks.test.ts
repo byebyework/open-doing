@@ -167,8 +167,24 @@ describe.skipIf(!hasTestDatabase)("disabled account sign-in", () => {
       username: base,
       registrationCode: code,
     };
-    await expect(auth.api.signUpEmail({ body })).rejects.toBeTruthy();
+    let caught: unknown;
+    try {
+      await auth.api.signUpEmail({ body });
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught).toMatchObject({ code: "SLUG_FAILED" });
 
     expect(await db.select().from(users).where(eq(users.username, base))).toEqual([]);
+    expect(
+      await db.select().from(workspaces).where(eq(workspaces.name, "回滚用户的工作空间")),
+    ).toEqual([]);
+
+    const [codeRow] = await db
+      .select({ usedCount: registrationCodes.usedCount })
+      .from(registrationCodes)
+      .where(eq(registrationCodes.code, code));
+    expect(codeRow!.usedCount).toBe(0);
   });
 });
