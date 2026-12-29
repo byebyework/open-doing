@@ -4,9 +4,9 @@
  * 设计决策（对应 ARCHITECTURE §6 与 F-3 brief）：
  * 1. 全部主键使用原生 `uuid` + `defaultRandom()`（PostgreSQL 内置
  *    `gen_random_uuid()`，无需应用层生成）；外键列使用同一 `uuid` 类型。
- * 2. `teams.slug` 采用**全局唯一**（单列 unique），不按团队内唯一。
- * 3. 个人任务（含个人项目内任务）的 `assignee_id` 应恒为本人——该约束由
- *    **应用层 service 断言**保证，不建数据库触发器；数据库只保留可空外键。
+ * 2. `workspaces.slug` 采用**全局唯一**（单列 unique），不按空间内唯一。
+ * 3. 任务指派约束（如个人任务须指派本人）由**应用层 service 断言**保证，
+ *    不建数据库触发器；数据库只保留可空外键。
  * 4. 级联删除路径全部落在外键 `onDelete` 上，作为应用层二次确认后的兜底。
  * 5. 通知幂等索引 `(user_id, task_id, type) WHERE task_id IS NOT NULL`
  *    是 N-3 幂等投递的数据库依据；`task_id IS NULL` 的行不占用该部分唯一索引。
@@ -14,14 +14,15 @@
  *    / `emailVerified` / `image` / `displayUsername`），另有 `sessions`
  *    / `accounts` / `verifications` 三表；密码存于 `accounts.password`，
  *    不再有 `users.password_hash` / `users.nickname`。
- * 7. 团队入群码 `teams.join_code` 由应用层生成（8 位、31 字符集），全局唯一；
+ * 7. 工作空间入群码 `workspaces.join_code` 由应用层生成（8 位、31 字符集），全局唯一；
  *    唯一性落为独立的表级唯一索引。
- *    `join_code_enabled` 控制该团队是否接受凭码加入申请。
- * 8. `team_invites` / `team_join_requests` 使用 `WHERE status = 'pending'`
- *    的部分唯一索引：同一 (team, invitee) / (team, user) 同时只允许一条
- *    pending 记录。终态各自独立：`team_invites` 为
- *    accepted/declined/rescinded，`team_join_requests` 为
- *    approved/declined/cancelled；终态不占用唯一索引。
+ *    `join_code_enabled` 控制该工作空间是否接受凭码加入申请。
+ * 8. `workspace_invites` / `workspace_join_requests` 使用 `WHERE status = 'pending'`
+ *    的部分唯一索引：同一 (workspace, invitee) / (workspace, user) 同时只允许一条
+ *    pending 记录。终态各自独立：`workspace_invites` 为
+ *    accepted/declined/rescinded，`workspace_join_requests` 为
+ *    approved/declined/cancelled；终态不占用唯一索引。两者均携带目标角色
+ *    `role` 与游客项目白名单 `project_ids`（仅 guest 使用）。
  * 9. 标识/枚举列直接使用 `text`——PostgreSQL 的 text 等值/唯一比较默认
  *    大小写敏感，天然保持精确匹配语义；内容列同样使用 `text`。
  *    时间戳使用 `timestamptz`（存绝对时刻，不依赖会话时区），默认 `now()`；
@@ -51,7 +52,6 @@ import type {
   ProjectActivityType,
   ProjectDependencyDirection,
   ProjectStatus,
-  SpaceType,
   TagColor,
   TagType,
   TaskPriority,
@@ -109,6 +109,11 @@ export const users = pgTable("users", {
   // 由 better-auth user.create.before 钩子写入；存量用户为 NULL。
   agreedTosAt: timestamp("agreed_tos_at", { withTimezone: true }),
   agreedTosVersion: text("agreed_tos_version"),
+  // 默认工作空间（迁移/注册时创建）：落地页入口，不可解散、不可转让。
+  defaultWorkspaceId: uuidRef("default_workspace_id").references(
+    (): AnyPgColumn => workspaces.id,
+    { onDelete: "set null" },
+  ),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -188,9 +193,9 @@ export const registrationCodes = pgTable(
   (t) => [uniqueIndex("registration_codes_code_unique").on(t.code)],
 );
 
-/** 团队：slug 全局唯一；join_code 由应用层生成（见文件头决策 7）。 */
-export const teams = pgTable(
-  "teams",
+/** 工作空间：slug 全局唯一；join_code 由应用层生成（见文件头决策 7）。 */
+export const workspaces = pgTable(
+  "workspaces",
   {
     id: uuidPk(),
     name: text("name").notNull(),
@@ -204,39 +209,39 @@ export const teams = pgTable(
   },
   (t) => [
     // 独立唯一索引（非列级 .unique()），与迁移中的表级索引名一致。
-    uniqueIndex("teams_join_code_unique").on(t.joinCode),
+    uniqueIndex("workspaces_join_code_unique").on(t.joinCode),
   ],
 );
 
-/** 团队成员关系：同一用户在同一团队只允许一条。 */
-export const teamMemberships = pgTable(
-  "team_memberships",
+/** 工作空间成员关系：同一用户在同一工作空间只允许一条。 */
+export const workspaceMemberships = pgTable(
+  "workspace_memberships",
   {
     id: uuidPk(),
-    teamId: uuidRef("team_id")
+    workspaceId: uuidRef("workspace_id")
       .notNull()
-      .references(() => teams.id, { onDelete: "cascade" }),
+      .references(() => workspaces.id, { onDelete: "cascade" }),
     userId: uuidRef("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    role: text("role").$type<"owner" | "admin" | "member">().notNull(),
+    role: text("role").$type<"owner" | "admin" | "member" | "guest">().notNull(),
     joinedAt: timestamp("joined_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    unique("team_memberships_team_id_user_id_unique").on(t.teamId, t.userId),
-    // 查询索引：按用户查其全部团队（D/T 轨道依赖）。
-    index("team_memberships_user_id_idx").on(t.userId),
+    unique("workspace_memberships_workspace_id_user_id_unique").on(t.workspaceId, t.userId),
+    // 查询索引：按用户查其全部工作空间。
+    index("workspace_memberships_user_id_idx").on(t.userId),
   ],
 );
 
-/** 团队邀请：pending 状态对同一 (team, invitee) 只允许一条（部分唯一索引）。 */
-export const teamInvites = pgTable(
-  "team_invites",
+/** 工作空间邀请：pending 状态对同一 (workspace, invitee) 只允许一条（部分唯一索引）。 */
+export const workspaceInvites = pgTable(
+  "workspace_invites",
   {
     id: uuidPk(),
-    teamId: uuidRef("team_id")
+    workspaceId: uuidRef("workspace_id")
       .notNull()
-      .references(() => teams.id, { onDelete: "cascade" }),
+      .references(() => workspaces.id, { onDelete: "cascade" }),
     inviteeId: uuidRef("invitee_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
@@ -247,30 +252,35 @@ export const teamInvites = pgTable(
       .$type<"pending" | "accepted" | "declined" | "rescinded">()
       .notNull()
       .default("pending"),
+    role: text("role").$type<"owner" | "admin" | "member" | "guest">().notNull().default("member"),
+    // 游客项目白名单：仅 role = 'guest' 的邀请使用，服务层校验项目属于本工作空间。
+    projectIds: uuid("project_ids").array().notNull().default(sql`'{}'`),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     respondedAt: timestamp("responded_at", { withTimezone: true }),
   },
   (t) => [
     // 谓词必须用原始 sql 字符串：drizzle-kit 0.31.11 会把 `.where(eq(...))`
     // 渲染成 DDL 里的 `$1` 绑定参数，导致 `db:migrate` 失败；不要改回 eq()。
-    uniqueIndex("team_invites_pending_team_invitee_unique")
-      .on(t.teamId, t.inviteeId)
+    uniqueIndex("workspace_invites_pending_workspace_invitee_unique")
+      .on(t.workspaceId, t.inviteeId)
       .where(sql`${t.status} = 'pending'`),
   ],
 );
 
-/** 凭码加入申请：pending 状态对同一 (team, user) 只允许一条（部分唯一索引）。 */
-export const teamJoinRequests = pgTable(
-  "team_join_requests",
+/** 凭码加入申请：pending 状态对同一 (workspace, user) 只允许一条（部分唯一索引）。 */
+export const workspaceJoinRequests = pgTable(
+  "workspace_join_requests",
   {
     id: uuidPk(),
-    teamId: uuidRef("team_id")
+    workspaceId: uuidRef("workspace_id")
       .notNull()
-      .references(() => teams.id, { onDelete: "cascade" }),
+      .references(() => workspaces.id, { onDelete: "cascade" }),
     userId: uuidRef("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     status: text("status").$type<TeamJoinStatus>().notNull().default("pending"),
+    role: text("role").$type<"owner" | "admin" | "member" | "guest">().notNull().default("member"),
+    projectIds: uuid("project_ids").array().notNull().default(sql`'{}'`),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     respondedAt: timestamp("responded_at", { withTimezone: true }),
     respondedById: uuidRef("responded_by_id").references(() => users.id, {
@@ -278,23 +288,44 @@ export const teamJoinRequests = pgTable(
     }),
   },
   (t) => [
-    // 同 team_invites：谓词必须用原始 sql 字符串，不能用 eq()，否则
+    // 同 workspace_invites：谓词必须用原始 sql 字符串，不能用 eq()，否则
     // drizzle-kit 0.31.11 会渲染出 `$1` 绑定参数使 `db:migrate` 失败。
-    uniqueIndex("team_join_requests_pending_team_user_unique")
-      .on(t.teamId, t.userId)
+    uniqueIndex("workspace_join_requests_pending_workspace_user_unique")
+      .on(t.workspaceId, t.userId)
       .where(sql`${t.status} = 'pending'`),
     // 「我的申请」查询：按用户列出其加入申请。
-    index("team_join_requests_user_id_idx").on(t.userId),
+    index("workspace_join_requests_user_id_idx").on(t.userId),
   ],
 );
 
-/** 项目：团队项目与个人项目二选一（team_id / owner_id 互斥 CHECK）。 */
+/** 游客项目白名单：guest 仅可访问被授权的项目。 */
+export const workspaceGuestProjects = pgTable(
+  "workspace_guest_projects",
+  {
+    membershipId: uuidRef("membership_id")
+      .notNull()
+      .references(() => workspaceMemberships.id, { onDelete: "cascade" }),
+    projectId: uuidRef("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+  },
+  (t) => [
+    primaryKey({
+      name: "workspace_guest_projects_membership_id_project_id_pk",
+      columns: [t.membershipId, t.projectId],
+    }),
+    index("workspace_guest_projects_project_id_idx").on(t.projectId),
+  ],
+);
+
+/** 项目：归属唯一工作空间。 */
 export const projects = pgTable(
   "projects",
   {
     id: uuidPk(),
-    teamId: uuidRef("team_id").references(() => teams.id, { onDelete: "cascade" }),
-    ownerId: uuidRef("owner_id").references(() => users.id, { onDelete: "cascade" }),
+    workspaceId: uuidRef("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     slug: text("slug").notNull(),
     // 一句话简述（标题下一行，Linear 式）；≤100 字符由服务层校验。
@@ -307,25 +338,11 @@ export const projects = pgTable(
     priority: text("priority").$type<TaskPriority>().notNull().default("medium"),
     // Linear 五态项目状态（存储口径，2026-11-21 起）；存量行由迁移回填。
     status: text("status").$type<ProjectStatus>().notNull().default("backlog"),
-    // 团队项目负责人；个人项目恒 null（lead 语义即 owner）。成员被移除/退出时置空。
+    // 工作空间项目负责人；成员被移除/退出时置空。
     leadId: uuidRef("lead_id").references(() => users.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [
-    check(
-      "projects_team_or_owner_check",
-      sql`(${t.teamId} IS NOT NULL) <> (${t.ownerId} IS NOT NULL)`,
-    ),
-    // 团队项目 slug 在团队内唯一；个人项目 slug 在个人空间内唯一。
-    uniqueIndex("projects_team_id_slug_unique")
-      .on(t.teamId, t.slug)
-      .where(isNotNull(t.teamId)),
-    uniqueIndex("projects_owner_id_slug_unique")
-      .on(t.ownerId, t.slug)
-      .where(isNotNull(t.ownerId)),
-    // 查询索引：个人项目列表 / 归属校验。
-    index("projects_owner_id_idx").on(t.ownerId),
-  ],
+  (t) => [uniqueIndex("projects_workspace_id_slug_unique").on(t.workspaceId, t.slug)],
 );
 
 /**
@@ -349,17 +366,16 @@ export const projectDependencies = pgTable(
 );
 
 /**
- * 标签池：空间级（团队或个人二选一，与 projects 同款互斥 CHECK），非项目级。
- * 团队标签归团队，旗下所有项目共用；个人标签归用户。颜色为预设色板 key
- * （`TagColor`，运行时映射 tokens.css 同名变量）。空间内同名唯一
- * （部分唯一索引，谓词必须用原始 sql 字符串——见 team_invites 的 drizzle-kit 陷阱注释）。
+ * 标签池：工作空间级，非项目级。工作空间旗下所有项目共用；颜色为预设色板 key
+ * （`TagColor`，运行时映射 tokens.css 同名变量）。工作空间内同名唯一。
  */
 export const tags = pgTable(
   "tags",
   {
     id: uuidPk(),
-    teamId: uuidRef("team_id").references(() => teams.id, { onDelete: "cascade" }),
-    ownerId: uuidRef("owner_id").references(() => users.id, { onDelete: "cascade" }),
+    workspaceId: uuidRef("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     color: text("color").$type<TagColor>().notNull(),
     // 标签类型：project（打在项目上）/ task（打在任务上）；创建时定型不可兼任。
@@ -369,20 +385,7 @@ export const tags = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [
-    check(
-      "tags_team_or_owner_check",
-      sql`(${t.teamId} IS NOT NULL) <> (${t.ownerId} IS NOT NULL)`,
-    ),
-    uniqueIndex("tags_team_id_name_unique")
-      .on(t.teamId, t.name)
-      .where(isNotNull(t.teamId)),
-    uniqueIndex("tags_owner_id_name_unique")
-      .on(t.ownerId, t.name)
-      .where(isNotNull(t.ownerId)),
-    index("tags_team_id_idx").on(t.teamId),
-    index("tags_owner_id_idx").on(t.ownerId),
-  ],
+  (t) => [uniqueIndex("tags_workspace_id_name_unique").on(t.workspaceId, t.name)],
 );
 
 /**
@@ -439,13 +442,15 @@ export const projectMembers = pgTable(
   ],
 );
 
-/** 任务：project_id 可空（零散个人任务）；assignee_id 可空（成员退出后未指派）。 */
+/** 任务：project_id 可空（工作空间内零散任务）；assignee_id 可空（成员退出后未指派）。 */
 export const tasks = pgTable(
   "tasks",
   {
     id: uuidPk(),
+    workspaceId: uuidRef("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
     projectId: uuidRef("project_id").references(() => projects.id, { onDelete: "cascade" }),
-    spaceType: text("space_type").$type<SpaceType>().notNull(),
     title: text("title").notNull(),
     description: text("description"),
     status: text("status").$type<TaskStatus>().notNull().default("todo"),
@@ -470,7 +475,6 @@ export const tasks = pgTable(
     index("tasks_assignee_id_idx").on(t.assigneeId),
     index("tasks_status_due_date_idx").on(t.status, t.dueDate),
     index("tasks_milestone_id_idx").on(t.milestoneId),
-    index("tasks_space_type_idx").on(t.spaceType),
   ],
 );
 
@@ -608,8 +612,8 @@ export const projectComments = pgTable(
 );
 
 /**
- * 文档：location 表达归属（private / team / project），私有文档的 owner_id
- * 即作者本人，团队/项目文档归属团队（owner_id 为 NULL）。子文档经
+ * 文档：location 表达归属（private / workspace / project），私有文档的 owner_id
+ * 即作者本人，工作空间/项目文档归属工作空间（owner_id 为 NULL）。子文档经
  * parent_id 挂在根文档下（层级不限），可见性与归属沿父链继承——location
  * 只落在根文档上。`title` 允许空串（无标题文档，展示占位「无标题文档」）。
  */
@@ -617,10 +621,10 @@ export const documents = pgTable(
   "documents",
   {
     id: uuidPk(),
-    teamId: uuidRef("team_id").references(() => teams.id, { onDelete: "cascade" }),
+    workspaceId: uuidRef("workspace_id").references(() => workspaces.id, { onDelete: "cascade" }),
     ownerId: uuidRef("owner_id").references(() => users.id, { onDelete: "cascade" }),
     locationType: text("location_type")
-      .$type<"private" | "team" | "project">()
+      .$type<"private" | "workspace" | "project">()
       .notNull()
       .default("private"),
     locationProjectId: uuidRef("location_project_id").references(() => projects.id, {
@@ -643,14 +647,18 @@ export const documents = pgTable(
   },
   (t) => [
     check(
-      "documents_space_check",
-      sql`(${t.teamId} IS NOT NULL) <> (${t.ownerId} IS NOT NULL)`,
+      "documents_location_check",
+      sql`(
+        (${t.locationType} = 'private' AND ${t.ownerId} IS NOT NULL AND ${t.workspaceId} IS NULL)
+        OR (${t.locationType} = 'workspace' AND ${t.workspaceId} IS NOT NULL AND ${t.ownerId} IS NULL)
+        OR (${t.locationType} = 'project' AND ${t.locationProjectId} IS NOT NULL AND ${t.workspaceId} IS NOT NULL)
+      )`,
     ),
     check(
       "documents_location_project_check",
       sql`(${t.locationType} = 'project') = (${t.locationProjectId} IS NOT NULL)`,
     ),
-    index("documents_team_id_idx").on(t.teamId),
+    index("documents_workspace_id_idx").on(t.workspaceId),
     index("documents_owner_id_idx").on(t.ownerId),
     index("documents_updated_at_idx").on(t.updatedAt),
     index("documents_location_project_id_idx").on(t.locationProjectId),
@@ -740,7 +748,7 @@ export const notifications = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     type: text("type").$type<NotificationType>().notNull(),
     read: boolean("read").notNull().default(false),
-    teamId: uuidRef("team_id").references(() => teams.id, { onDelete: "cascade" }),
+    workspaceId: uuidRef("workspace_id").references(() => workspaces.id, { onDelete: "cascade" }),
     projectId: uuidRef("project_id").references(() => projects.id, { onDelete: "cascade" }),
     taskId: uuidRef("task_id").references(() => tasks.id, { onDelete: "cascade" }),
     actorId: uuidRef("actor_id").references(() => users.id, { onDelete: "cascade" }),
@@ -796,9 +804,9 @@ export const apiKeys = pgTable(
     userId: uuidRef("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    teamId: uuidRef("team_id")
+    workspaceId: uuidRef("workspace_id")
       .notNull()
-      .references(() => teams.id, { onDelete: "cascade" }),
+      .references(() => workspaces.id, { onDelete: "cascade" }),
     name: text("name"),
     keyPrefix: text("key_prefix").notNull(),
     keyHash: text("key_hash").notNull(),

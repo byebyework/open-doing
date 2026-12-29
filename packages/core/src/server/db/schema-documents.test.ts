@@ -9,8 +9,8 @@ import {
   documents,
   projects,
   tasks,
-  teams,
   users,
+  workspaces,
 } from "./schema";
 import { closeTestDb, setupTestDb } from "./testing";
 
@@ -46,11 +46,11 @@ async function createUser(): Promise<string> {
   return id;
 }
 
-async function createTeam(ownerId: string): Promise<string> {
+async function createWorkspace(ownerId: string): Promise<string> {
   const id = crypto.randomUUID();
-  await db.insert(teams).values({
+  await db.insert(workspaces).values({
     id,
-    name: "文档测试团队",
+    name: "文档测试工作空间",
     slug: `t-${id.slice(0, 8)}`,
     joinCode: `jc-${id.slice(0, 8)}`,
     ownerId,
@@ -59,14 +59,12 @@ async function createTeam(ownerId: string): Promise<string> {
 }
 
 async function createProject(input: {
-  ownerId: string;
-  teamId?: string;
+  workspaceId: string;
 }): Promise<string> {
   const id = crypto.randomUUID();
   await db.insert(projects).values({
     id,
-    ownerId: input.teamId ? null : input.ownerId,
-    teamId: input.teamId ?? null,
+    workspaceId: input.workspaceId,
     name: "文档测试项目",
     slug: `p-${id.slice(0, 8)}`,
   });
@@ -75,13 +73,14 @@ async function createProject(input: {
 
 async function createTask(
   projectId: string,
+  workspaceId: string,
   createdById: string,
 ): Promise<string> {
   const id = crypto.randomUUID();
   await db.insert(tasks).values({
     id,
+    workspaceId,
     projectId,
-    spaceType: "personal",
     title: "文档测试任务",
     createdById,
     assigneeId: createdById,
@@ -90,16 +89,16 @@ async function createTask(
 }
 
 async function insertDocument(values: {
-  teamId?: string | null;
+  workspaceId?: string | null;
   ownerId?: string | null;
-  locationType?: "private" | "team" | "project";
+  locationType?: "private" | "workspace" | "project";
   locationProjectId?: string | null;
   title?: string;
   content?: string;
   createdById: string;
 }): Promise<void> {
   await db.insert(documents).values({
-    teamId: values.teamId ?? null,
+    workspaceId: values.workspaceId ?? null,
     ownerId: values.ownerId ?? null,
     locationType: values.locationType ?? "private",
     locationProjectId: values.locationProjectId ?? null,
@@ -110,21 +109,21 @@ async function insertDocument(values: {
 }
 
 describe.skipIf(!hasTestDatabase)("documents 表约束", () => {
-  it("三种 location 插入成功：private / team / project", async () => {
+  it("三种 location 插入成功：private / workspace / project", async () => {
     const author = await createUser();
-    const team = await createTeam(author);
-    const teamProject = await createProject({ ownerId: author, teamId: team });
+    const workspace = await createWorkspace(author);
+    const workspaceProject = await createProject({ workspaceId: workspace });
 
     await insertDocument({ ownerId: author, createdById: author, title: "" });
     await insertDocument({
-      teamId: team,
-      locationType: "team",
+      workspaceId: workspace,
+      locationType: "workspace",
       createdById: author,
     });
     await insertDocument({
-      teamId: team,
+      workspaceId: workspace,
       locationType: "project",
-      locationProjectId: teamProject,
+      locationProjectId: workspaceProject,
       createdById: author,
     });
 
@@ -133,7 +132,7 @@ describe.skipIf(!hasTestDatabase)("documents 表约束", () => {
     expect(rows.map((row) => row.locationType).sort()).toEqual([
       "private",
       "project",
-      "team",
+      "workspace",
     ]);
     for (const row of rows) {
       expect(row.createdAt).toBeInstanceOf(Date);
@@ -141,28 +140,37 @@ describe.skipIf(!hasTestDatabase)("documents 表约束", () => {
     }
   });
 
-  it("documents_space_check：team_id 与 owner_id 必须恰好其一", async () => {
+  it("documents_location_check：private 须有 owner，workspace 不得有 owner", async () => {
     const author = await createUser();
-    const team = await createTeam(author);
+    const workspace = await createWorkspace(author);
 
     await expect(insertDocument({ createdById: author })).rejects.toThrow();
     await expect(
-      insertDocument({ teamId: team, ownerId: author, createdById: author }),
+      insertDocument({
+        workspaceId: workspace,
+        ownerId: author,
+        locationType: "workspace",
+        createdById: author,
+      }),
     ).rejects.toThrow();
   });
 
   it("documents_location_project_check：project 归属与 location_project_id 必须成对", async () => {
     const author = await createUser();
-    const team = await createTeam(author);
-    const teamProject = await createProject({ ownerId: author, teamId: team });
+    const workspace = await createWorkspace(author);
+    const workspaceProject = await createProject({ workspaceId: workspace });
 
     await expect(
-      insertDocument({ teamId: team, locationType: "project", createdById: author }),
+      insertDocument({
+        workspaceId: workspace,
+        locationType: "project",
+        createdById: author,
+      }),
     ).rejects.toThrow();
     await expect(
       insertDocument({
-        teamId: team,
-        locationProjectId: teamProject,
+        workspaceId: workspace,
+        locationProjectId: workspaceProject,
         createdById: author,
       }),
     ).rejects.toThrow();
@@ -170,18 +178,18 @@ describe.skipIf(!hasTestDatabase)("documents 表约束", () => {
 
   it("document_links 挂靠成功；删 project/task 级联清 links", async () => {
     const author = await createUser();
-    const team = await createTeam(author);
-    const teamProject = await createProject({ ownerId: author, teamId: team });
-    const task = await createTask(teamProject, author);
+    const workspace = await createWorkspace(author);
+    const workspaceProject = await createProject({ workspaceId: workspace });
+    const task = await createTask(workspaceProject, workspace, author);
     await insertDocument({
-      teamId: team,
-      locationType: "team",
+      workspaceId: workspace,
+      locationType: "workspace",
       createdById: author,
     });
     const [doc] = await db.select().from(documents);
 
     await db.insert(documentLinks).values([
-      { documentId: doc.id, projectId: teamProject },
+      { documentId: doc.id, projectId: workspaceProject },
       { documentId: doc.id, taskId: task },
     ]);
     expect(await db.select().from(documentLinks)).toHaveLength(2);
@@ -189,20 +197,20 @@ describe.skipIf(!hasTestDatabase)("documents 表约束", () => {
     await db.delete(tasks).where(eq(tasks.id, task));
     const afterTaskDelete = await db.select().from(documentLinks);
     expect(afterTaskDelete).toHaveLength(1);
-    expect(afterTaskDelete[0]!.projectId).toBe(teamProject);
+    expect(afterTaskDelete[0]!.projectId).toBe(workspaceProject);
 
-    await db.delete(projects).where(eq(projects.id, teamProject));
+    await db.delete(projects).where(eq(projects.id, workspaceProject));
     expect(await db.select().from(documentLinks)).toHaveLength(0);
   });
 
   it("document_links_target_check：project_id 与 task_id 必须恰好其一", async () => {
     const author = await createUser();
-    const team = await createTeam(author);
-    const teamProject = await createProject({ ownerId: author, teamId: team });
-    const task = await createTask(teamProject, author);
+    const workspace = await createWorkspace(author);
+    const workspaceProject = await createProject({ workspaceId: workspace });
+    const task = await createTask(workspaceProject, workspace, author);
     await insertDocument({
-      teamId: team,
-      locationType: "team",
+      workspaceId: workspace,
+      locationType: "workspace",
       createdById: author,
     });
     const [doc] = await db.select().from(documents);
@@ -213,28 +221,28 @@ describe.skipIf(!hasTestDatabase)("documents 表约束", () => {
     await expect(
       db
         .insert(documentLinks)
-        .values({ documentId: doc.id, projectId: teamProject, taskId: task }),
+        .values({ documentId: doc.id, projectId: workspaceProject, taskId: task }),
     ).rejects.toThrow();
   });
 
   it("部分唯一索引：同一文档重复挂同一 project/task 被拒绝；删 document 级联清 links", async () => {
     const author = await createUser();
-    const team = await createTeam(author);
-    const teamProject = await createProject({ ownerId: author, teamId: team });
+    const workspace = await createWorkspace(author);
+    const workspaceProject = await createProject({ workspaceId: workspace });
     await insertDocument({
-      teamId: team,
-      locationType: "team",
+      workspaceId: workspace,
+      locationType: "workspace",
       createdById: author,
     });
     const [doc] = await db.select().from(documents);
 
     await db
       .insert(documentLinks)
-      .values({ documentId: doc.id, projectId: teamProject });
+      .values({ documentId: doc.id, projectId: workspaceProject });
     await expect(
       db
         .insert(documentLinks)
-        .values({ documentId: doc.id, projectId: teamProject }),
+        .values({ documentId: doc.id, projectId: workspaceProject }),
     ).rejects.toThrow();
 
     await db.delete(documents).where(eq(documents.id, doc.id));
