@@ -70,6 +70,7 @@ export interface RemoveMemberInput {
  *
  * - 目标须仍是成员，否则抛「成员不存在或已退出」；
  * - owner 不可被直接移除（须先转让）；
+ * - admin 不能移除其他 admin（只有 owner 能撤销 admin；自移除等同于退出）；
  * - 删除成员关系（级联清除游客白名单）与清空任务责任人 / 项目成员 / 负责人在同一事务内完成。
  */
 export async function removeMember(
@@ -78,7 +79,8 @@ export async function removeMember(
 ): Promise<void> {
   const run = async (tx: DbClient): Promise<void> => {
     const actorMembership = await getMembership(input.workspaceId, input.actorId, tx);
-    assertCan(actorMembership?.role ?? null, "workspace:remove_member");
+    const actorRole = actorMembership?.role ?? null;
+    assertCan(actorRole, "workspace:remove_member");
 
     const targetMembership = await getMembership(input.workspaceId, input.targetUserId, tx);
     if (!targetMembership) {
@@ -90,6 +92,13 @@ export async function removeMember(
         "请先转让工作空间后再移除成员",
         { key: "removeOwnerFirst" },
       );
+    }
+    if (
+      actorRole === "admin" &&
+      targetMembership.role === "admin" &&
+      input.targetUserId !== input.actorId
+    ) {
+      throw new WorkspacePermissionError("workspace:remove_member");
     }
 
     await clearWorkspaceMemberProjectState(tx, {

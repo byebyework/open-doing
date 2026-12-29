@@ -247,6 +247,32 @@ describe.skipIf(!hasTestDatabase)("成员移除 / 主动退出 service", () => {
     expect(await getMembership(ctx.workspace.id, ctx.owner.id, db)).not.toBeNull();
   });
 
+  it("admin 移除其他 admin 被拒：只有 owner 能撤销 admin；owner 可移除 admin", async () => {
+    const ctx = await seedWorkspace(db);
+    const secondAdmin = await createUser(db, "admin2");
+    await db.insert(workspaceMemberships).values({
+      workspaceId: ctx.workspace.id,
+      userId: secondAdmin.id,
+      role: "admin",
+    });
+
+    await expect(
+      removeMember(
+        { workspaceId: ctx.workspace.id, targetUserId: secondAdmin.id, actorId: ctx.admin.id },
+        db,
+      ),
+    ).rejects.toBeInstanceOf(WorkspacePermissionError);
+    expect(await getMembership(ctx.workspace.id, secondAdmin.id, db)).toMatchObject({
+      role: "admin",
+    });
+
+    await removeMember(
+      { workspaceId: ctx.workspace.id, targetUserId: secondAdmin.id, actorId: ctx.owner.id },
+      db,
+    );
+    expect(await getMembership(ctx.workspace.id, secondAdmin.id, db)).toBeNull();
+  });
+
   it("member 调 removeMember 被拒", async () => {
     const ctx = await seedWorkspace(db);
 
