@@ -8,7 +8,6 @@ export type SpaceModule =
   | "projects"
   | "tasks"
   | "calendar"
-  | "moments"
   | "analysis"
   | "tags"
   | "settings";
@@ -64,6 +63,11 @@ export function createTeamHref(): string {
 
 export function joinTeamHref(): string {
   return "/teams/join";
+}
+
+/** 时刻模块为顶级模块（不占 SpaceModule）。 */
+export function momentsHref(): string {
+  return "/moments";
 }
 
 /** 文档模块为顶级模块（不占 SpaceModule）：索引页与编辑页路由。 */

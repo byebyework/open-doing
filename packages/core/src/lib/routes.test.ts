@@ -6,6 +6,7 @@ import {
   invitesHref,
   joinTeamHref,
   moduleHref,
+  momentsHref,
   personalProjectHref,
   personalTaskHref,
   resolveAmbientSpaceRef,
@@ -15,6 +16,7 @@ import {
   teamProjectNewHref,
   teamSettingsHref,
   teamTaskHref,
+  type SpaceModule,
 } from "./routes";
 
 describe("spaceDashboardHref", () => {
@@ -91,6 +93,17 @@ describe("documents hrefs", () => {
     expect(documentsHref("团队 A")).toBe(
       "/documents?space=%E5%9B%A2%E9%98%9F%20A",
     );
+  });
+});
+
+describe("moments routes", () => {
+  it("returns top-level moments href", () => {
+    expect(momentsHref()).toBe("/moments");
+  });
+  it("does not include moments in SpaceModule", () => {
+    // @ts-expect-error moments 已不是 SpaceModule
+    const removed: SpaceModule = "moments";
+    expect(removed).toBe("moments");
   });
 });
 
