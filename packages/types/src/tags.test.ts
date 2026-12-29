@@ -33,7 +33,26 @@ describe("isTagColor", () => {
   });
 });
 
-import { TAG_TYPES, isTagType } from "./tags";
+import { TAG_TYPES, isTagType, type Tag } from "./tags";
+
+describe("Tag", () => {
+  it("按 workspaceId 归属工作空间，不再携带 teamId / ownerId", () => {
+    const tag: Tag = {
+      id: "tag-1",
+      workspaceId: "w1",
+      name: "bug",
+      color: "coral",
+      type: "task",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+      createdAt: "2026-01-01T00:00:00.000Z",
+    };
+    expect(tag.workspaceId).toBe("w1");
+    // @ts-expect-error teamId 已从 Tag 移除
+    expect(tag.teamId).toBeUndefined();
+    // @ts-expect-error ownerId 已从 Tag 移除
+    expect(tag.ownerId).toBeUndefined();
+  });
+});
 
 describe("TAG_TYPES", () => {
   it("exposes exactly the two tag kinds", () => {

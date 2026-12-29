@@ -14,8 +14,8 @@ export interface TaskDetailComment {
  * 任务详情聚合模型（P-4 定稿，J-5 原样复用）。
  *
  * 字段与 V1_TASKS P-4 冻结契约逐字一致；`creatorName` 是控制器批准的
- * 可选扩展：原型详情页的「创建人」行需要展示用户名，个人任务恒为本人，
- * 团队任务由调用方按需填充（缺省时该行不渲染）。
+ * 可选扩展：原型详情页的「创建人」行需要展示用户名，零散任务恒为本人，
+ * 项目任务由调用方按需填充（缺省时该行不渲染）。
  */
 /** 任务附件元数据（二进制对象存放在 S3/MinIO，数据库只存对象键）。 */
 export interface TaskAttachmentItem {
@@ -27,14 +27,15 @@ export interface TaskAttachmentItem {
   mimeType: string;
   sizeBytes: number;
   createdAt: string;
-  /** 当前查看者是否可删除：上传者本人或团队 owner/admin；个人空间为 owner。 */
+  /** 当前查看者是否可删除：上传者本人或工作空间 owner/admin。 */
   canDelete: boolean;
 }
 
 export interface TaskDetailModel {
   id: string;
   projectId: string | null;
-  spaceType: "personal" | "team";
+  workspaceId: string;
+  workspaceSlug: string;
   title: string;
   description?: string;
   status: TaskStatus;
@@ -67,7 +68,7 @@ export interface TaskDetailModel {
   tags?: Tag[];
 }
 
-/** 任务详情页的权限位（团队态由 J-5 按角色计算；个人态恒为可编辑 / 可删除）。 */
+/** 任务详情页的权限位（按工作空间角色计算）。 */
 export interface TaskDetailPermissions {
   canEdit: boolean;
   canDelete: boolean;

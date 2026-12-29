@@ -1,7 +1,7 @@
 /**
- * 标签（空间级标签池）共享类型与纯函数。
+ * 标签（工作空间级标签池）共享类型与纯函数。
  *
- * 标签属于空间（团队或个人）而非项目：团队空间一套标签池，个人空间一套；
+ * 标签属于工作空间而非项目：每个工作空间一套标签池；
  * 任务通过 task_tags 关联表多选打标。颜色为预设色板 key，运行时映射到
  * `apps/web/src/app/tokens.css` 的同名 token 变量（见 features/tags/components/tag-colors）。
  */
@@ -38,13 +38,11 @@ export function isTagColor(value: unknown): value is TagColor {
   );
 }
 
-/** 标签：空间级标签池成员；teamId / ownerId 二选一（数据库 CHECK 兜底） */
+/** 标签：工作空间级标签池成员，归属唯一工作空间 */
 export interface Tag {
   id: string;
-  /** 团队标签所属团队；个人标签为 null */
-  teamId: string | null;
-  /** 个人标签归属用户；团队标签为 null */
-  ownerId: string | null;
+  /** 标签所属工作空间 */
+  workspaceId: string;
   name: string;
   color: TagColor;
   /** 标签类型：创建时定型，不可兼任（任务打标只接受 task，项目打标只接受 project） */

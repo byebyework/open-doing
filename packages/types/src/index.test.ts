@@ -8,7 +8,16 @@ import {
   isOverdue,
   TASK_PRIORITIES,
   PROJECT_STATUSES,
+  type TaskDetailModel,
+  type Workspace,
+  type WorkspaceInvite,
+  type WorkspaceJoinRequest,
+  type WorkspaceMembership,
+  type WorkspaceRole,
 } from "./index";
+
+// @ts-expect-error Team 已由 Workspace 取代
+import type { Team, TeamInvite, TeamJoinRequest, TeamMembership, SpaceType } from "./index";
 
 describe("TASK_PRIORITIES", () => {
   it("三档按 low → medium → high 排列", () => {
@@ -118,5 +127,79 @@ describe("ProjectStatus（Linear 五态）", () => {
   it("PROJECT_STATUSES 顺序与长度锁定", () => {
     expect(PROJECT_STATUSES).toEqual(["backlog", "planned", "in_progress", "completed", "canceled"]);
     expect(PROJECT_STATUSES).toHaveLength(5);
+  });
+});
+
+describe("Workspace 共享类型", () => {
+  const now = "2026-01-01T00:00:00.000Z";
+
+  it("WorkspaceRole 覆盖四档角色", () => {
+    const roles: WorkspaceRole[] = ["owner", "admin", "member", "guest"];
+    expect(roles).toEqual(["owner", "admin", "member", "guest"]);
+  });
+
+  it("Workspace / WorkspaceMembership 字段", () => {
+    const workspace: Workspace = {
+      id: "w1",
+      name: "工作空间",
+      slug: "ws",
+      ownerId: "u1",
+      createdAt: now,
+    };
+    const membership: WorkspaceMembership = {
+      id: "m1",
+      workspaceId: "w1",
+      userId: "u1",
+      role: "owner",
+      joinedAt: now,
+    };
+    expect(workspace).toMatchObject({ id: "w1", slug: "ws", ownerId: "u1" });
+    expect(membership).toMatchObject({ workspaceId: "w1", role: "owner" });
+  });
+
+  it("WorkspaceInvite 携带角色与游客项目白名单", () => {
+    const invite: WorkspaceInvite = {
+      id: "i1",
+      workspaceId: "w1",
+      inviteeId: "u2",
+      invitedById: "u1",
+      status: "pending",
+      role: "guest",
+      projectIds: ["p1"],
+      createdAt: now,
+      respondedAt: null,
+    };
+    expect(invite).toMatchObject({ role: "guest", projectIds: ["p1"], respondedAt: null });
+  });
+
+  it("WorkspaceJoinRequest 携带角色、白名单与审批人", () => {
+    const request: WorkspaceJoinRequest = {
+      id: "j1",
+      workspaceId: "w1",
+      userId: "u2",
+      status: "pending",
+      role: "member",
+      projectIds: [],
+      createdAt: now,
+      respondedAt: null,
+      respondedById: null,
+    };
+    expect(request).toMatchObject({
+      status: "pending",
+      role: "member",
+      projectIds: [],
+      respondedAt: null,
+      respondedById: null,
+    });
+  });
+
+  it("TaskDetailModel 以 workspaceId / workspaceSlug 取代 spaceType", () => {
+    const identity: Pick<TaskDetailModel, "workspaceId" | "workspaceSlug"> = {
+      workspaceId: "w1",
+      workspaceSlug: "ws",
+    };
+    expect(identity.workspaceSlug).toBe("ws");
+    // @ts-expect-error spaceType 已从 TaskDetailModel 移除
+    expect(({} as TaskDetailModel).spaceType).toBeUndefined();
   });
 });

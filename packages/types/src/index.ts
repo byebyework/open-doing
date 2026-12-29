@@ -5,7 +5,7 @@
  * 所有时间戳字段均为 string（可序列化 ISO 字符串）；
  * 截止日期（dueDate）为 `YYYY-MM-DD` 字符串。
  *
- * 空间层级：用户（默认拥有个人空间） -> 团队空间 -> 项目 -> 任务 -> 子任务 / 评论
+ * 空间层级：用户（默认拥有工作空间） -> 工作空间 -> 项目 -> 任务 -> 子任务 / 评论
  */
 
 /** 任务状态：手动切换 */
@@ -24,9 +24,6 @@ export const TASK_PRIORITY_ORDER = TASK_PRIORITIES;
 
 /** 性别：可选资料，未填写为 null */
 export type Gender = "male" | "female" | "secret";
-
-/** 空间类型：个人空间或团队空间 */
-export type SpaceType = "personal" | "team";
 
 /** 通知类型 */
 export type NotificationType =
@@ -70,8 +67,11 @@ export function displayName(user: {
   return user.nickname ?? user.username;
 }
 
-/** 团队 */
-export interface Team {
+/** 工作空间角色：四档；owner 仅经转让获得，guest 受项目白名单约束 */
+export type WorkspaceRole = "owner" | "admin" | "member" | "guest";
+
+/** 工作空间：个人与团队空间统一后的唯一空间实体 */
+export interface Workspace {
   id: string;
   name: string;
   slug: string;
@@ -79,44 +79,48 @@ export interface Team {
   createdAt: string;
 }
 
-/** 团队成员关系 */
-export interface TeamMembership {
+/** 工作空间成员关系 */
+export interface WorkspaceMembership {
   id: string;
-  teamId: string;
+  workspaceId: string;
   userId: string;
-  role: "owner" | "admin" | "member";
+  role: WorkspaceRole;
   joinedAt: string;
 }
 
-/** 团队邀请 */
-export interface TeamInvite {
+/** 工作空间邀请：guest 邀请携带项目白名单 */
+export interface WorkspaceInvite {
   id: string;
-  teamId: string;
+  workspaceId: string;
   inviteeId: string;
   invitedById: string;
   status: "pending" | "accepted" | "declined" | "rescinded";
+  role: WorkspaceRole;
+  projectIds: string[];
   createdAt: string;
-  respondedAt?: string;
+  respondedAt: string | null;
 }
 
 /**
  * 凭码加入申请状态机：
  * pending（待审批）→ approved / declined（owner/admin 审批）或 cancelled（申请人撤回）。
- * 终态不可再流转；同一用户对同一团队同时只允许一条 pending。
+ * 终态不可再流转；同一用户对同一工作空间同时只允许一条 pending。
  */
 export type TeamJoinStatus = "pending" | "approved" | "declined" | "cancelled";
 
-/** 团队加入申请：用户凭团队加入码发起，由 owner/admin 审批 */
-export interface TeamJoinRequest {
+/** 工作空间加入申请：用户凭加入码发起，由 owner/admin 审批 */
+export interface WorkspaceJoinRequest {
   id: string;
-  teamId: string;
+  workspaceId: string;
   userId: string;
   status: TeamJoinStatus;
+  role: WorkspaceRole;
+  projectIds: string[];
   createdAt: string;
   /** 审批响应时间；未处理时为空 */
-  respondedAt?: string;
+  respondedAt: string | null;
   /** 审批人（owner/admin）；未处理时为空 */
-  respondedById?: string;
+  respondedById: string | null;
 }
 
 /** 项目状态：Linear 五态（存储口径，2026-11-21 起替换进度推导）。 */
@@ -233,10 +237,10 @@ export interface ProjectMilestone {
 /** 任务 */
 export interface Task {
   id: string;
-  /** 团队任务归属项目；个人任务为 null */
+  /** 任务所属工作空间 */
+  workspaceId: string;
+  /** 任务归属项目；工作空间内零散任务为 null */
   projectId: string | null;
-  /** 任务所属空间：个人空间或团队空间 */
-  spaceType: SpaceType;
   title: string;
   description?: string;
   status: TaskStatus;
