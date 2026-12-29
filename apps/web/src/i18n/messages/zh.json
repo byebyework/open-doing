@@ -524,11 +524,8 @@
       "pinnedLabel": "置顶"
     },
     "widget": {
-      "title": "时刻 · 置顶速览",
-      "manage": "管理全部",
       "emptyTitle": "还没有记录的时刻",
-      "emptyBody": "记录入职、退休、发薪日、纪念日……随时看到走了多远、还剩多久。",
-      "emptyAction": "去记录第一个时刻"
+      "emptyBody": "记录入职、退休、发薪日、纪念日……随时看到走了多远、还剩多久。"
     },
     "card": {
       "badgePinned": "置顶",

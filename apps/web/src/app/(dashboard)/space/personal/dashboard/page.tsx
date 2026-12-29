@@ -18,8 +18,6 @@ import {
 } from "@/features/dashboard/my-tasks/service";
 import { NewTaskButton } from "@/features/dashboard/my-tasks/components/NewTaskModal";
 import { TodayTaskList } from "@/features/dashboard/personal-dashboard/components/TodayTaskList";
-import { MomentsWidget } from "@/features/moments/components/MomentsWidget";
-import { listMoments } from "@/features/moments/service";
 import { NewPersonalProjectButton } from "@/features/personal/projects/components/NewPersonalProjectButton";
 import {
   listPersonalProjectMilestones,
@@ -50,9 +48,7 @@ function daysBetween(later: string, earlier: string): number {
  * 个人空间 Dashboard。
  *
  * RSC 取数：四项统计 + 「今天」列表（未完成且截止 ≤ 今天，逾期置顶）+
- * 新建任务可选项目 + 前 3 个「时刻」速览（置顶优先，不足按最近发生补齐）；
- * 「置顶速览」位于统计卡与「今天」列表之间，只负责展示，勾选完成的交互
- * 下沉到 client 组件。
+ * 新建任务可选项目；「今天」列表只负责展示，勾选完成的交互下沉到 client 组件。
  * 「今天」口径统一为 Asia/Shanghai，由 `todayInShanghai()` 计算后作为
  * prop 传给 client，保证服务端/客户端渲染一致。
  */
@@ -64,12 +60,11 @@ export default async function PersonalDashboardPage() {
   const today = todayInShanghai();
   const weekStart = getWeekStart(today);
 
-  const [stats, board, projects, moments, personalTags, personalProjects, teams] =
+  const [stats, board, projects, personalTags, personalProjects, teams] =
     await Promise.all([
       getMyTaskStats({ userId: user.id, today, weekStart }),
       getTodayBoard({ userId: user.id, today }),
       listCrossSpaceProjects(user.id),
-      listMoments({ userId: user.id, today, limit: 3 }),
       listTags({ ownerId: user.id }),
       listPersonalProjects(user.id),
       listTeamsForUser(user.id),
@@ -195,8 +190,6 @@ export default async function PersonalDashboardPage() {
           tone="success"
         />
       </StatStrip>
-
-      <MomentsWidget moments={moments} today={today} />
 
       <TodayTaskList
         tasks={board.tasks}

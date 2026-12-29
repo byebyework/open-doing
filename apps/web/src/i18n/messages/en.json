@@ -524,11 +524,8 @@
       "pinnedLabel": "Pinned"
     },
     "widget": {
-      "title": "Moments · pinned overview",
-      "manage": "Manage all",
       "emptyTitle": "No moments tracked yet",
-      "emptyBody": "Track work milestones, payday, anniversaries — see how far you have come and how long is left.",
-      "emptyAction": "Add your first moment"
+      "emptyBody": "Track work milestones, payday, anniversaries — see how far you have come and how long is left."
     },
     "card": {
       "badgePinned": "Pinned",
