@@ -134,6 +134,60 @@ describe("SpaceNavMenu 任务详情来源高亮", () => {
   });
 });
 
+describe("SpaceNavMenu 时刻顶级入口", () => {
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  it("renders top-level moments link in account group on workspace routes", () => {
+    navigation.pathname = "/space/growth/tasks";
+    navigation.search = "";
+
+    const { container, root } = renderSpaceNav();
+    const momentsLink = container.querySelector<HTMLAnchorElement>(
+      'a[href="/moments"]',
+    );
+
+    expect(momentsLink).not.toBeNull();
+    expect(momentsLink?.getAttribute("aria-current")).toBeNull();
+
+    act(() => root.unmount());
+    container.remove();
+  });
+
+  it("marks moments link active on /moments and its subpaths", () => {
+    navigation.pathname = "/moments";
+    navigation.search = "";
+
+    const { container, root } = renderSpaceNav();
+    const momentsLink = container.querySelector<HTMLAnchorElement>(
+      'a[href="/moments"]',
+    );
+
+    expect(momentsLink?.getAttribute("aria-current")).toBe("page");
+
+    act(() => root.unmount());
+    container.remove();
+  });
+
+  it("does not render moments inside the space module list", () => {
+    navigation.pathname = "/space/growth/tasks";
+    navigation.search = "";
+
+    const { container, root } = renderSpaceNav();
+
+    expect(
+      container.querySelector('a[href="/space/growth/moments"]'),
+    ).toBeNull();
+    expect(
+      container.querySelector('a[href="/space/personal/moments"]'),
+    ).toBeNull();
+
+    act(() => root.unmount());
+    container.remove();
+  });
+});
+
 describe("SpaceNavMenu 系统页空间上下文", () => {
   let container: HTMLDivElement;
   let root: ReturnType<typeof createRoot>;

@@ -11,6 +11,7 @@ import {
   invitesHref,
   isSpacePathname,
   moduleHref,
+  momentsHref,
   resolveAmbientSpaceRef,
   type SpaceModule,
 } from "@open-doing/core/lib/routes";
@@ -315,10 +316,8 @@ function ProjectsIcon() {
 }
 
 /**
- * 个人空间六模块：「时刻」为个人空间专属（不进团队导航），
- * 排在 Calendar 与 Analysis 之间（时间语义相邻）；
- * 个人设置已上移为系统级 `/settings`，不再出现在空间导航。
- * 「文档」是顶级模块，入口固定在「账号」分组（不随空间切换）。
+ * 个人空间六模块：个人设置已上移为系统级 `/settings`，不再出现在空间导航。
+ * 「文档」「时刻」均为顶级模块，入口固定在「账号」分组（不随空间切换）。
  */
 /** 标签模块图标（对齐原型 tag icon）。 */
 function TagsIcon() {
@@ -344,14 +343,12 @@ const PERSONAL_MODULES: SpaceNavModule[] = [
   { module: "projects", labelKey: "projects", Icon: ProjectsIcon },
   { module: "tasks", labelKey: "tasks", Icon: TasksIcon },
   { module: "calendar", labelKey: "calendar", Icon: CalendarIcon },
-  { module: "moments", labelKey: "moments", Icon: MomentsIcon },
   { module: "analysis", labelKey: "analysis", Icon: AnalysisIcon },
   { module: "tags", labelKey: "tags", Icon: TagsIcon },
 ];
 
 /**
- * 团队空间六模块：显式枚举而非展开 `PERSONAL_MODULES`——
- * `moments` 为个人空间专属，展开写法会让它泄漏进团队侧栏；
+ * 团队空间六模块：显式枚举而非展开 `PERSONAL_MODULES`；
  * 末项「团队管理」沿用团队 settings 路由（路径不变）。
  */
 const TEAM_MODULES: SpaceNavModule[] = [
@@ -438,9 +435,9 @@ export function resolveSpaceLabel(
  *
  * 结构对照原型 `space-dashboard-*.html` 侧栏：
  * - 当前空间名作为分组标题；个人空间 6 项（Dashboard / 项目 / 任务 /
- *   Calendar / 时刻 / Analysis，v1.2 新增「项目」，「时刻」为
- *   个人空间专属），团队空间不含「时刻」，额外第 6 项「团队管理」
+ *   Calendar / Analysis / 标签），团队空间额外第 6 项「团队管理」
  *   （团队的 settings 路由）；
+ * - 「时刻」为顶级模块，入口固定在「账号」分组，不随空间切换；
  * - 「账号」分组待处理邀请入口，pending 数 > 0 时显示红色角标；
  * - 未登录（`data.loggedIn === false`）整体不渲染。
  */
@@ -466,7 +463,7 @@ export function SpaceNavMenu({ data }: SpaceNavMenuProps) {
     ? pathnameSpace
     : (urlSpace ?? "personal");
   // 个人空间 6 项、团队空间 6 项；未知 slug 按团队渲染（团队管理路由仍可 404）。
-  // 「文档」已上移为「账号」分组顶级入口（见下方 documentsActive Link）。
+  // 「文档」「时刻」已上移为「账号」分组顶级入口（见下方 Link）。
   const modules = spaceRef === "personal" ? PERSONAL_MODULES : TEAM_MODULES;
   const spaceLabel = resolveSpaceLabel(spaceRef, data.teams) ?? t("personalSpace");
   const systemLinkSpace = encodeURIComponent(spaceRef);
@@ -479,6 +476,8 @@ export function SpaceNavMenu({ data }: SpaceNavMenuProps) {
     pathname === "/mcp-integration" || pathname.startsWith("/mcp-integration/");
   const documentsActive =
     pathname === documentsHref() || pathname.startsWith(`${documentsHref()}/`);
+  const momentsActive =
+    pathname === momentsHref() || pathname.startsWith(`${momentsHref()}/`);
 
   return (
     <>
@@ -525,6 +524,19 @@ export function SpaceNavMenu({ data }: SpaceNavMenuProps) {
           <NavLinkBody>
             <DocumentsIcon />
             <span className={NAV_LABEL_CLASS}>{t("documents")}</span>
+          </NavLinkBody>
+        </Link>
+        <Link
+          href={momentsHref()}
+          aria-current={momentsActive ? "page" : undefined}
+          title={t("moments")}
+          className={`${NAV_ITEM_BASE} ${
+            momentsActive ? NAV_ITEM_ACTIVE : NAV_ITEM_IDLE
+          }`}
+        >
+          <NavLinkBody>
+            <MomentsIcon />
+            <span className={NAV_LABEL_CLASS}>{t("moments")}</span>
           </NavLinkBody>
         </Link>
         <Link
