@@ -17,7 +17,15 @@ import {
 } from "./index";
 
 // @ts-expect-error Team 已由 Workspace 取代
-import type { Team, TeamInvite, TeamJoinRequest, TeamMembership, SpaceType } from "./index";
+import type { Team } from "./index";
+// @ts-expect-error TeamMembership 已由 WorkspaceMembership 取代
+import type { TeamMembership } from "./index";
+// @ts-expect-error TeamInvite 已由 WorkspaceInvite 取代
+import type { TeamInvite } from "./index";
+// @ts-expect-error TeamJoinRequest 已由 WorkspaceJoinRequest 取代
+import type { TeamJoinRequest } from "./index";
+// @ts-expect-error SpaceType 已移除，任务按 workspaceId 归属
+import type { SpaceType } from "./index";
 
 describe("TASK_PRIORITIES", () => {
   it("三档按 low → medium → high 排列", () => {
