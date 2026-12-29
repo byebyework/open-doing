@@ -726,7 +726,18 @@
     "typeJoin": "Join request",
     "uidCaption": "Your Doing ID: ",
     "emptyTitle": "No invites or requests",
-    "emptyDesc": "Share your Doing ID with a team admin, or join directly with a team invite code."
+    "emptyDesc": "Share your Doing ID with a team admin, or join directly with a team invite code.",
+    "roleGuest": "Guest",
+    "roleInvalid": "Invalid role",
+    "inviteOwnerRoleForbidden": "Cannot invite as owner",
+    "guestProjectsRequired": "Select at least one project for a guest",
+    "guestProjectsInvalid": "Selected projects do not belong to this workspace",
+    "roleChangeFailed": "Failed to change the member role. Please try again later.",
+    "workspaceMissing": "The workspace does not exist",
+    "defaultWorkspaceProtected": "The default workspace cannot be dissolved",
+    "defaultWorkspaceTransferProtected": "The default workspace cannot be transferred",
+    "targetNotEligible": "Ownership can only be transferred to a member or admin",
+    "userMissing": "The user does not exist"
   },
   "tags": {
     "manageTags": "Manage tags",

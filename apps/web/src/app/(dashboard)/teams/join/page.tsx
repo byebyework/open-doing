@@ -5,7 +5,7 @@ import { getTranslations } from "next-intl/server";
 
 import { PageHeader } from "@/components/ui/PageHeader";
 import { requireUser } from "@/features/auth/session";
-import { JoinByCodeForm } from "@/features/teams/joins/components/JoinByCodeForm";
+import { JoinByCodeForm } from "@/features/workspaces/joins/components/JoinByCodeForm";
 import { createTeamHref } from "@open-doing/core/lib/routes";
 
 export async function generateMetadata(): Promise<Metadata> {

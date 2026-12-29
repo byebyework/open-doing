@@ -7,7 +7,7 @@ export interface CreateNotificationInput {
   userId: string;
   type: NotificationType;
   read?: boolean;
-  teamId?: string | null;
+  workspaceId?: string | null;
   projectId?: string | null;
   taskId?: string | null;
   actorId?: string | null;
@@ -30,7 +30,7 @@ export async function createNotification(
     userId: input.userId,
     type: input.type,
     read: input.read ?? false,
-    teamId: input.teamId ?? null,
+    workspaceId: input.workspaceId ?? null,
     projectId: input.projectId ?? null,
     taskId: input.taskId ?? null,
     actorId: input.actorId ?? null,

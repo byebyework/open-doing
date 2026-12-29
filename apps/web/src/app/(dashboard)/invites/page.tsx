@@ -13,10 +13,10 @@ import { Badge } from "@/components/ui/shadcn/badge";
 import { buttonVariants } from "@/components/ui/shadcn/button-variants";
 import { requireUser } from "@/features/auth/session";
 import { formatTaskTimestamp } from "@/lib/date-display";
-import { listReceivedInvites } from "@/features/teams/invites/service";
-import { InviteRespondButtons } from "@/features/teams/invites/components/InviteRespondButtons";
-import { CancelJoinRequestButton } from "@/features/teams/joins/components/CancelJoinRequestButton";
-import { listMyJoinRequests } from "@/features/teams/joins/service";
+import { listReceivedInvites } from "@/features/workspaces/invites/service";
+import { InviteRespondButtons } from "@/features/workspaces/invites/components/InviteRespondButtons";
+import { CancelJoinRequestButton } from "@/features/workspaces/joins/components/CancelJoinRequestButton";
+import { listMyJoinRequests } from "@/features/workspaces/joins/service";
 import { joinTeamHref } from "@open-doing/core/lib/routes";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -66,16 +66,16 @@ export default async function InvitesPage() {
 
   // 已处理记录（邀请 + 加入申请合并，按时间倒序）。
   const historyRows = [
-    ...resolvedInvites.map(({ invite, team }) => ({
+    ...resolvedInvites.map(({ invite, workspace }) => ({
       key: invite.id,
-      teamName: team.name,
+      teamName: workspace.name,
       typeKey: "typeInvite" as const,
       result: RESULT_KEYS[invite.status as "accepted" | "declined"],
       time: invite.respondedAt ?? invite.createdAt,
     })),
-    ...resolvedJoin.map(({ request, team }) => ({
+    ...resolvedJoin.map(({ request, workspace }) => ({
       key: request.id,
-      teamName: team.name,
+      teamName: workspace.name,
       typeKey: "typeJoin" as const,
       result: JOIN_RESULT_KEYS[request.status as keyof typeof JOIN_RESULT_KEYS],
       time: request.respondedAt ?? request.createdAt,
@@ -113,16 +113,16 @@ export default async function InvitesPage() {
             <p className="mb-6 text-[13px] text-[var(--ink-400)]">{t("noPendingInvites")}</p>
           ) : (
             <div className="mb-6 flex flex-col gap-3">
-              {pending.map(({ invite, team, invitedBy, memberCount, memberAvatars }) => (
+              {pending.map(({ invite, workspace, invitedBy, memberCount, memberAvatars }) => (
                 <div
                   key={invite.id}
                   className={`flex items-center gap-3 ${SOFT_PANEL_SHELL} p-4`}
                 >
                   <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-[var(--purple-14)] text-[14px] font-bold text-[var(--purple-600)]">
-                    {team.name.slice(0, 1)}
+                    {workspace.name.slice(0, 1)}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-[14px] font-bold text-[var(--ink-900)]">{team.name}</div>
+                    <div className="truncate text-[14px] font-bold text-[var(--ink-900)]">{workspace.name}</div>
                     <div className="mt-1 flex min-w-0 flex-wrap items-center gap-2 text-[12px] text-[var(--ink-400)]">
                       <span>{t("inviter")}</span>
                       <UserAvatar
@@ -167,18 +167,18 @@ export default async function InvitesPage() {
           </h2>
           {pendingJoin.length > 0 ? (
             <div className="mb-6 flex flex-col gap-3">
-              {pendingJoin.map(({ request, team }) => (
+              {pendingJoin.map(({ request, workspace }) => (
                 <div
                   key={request.id}
                   className={`flex items-center gap-3 ${SOFT_PANEL_SHELL} p-4`}
                 >
                   <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-[var(--purple-14)] text-[14px] font-bold text-[var(--purple-600)]">
-                    {team.name.slice(0, 1)}
+                    {workspace.name.slice(0, 1)}
                   </span>
                   <div className="min-w-0 flex-1">
                     {/* 申请人此时还不是成员，团队空间会 404，故只展示团队名。 */}
                     <div className="truncate text-[14px] font-bold text-[var(--ink-900)]">
-                      {team.name}
+                      {workspace.name}
                     </div>
                     <div className="mt-0.5 text-[12px] text-[var(--ink-400)]">
                       {t("requestedAt", {
@@ -186,7 +186,7 @@ export default async function InvitesPage() {
                       })}
                     </div>
                   </div>
-                  <CancelJoinRequestButton requestId={request.id} teamName={team.name} />
+                  <CancelJoinRequestButton requestId={request.id} teamName={workspace.name} />
                 </div>
               ))}
             </div>

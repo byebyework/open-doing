@@ -15,17 +15,17 @@ import { UserAvatar } from "@/components/ui/UserAvatar";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { can, getMembership } from "@open-doing/core/features/teams/permissions";
 import { getTeamBySlug, listMembers } from "@open-doing/core/features/teams/service";
-import { InviteMemberForm } from "@/features/teams/components/InviteMemberForm";
-import { MemberList } from "@/features/teams/components/MemberList";
-import { RenameTeamForm } from "@/features/teams/components/RenameTeamForm";
-import { RescindInviteButton } from "@/features/teams/components/RescindInviteButton";
-import { DissolveTeamButton } from "@/features/teams/members/components/DissolveTeamButton";
-import { LeaveTeamButton } from "@/features/teams/members/components/LeaveTeamButton";
-import { TransferTeamButton } from "@/features/teams/members/components/TransferTeamButton";
-import { listPendingSentInvites } from "@/features/teams/invites/service";
-import { JoinCodeSettings } from "@/features/teams/joins/components/JoinCodeSettings";
-import { JoinRequestList } from "@/features/teams/joins/components/JoinRequestList";
-import { getTeamJoinSettings, listTeamJoinRequests } from "@/features/teams/joins/service";
+import { InviteMemberForm } from "@/features/workspaces/components/InviteMemberForm";
+import { MemberList } from "@/features/workspaces/components/MemberList";
+import { RenameTeamForm } from "@/features/workspaces/components/RenameTeamForm";
+import { RescindInviteButton } from "@/features/workspaces/components/RescindInviteButton";
+import { DissolveTeamButton } from "@/features/workspaces/members/components/DissolveTeamButton";
+import { LeaveTeamButton } from "@/features/workspaces/members/components/LeaveTeamButton";
+import { TransferTeamButton } from "@/features/workspaces/members/components/TransferTeamButton";
+import { listPendingSentInvites } from "@/features/workspaces/invites/service";
+import { JoinCodeSettings } from "@/features/workspaces/joins/components/JoinCodeSettings";
+import { JoinRequestList } from "@/features/workspaces/joins/components/JoinRequestList";
+import { getWorkspaceJoinSettings, listWorkspaceJoinRequests } from "@/features/workspaces/joins/service";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("meta");
@@ -62,8 +62,8 @@ export default async function TeamSettingsPage(
   const members = await listMembers(team.id);
   const pendingSent = canManage ? await listPendingSentInvites(team.id) : [];
   // 凭码加入设置与审批队列仅 owner/admin 可见（member 视角不渲染入口）。
-  const joinSettings = canManage ? await getTeamJoinSettings(team.id) : null;
-  const joinRequests = canManage ? await listTeamJoinRequests(team.id) : [];
+  const joinSettings = canManage ? await getWorkspaceJoinSettings(team.id) : null;
+  const joinRequests = canManage ? await listWorkspaceJoinRequests(team.id) : [];
   // 受让人下拉排除当前 owner（转让给自己由 service 拒绝）。
   const transferCandidates = members
     .filter(({ membership: memberMembership }) => memberMembership.role !== "owner")

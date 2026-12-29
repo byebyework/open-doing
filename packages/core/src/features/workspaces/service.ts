@@ -18,13 +18,13 @@ const MAX_SLUG_SCAN = 50;
 const MAX_SLUG_ATTEMPTS = 5;
 
 /** 调用方传入的是否已是事务 client（drizzle 事务对象带 rollback 方法）。 */
-function isTransactionClient(client: DbClient): boolean {
+export function isTransactionClient(client: DbClient): boolean {
   return typeof (client as { rollback?: unknown }).rollback === "function";
 }
 
 export type WorkspaceErrorCode = "VALIDATION" | "SLUG_FAILED" | "NOT_FOUND";
 
-export type WorkspaceErrorField = "name" | "form";
+export type WorkspaceErrorField = "name" | "role" | "projectIds" | "form";
 
 /** 创建工作空间入参。 */
 export interface CreateWorkspaceInput {
@@ -58,7 +58,7 @@ export class WorkspaceError extends Error {
 }
 
 /** 行 -> 领域对象（时间转 ISO 字符串，保证可序列化）。 */
-function toWorkspace(row: typeof workspaces.$inferSelect): Workspace {
+export function toWorkspace(row: typeof workspaces.$inferSelect): Workspace {
   return {
     id: row.id,
     name: row.name,

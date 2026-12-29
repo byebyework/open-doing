@@ -228,9 +228,9 @@ export async function markAllNotificationsRead(
   return updated.length;
 }
 
-/** 将本人在指定团队下的团队邀请通知置为已读（响应邀请后的清理）。 */
+/** 将本人在指定工作空间下的团队邀请通知置为已读（响应邀请后的清理）。 */
 export async function markTeamInviteNotificationsRead(
-  input: { userId: string; teamId: string },
+  input: { userId: string; workspaceId: string },
   client: DbClient = db,
 ): Promise<void> {
   await client
@@ -239,7 +239,7 @@ export async function markTeamInviteNotificationsRead(
     .where(
       and(
         eq(notifications.userId, input.userId),
-        eq(notifications.teamId, input.teamId),
+        eq(notifications.workspaceId, input.workspaceId),
         eq(notifications.type, "team_invite"),
         eq(notifications.read, false),
       ),
@@ -254,7 +254,7 @@ export async function markTeamInviteNotificationsRead(
  * 任一申请后，只清理该申请人的审批通知，不会误清其他待处理申请人。
  */
 export async function markTeamJoinNotificationsRead(
-  input: { teamId: string; applicantId: string },
+  input: { workspaceId: string; applicantId: string },
   client: DbClient = db,
 ): Promise<void> {
   await client
@@ -263,7 +263,7 @@ export async function markTeamJoinNotificationsRead(
     .where(
       and(
         eq(notifications.type, "team_join_requested"),
-        eq(notifications.teamId, input.teamId),
+        eq(notifications.workspaceId, input.workspaceId),
         eq(notifications.actorId, input.applicantId),
         eq(notifications.read, false),
       ),
