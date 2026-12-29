@@ -28,9 +28,11 @@ The Next.js web app of the monorepo: pages + Server Actions + Route Handlers + U
 app/            Routes: page.tsx (landing for anonymous / redirect for logged in),
                 (auth)/, (dashboard)/ (guarded by requireUser(); includes the
                 top-level documents module documents/page.tsx = /documents index +
-                documents/[docId]/ = editor, not a space module; personal settings
-                at top-level settings/; space/ with personal + [teamSlug] modules
-                and [teamSlug]/settings; mcp-integration, invites, teams, about),
+                documents/[docId]/ = editor and moments/page.tsx = /moments
+                (owner-only, independent of workspace), neither a space module;
+                personal settings at top-level settings/; space/ with personal +
+                [teamSlug] modules and [teamSlug]/settings; mcp-integration,
+                invites, teams, about),
                 admin/ (separate admin console layout, requireAdmin() guard, outside
                 AppShell / (dashboard)/layout.tsx), api/ (cron/, notifications/,
                 documents/images/, avatars/, task-attachments/)

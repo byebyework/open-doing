@@ -9,21 +9,21 @@ import {
 import { TEST_IDS } from "../utils/testids";
 
 /**
- * 关键流 16：个人空间「时刻」模块（v2 重构）。
+ * 关键流 16：顶级「时刻」模块（/moments）。
  *
  * 覆盖：
- * 1. 新用户个人 Dashboard「时刻 · 置顶速览」空态（空态入口直达模块页）；
- *    个人侧栏出现「时刻」入口；
- * 2. 模块页新建正计时（过去起始日）：卡片显示「已经 N 天」与「正计时」徽标；
- * 3. 新建倒计时（今天 +30 天）：卡片显示「还有 N 天」与「倒计时」徽标；
- * 4. 新建周期（每周、目标星期 = 明天）：卡片显示「每周X · 循环」徽标，
+ * 1. 侧栏「账号」分组固定出现顶级「时刻」入口（href=/moments）；
+ *    个人 Dashboard 不再渲染旧「时刻 · 置顶速览」小组件；
+ * 2. 顶级模块页空态（还没有记录的时刻）；
+ * 3. 模块页新建正计时（过去起始日）：卡片显示「已经 N 天」与「正计时」徽标；
+ * 4. 新建倒计时（今天 +30 天）：卡片显示「还有 N 天」与「倒计时」徽标；
+ * 5. 新建周期（每周、目标星期 = 明天）：卡片显示「每周X · 循环」徽标，
  *    方向恒为 upcoming（明天 = 还有 1 天）；
- * 5. 回 Dashboard：速览 pills 出现三条时刻，倒计时 / 正计时文案形态正确，
- *    点击 pill 跳回模块页（pill 是模块页链接）；
  * 6. 置顶：取消置顶后卡片落到列表末位、图钉 aria-pressed=false；再置顶复原；
  * 7. 编辑改名：弹窗回显当前名称，保存后旧名消失、新名出现；
  * 8. 删除（ConfirmModal 二次确认）：弹窗关闭、卡片消失；
- * 9. 团队空间侧栏不含「时刻」入口（个人空间专属；flow 11 亦覆盖）。
+ * 9. 旧路由 /space/personal/moments 直接 404（不做重定向）；
+ * 10. 团队空间侧栏仍保留同一顶级入口（时刻不随 workspace 切换）。
  *
  * 日期一律以 `shanghaiToday()`（与页面 `todayInShanghai()` 同口径）派生，
  * 天数只断言稳定文案形态 / 已知固定偏移（每周目标取「明天」恒为 1 天），
@@ -32,9 +32,8 @@ import { TEST_IDS } from "../utils/testids";
 
 test.describe.configure({ timeout: 120_000 });
 
-/** 个人侧栏 / 模块页标题 / 速览小节的「时刻」文案（zh 消息包）。 */
+/** 侧栏 / 模块页标题的「时刻」文案（zh 消息包）。 */
 const MOMENTS_LABEL = "时刻";
-const WIDGET_TITLE = "时刻 · 置顶速览";
 
 /** 星期标签（zh 消息包 `date.weekday*` 的取值，索引 0=周日 … 6=周六）。 */
 const WEEKDAY_LABELS = [
@@ -59,11 +58,12 @@ function cardByTitle(page: Page, title: string) {
   return momentCards(page).filter({ hasText: title });
 }
 
-/** Dashboard 的「时刻 · 置顶速览」小节（按小节标题定位，避免与其它 section 混淆）。 */
-function momentsWidget(page: Page) {
-  return page
-    .locator("section")
-    .filter({ has: page.getByRole("heading", { name: WIDGET_TITLE }) });
+/** 侧栏顶级「时刻」入口。 */
+function momentsNavLink(page: Page) {
+  return page.locator("aside").getByRole("link", {
+    name: MOMENTS_LABEL,
+    exact: true,
+  });
 }
 
 /** `YYYY-MM-DD` 加减整天（UTC 毫秒算术，与页面 `daysBetween` 同口径）。 */
@@ -90,8 +90,8 @@ async function openCreateDialog(page: Page) {
   return dialog;
 }
 
-test.describe("flow 16: 个人空间时刻", () => {
-  test("空态入口 → 三种模式新建 → 速览跳转 → 置顶 → 编辑 → 删除", async ({
+test.describe("flow 16: 顶级时刻模块", () => {
+  test("侧栏入口 → 空态 → 三种模式新建 → 置顶 → 编辑 → 删除", async ({
     page,
   }) => {
     const username = uniqueUsername("e2e_mom");
@@ -108,27 +108,27 @@ test.describe("flow 16: 个人空间时刻", () => {
 
     await registerUser(page, username);
 
-    // ① Dashboard 空态：速览标题 + 空文案 +「去记录第一个时刻」入口；
-    //    个人侧栏出现「时刻」导航项。
-    const emptyWidget = momentsWidget(page);
-    await expect(emptyWidget).toBeVisible();
+    // ① 个人 Dashboard 不再渲染旧「时刻 · 置顶速览」小组件；
+    //    侧栏「账号」分组固定出现顶级「时刻」入口（指向 /moments）。
     await expect(
-      emptyWidget.getByText("还没有记录的时刻", { exact: true }),
-    ).toBeVisible();
-    await expect(
-      page.locator("aside").getByRole("link", {
-        name: MOMENTS_LABEL,
-        exact: true,
-      }),
-    ).toBeVisible();
+      page.getByRole("heading", { name: "时刻 · 置顶速览" }),
+    ).toHaveCount(0);
+    await expect(page.locator('a[href="/space/personal/moments"]')).toHaveCount(
+      0,
+    );
 
-    // 经空态入口进入模块页。
-    await emptyWidget.getByRole("link", { name: "去记录第一个时刻" }).click();
-    await expect(page).toHaveURL(/\/space\/personal\/moments$/, {
-      timeout: 30_000,
-    });
+    const navLink = momentsNavLink(page);
+    await expect(navLink).toBeVisible();
+    await expect(navLink).toHaveAttribute("href", "/moments");
+
+    await navLink.click();
+    await expect(page).toHaveURL(/\/moments$/, { timeout: 30_000 });
     await expect(
       page.getByRole("heading", { name: MOMENTS_LABEL, level: 1 }),
+    ).toBeVisible();
+    await expect(navLink).toHaveAttribute("aria-current", "page");
+    await expect(
+      page.getByText("还没有记录的时刻", { exact: true }),
     ).toBeVisible();
 
     // ② 新建正计时（过去起始日）：卡片「正计时」徽标 +「已经 N 天」。
@@ -198,38 +198,7 @@ test.describe("flow 16: 个人空间时刻", () => {
         .toBeVisible();
     }
 
-    // ⑤ 回 Dashboard：速览 pills 出现三条时刻，文案形态正确；pill 点击回模块页。
-    await page.goto("/space/personal/dashboard");
-    const filledWidget = momentsWidget(page);
-    await expect(filledWidget).toBeVisible();
-    for (const title of [upTitle, downTitle, weeklyTitle]) {
-      await expect(
-        filledWidget.getByText(title, { exact: true }),
-      ).toBeVisible();
-    }
-    await expect(
-      filledWidget.locator("a").filter({ hasText: upTitle }).getByText(
-        /已经\s*[\d,]+\s*天/,
-      ),
-    ).toBeVisible();
-    await expect(
-      filledWidget.locator("a").filter({ hasText: downTitle }).getByText(
-        /还有\s*[\d,]+\s*天/,
-      ),
-    ).toBeVisible();
-    await expect(
-      filledWidget.getByRole("link", { name: "管理全部" }),
-    ).toBeVisible();
-
-    await filledWidget
-      .locator("a")
-      .filter({ hasText: weeklyTitle })
-      .click();
-    await expect(page).toHaveURL(/\/space\/personal\/moments$/, {
-      timeout: 30_000,
-    });
-
-    // ⑥ 置顶 / 取消置顶：全置顶时排序为 [每周(1天), 倒计时(30天), 正计时(elapsed)]；
+    // ⑤ 置顶 / 取消置顶：全置顶时排序为 [每周(1天), 倒计时(30天), 正计时(elapsed)]；
     //    取消倒计时的置顶后它落到列表末位，图钉 aria-pressed 同步为 false。
     await expect(momentCards(page)).toHaveCount(3);
     await expect(momentCards(page).nth(0)).toContainText(weeklyTitle);
@@ -260,7 +229,7 @@ test.describe("flow 16: 个人空间时刻", () => {
     ).toHaveAttribute("aria-pressed", "true");
     await expect(momentCards(page).nth(1)).toContainText(downTitle);
 
-    // ⑦ 编辑改名：弹窗回显当前名称，保存后卡片换新名、旧名消失。
+    // ⑥ 编辑改名：弹窗回显当前名称，保存后卡片换新名、旧名消失。
     await cardByTitle(page, downTitle)
       .getByRole("button", { name: `编辑 ${downTitle}`, exact: true })
       .click();
@@ -278,7 +247,7 @@ test.describe("flow 16: 个人空间时刻", () => {
     await expect(cardByTitle(page, renamedTitle)).toBeVisible();
     await expect(cardByTitle(page, downTitle)).toHaveCount(0);
 
-    // ⑧ 删除（ConfirmModal 二次确认）：确认后弹窗关闭、卡片消失。
+    // ⑦ 删除（ConfirmModal 二次确认）：确认后弹窗关闭、卡片消失。
     await cardByTitle(page, renamedTitle)
       .getByRole("button", { name: `删除 ${renamedTitle}`, exact: true })
       .click();
@@ -291,15 +260,21 @@ test.describe("flow 16: 个人空间时刻", () => {
     await expect(confirmDialog).toBeHidden();
     await expect(cardByTitle(page, renamedTitle)).toHaveCount(0);
     await expect(momentCards(page)).toHaveCount(2);
+
+    // ⑧ 旧个人空间路由直接移除（不做重定向）：访问即 404。
+    const oldRouteResponse = await page.goto("/space/personal/moments");
+    expect(oldRouteResponse?.status()).toBe(404);
   });
 
-  test("团队空间侧栏不含「时刻」入口（个人空间专属）", async ({ page }) => {
+  test("团队空间侧栏仍保留顶级「时刻」入口（不随 workspace 切换）", async ({
+    page,
+  }) => {
     const username = uniqueUsername("e2e_mt");
     const teamName = uniqueLabel("E2E moments team");
 
     await registerUser(page, username);
 
-    // 建团后落在团队设置页：团队侧栏 6 模块以「团队管理」收尾，不含「时刻」。
+    // 建团后落在团队设置页：侧栏「账号」分组仍固定渲染顶级「时刻」入口。
     await page.goto("/teams/new");
     await page.getByLabel("团队名称").fill(teamName);
     await page.getByRole("button", { name: "创建团队" }).click();
@@ -307,17 +282,15 @@ test.describe("flow 16: 个人空间时刻", () => {
       timeout: 30_000,
     });
 
+    const navLink = momentsNavLink(page);
+    await expect(navLink).toBeVisible();
+    await expect(navLink).toHaveAttribute("href", "/moments");
+
+    // 点击进入顶级时刻页：不落回团队空间路由。
+    await navLink.click();
+    await expect(page).toHaveURL(/\/moments$/, { timeout: 30_000 });
     await expect(
-      page.locator("aside").getByRole("link", {
-        name: "团队管理",
-        exact: true,
-      }),
+      page.getByRole("heading", { name: MOMENTS_LABEL, level: 1 }),
     ).toBeVisible();
-    await expect(
-      page.locator("aside").getByRole("link", {
-        name: MOMENTS_LABEL,
-        exact: true,
-      }),
-    ).toHaveCount(0);
   });
 });
