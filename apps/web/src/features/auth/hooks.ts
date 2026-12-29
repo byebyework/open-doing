@@ -3,6 +3,7 @@ import type { BetterAuthOptions } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 
 import { generateUid } from "@open-doing/core/lib/uid";
+import { createDefaultWorkspaceForUser } from "@open-doing/core/features/workspaces/service";
 import { db } from "@open-doing/core/server/db/client";
 import { registrationCodes, users } from "@open-doing/core/server/db/schema";
 
@@ -148,6 +149,25 @@ export const authDatabaseHooks: NonNullable<BetterAuthOptions["databaseHooks"]> 
             displayUsername,
           },
         };
+      },
+      after: async (user, context) => {
+        if (context?.path !== SIGN_UP_PATH) return;
+
+        try {
+          await createDefaultWorkspaceForUser(
+            {
+              id: user.id,
+              name: typeof user.name === "string" ? user.name : null,
+              username: typeof user.username === "string" ? user.username : "",
+            },
+            db,
+          );
+        } catch (error) {
+          // WHY: after hook 在 better-auth 事务提交后执行；建默认工作空间失败时
+          // 删除已落库用户（账号/会话随外键级联）以回滚本次注册。
+          await db.delete(users).where(eq(users.id, user.id)).catch(() => {});
+          throw error;
+        }
       },
     },
   },

@@ -36,7 +36,7 @@ const SRC_WHITELIST: ReadonlyArray<{ prefix: string; reason: string }> = [
   { prefix: "packages/core/src/features/tasks/service.ts", reason: "DomainError zh 兜底 + 校验标签" },
   { prefix: "packages/core/src/features/task-attachments/service.ts", reason: "TaskAttachmentError zh 兜底（构造参数均携带 taskAttachments i18n key）" },
   { prefix: "packages/core/src/features/tasks/permissions.ts", reason: "TaskPermissionError zh 兜底（action 层按 errors.forbidden 渲染）" },
-  { prefix: "packages/core/src/features/teams/service.ts", reason: "TeamError zh 兜底" },
+  { prefix: "packages/core/src/features/workspaces/service.ts", reason: "WorkspaceError zh 兜底" },
   { prefix: "apps/web/src/features/admin/service.ts", reason: "AdminError zh 兜底（构造参数均携带 admin i18n key）" },
   { prefix: "packages/core/src/features/workspaces/permissions.ts", reason: "WorkspacePermissionError zh 兜底（action 层按 errors.forbidden 渲染）" },
   { prefix: "apps/web/src/features/teams/joins/service.ts", reason: "JoinError zh 兜底" },

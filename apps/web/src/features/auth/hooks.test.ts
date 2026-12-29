@@ -12,7 +12,12 @@ vi.hoisted(() => {
 
 import type { DbClient } from "@open-doing/core/server/db/client";
 import { closeTestDb, setupTestDb } from "@open-doing/core/server/db/testing";
-import { registrationCodes, users } from "@open-doing/core/server/db/schema";
+import {
+  registrationCodes,
+  users,
+  workspaceMemberships,
+  workspaces,
+} from "@open-doing/core/server/db/schema";
 
 import { generateRegistrationCodes } from "./registration-codes";
 import { auth } from "./server";
@@ -92,5 +97,78 @@ describe.skipIf(!hasTestDatabase)("disabled account sign-in", () => {
       .from(users)
       .where(eq(users.username, "hookuser"));
     expect(row!.registrationCodeId).toBe(codeRow!.id);
+  });
+
+  it("creates the user's default workspace at sign-up", async () => {
+    const code = (await generateRegistrationCodes(1, db))[0]!;
+    const body = {
+      email: "defaultws@example.com",
+      password: PASSWORD,
+      name: "林夏",
+      username: "defaultws",
+      registrationCode: code,
+    };
+
+    await auth.api.signUpEmail({ body });
+
+    const [userRow] = await db
+      .select()
+      .from(users)
+      .where(eq(users.username, "defaultws"));
+    expect(userRow!.defaultWorkspaceId).toBeTruthy();
+
+    const [workspace] = await db
+      .select()
+      .from(workspaces)
+      .where(eq(workspaces.id, userRow!.defaultWorkspaceId!));
+    expect(workspace).toMatchObject({
+      name: "林夏的工作空间",
+      slug: "defaultws",
+      ownerId: userRow!.id,
+      joinCodeEnabled: false,
+    });
+
+    const memberships = await db
+      .select()
+      .from(workspaceMemberships)
+      .where(eq(workspaceMemberships.workspaceId, workspace!.id));
+    expect(memberships).toHaveLength(1);
+    expect(memberships[0]).toMatchObject({ userId: userRow!.id, role: "owner" });
+  });
+
+  it("rolls back registration when default workspace creation fails", async () => {
+    const ownerId = randomUUID();
+    await db.insert(users).values({
+      id: ownerId,
+      uid: "doing_seed0001",
+      username: "seed_owner",
+      displayUsername: "seed_owner",
+      name: "Seed",
+      email: "seed@test.local",
+    });
+    const base = "defaultws";
+    await db.insert(workspaces).values(
+      Array.from({ length: 50 }, (_, index) => {
+        const n = index + 1;
+        return {
+          name: `blocker-${n}`,
+          slug: n === 1 ? base : `${base}-${n}`,
+          joinCode: `block-${String(n).padStart(3, "0")}`,
+          ownerId,
+        };
+      }),
+    );
+
+    const code = (await generateRegistrationCodes(1, db))[0]!;
+    const body = {
+      email: "rollback@example.com",
+      password: PASSWORD,
+      name: "回滚用户",
+      username: base,
+      registrationCode: code,
+    };
+    await expect(auth.api.signUpEmail({ body })).rejects.toBeTruthy();
+
+    expect(await db.select().from(users).where(eq(users.username, base))).toEqual([]);
   });
 });
