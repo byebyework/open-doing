@@ -25,10 +25,12 @@ import {
   type ProjectListFilters,
   type ProjectListRow,
 } from "./ProjectListTable";
+import { parseProjectListView } from "@/lib/project-list-view";
 
 const mockRouterPush = vi.fn();
+const mockRouterRefresh = vi.fn();
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: mockRouterPush, refresh: vi.fn() }),
+  useRouter: () => ({ push: mockRouterPush, refresh: mockRouterRefresh }),
 }));
 
 vi.mock("../actions", async (importOriginal) => {
@@ -605,5 +607,108 @@ describe("ProjectListTable 行内删除", () => {
         projectId: "a",
       }),
     );
+  });
+});
+
+describe("ProjectListTable 视图重置守卫", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+  const workspaceId = "66666666-6666-6666-6666-666666666666";
+
+  beforeEach(() => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    mockRouterRefresh.mockClear();
+    vi.mocked(updateWorkspaceProjectStatusAction).mockResolvedValue({
+      ok: true,
+      data: { ...rows[0]!, tags: undefined, lead: null, members: [] } as never,
+    });
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+  });
+
+  // WHY: RSC 每次渲染都重建 initialView（新对象、可能携带过期 search params）。
+  function renderTable(search: string) {
+    act(() => {
+      root.render(
+        <NextIntlClientProvider locale={"zh" as AppLocale} messages={zh}>
+          <ProjectListTable
+            rows={rows}
+            workspaceId={workspaceId}
+            canManage
+            today="2026-12-01"
+            initialView={parseProjectListView(new URLSearchParams(search))}
+          />
+        </NextIntlClientProvider>,
+      );
+    });
+  }
+
+  function searchInput(): HTMLInputElement {
+    const input = document.body.querySelector<HTMLInputElement>(
+      '[data-testid="project-search-input"]',
+    );
+    if (!input) throw new Error("missing search input");
+    return input;
+  }
+
+  function typeKeyword(keyword: string) {
+    const input = searchInput();
+    act(() => {
+      const setter = Object.getOwnPropertyDescriptor(
+        window.HTMLInputElement.prototype,
+        "value",
+      )!.set!;
+      setter.call(input, keyword);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  }
+
+  function openMenu(testId: string) {
+    const trigger = document.body.querySelector(`[data-testid="${testId}"]`);
+    if (!trigger) throw new Error(`missing ${testId}`);
+    act(() => {
+      trigger.dispatchEvent(
+        new MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0 }),
+      );
+    });
+  }
+
+  function click(testId: string) {
+    const element = document.body.querySelector<HTMLElement>(`[data-testid="${testId}"]`);
+    if (!element) throw new Error(`missing ${testId}`);
+    act(() => {
+      element.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+  }
+
+  it("行内状态改触发 router.refresh 后客户端筛选保持；真实视图切换才重置", async () => {
+    renderTable("");
+    typeKeyword("gamma");
+    expect(searchInput().value).toBe("gamma");
+    expect(document.body.querySelectorAll('[data-testid="project-row"]')).toHaveLength(1);
+
+    openMenu("project-status-pill-c");
+    click("project-status-option-canceled");
+    await act(async () => {});
+    await act(async () => {});
+    expect(updateWorkspaceProjectStatusAction).toHaveBeenCalledWith({
+      workspaceId,
+      projectId: "c",
+      status: "canceled",
+    });
+    expect(mockRouterRefresh).toHaveBeenCalledTimes(1);
+
+    renderTable("");
+    expect(searchInput().value).toBe("gamma");
+    expect(document.body.querySelectorAll('[data-testid="project-row"]')).toHaveLength(1);
+
+    renderTable("q=beta");
+    expect(searchInput().value).toBe("beta");
+    expect(document.body.textContent).toContain("Beta 工作流");
   });
 });

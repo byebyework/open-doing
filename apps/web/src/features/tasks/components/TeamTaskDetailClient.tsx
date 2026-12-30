@@ -218,7 +218,7 @@ export function TeamTaskDetailClient({
       priority: values.priority,
       dueDate: values.dueDate,
       startDate: values.startDate,
-      projectId: values.projectId ?? task.projectId ?? null,
+      projectId: values.projectId,
       milestoneId: values.milestoneId,
       assigneeId: values.assigneeId ?? undefined,
       tagIds: values.tagIds,

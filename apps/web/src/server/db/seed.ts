@@ -557,7 +557,7 @@ async function seed(): Promise<void> {
         }),
       );
 
-      // 复用注册流程的同一入口（幂等）：在当前事务内创建，避免嵌套事务。
+      // WHY: 复用注册流程的同一入口（幂等）：在当前事务内创建，避免嵌套事务。
       const defaultWorkspaceIdByName = new Map<string, string>();
       for (const user of SEED_USERS) {
         const workspace = await createDefaultWorkspaceForUser(

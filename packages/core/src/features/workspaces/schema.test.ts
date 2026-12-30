@@ -97,6 +97,15 @@ describe.skipIf(!hasTestDatabase)("workspaces schema", () => {
     ).rejects.toThrow();
   });
 
+  it("project 缺 workspace_id 失败", async () => {
+    await expect(
+      db.insert(projects).values({
+        name: "缺 workspace",
+        slug: `p-${crypto.randomUUID().slice(0, 8)}`,
+      } as typeof projects.$inferInsert),
+    ).rejects.toThrow();
+  });
+
   it("guest membership + workspace_guest_projects 成功；重复主键失败", async () => {
     const ownerId = await createUser();
     const guestId = await createUser();

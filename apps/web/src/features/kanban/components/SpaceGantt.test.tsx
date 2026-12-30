@@ -104,7 +104,6 @@ describe("SpaceGantt（甘特视图渲染 + today 锚定）", () => {
   ): void {
     const gantt = (
       <SpaceGantt
-        variant="personal"
         rows={rows}
         today={TODAY}
         taskHrefs={{}}

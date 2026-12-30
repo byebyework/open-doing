@@ -430,7 +430,6 @@ const GANTT_ROWS: KanbanCardItem[] = [
 function ganttFixtureSlot(): ReactNode {
   return (
     <SpaceGantt
-      variant="personal"
       rows={GANTT_ROWS}
       today={GANTT_TODAY}
       taskHrefs={{}}

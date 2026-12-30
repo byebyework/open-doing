@@ -39,7 +39,7 @@ vi.mock("@/features/auth/session", async (importOriginal) => {
 });
 
 vi.mock("@open-doing/core/features/tasks/service", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/features/tasks/service")>();
+  const actual = await importOriginal<typeof import("@open-doing/core/features/tasks/service")>();
   return {
     ...actual,
     createTask: vi.fn(),
@@ -253,6 +253,25 @@ describe("工作空间任务 actions", () => {
     expect(result.ok).toBe(true);
     expect(mockUpdate).toHaveBeenCalledWith(
       expect.objectContaining({ projectId: PROJECT_ID }),
+    );
+  });
+
+  it("updateWorkspaceTaskAction 忽略入参夹带的 taskId：可信 id 优先", async () => {
+    mockGetCurrentUser.mockResolvedValue(sessionUser);
+    mockUpdate.mockResolvedValue(fakeTask);
+
+    const smuggled = {
+      workspaceId: WORKSPACE_ID,
+      title: "X",
+      taskId: "00000000-0000-0000-0000-00000000000f",
+      actorId: "00000000-0000-0000-0000-00000000000e",
+    } as Parameters<typeof updateWorkspaceTaskAction>[1];
+
+    const result = await updateWorkspaceTaskAction(TASK_ID, smuggled);
+
+    expect(result.ok).toBe(true);
+    expect(mockUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ taskId: TASK_ID, actorId: MEMBER_ID }),
     );
   });
 

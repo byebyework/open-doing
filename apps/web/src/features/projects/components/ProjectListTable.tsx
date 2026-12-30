@@ -220,11 +220,14 @@ export function ProjectListTable({
   const tDashboard = useTranslations("dashboard");
   const router = useRouter();
   const [view, setView] = useState<ProjectListView>(initialView);
-  const [previousViewKey, setPreviousViewKey] = useState(initialView);
-  // Router.refresh() may carry stale RSC search params after history.replaceState.
-  // Reset from props only for a real view switch; popstate handles history navigation.
-  if (previousViewKey !== initialView) {
-    setPreviousViewKey(initialView);
+  // WHY: the page rebuilds initialView with parseProjectListView on every RSC
+  // render, so a fresh object identity arrives on each router.refresh(); compare
+  // by value so inline actions do not reset client filters/pagination, while a
+  // real view switch still resets. popstate handles history navigation.
+  const initialViewKey = projectListViewToParams(initialView).toString();
+  const [previousViewKey, setPreviousViewKey] = useState(initialViewKey);
+  if (previousViewKey !== initialViewKey) {
+    setPreviousViewKey(initialViewKey);
     setView(initialView);
   }
   const selectionResetKey = projectListViewToParams(view).toString();

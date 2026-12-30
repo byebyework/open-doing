@@ -22,7 +22,7 @@ vi.mock("@/features/auth/session", async (importOriginal) => {
 });
 
 vi.mock("@open-doing/core/features/tags/service", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/features/tags/service")>();
+  const actual = await importOriginal<typeof import("@open-doing/core/features/tags/service")>();
   return {
     ...actual,
     createTag: vi.fn(),

@@ -113,7 +113,7 @@ export async function updateWorkspaceTaskAction(
   if (!user) return (await standardFailuresForRequest()).notLoggedIn();
 
   try {
-    const task = await updateTask({ taskId, ...input, actorId: user.id });
+    const task = await updateTask({ ...input, taskId, actorId: user.id });
     return { ok: true, data: task };
   } catch (error) {
     return toFailure(error);
