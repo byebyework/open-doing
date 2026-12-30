@@ -4,10 +4,10 @@ import { redirect } from "next/navigation";
 
 import { getCurrentUser } from "@/features/auth/session";
 import { LandingPage } from "@/features/landing/components/LandingPage";
-import { spaceDashboardHref } from "@open-doing/core/lib/routes";
+import { resolveHomeHref } from "@/features/workspaces/home";
 
 /**
- * 根路由 `/`：已登录进入个人空间仪表盘，未登录展示落地页。
+ * 根路由 `/`：已登录进入默认工作空间仪表盘，未登录展示落地页。
  *
  * 重定向职责从冻结的 `(dashboard)` 路由组移到本文件；`(dashboard)/layout.tsx`
  * 及其 import 关系保持不变。`getCurrentUser()` 只返回用户或 null，不自行
@@ -24,7 +24,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function RootPage() {
   const user = await getCurrentUser();
-  if (user) redirect(spaceDashboardHref("personal"));
+  if (user) redirect(await resolveHomeHref(user.id));
 
   return <LandingPage />;
 }

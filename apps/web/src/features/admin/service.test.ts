@@ -15,9 +15,9 @@ import {
   registrationCodes,
   sessions,
   tasks,
-  teamMemberships,
-  teams,
   users,
+  workspaceMemberships,
+  workspaces,
 } from "@open-doing/core/server/db/schema";
 import { closeTestDb, setupTestDb } from "@open-doing/core/server/db/testing";
 
@@ -71,22 +71,28 @@ async function insertUser(
   return id;
 }
 
-/** 直插团队并由指定用户成为 owner（同时写入 owner 成员关系）。 */
-async function insertTeam(
+/** 直插工作空间并由指定用户成为 owner（同时写入 owner 成员关系）。 */
+async function insertWorkspace(
   client: DbClient,
-  input: { name: string; ownerId: string; createdAt?: Date; joinedAt?: Date },
+  input: {
+    name: string;
+    ownerId: string;
+    slug?: string;
+    createdAt?: Date;
+    joinedAt?: Date;
+  },
 ): Promise<string> {
   const id = crypto.randomUUID();
-  await client.insert(teams).values({
+  await client.insert(workspaces).values({
     id,
     name: input.name,
-    slug: `team-${id}`,
+    slug: input.slug ?? `ws-${id}`,
     joinCode: id.replaceAll("-", "").slice(0, 8).toUpperCase(),
     ownerId: input.ownerId,
     createdAt: input.createdAt ?? new Date(),
   });
-  await client.insert(teamMemberships).values({
-    teamId: id,
+  await client.insert(workspaceMemberships).values({
+    workspaceId: id,
     userId: input.ownerId,
     role: "owner",
     joinedAt: input.joinedAt ?? new Date(),
@@ -94,18 +100,18 @@ async function insertTeam(
   return id;
 }
 
-/** 追加一条团队成员关系（团队级别由调用方保证）。 */
+/** 追加一条工作空间成员关系（工作空间级别由调用方保证）。 */
 async function insertMembership(
   client: DbClient,
   input: {
-    teamId: string;
+    workspaceId: string;
     userId: string;
-    role: "owner" | "admin" | "member";
+    role: "owner" | "admin" | "member" | "guest";
     joinedAt?: Date;
   },
 ): Promise<void> {
-  await client.insert(teamMemberships).values({
-    teamId: input.teamId,
+  await client.insert(workspaceMemberships).values({
+    workspaceId: input.workspaceId,
     userId: input.userId,
     role: input.role,
     joinedAt: input.joinedAt ?? new Date(),
@@ -151,9 +157,9 @@ describe.skipIf(!hasTestDatabase)("admin service", () => {
         createdAt: new Date("2026-11-02T00:00:00Z"),
       });
 
-      // alice 属于 2 个团队，bob 不属于任何团队。
-      await insertTeam(db, { name: "Alpha Squad", ownerId: alice });
-      await insertTeam(db, { name: "Bravo Squad", ownerId: alice });
+      // alice 属于 2 个工作空间（含默认工作空间），bob 不属于任何工作空间。
+      await insertWorkspace(db, { name: "Alpha Squad", ownerId: alice });
+      await insertWorkspace(db, { name: "阿岚的工作空间", ownerId: alice });
 
       const all = await listAdminUsers(null, db);
       expect(all.map((user) => user.username).sort()).toEqual(["alice", "bob"]);
@@ -163,7 +169,7 @@ describe.skipIf(!hasTestDatabase)("admin service", () => {
         uid: "doing_alpha01",
         nickname: "阿岚",
         email: "hello@example.com",
-        teamCount: 2,
+        workspaceCount: 2,
         isAdmin: true,
         isDisabled: false,
       });
@@ -171,7 +177,7 @@ describe.skipIf(!hasTestDatabase)("admin service", () => {
 
       const bobSummary = all.find((user) => user.username === "bob")!;
       expect(bobSummary).toMatchObject({
-        teamCount: 0,
+        workspaceCount: 0,
         isAdmin: false,
         isDisabled: true,
       });
@@ -316,54 +322,67 @@ describe.skipIf(!hasTestDatabase)("admin service", () => {
         createdAt: new Date("2026-11-02T00:00:00Z"),
       });
 
-      // 1 团队，2 名成员（alice owner、bob member）。
-      const teamId = await insertTeam(db, {
+      // alice 的默认工作空间：概览计数与用户详情都必须把它算进去。
+      const defaultWorkspaceId = await insertWorkspace(db, {
+        name: "阿岚的工作空间",
+        slug: "alice-default",
+        ownerId: alice,
+        createdAt: new Date("2026-11-01T00:00:00Z"),
+        joinedAt: new Date("2026-11-01T00:00:00Z"),
+      });
+      await db
+        .update(users)
+        .set({ defaultWorkspaceId })
+        .where(eq(users.id, alice));
+
+      // 另有 1 个共享工作空间，2 名成员（alice owner、bob member）。
+      const workspaceId = await insertWorkspace(db, {
         name: "Alpha Squad",
         ownerId: alice,
         createdAt: new Date("2026-11-03T00:00:00Z"),
         joinedAt: new Date("2026-11-03T00:00:00Z"),
       });
       await insertMembership(db, {
-        teamId,
+        workspaceId,
         userId: bob,
         role: "member",
         joinedAt: new Date("2026-11-04T00:00:00Z"),
       });
 
-      // 2 项目：1 团队项目 + 1 个人项目。
-      const teamProjectId = crypto.randomUUID();
+      // 2 项目：都归属共享工作空间。
+      const projectId = crypto.randomUUID();
       await db.insert(projects).values({
-        id: teamProjectId,
-        teamId,
-        name: "Team Project",
-        slug: "team-project",
+        id: projectId,
+        workspaceId,
+        name: "Alpha Project",
+        slug: "alpha-project",
       });
       await db.insert(projects).values({
         id: crypto.randomUUID(),
-        ownerId: bob,
-        name: "Personal Project",
-        slug: "personal-project",
+        workspaceId,
+        name: "Second Project",
+        slug: "second-project",
       });
 
       // 4 任务：一条未完成且截止日为过去的任务计入逾期；已完成的不计。
       await db.insert(tasks).values([
         {
-          projectId: teamProjectId,
-          spaceType: "team",
-          title: "Team task 1",
+          workspaceId,
+          projectId,
+          title: "Project task 1",
           dueDate: "2020-01-01",
           createdById: alice,
         },
         {
-          projectId: teamProjectId,
-          spaceType: "team",
-          title: "Team task 2",
+          workspaceId,
+          projectId,
+          title: "Project task 2",
           status: "done",
           dueDate: "2020-01-01",
           createdById: bob,
         },
-        { spaceType: "personal", title: "Personal task 1", createdById: bob },
-        { spaceType: "personal", title: "Personal task 2", createdById: alice },
+        { workspaceId, title: "Loose task 1", createdById: bob },
+        { workspaceId, title: "Loose task 2", createdById: alice },
       ]);
 
       // alice 的 2 个会话（createdAt 显式错开，验证倒序取最近 10 条）。
@@ -394,11 +413,10 @@ describe.skipIf(!hasTestDatabase)("admin service", () => {
         userCount: 2,
         adminCount: 1,
         disabledCount: 0,
-        teamCount: 1,
-        membershipCount: 2,
+        workspaceCount: 2,
+        membershipCount: 3,
         projectCount: 2,
-        personalProjectCount: 1,
-        teamProjectCount: 1,
+        projectWorkspaceCount: 1,
         taskCount: 4,
         overdueTaskCount: 1,
         regCodeCount: 2,
@@ -415,19 +433,36 @@ describe.skipIf(!hasTestDatabase)("admin service", () => {
         username: "alice",
         nickname: "阿岚",
         email: "hello@example.com",
-        teamCount: 1,
+        workspaceCount: 2,
         isAdmin: true,
         isDisabled: false,
         registrationCode: "CODEAAAA",
       });
       expect(Number.isNaN(Date.parse(detail!.user.createdAt))).toBe(false);
 
-      expect(detail!.teams).toEqual([
+      expect(detail!.workspaces).toEqual([
         {
-          id: teamId,
+          id: defaultWorkspaceId,
+          name: "阿岚的工作空间",
+          role: "owner",
+          joinedAt: "2026-11-01T00:00:00.000Z",
+        },
+        {
+          id: workspaceId,
           name: "Alpha Squad",
           role: "owner",
           joinedAt: "2026-11-03T00:00:00.000Z",
+        },
+      ]);
+
+      const bobDetail = await getAdminUserDetail(bob, db);
+      expect(bobDetail!.user.workspaceCount).toBe(1);
+      expect(bobDetail!.workspaces).toEqual([
+        {
+          id: workspaceId,
+          name: "Alpha Squad",
+          role: "member",
+          joinedAt: "2026-11-04T00:00:00.000Z",
         },
       ]);
       expect(detail!.sessions.map((session) => session.id)).toEqual([

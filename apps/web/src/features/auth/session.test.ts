@@ -213,7 +213,8 @@ describe.skipIf(!hasTestDatabase)("better-auth 会话", () => {
     requestState.cookieHeader = null;
     const ok = await loginAction({ username: "alice", password: PASSWORD });
     expect(ok.ok).toBe(true);
-    expect(ok.ok && ok.data).toMatchObject({ username: "alice", nickname: "阿岚" });
+    expect(ok.ok && ok.data.user).toMatchObject({ username: "alice", nickname: "阿岚" });
+    expect(ok.ok && ok.data.homeHref).toBe("/space/alice/dashboard");
 
     const wrong = await loginAction({ username: "alice", password: "wrong-password" });
     expect(wrong).toEqual({ ok: false, errors: { form: "帐号或密码错误" } });
@@ -346,7 +347,7 @@ describe.skipIf(!hasTestDatabase)("better-auth 会话", () => {
       expect(redirectState.redirect).toHaveBeenCalledWith("/login");
     });
 
-    it("redirects non-admin users to the personal dashboard", async () => {
+    it("redirects non-admin users to their default workspace dashboard", async () => {
       const { cookie } = await signUpCookie(code, {
         username: "alice",
         email: "alice@example.com",
@@ -355,9 +356,9 @@ describe.skipIf(!hasTestDatabase)("better-auth 会话", () => {
       requestState.cookieHeader = cookie;
 
       await expect(requireAdmin()).rejects.toThrow(
-        "NEXT_REDIRECT:/space/personal/dashboard",
+        "NEXT_REDIRECT:/space/alice/dashboard",
       );
-      expect(redirectState.redirect).toHaveBeenCalledWith("/space/personal/dashboard");
+      expect(redirectState.redirect).toHaveBeenCalledWith("/space/alice/dashboard");
     });
 
     it("returns the admin user and never redirects", async () => {

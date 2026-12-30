@@ -10,7 +10,7 @@ import { formatTaskTimestamp } from "@/lib/date-display";
 import type { AdminUserDetail } from "../service";
 
 type DetailUser = AdminUserDetail["user"];
-type DetailTeam = AdminUserDetail["teams"][number];
+type DetailWorkspace = AdminUserDetail["workspaces"][number];
 type DetailSession = AdminUserDetail["sessions"][number];
 
 /** 徽标样式（与用户列表页一致：12px 半粗、紧凑内边距）。 */
@@ -21,11 +21,12 @@ const BADGE_DISABLED = "bg-[var(--error-bg)] text-[var(--error)]";
 const BADGE_ADMIN = "bg-[var(--primary-bg)] text-[var(--purple-600)]";
 const BADGE_MEMBER = "bg-[var(--surface-inset)] text-[var(--muted-foreground)]";
 
-/** 团队角色 -> teams 命名空间 key（与 MemberList 口径一致）。 */
-const TEAM_ROLE_KEYS = {
+/** 工作空间角色 -> teams 命名空间 key（与 MemberList 口径一致）。 */
+const WORKSPACE_ROLE_KEYS = {
   owner: "roleOwner",
   admin: "roleAdmin",
   member: "roleMember",
+  guest: "roleGuest",
 } as const;
 
 /** 卡片壳（标题 + 内容 + 可选页脚说明），对齐原型 .card / .card-header。 */
@@ -111,39 +112,43 @@ export async function UserIdentityHeader({ user }: { user: DetailUser }) {
   );
 }
 
-/** 所属团队卡（原型 .member-row）：团队头像 + 名称 + 加入日期 + 角色徽标。 */
-export async function TeamsCard({ teams }: { teams: DetailTeam[] }) {
+/** 所属工作空间卡（原型 .member-row）：工作空间头像 + 名称 + 加入日期 + 角色徽标。 */
+export async function WorkspacesCard({ workspaces }: { workspaces: DetailWorkspace[] }) {
   const [t, tTeams] = await Promise.all([
     getTranslations("admin"),
     getTranslations("teams"),
   ]);
 
   return (
-    <Card title={t("detailTeamsTitle")}>
-      {teams.length === 0 ? (
+    <Card title={t("detailWorkspacesTitle")}>
+      {workspaces.length === 0 ? (
         <p className="py-3 text-[13px] text-[var(--ink-400)]">
-          {t("detailTeamsEmpty")}
+          {t("detailWorkspacesEmpty")}
         </p>
       ) : (
         <div className="divide-y divide-[var(--border-default)]">
-          {teams.map((team) => (
-            <div key={team.id} className="flex items-center gap-3 py-[11px]">
-              <UserAvatar userId={team.id} name={team.name} />
+          {workspaces.map((workspace) => (
+            <div key={workspace.id} className="flex items-center gap-3 py-[11px]">
+              <UserAvatar userId={workspace.id} name={workspace.name} />
               <div className="min-w-0 flex-1 leading-[1.3]">
                 <div className="truncate text-[13px] font-semibold text-[var(--ink-900)]">
-                  {team.name}
+                  {workspace.name}
                 </div>
                 <div className="text-[12px] text-[var(--muted-foreground)]">
-                  {t("detailTeamJoined", {
-                    date: formatTaskTimestamp(team.joinedAt).slice(0, 10),
+                  {t("detailWorkspaceJoined", {
+                    date: formatTaskTimestamp(workspace.joinedAt).slice(0, 10),
                   })}
                 </div>
               </div>
               <Badge
-                variant={team.role === "member" ? "neutral" : "info"}
+                variant={
+                  workspace.role === "member" || workspace.role === "guest"
+                    ? "neutral"
+                    : "info"
+                }
                 className={BADGE_CLASS}
               >
-                {tTeams(TEAM_ROLE_KEYS[team.role])}
+                {tTeams(WORKSPACE_ROLE_KEYS[workspace.role])}
               </Badge>
             </div>
           ))}

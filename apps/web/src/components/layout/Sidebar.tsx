@@ -3,8 +3,8 @@ import type { ReactNode } from "react";
 
 import { BrandMark } from "@/components/ui/BrandMark";
 import type { User } from "@open-doing/types";
-import { listTeamsForUser } from "@open-doing/core/features/teams/service";
-import { spaceDashboardHref } from "@open-doing/core/lib/routes";
+import { listWorkspacesForUser } from "@open-doing/core/features/workspaces/service";
+import { resolveHomeHref } from "@/features/workspaces/home";
 
 import { SidebarFooter } from "./SidebarFooter";
 import { SidebarShell } from "./SidebarShell";
@@ -30,14 +30,17 @@ export interface SidebarProps {
  * aside 元素与收起状态在 client 壳上，本组件只渲染壳内内容。
  */
 export async function Sidebar({ nav, user }: SidebarProps) {
-  const teams = user ? await listTeamsForUser(user.id) : [];
+  const [teams, homeHref] = await Promise.all([
+    user ? listWorkspacesForUser(user.id) : [],
+    user ? resolveHomeHref(user.id) : "/",
+  ]);
 
   return (
     <SidebarShell>
       <div className="flex min-h-0 flex-1 flex-col gap-2">
         {/* 品牌区：收起态只留渐变 mark，居中 */}
         <Link
-          href={spaceDashboardHref("personal")}
+          href={homeHref}
           className="mb-2 flex items-center gap-2.5 px-3 py-2 text-[var(--ink-900)] no-underline hover:text-[var(--ink-900)] group-data-[collapsed]/sidebar:justify-center group-data-[collapsed]/sidebar:px-0"
         >
           <BrandMark className="h-[30px] w-[30px] shrink-0" />

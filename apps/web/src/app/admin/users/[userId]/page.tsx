@@ -9,8 +9,8 @@ import {
   AccountCard,
   SelfActionsCard,
   SessionsCard,
-  TeamsCard,
   UserIdentityHeader,
+  WorkspacesCard,
 } from "@/features/admin/components/detail-cards";
 import { UserActionsCard } from "@/features/admin/components/user-actions";
 import { requireAdmin } from "@/features/admin/guard";
@@ -44,7 +44,7 @@ export async function generateMetadata({
  * 用户详情页（`/admin/users/{id}`，RSC）。
  *
  * 对照 `admin-user-detail.html`：面包屑 + 身份头部（xl 头像 / 昵称 / uid /
- * 状态与身份徽标），下方两列——左列所属团队与最近会话，右列账号信息与
+ * 状态与身份徽标），下方两列——左列所属工作空间与最近会话，右列账号信息与
  * 管理操作。非法 / 未知 id 一律 `notFound()`，不泄露存在性。
  *
  * 破坏性操作按当前管理员身份过滤：查看自己时右侧只显示只读提示，不渲染
@@ -83,7 +83,7 @@ export default async function AdminUserDetailPage({
 
       <div className="mt-4 grid grid-cols-1 gap-4 min-[1101px]:grid-cols-[minmax(0,1fr)_340px]">
         <div className="flex min-w-0 flex-col gap-4">
-          <TeamsCard teams={detail.teams} />
+          <WorkspacesCard workspaces={detail.workspaces} />
           <SessionsCard sessions={detail.sessions} />
         </div>
         <div className="flex min-w-0 flex-col gap-4">

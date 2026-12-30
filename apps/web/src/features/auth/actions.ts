@@ -17,6 +17,7 @@ import { auth } from "./server";
 import { getCurrentUser } from "./session";
 import { standardFailuresForRequest } from "@/lib/action-failure";
 import { toDomainUser } from "@open-doing/core/features/users/service";
+import { resolveHomeHref } from "@/features/workspaces/home";
 
 /**
  * Server Action 统一返回值（全仓复用）：
@@ -26,6 +27,12 @@ import { toDomainUser } from "@open-doing/core/features/users/service";
 export type ActionResult<T> =
   | { ok: true; data: T }
   | { ok: false; errors: Record<string, string> };
+
+/** 登录 / 注册成功后的返回：领域用户 + 默认工作空间落地地址。 */
+export interface AuthSuccess {
+  user: User;
+  homeHref: string;
+}
 
 /**
  * 领域错误 -> 字段错误；未知错误只返回通用提示，避免泄露内部信息。
@@ -68,7 +75,7 @@ async function toFailure(
  *   `registerFailed`，绝不透出英文原文；
  * - 注册成功后 better-auth 自动创建会话并通过 nextCookies 写 cookie。
  */
-export async function registerAction(input: AuthInput): Promise<ActionResult<User>> {
+export async function registerAction(input: AuthInput): Promise<ActionResult<AuthSuccess>> {
   try {
     const registrationCode = normalizeRegistrationCode(input?.registrationCode);
     if (!registrationCode) {
@@ -97,7 +104,11 @@ export async function registerAction(input: AuthInput): Promise<ActionResult<Use
       headers: await headers(),
     });
 
-    return { ok: true, data: toDomainUser(result.user) };
+    const user = toDomainUser(result.user);
+    return {
+      ok: true,
+      data: { user, homeHref: await resolveHomeHref(user.id) },
+    };
   } catch (error) {
     const mapped = await mapAuthError(error);
     if (mapped) {
@@ -126,7 +137,7 @@ export async function registerAction(input: AuthInput): Promise<ActionResult<Use
  */
 export async function loginAction(
   input: Pick<AuthInput, "username" | "password">,
-): Promise<ActionResult<User>> {
+): Promise<ActionResult<AuthSuccess>> {
   const username = typeof input?.username === "string" ? input.username.trim() : "";
   const password = typeof input?.password === "string" ? input.password : "";
 
@@ -139,7 +150,11 @@ export async function loginAction(
       body: { username, password },
       headers: await headers(),
     });
-    return { ok: true, data: toDomainUser(result.user) };
+    const user = toDomainUser(result.user);
+    return {
+      ok: true,
+      data: { user, homeHref: await resolveHomeHref(user.id) },
+    };
   } catch (error) {
     const mapped = await mapAuthError(error);
     if (mapped) {

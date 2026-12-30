@@ -14,7 +14,6 @@ import { Alert } from "@/components/ui/shadcn/alert";
 import { Button } from "@/components/ui/shadcn/button";
 import { Input } from "@/components/ui/shadcn/input";
 import { Label } from "@/components/ui/shadcn/label";
-import { spaceDashboardHref } from "@open-doing/core/lib/routes";
 import { applyActionErrors } from "@/lib/action-form";
 
 import { loginAction } from "../actions";
@@ -30,7 +29,7 @@ import {
  * 登录表单（客户端交互层）。
  *
  * 校验为交互体验兜底，真正的认证与恒定错误文案在 server action。
- * 成功后写入 httpOnly 会话 cookie，再导航到个人空间首页。
+ * 成功后写入 httpOnly 会话 cookie，再导航到默认工作空间首页。
  */
 export function LoginForm() {
   const router = useRouter();
@@ -77,7 +76,7 @@ export function LoginForm() {
 
       // 登录成功：落地仪表盘消费一次欢迎 toast（sessionStorage 单标记）。
       sessionStorage.setItem("od_welcome", "1");
-      router.push(spaceDashboardHref("personal"));
+      router.push(result.data.homeHref);
       router.refresh();
     } catch {
       setFormError(tCommon("networkError"));

@@ -17,7 +17,7 @@ import type { DbClient } from "@open-doing/core/server/db/client";
 import { accounts, registrationCodes, users } from "@open-doing/core/server/db/schema";
 import { closeTestDb, setupTestDb } from "@open-doing/core/server/db/testing";
 
-import { registerAction, type ActionResult } from "./actions";
+import { registerAction, type ActionResult, type AuthSuccess } from "./actions";
 import {
   generateRegistrationCodes,
   REGISTRATION_CODE_MAX_USES,
@@ -82,7 +82,7 @@ describe.skipIf(!hasTestDatabase)("认证注册链路（better-auth）", () => {
       ...input,
     } as AuthInput);
     expect(result.ok).toBe(true);
-    return (result as Extract<ActionResult<User>, { ok: true }>).data;
+    return (result as Extract<ActionResult<AuthSuccess>, { ok: true }>).data.user;
   }
 
   /** 注册失败路径：返回 action 的字段错误映射。 */
@@ -96,7 +96,7 @@ describe.skipIf(!hasTestDatabase)("认证注册链路（better-auth）", () => {
       ...input,
     } as AuthInput);
     expect(result.ok).toBe(false);
-    return (result as Extract<ActionResult<User>, { ok: false }>).errors;
+    return (result as Extract<ActionResult<AuthSuccess>, { ok: false }>).errors;
   }
 
   async function usedCountOf(value: string): Promise<number> {
@@ -106,6 +106,21 @@ describe.skipIf(!hasTestDatabase)("认证注册链路（better-auth）", () => {
       .where(eq(registrationCodes.code, value));
     return row!.usedCount;
   }
+
+  it("注册成功后返回默认工作空间仪表盘地址", async () => {
+    const result = await registerAction({
+      registrationCode: code,
+      agreeTos: true,
+      username: "landing",
+      password: "password123",
+      email: "landing@example.com",
+    } as AuthInput);
+
+    expect(result).toEqual({
+      ok: true,
+      data: expect.objectContaining({ homeHref: "/space/landing/dashboard" }),
+    });
+  });
 
   it("注册成功：返回领域 User，uid/name/displayUsername/language 按约定落库", async () => {
     const user = await registerOk({

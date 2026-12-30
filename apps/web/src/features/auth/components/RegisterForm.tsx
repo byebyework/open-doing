@@ -17,7 +17,6 @@ import { Checkbox } from "@/components/ui/shadcn/checkbox";
 import { Input } from "@/components/ui/shadcn/input";
 import { Label } from "@/components/ui/shadcn/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/shadcn/radio-group";
-import { spaceDashboardHref } from "@open-doing/core/lib/routes";
 import { applyActionErrors } from "@/lib/action-form";
 import { createTranslator, type TranslateFn } from "@open-doing/core/i18n/translate";
 
@@ -166,7 +165,7 @@ export function createRegisterSchema(t: TranslateFn) {
  *
  * 用户名/密码/确认密码/邮箱必填；昵称、性别、电话选填，前端校验规则与
  * 服务端 registerUser 一致。确认密码只在前端校验；注册成功后 action 写入
- * 会话 cookie，页面直接进入个人空间首页。
+ * 会话 cookie，页面直接进入默认工作空间首页。
  */
 export function RegisterForm() {
   const router = useRouter();
@@ -222,7 +221,7 @@ export function RegisterForm() {
         return;
       }
 
-      router.push(spaceDashboardHref("personal"));
+      router.push(result.data.homeHref);
       router.refresh();
     } catch {
       setFormError(tCommon("networkError"));

@@ -8,9 +8,9 @@ import {
   registrationCodes,
   sessions,
   tasks,
-  teamMemberships,
-  teams,
   users,
+  workspaceMemberships,
+  workspaces,
 } from "@open-doing/core/server/db/schema";
 
 /** 管理概览：全量计数与注册码余量（均为实时查询，无缓存）。 */
@@ -20,14 +20,13 @@ export interface AdminOverviewStats {
   adminCount: number;
   /** 已禁用账号数（`users.is_disabled`）。 */
   disabledCount: number;
-  teamCount: number;
-  /** 团队成员关系条数（`team_memberships` 行数）。 */
+  /** 工作空间总数（含每个用户的默认工作空间）。 */
+  workspaceCount: number;
+  /** 工作空间成员关系条数（`workspace_memberships` 行数，含默认工作空间）。 */
   membershipCount: number;
   projectCount: number;
-  /** 个人项目数（`projects.owner_id` 非空）。 */
-  personalProjectCount: number;
-  /** 团队项目数（`projects.team_id` 非空）。 */
-  teamProjectCount: number;
+  /** 至少有一个项目的工作空间数。 */
+  projectWorkspaceCount: number;
   taskCount: number;
   /** 当前逾期任务数（未完成且截止日早于 Asia/Shanghai 的今天）。 */
   overdueTaskCount: number;
@@ -59,19 +58,19 @@ export interface AdminUserSummary {
   username: string;
   nickname: string | null;
   email: string | null;
-  teamCount: number;
+  workspaceCount: number;
   isAdmin: boolean;
   isDisabled: boolean;
   createdAt: string;
 }
 
-/** 用户详情：账号摘要 + 注册码 + 团队归属 + 最近会话（最多 10 条）。 */
+/** 用户详情：账号摘要 + 注册码 + 工作空间归属 + 最近会话（最多 10 条）。 */
 export interface AdminUserDetail {
   user: AdminUserSummary & { registrationCode: string | null };
-  teams: {
+  workspaces: {
     id: string;
     name: string;
-    role: "owner" | "admin" | "member";
+    role: "owner" | "admin" | "member" | "guest";
     joinedAt: string;
   }[];
   sessions: {
@@ -85,7 +84,7 @@ export interface AdminUserDetail {
 /**
  * 管理台领域错误。
  *
- * 与 `@open-doing/core/features/teams/service.ts` 的 TeamError 同构：`message` 是 zh 兜底，
+ * 与 `@open-doing/core/features/workspaces/service.ts` 的 WorkspaceError 同构：`message` 是 zh 兜底，
  * 不直接展示；`i18n` 携带 admin 命名空间的 key（如 "selfOperation"），
  * Task 6 的 action 层按请求语言翻译并通过 `field ?? "form"` 回填表单。
  */
@@ -139,7 +138,7 @@ export async function getAdminOverview(
 ): Promise<AdminOverviewStats> {
   const today = todayInShanghai();
 
-  const [userRows, teamRows, membershipRows, projectRows, taskRows, codeRows] =
+  const [userRows, workspaceRows, membershipRows, projectRows, taskRows, codeRows] =
     await Promise.all([
       client
         .select({
@@ -148,15 +147,14 @@ export async function getAdminOverview(
           disabledCount: sql<number>`(count(*) filter (where ${users.isDisabled}))::int`,
         })
         .from(users),
-      client.select({ value: sql<number>`count(*)::int` }).from(teams),
+      client.select({ value: sql<number>`count(*)::int` }).from(workspaces),
       client
         .select({ value: sql<number>`count(*)::int` })
-        .from(teamMemberships),
+        .from(workspaceMemberships),
       client
         .select({
           projectCount: sql<number>`count(*)::int`,
-          personalProjectCount: sql<number>`(count(*) filter (where ${projects.ownerId} is not null))::int`,
-          teamProjectCount: sql<number>`(count(*) filter (where ${projects.teamId} is not null))::int`,
+          projectWorkspaceCount: sql<number>`count(distinct ${projects.workspaceId})::int`,
         })
         .from(projects),
       client
@@ -181,11 +179,10 @@ export async function getAdminOverview(
     userCount: userRows[0]!.userCount,
     adminCount: userRows[0]!.adminCount,
     disabledCount: userRows[0]!.disabledCount,
-    teamCount: teamRows[0]!.value,
+    workspaceCount: workspaceRows[0]!.value,
     membershipCount: membershipRows[0]!.value,
     projectCount: projectRows[0]!.projectCount,
-    personalProjectCount: projectRows[0]!.personalProjectCount,
-    teamProjectCount: projectRows[0]!.teamProjectCount,
+    projectWorkspaceCount: projectRows[0]!.projectWorkspaceCount,
     taskCount: taskRows[0]!.taskCount,
     overdueTaskCount: taskRows[0]!.overdueTaskCount,
     regCodeCount: codeRows[0]!.count,
@@ -252,7 +249,7 @@ export async function listAdminCodes(
  * 用户列表：`query` 对 username / email / uid 做大小写不敏感的子串匹配；
  * `null`（或 trim 后空串）返回全部用户，按注册时间升序。
  *
- * `teamCount` 用 `left join team_memberships + count(team_memberships.id)`
+ * `workspaceCount` 用 `left join workspace_memberships + count(workspace_memberships.id)`
  * 实现（GROUP BY users.id）：无成员关系时 left join 的 NULL 行让
  * `count(id)` 归零，PostgreSQL 允许仅按主键分组后引用同表其它列。
  * 不用关联子查询：drizzle 的 `buildSelection` 在单表查询中会把选择字段
@@ -277,10 +274,10 @@ export async function listAdminUsers(
       isAdmin: users.isAdmin,
       isDisabled: users.isDisabled,
       createdAt: users.createdAt,
-      teamCount: count(teamMemberships.id),
+      workspaceCount: count(workspaceMemberships.id),
     })
     .from(users)
-    .leftJoin(teamMemberships, eq(teamMemberships.userId, users.id))
+    .leftJoin(workspaceMemberships, eq(workspaceMemberships.userId, users.id))
     .where(
       pattern
         ? or(
@@ -300,8 +297,9 @@ export async function listAdminUsers(
 }
 
 /**
- * 用户详情：摘要（含注册码）+ 团队归属 + 最近 10 条会话。
- * 未知 userId 返回 null（由页面 / action 决定 404 语义）。
+ * 用户详情：摘要（含注册码）+ 工作空间归属 + 最近 10 条会话。
+ * 默认工作空间通过 owner 成员关系同样计入；未知 userId 返回 null
+ * （由页面 / action 决定 404 语义）。
  */
 export async function getAdminUserDetail(
   userId: string,
@@ -326,22 +324,22 @@ export async function getAdminUserDetail(
 
   if (!row) return null;
 
-  const [teamCountRows, teamRows, sessionRows] = await Promise.all([
+  const [workspaceCountRows, workspaceRows, sessionRows] = await Promise.all([
     client
       .select({ value: count() })
-      .from(teamMemberships)
-      .where(eq(teamMemberships.userId, userId)),
+      .from(workspaceMemberships)
+      .where(eq(workspaceMemberships.userId, userId)),
     client
       .select({
-        id: teams.id,
-        name: teams.name,
-        role: teamMemberships.role,
-        joinedAt: teamMemberships.joinedAt,
+        id: workspaces.id,
+        name: workspaces.name,
+        role: workspaceMemberships.role,
+        joinedAt: workspaceMemberships.joinedAt,
       })
-      .from(teamMemberships)
-      .innerJoin(teams, eq(teams.id, teamMemberships.teamId))
-      .where(eq(teamMemberships.userId, userId))
-      .orderBy(asc(teamMemberships.joinedAt)),
+      .from(workspaceMemberships)
+      .innerJoin(workspaces, eq(workspaces.id, workspaceMemberships.workspaceId))
+      .where(eq(workspaceMemberships.userId, userId))
+      .orderBy(asc(workspaceMemberships.joinedAt)),
     client
       .select({
         id: sessions.id,
@@ -362,15 +360,15 @@ export async function getAdminUserDetail(
       username: row.username,
       nickname: row.nickname,
       email: row.email,
-      teamCount: teamCountRows[0]!.value,
+      workspaceCount: workspaceCountRows[0]!.value,
       isAdmin: row.isAdmin,
       isDisabled: row.isDisabled,
       createdAt: row.createdAt.toISOString(),
       registrationCode: row.registrationCode,
     },
-    teams: teamRows.map((team) => ({
-      ...team,
-      joinedAt: team.joinedAt.toISOString(),
+    workspaces: workspaceRows.map((workspace) => ({
+      ...workspace,
+      joinedAt: workspace.joinedAt.toISOString(),
     })),
     sessions: sessionRows.map((session) => ({
       ...session,

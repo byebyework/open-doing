@@ -119,17 +119,17 @@ const CARD_TITLE_CLASS =
 
 /** 管理概览的四张统计卡（图标槽由 StatCard 的 icon / iconTone 提供）。 */
 const STAT_CARDS: {
-  labelKey: "statUsers" | "statTeams" | "statProjects" | "statTasks";
+  labelKey: "statUsers" | "statWorkspaces" | "statProjects" | "statTasks";
   hintKey:
     | "statUsersDelta"
-    | "statTeamsDelta"
+    | "statWorkspacesDelta"
     | "statProjectsDelta"
     | "statTasksDelta";
   icon: () => ReactNode;
   iconTone: StatCardIconTone;
 }[] = [
   { labelKey: "statUsers", hintKey: "statUsersDelta", icon: UsersIcon, iconTone: "purple" },
-  { labelKey: "statTeams", hintKey: "statTeamsDelta", icon: UsersIcon, iconTone: "lavender" },
+  { labelKey: "statWorkspaces", hintKey: "statWorkspacesDelta", icon: UsersIcon, iconTone: "lavender" },
   { labelKey: "statProjects", hintKey: "statProjectsDelta", icon: FolderIcon, iconTone: "mint" },
   { labelKey: "statTasks", hintKey: "statTasksDelta", icon: TaskIcon, iconTone: "info" },
 ];
@@ -170,7 +170,7 @@ export async function OverviewCards({
 
   const statValue = {
     statUsers: overview.userCount,
-    statTeams: overview.teamCount,
+    statWorkspaces: overview.workspaceCount,
     statProjects: overview.projectCount,
     statTasks: overview.taskCount,
   } as const;
@@ -182,13 +182,10 @@ export async function OverviewCards({
           admin: overview.adminCount,
           disabled: overview.disabledCount,
         });
-      case "statTeamsDelta":
+      case "statWorkspacesDelta":
         return t(key, { memberships: overview.membershipCount });
       case "statProjectsDelta":
-        return t(key, {
-          personal: overview.personalProjectCount,
-          team: overview.teamProjectCount,
-        });
+        return t(key, { workspaces: overview.projectWorkspaceCount });
       case "statTasksDelta":
         return t(key, { overdue: overview.overdueTaskCount });
     }

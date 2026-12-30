@@ -65,7 +65,7 @@ function UserCell({
 /**
  * 用户列表（RSC 纯展示表格）。
  *
- * 对照 `admin-users.html`：用户（头像 + 昵称 + uid）/ 邮箱 / 团队数 /
+ * 对照 `admin-users.html`：用户（头像 + 昵称 + uid）/ 邮箱 / 工作空间数 /
  * 注册时间 / 状态与身份徽标 / 查看按钮。已禁用行整体弱化文字色，
  * 但状态徽标保持醒目（原型 `tr.is-disabled`）。行内两处入口都指向
  * `/admin/users/{id}`（详情页在 Task 10 落地，当前按计划 404）。
@@ -80,7 +80,7 @@ export async function UsersTable({ users }: { users: AdminUserSummary[] }) {
           <tr>
             <th className={TH_CLASS}>{t("colUser")}</th>
             <th className={TH_CLASS}>{t("colEmail")}</th>
-            <th className={`${TH_CLASS} whitespace-nowrap`}>{t("colTeams")}</th>
+            <th className={`${TH_CLASS} whitespace-nowrap`}>{t("colWorkspaces")}</th>
             <th className={`${TH_CLASS} whitespace-nowrap`}>
               {t("colRegisteredAt")}
             </th>
@@ -111,7 +111,7 @@ export async function UsersTable({ users }: { users: AdminUserSummary[] }) {
               <td
                 className={`${TD_CLASS} whitespace-nowrap [font-variant-numeric:tabular-nums]`}
               >
-                {user.teamCount}
+                {user.workspaceCount}
               </td>
               <td
                 className={`${TD_CLASS} whitespace-nowrap [font-variant-numeric:tabular-nums] ${

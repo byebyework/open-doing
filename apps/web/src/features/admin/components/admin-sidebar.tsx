@@ -5,7 +5,7 @@ import { getTranslations } from "next-intl/server";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { Badge } from "@/components/ui/shadcn/badge";
-import { spaceDashboardHref } from "@open-doing/core/lib/routes";
+import { resolveHomeHref } from "@/features/workspaces/home";
 
 import { AdminNav } from "./admin-nav";
 
@@ -26,7 +26,10 @@ const NAV_ITEM =
  * ≤860px 与业务侧栏一致整体隐藏，内容区单列铺满。
  */
 export async function AdminSidebar({ user }: { user: User }) {
-  const t = await getTranslations("admin");
+  const [t, homeHref] = await Promise.all([
+    getTranslations("admin"),
+    resolveHomeHref(user.id),
+  ]);
 
   return (
     <aside className="sticky top-0 hidden h-screen w-[var(--sidebar-width)] flex-col gap-2 self-start border-r border-[var(--border-default)] bg-[var(--card)] px-3 py-4 min-[861px]:flex">
@@ -45,7 +48,7 @@ export async function AdminSidebar({ user }: { user: User }) {
       </div>
 
       <div className="mt-auto">
-        <Link href={spaceDashboardHref("personal")} className={NAV_ITEM}>
+        <Link href={homeHref} className={NAV_ITEM}>
           <svg
             className="h-[17px] w-[17px] shrink-0 opacity-[0.85]"
             viewBox="0 0 24 24"
