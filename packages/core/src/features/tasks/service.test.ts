@@ -1,14 +1,8 @@
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
-import { addDays, type NotificationType } from "@open-doing/types";
+import { addDays, type NotificationType, type TaskStatus } from "@open-doing/types";
 
-import { createPersonalProject } from "../personal/projects/service";
-import { createPersonalTask, updatePersonalTask } from "../personal/tasks/service";
-import { addTeamProjectMilestone, createTeamProject } from "../projects/service";
-import { projectMilestones } from "../../server/db/schema";
-import { createTag } from "../tags/service";
-import { createTeam } from "../teams/service";
 import { DomainError } from "../../lib/domain-error";
 import { todayInShanghai } from "../../lib/today";
 import { generateUid } from "../../lib/uid";
@@ -16,31 +10,38 @@ import type { DbClient } from "../../server/db/client";
 import {
   comments,
   notifications,
+  projectMilestones,
   subtasks,
   taskTags,
   tasks,
-  teamMemberships,
   users,
+  workspaceGuestProjects,
+  workspaceMemberships,
 } from "../../server/db/schema";
 import { closeTestDb, setupTestDb } from "../../server/db/testing";
+import { addProjectMilestone, createProject } from "../projects/service";
+import { createTag } from "../tags/service";
+import { createWorkspace } from "../workspaces/service";
 
 import { TaskPermissionError } from "./permissions";
 import {
-  addTeamComment,
-  addTeamSubtask,
-  createTeamTask,
-  deleteTeamComment,
-  deleteTeamTask,
-  getTeamTaskDetail,
+  addComment,
+  addSubtask,
+  createTask,
+  deleteComment,
+  deleteTask,
+  deleteTasks,
+  getTaskById,
+  getTaskDetail,
   listMyTasks,
-  listTeamProjectTasks,
-  removeTeamSubtask,
+  listProjectTasks,
+  listWorkspaceTasks,
+  removeSubtask,
   resolveVisibleTask,
-  setTeamTaskTags,
-  toggleTeamSubtask,
-  updateTeamTask,
-  updateTeamTasks,
-  deleteTeamTasks,
+  setTaskTags,
+  toggleSubtask,
+  updateTask,
+  updateTasks,
 } from "./service";
 
 const hasTestDatabase = Boolean(process.env.TEST_DATABASE_URL);
@@ -51,11 +52,13 @@ if (!hasTestDatabase) {
   );
 }
 
-/** 直插用户，避免每个用例都走 better-auth 密码哈希；昵称与用户名区分，覆盖展示名规则。 */
-async function createUser(
-  db: DbClient,
-  username: string,
-): Promise<{ id: string; username: string; nickname: string }> {
+interface TestUser {
+  id: string;
+  username: string;
+  nickname: string;
+}
+
+async function createUser(db: DbClient, username: string): Promise<TestUser> {
   const id = crypto.randomUUID();
   const nickname = `nick-${username}`;
   await db.insert(users).values({
@@ -69,7 +72,6 @@ async function createUser(
   return { id, username, nickname };
 }
 
-/** 同一用例内多次建团队时用户名需唯一，用递增序号兜底。 */
 let sequence = 0;
 
 function uniqueName(prefix: string): string {
@@ -77,34 +79,56 @@ function uniqueName(prefix: string): string {
   return `${prefix}-${sequence}`;
 }
 
-interface TeamFixture {
-  owner: { id: string; username: string; nickname: string };
-  team: { id: string; slug: string };
+interface WorkspaceFixture {
+  owner: TestUser;
+  workspace: { id: string; slug: string };
   project: { id: string; slug: string };
 }
 
-/** 建团队 + 一个团队项目（owner 由 createTeam 自动写入成员关系）。 */
-async function setupTeamWithProject(db: DbClient): Promise<TeamFixture> {
+async function setupWorkspace(db: DbClient): Promise<{
+  owner: TestUser;
+  workspace: { id: string; slug: string };
+}> {
   const owner = await createUser(db, uniqueName("owner"));
-  const team = await createTeam({ name: uniqueName("Team") }, owner.id, db);
-  const project = await createTeamProject(
-    { teamId: team.id, actorId: owner.id, name: uniqueName("Project") },
+  const workspace = await createWorkspace({ name: uniqueName("Workspace") }, owner.id, db);
+  return { owner, workspace };
+}
+
+async function setupWorkspaceWithProject(db: DbClient): Promise<WorkspaceFixture> {
+  const { owner, workspace } = await setupWorkspace(db);
+  const project = await createProject(
+    { workspaceId: workspace.id, actorId: owner.id, name: uniqueName("Project") },
     db,
   );
-  return { owner, team, project };
+  return { owner, workspace, project };
 }
 
-/** 直插成员关系（owner 由 createTeam 自动建立，其他角色用本函数）。 */
 async function addMember(
   db: DbClient,
-  teamId: string,
+  workspaceId: string,
   userId: string,
-  role: "owner" | "admin" | "member",
+  role: "admin" | "member",
 ): Promise<void> {
-  await db.insert(teamMemberships).values({ teamId, userId, role });
+  await db.insert(workspaceMemberships).values({ workspaceId, userId, role });
 }
 
-/** 统计某任务的某类通知条数。 */
+async function addGuest(
+  db: DbClient,
+  workspaceId: string,
+  userId: string,
+  projectIds: string[],
+): Promise<void> {
+  const [membership] = await db
+    .insert(workspaceMemberships)
+    .values({ workspaceId, userId, role: "guest" })
+    .returning();
+  if (projectIds.length > 0) {
+    await db.insert(workspaceGuestProjects).values(
+      projectIds.map((projectId) => ({ membershipId: membership!.id, projectId })),
+    );
+  }
+}
+
 async function countNotifications(
   db: DbClient,
   taskId: string,
@@ -117,7 +141,7 @@ async function countNotifications(
   return rows.length;
 }
 
-describe.skipIf(!hasTestDatabase)("团队任务 service", () => {
+describe.skipIf(!hasTestDatabase)("任务 service", () => {
   let db: DbClient;
 
   beforeEach(async () => {
@@ -129,14 +153,14 @@ describe.skipIf(!hasTestDatabase)("团队任务 service", () => {
   });
 
   describe("创建任务", () => {
-    it("member 可创建：spaceType 为 team、默认指派自己、字段已清洗", async () => {
-      const { team, project } = await setupTeamWithProject(db);
+    it("member 可创建：字段清洗、默认指派自己、零散任务属 workspace", async () => {
+      const { workspace, project } = await setupWorkspaceWithProject(db);
       const member = await createUser(db, uniqueName("member"));
-      await addMember(db, team.id, member.id, "member");
+      await addMember(db, workspace.id, member.id, "member");
 
-      const task = await createTeamTask(
+      const task = await createTask(
         {
-          teamId: team.id,
+          workspaceId: workspace.id,
           projectId: project.id,
           actorId: member.id,
           title: "  写周报  ",
@@ -148,8 +172,8 @@ describe.skipIf(!hasTestDatabase)("团队任务 service", () => {
       );
 
       expect(task).toMatchObject({
+        workspaceId: workspace.id,
         projectId: project.id,
-        spaceType: "team",
         title: "写周报",
         description: "本周进展",
         status: "todo",
@@ -157,17 +181,62 @@ describe.skipIf(!hasTestDatabase)("团队任务 service", () => {
         startDate: "2026-10-28",
         dueDate: "2026-10-30",
       });
-      expect(await countNotifications(db, task.id, "task_assigned")).toBe(0);
+      expect(task).not.toHaveProperty("spaceType");
+      expect(Number.isNaN(Date.parse(task.createdAt))).toBe(false);
+      expect(Number.isNaN(Date.parse(task.updatedAt))).toBe(false);
+
+      const [row] = await db.select().from(tasks);
+      expect(row).toMatchObject({
+        workspaceId: workspace.id,
+        projectId: project.id,
+        assigneeId: member.id,
+        createdById: member.id,
+        status: "todo",
+        startDate: "2026-10-28",
+        dueDate: "2026-10-30",
+      });
+
+      const loose = await createTask(
+        { workspaceId: workspace.id, actorId: member.id, title: "零散任务" },
+        db,
+      );
+      expect(loose).toMatchObject({
+        workspaceId: workspace.id,
+        projectId: null,
+        status: "todo",
+        assigneeId: member.id,
+      });
+      expect(loose.description).toBeUndefined();
+      expect(loose.dueDate).toBeUndefined();
+    });
+
+    it("可选 status / priority；status=done 初始化 completedAt", async () => {
+      const { owner, workspace } = await setupWorkspace(db);
+
+      const task = await createTask(
+        {
+          workspaceId: workspace.id,
+          actorId: owner.id,
+          title: "初始完成",
+          status: "done",
+          priority: "high",
+        },
+        db,
+      );
+
+      expect(task).toMatchObject({ status: "done", priority: "high" });
+      expect(task.completedAt).not.toBeNull();
+      expect(Number.isNaN(Date.parse(task.completedAt!))).toBe(false);
     });
 
     it("指派他人：落库并给责任人发 task_assigned（字段完整）", async () => {
-      const { owner, team, project } = await setupTeamWithProject(db);
+      const { owner, workspace, project } = await setupWorkspaceWithProject(db);
       const member = await createUser(db, uniqueName("member"));
-      await addMember(db, team.id, member.id, "member");
+      await addMember(db, workspace.id, member.id, "member");
 
-      const task = await createTeamTask(
+      const task = await createTask(
         {
-          teamId: team.id,
+          workspaceId: workspace.id,
           projectId: project.id,
           actorId: owner.id,
           title: "设计评审",
@@ -186,7 +255,7 @@ describe.skipIf(!hasTestDatabase)("团队任务 service", () => {
       expect(row).toMatchObject({
         userId: member.id,
         type: "task_assigned",
-        teamId: team.id,
+        workspaceId: workspace.id,
         projectId: project.id,
         taskId: task.id,
         actorId: owner.id,
@@ -194,14 +263,16 @@ describe.skipIf(!hasTestDatabase)("团队任务 service", () => {
       });
     });
 
-    it("指派非团队成员：按字段 assigneeId 拒绝", async () => {
-      const { owner, team, project } = await setupTeamWithProject(db);
+    it("指派非成员或 guest：按字段 assigneeId 拒绝", async () => {
+      const { owner, workspace, project } = await setupWorkspaceWithProject(db);
       const outsider = await createUser(db, uniqueName("outsider"));
+      const guest = await createUser(db, uniqueName("guest"));
+      await addGuest(db, workspace.id, guest.id, [project.id]);
 
       await expect(
-        createTeamTask(
+        createTask(
           {
-            teamId: team.id,
+            workspaceId: workspace.id,
             projectId: project.id,
             actorId: owner.id,
             title: "越权指派",
@@ -210,14 +281,27 @@ describe.skipIf(!hasTestDatabase)("团队任务 service", () => {
           db,
         ),
       ).rejects.toMatchObject({ name: "DomainError", field: "assigneeId" });
+
+      await expect(
+        createTask(
+          {
+            workspaceId: workspace.id,
+            projectId: project.id,
+            actorId: owner.id,
+            title: "指派游客",
+            assigneeId: guest.id,
+          },
+          db,
+        ),
+      ).rejects.toMatchObject({ name: "DomainError", field: "assigneeId" });
     });
 
     it("指派者就是自己时不发通知", async () => {
-      const { owner, team, project } = await setupTeamWithProject(db);
+      const { owner, workspace, project } = await setupWorkspaceWithProject(db);
 
-      const task = await createTeamTask(
+      const task = await createTask(
         {
-          teamId: team.id,
+          workspaceId: workspace.id,
           projectId: project.id,
           actorId: owner.id,
           title: "自派任务",
@@ -229,31 +313,65 @@ describe.skipIf(!hasTestDatabase)("团队任务 service", () => {
       expect(await countNotifications(db, task.id, "task_assigned")).toBe(0);
     });
 
-    it("非成员不能建任务", async () => {
-      const { team, project } = await setupTeamWithProject(db);
+    it("非成员与 guest 不能建任务", async () => {
+      const { owner, workspace, project } = await setupWorkspaceWithProject(db);
       const outsider = await createUser(db, uniqueName("outsider"));
+      const guest = await createUser(db, uniqueName("guest"));
+      await addGuest(db, workspace.id, guest.id, [project.id]);
 
       await expect(
-        createTeamTask(
-          { teamId: team.id, projectId: project.id, actorId: outsider.id, title: "外部任务" },
+        createTask(
+          { workspaceId: workspace.id, projectId: project.id, actorId: outsider.id, title: "外部任务" },
           db,
         ),
       ).rejects.toBeInstanceOf(DomainError);
+
+      await expect(
+        createTask(
+          { workspaceId: workspace.id, projectId: project.id, actorId: guest.id, title: "游客任务" },
+          db,
+        ),
+      ).rejects.toBeInstanceOf(DomainError);
+      expect(owner.id).toBeTruthy();
+    });
+
+    it("项目不在同 workspace → projectNotFound 且不落库", async () => {
+      const first = await setupWorkspaceWithProject(db);
+      const second = await setupWorkspaceWithProject(db);
+
+      await expect(
+        createTask(
+          {
+            workspaceId: first.workspace.id,
+            projectId: second.project.id,
+            actorId: first.owner.id,
+            title: "跨空间任务",
+          },
+          db,
+        ),
+      ).rejects.toMatchObject({ field: "projectId", i18n: { key: "projectNotFound" } });
+      expect(await db.select().from(tasks)).toHaveLength(0);
     });
   });
 
   describe("编辑与改派", () => {
     it("member 改自己负责的任务成功", async () => {
-      const { team, project } = await setupTeamWithProject(db);
+      const { workspace, project } = await setupWorkspaceWithProject(db);
       const member = await createUser(db, uniqueName("member"));
-      await addMember(db, team.id, member.id, "member");
-      const task = await createTeamTask(
-        { teamId: team.id, projectId: project.id, actorId: member.id, title: "旧标题" },
+      await addMember(db, workspace.id, member.id, "member");
+      const task = await createTask(
+        { workspaceId: workspace.id, projectId: project.id, actorId: member.id, title: "旧标题" },
         db,
       );
 
-      const updated = await updateTeamTask(
-        { teamId: team.id, taskId: task.id, actorId: member.id, title: "新标题", status: "in_progress" },
+      const updated = await updateTask(
+        {
+          workspaceId: workspace.id,
+          taskId: task.id,
+          actorId: member.id,
+          title: "新标题",
+          status: "in_progress",
+        },
         db,
       );
 
@@ -261,30 +379,51 @@ describe.skipIf(!hasTestDatabase)("团队任务 service", () => {
     });
 
     it("member 改他人任务被拒绝", async () => {
-      const { owner, team, project } = await setupTeamWithProject(db);
+      const { owner, workspace, project } = await setupWorkspaceWithProject(db);
       const member = await createUser(db, uniqueName("member"));
-      await addMember(db, team.id, member.id, "member");
-      const task = await createTeamTask(
-        { teamId: team.id, projectId: project.id, actorId: owner.id, title: "owner 的任务", assigneeId: owner.id },
+      await addMember(db, workspace.id, member.id, "member");
+      const task = await createTask(
+        {
+          workspaceId: workspace.id,
+          projectId: project.id,
+          actorId: owner.id,
+          title: "owner 的任务",
+          assigneeId: owner.id,
+        },
         db,
       );
 
       await expect(
-        updateTeamTask({ teamId: team.id, taskId: task.id, actorId: member.id, title: "篡改" }, db),
+        updateTask(
+          { workspaceId: workspace.id, taskId: task.id, actorId: member.id, title: "篡改" },
+          db,
+        ),
       ).rejects.toBeInstanceOf(TaskPermissionError);
     });
 
     it("owner 改他人任务：成功且原责任人收到 task_changed_by_admin", async () => {
-      const { owner, team, project } = await setupTeamWithProject(db);
+      const { owner, workspace, project } = await setupWorkspaceWithProject(db);
       const member = await createUser(db, uniqueName("member"));
-      await addMember(db, team.id, member.id, "member");
-      const task = await createTeamTask(
-        { teamId: team.id, projectId: project.id, actorId: owner.id, title: "待办", assigneeId: member.id },
+      await addMember(db, workspace.id, member.id, "member");
+      const task = await createTask(
+        {
+          workspaceId: workspace.id,
+          projectId: project.id,
+          actorId: owner.id,
+          title: "待办",
+          assigneeId: member.id,
+        },
         db,
       );
 
-      await updateTeamTask(
-        { teamId: team.id, taskId: task.id, actorId: owner.id, title: "已调整", dueDate: "2026-11-01" },
+      await updateTask(
+        {
+          workspaceId: workspace.id,
+          taskId: task.id,
+          actorId: owner.id,
+          title: "已调整",
+          dueDate: "2026-11-01",
+        },
         db,
       );
 
@@ -298,17 +437,21 @@ describe.skipIf(!hasTestDatabase)("团队任务 service", () => {
           ),
         );
 
-      expect(row).toMatchObject({ userId: member.id, actorId: owner.id });
+      expect(row).toMatchObject({
+        userId: member.id,
+        actorId: owner.id,
+        workspaceId: workspace.id,
+      });
     });
 
     it("优先级：创建可带三档，更新未传不改、非法值拒绝", async () => {
-      const { team, project } = await setupTeamWithProject(db);
+      const { workspace, project } = await setupWorkspaceWithProject(db);
       const member = await createUser(db, uniqueName("member"));
-      await addMember(db, team.id, member.id, "member");
+      await addMember(db, workspace.id, member.id, "member");
 
-      const task = await createTeamTask(
+      const task = await createTask(
         {
-          teamId: team.id,
+          workspaceId: workspace.id,
           projectId: project.id,
           actorId: member.id,
           title: "带优先级",
@@ -318,27 +461,28 @@ describe.skipIf(!hasTestDatabase)("团队任务 service", () => {
       );
       expect(task.priority).toBe("high");
 
-      const lowered = await updateTeamTask(
-        {
-          teamId: team.id,
-          taskId: task.id,
-          actorId: member.id,
-          priority: "low",
-        },
+      const detail = await getTaskDetail(
+        { workspaceId: workspace.id, taskId: task.id, actorId: member.id },
+        db,
+      );
+      expect(detail?.priority).toBe("high");
+
+      const lowered = await updateTask(
+        { workspaceId: workspace.id, taskId: task.id, actorId: member.id, priority: "low" },
         db,
       );
       expect(lowered.priority).toBe("low");
 
-      const untouched = await updateTeamTask(
-        { teamId: team.id, taskId: task.id, actorId: member.id, title: "改名" },
+      const untouched = await updateTask(
+        { workspaceId: workspace.id, taskId: task.id, actorId: member.id, title: "改名不改优先级" },
         db,
       );
       expect(untouched.priority).toBe("low");
 
       await expect(
-        updateTeamTask(
+        updateTask(
           {
-            teamId: team.id,
+            workspaceId: workspace.id,
             taskId: task.id,
             actorId: member.id,
             priority: "urgent" as never,
@@ -349,12 +493,12 @@ describe.skipIf(!hasTestDatabase)("团队任务 service", () => {
     });
 
     it("owner 原样保存（字段值未变）不产生 task_changed_by_admin，也不推进 updatedAt", async () => {
-      const { owner, team, project } = await setupTeamWithProject(db);
+      const { owner, workspace, project } = await setupWorkspaceWithProject(db);
       const member = await createUser(db, uniqueName("member"));
-      await addMember(db, team.id, member.id, "member");
-      const task = await createTeamTask(
+      await addMember(db, workspace.id, member.id, "member");
+      const task = await createTask(
         {
-          teamId: team.id,
+          workspaceId: workspace.id,
           projectId: project.id,
           actorId: owner.id,
           title: "待办",
@@ -365,10 +509,9 @@ describe.skipIf(!hasTestDatabase)("团队任务 service", () => {
         db,
       );
 
-      // 编辑弹窗会原样回传全部字段：值都没变时不应算作「管理员改动」。
-      const saved = await updateTeamTask(
+      const saved = await updateTask(
         {
-          teamId: team.id,
+          workspaceId: workspace.id,
           taskId: task.id,
           actorId: owner.id,
           title: "待办",
@@ -383,28 +526,37 @@ describe.skipIf(!hasTestDatabase)("团队任务 service", () => {
     });
 
     it("owner 改自己负责的任务不产生 task_changed_by_admin", async () => {
-      const { owner, team, project } = await setupTeamWithProject(db);
-      const task = await createTeamTask(
-        { teamId: team.id, projectId: project.id, actorId: owner.id, title: "自己的" },
+      const { owner, workspace, project } = await setupWorkspaceWithProject(db);
+      const task = await createTask(
+        { workspaceId: workspace.id, projectId: project.id, actorId: owner.id, title: "自己的" },
         db,
       );
 
-      await updateTeamTask({ teamId: team.id, taskId: task.id, actorId: owner.id, title: "改过" }, db);
+      await updateTask(
+        { workspaceId: workspace.id, taskId: task.id, actorId: owner.id, title: "改过" },
+        db,
+      );
 
       expect(await countNotifications(db, task.id, "task_changed_by_admin")).toBe(0);
     });
 
     it("owner 改派：新责任人收到 task_assigned", async () => {
-      const { owner, team, project } = await setupTeamWithProject(db);
+      const { owner, workspace, project } = await setupWorkspaceWithProject(db);
       const member = await createUser(db, uniqueName("member"));
-      await addMember(db, team.id, member.id, "member");
-      const task = await createTeamTask(
-        { teamId: team.id, projectId: project.id, actorId: owner.id, title: "改派", assigneeId: owner.id },
+      await addMember(db, workspace.id, member.id, "member");
+      const task = await createTask(
+        {
+          workspaceId: workspace.id,
+          projectId: project.id,
+          actorId: owner.id,
+          title: "改派",
+          assigneeId: owner.id,
+        },
         db,
       );
 
-      const updated = await updateTeamTask(
-        { teamId: team.id, taskId: task.id, actorId: owner.id, assigneeId: member.id },
+      const updated = await updateTask(
+        { workspaceId: workspace.id, taskId: task.id, actorId: owner.id, assigneeId: member.id },
         db,
       );
 
@@ -420,67 +572,95 @@ describe.skipIf(!hasTestDatabase)("团队任务 service", () => {
           ),
         );
 
-      expect(row).toMatchObject({ userId: member.id, actorId: owner.id });
+      expect(row).toMatchObject({
+        userId: member.id,
+        actorId: owner.id,
+        workspaceId: workspace.id,
+      });
     });
 
     it("member 改派自己的任务成功并通知新责任人", async () => {
-      const { owner, team, project } = await setupTeamWithProject(db);
+      const { workspace, project } = await setupWorkspaceWithProject(db);
       const member = await createUser(db, uniqueName("member"));
       const teammate = await createUser(db, uniqueName("teammate"));
-      await addMember(db, team.id, member.id, "member");
-      await addMember(db, team.id, teammate.id, "member");
-      const task = await createTeamTask(
-        { teamId: team.id, projectId: project.id, actorId: member.id, title: "转交" },
+      await addMember(db, workspace.id, member.id, "member");
+      await addMember(db, workspace.id, teammate.id, "member");
+      const task = await createTask(
+        { workspaceId: workspace.id, projectId: project.id, actorId: member.id, title: "转交" },
         db,
       );
 
-      const updated = await updateTeamTask(
-        { teamId: team.id, taskId: task.id, actorId: member.id, assigneeId: teammate.id },
+      const updated = await updateTask(
+        {
+          workspaceId: workspace.id,
+          taskId: task.id,
+          actorId: member.id,
+          assigneeId: teammate.id,
+        },
         db,
       );
 
       expect(updated.assigneeId).toBe(teammate.id);
       expect(await countNotifications(db, task.id, "task_assigned")).toBe(1);
-      expect(owner.id).toBeTruthy();
     });
 
     it("member 改派他人任务被拒绝", async () => {
-      const { owner, team, project } = await setupTeamWithProject(db);
+      const { owner, workspace, project } = await setupWorkspaceWithProject(db);
       const member = await createUser(db, uniqueName("member"));
-      await addMember(db, team.id, member.id, "member");
-      const task = await createTeamTask(
-        { teamId: team.id, projectId: project.id, actorId: owner.id, title: "别人的", assigneeId: owner.id },
+      await addMember(db, workspace.id, member.id, "member");
+      const task = await createTask(
+        {
+          workspaceId: workspace.id,
+          projectId: project.id,
+          actorId: owner.id,
+          title: "别人的",
+          assigneeId: owner.id,
+        },
         db,
       );
 
       await expect(
-        updateTeamTask(
-          { teamId: team.id, taskId: task.id, actorId: member.id, assigneeId: member.id },
+        updateTask(
+          {
+            workspaceId: workspace.id,
+            taskId: task.id,
+            actorId: member.id,
+            assigneeId: member.id,
+          },
           db,
         ),
       ).rejects.toBeInstanceOf(TaskPermissionError);
     });
 
-    it("改派给非成员：按字段 assigneeId 拒绝", async () => {
-      const { owner, team, project } = await setupTeamWithProject(db);
+    it("改派给非成员或 guest：按字段 assigneeId 拒绝", async () => {
+      const { owner, workspace, project } = await setupWorkspaceWithProject(db);
       const outsider = await createUser(db, uniqueName("outsider"));
-      const task = await createTeamTask(
-        { teamId: team.id, projectId: project.id, actorId: owner.id, title: "任务" },
+      const guest = await createUser(db, uniqueName("guest"));
+      await addGuest(db, workspace.id, guest.id, [project.id]);
+      const task = await createTask(
+        { workspaceId: workspace.id, projectId: project.id, actorId: owner.id, title: "任务" },
         db,
       );
 
       await expect(
-        updateTeamTask(
-          { teamId: team.id, taskId: task.id, actorId: owner.id, assigneeId: outsider.id },
+        updateTask(
+          { workspaceId: workspace.id, taskId: task.id, actorId: owner.id, assigneeId: outsider.id },
+          db,
+        ),
+      ).rejects.toMatchObject({ field: "assigneeId" });
+
+      await expect(
+        updateTask(
+          { workspaceId: workspace.id, taskId: task.id, actorId: owner.id, assigneeId: guest.id },
           db,
         ),
       ).rejects.toMatchObject({ field: "assigneeId" });
     });
 
     it("状态翻 done 写 completed_at，重开清空，done→done 不变", async () => {
-      const { owner, team, project } = await setupTeamWithProject(db);
-      const task = await createTeamTask(
-        { teamId: team.id, projectId: project.id, actorId: owner.id, title: "状态流转" },
+      const { owner, workspace, project } = await setupWorkspaceWithProject(db);
+      const task = await createTask(
+        { workspaceId: workspace.id, projectId: project.id, actorId: owner.id, title: "状态流转" },
         db,
       );
 
@@ -495,54 +675,355 @@ describe.skipIf(!hasTestDatabase)("团队任务 service", () => {
 
       expect(await readCompletedAt()).toBeNull();
 
-      await updateTeamTask(
-        { teamId: team.id, taskId: task.id, actorId: owner.id, status: "done" },
+      await updateTask(
+        { workspaceId: workspace.id, taskId: task.id, actorId: owner.id, status: "done" },
         db,
       );
       const doneAt = await readCompletedAt();
       expect(doneAt).not.toBeNull();
       expect(Math.abs(doneAt!.getTime() - Date.now())).toBeLessThan(60_000);
 
-      await updateTeamTask(
-        { teamId: team.id, taskId: task.id, actorId: owner.id, status: "todo" },
+      await updateTask(
+        { workspaceId: workspace.id, taskId: task.id, actorId: owner.id, status: "todo" },
         db,
       );
       expect(await readCompletedAt()).toBeNull();
 
-      await updateTeamTask(
-        { teamId: team.id, taskId: task.id, actorId: owner.id, status: "done" },
+      await updateTask(
+        { workspaceId: workspace.id, taskId: task.id, actorId: owner.id, status: "done" },
         db,
       );
       const t1 = await readCompletedAt();
       expect(t1).not.toBeNull();
 
-      await updateTeamTask(
-        { teamId: team.id, taskId: task.id, actorId: owner.id, status: "done" },
+      await updateTask(
+        { workspaceId: workspace.id, taskId: task.id, actorId: owner.id, status: "done" },
         db,
       );
       expect((await readCompletedAt())!.getTime()).toBe(t1!.getTime());
+    });
+
+    it("更新只改传入字段、清空描述/日期、刷新 updatedAt", async () => {
+      const { owner, workspace } = await setupWorkspace(db);
+      const task = await createTask(
+        {
+          workspaceId: workspace.id,
+          actorId: owner.id,
+          title: "旧标题",
+          description: "旧描述",
+          startDate: "2026-10-28",
+          dueDate: "2026-10-30",
+        },
+        db,
+      );
+
+      await db
+        .update(tasks)
+        .set({ updatedAt: new Date("2026-01-01T00:00:00.000Z") })
+        .where(eq(tasks.id, task.id));
+
+      const updated = await updateTask(
+        {
+          workspaceId: workspace.id,
+          taskId: task.id,
+          actorId: owner.id,
+          title: "新标题",
+          description: "新描述",
+          startDate: "2026-12-01",
+          dueDate: "2026-12-31",
+          status: "done",
+        },
+        db,
+      );
+
+      expect(updated).toMatchObject({
+        id: task.id,
+        title: "新标题",
+        description: "新描述",
+        startDate: "2026-12-01",
+        dueDate: "2026-12-31",
+        status: "done",
+      });
+      expect(Date.parse(updated.updatedAt)).toBeGreaterThan(
+        Date.parse("2026-01-01T00:00:00.000Z"),
+      );
+
+      const cleared = await updateTask(
+        {
+          workspaceId: workspace.id,
+          taskId: task.id,
+          actorId: owner.id,
+          description: "   ",
+          dueDate: null,
+          startDate: null,
+        },
+        db,
+      );
+      expect(cleared.description).toBeUndefined();
+      expect(cleared.dueDate).toBeUndefined();
+      expect(cleared.startDate).toBeUndefined();
+    });
+
+    it("开始时间晚于截止时间被拦截", async () => {
+      const { owner, workspace, project } = await setupWorkspaceWithProject(db);
+
+      await expect(
+        createTask(
+          {
+            workspaceId: workspace.id,
+            projectId: project.id,
+            actorId: owner.id,
+            title: "格式",
+            startDate: "2026/10/28",
+          },
+          db,
+        ),
+      ).rejects.toMatchObject({ field: "startDate" });
+      await expect(
+        createTask(
+          {
+            workspaceId: workspace.id,
+            projectId: project.id,
+            actorId: owner.id,
+            title: "晚于截止",
+            startDate: "2026-11-02",
+            dueDate: "2026-11-01",
+          },
+          db,
+        ),
+      ).rejects.toMatchObject({ field: "startDate" });
+      expect(await db.select().from(tasks)).toHaveLength(0);
+
+      const task = await createTask(
+        {
+          workspaceId: workspace.id,
+          projectId: project.id,
+          actorId: owner.id,
+          title: "日期联动",
+          startDate: "2026-10-01",
+          dueDate: "2026-10-31",
+        },
+        db,
+      );
+
+      await expect(
+        updateTask(
+          { workspaceId: workspace.id, taskId: task.id, actorId: owner.id, dueDate: "2026-09-30" },
+          db,
+        ),
+      ).rejects.toMatchObject({ field: "startDate" });
+
+      const updated = await updateTask(
+        {
+          workspaceId: workspace.id,
+          taskId: task.id,
+          actorId: owner.id,
+          startDate: "2026-09-01",
+          dueDate: "2026-09-30",
+        },
+        db,
+      );
+      expect(updated).toMatchObject({ startDate: "2026-09-01", dueDate: "2026-09-30" });
+    });
+
+    it("换项目：写入新项目并清空里程碑；projectId null 挪出项目", async () => {
+      const { owner, workspace, project } = await setupWorkspaceWithProject(db);
+      const target = await createProject(
+        { workspaceId: workspace.id, actorId: owner.id, name: uniqueName("Target") },
+        db,
+      );
+      const milestone = await addProjectMilestone(
+        {
+          workspaceId: workspace.id,
+          projectId: project.id,
+          actorId: owner.id,
+          name: uniqueName("M"),
+          dueDate: "2026-12-20",
+        },
+        db,
+      );
+      const task = await createTask(
+        {
+          workspaceId: workspace.id,
+          projectId: project.id,
+          actorId: owner.id,
+          title: uniqueName("T"),
+          milestoneId: milestone.id,
+        },
+        db,
+      );
+
+      const moved = await updateTask(
+        { workspaceId: workspace.id, taskId: task.id, actorId: owner.id, projectId: target.id },
+        db,
+      );
+      expect(moved.projectId).toBe(target.id);
+      expect(moved.milestoneId).toBeUndefined();
+
+      const movedBack = await updateTask(
+        { workspaceId: workspace.id, taskId: task.id, actorId: owner.id, projectId: project.id },
+        db,
+      );
+      const reMilestoned = await updateTask(
+        {
+          workspaceId: workspace.id,
+          taskId: task.id,
+          actorId: owner.id,
+          milestoneId: milestone.id,
+        },
+        db,
+      );
+      expect(reMilestoned.milestoneId).toBe(milestone.id);
+      expect(movedBack.updatedAt).toBeTruthy();
+
+      const loose = await updateTask(
+        { workspaceId: workspace.id, taskId: task.id, actorId: owner.id, projectId: null },
+        db,
+      );
+      expect(loose.projectId).toBeNull();
+      expect(loose.milestoneId).toBeUndefined();
+    });
+
+    it("换项目：他 workspace 的项目 → projectNotFound", async () => {
+      const { owner, workspace, project } = await setupWorkspaceWithProject(db);
+      const other = await setupWorkspaceWithProject(db);
+      const task = await createTask(
+        { workspaceId: workspace.id, projectId: project.id, actorId: owner.id, title: uniqueName("T") },
+        db,
+      );
+
+      await expect(
+        updateTask(
+          { workspaceId: workspace.id, taskId: task.id, actorId: owner.id, projectId: other.project.id },
+          db,
+        ),
+      ).rejects.toMatchObject({ field: "projectId", i18n: { key: "projectNotFound" } });
+    });
+
+    it("member 换他人任务的项目 → TaskPermissionError", async () => {
+      const { owner, workspace, project } = await setupWorkspaceWithProject(db);
+      const member = await createUser(db, uniqueName("member"));
+      await addMember(db, workspace.id, member.id, "member");
+      const target = await createProject(
+        { workspaceId: workspace.id, actorId: owner.id, name: uniqueName("Target") },
+        db,
+      );
+      const task = await createTask(
+        {
+          workspaceId: workspace.id,
+          projectId: project.id,
+          actorId: owner.id,
+          title: uniqueName("T"),
+          assigneeId: owner.id,
+        },
+        db,
+      );
+
+      await expect(
+        updateTask(
+          { workspaceId: workspace.id, taskId: task.id, actorId: member.id, projectId: target.id },
+          db,
+        ),
+      ).rejects.toBeInstanceOf(TaskPermissionError);
+    });
+
+    it("换项目：带旧项目 milestoneId → milestoneInvalid", async () => {
+      const { owner, workspace, project } = await setupWorkspaceWithProject(db);
+      const target = await createProject(
+        { workspaceId: workspace.id, actorId: owner.id, name: uniqueName("Target") },
+        db,
+      );
+      const milestone = await addProjectMilestone(
+        {
+          workspaceId: workspace.id,
+          projectId: project.id,
+          actorId: owner.id,
+          name: uniqueName("M"),
+          dueDate: "2026-12-20",
+        },
+        db,
+      );
+      const task = await createTask(
+        {
+          workspaceId: workspace.id,
+          projectId: project.id,
+          actorId: owner.id,
+          title: uniqueName("T"),
+          milestoneId: milestone.id,
+        },
+        db,
+      );
+
+      await expect(
+        updateTask(
+          {
+            workspaceId: workspace.id,
+            taskId: task.id,
+            actorId: owner.id,
+            projectId: target.id,
+            milestoneId: milestone.id,
+          },
+          db,
+        ),
+      ).rejects.toMatchObject({ field: "milestoneId", i18n: { key: "milestoneInvalid" } });
+    });
+
+    it("projectId 传原值：不写库、updatedAt 不变；member 传原值仍走权限门", async () => {
+      const { owner, workspace, project } = await setupWorkspaceWithProject(db);
+      const member = await createUser(db, uniqueName("member"));
+      await addMember(db, workspace.id, member.id, "member");
+      const task = await createTask(
+        {
+          workspaceId: workspace.id,
+          projectId: project.id,
+          actorId: owner.id,
+          title: uniqueName("T"),
+          assigneeId: owner.id,
+        },
+        db,
+      );
+
+      const updated = await updateTask(
+        { workspaceId: workspace.id, taskId: task.id, actorId: owner.id, projectId: project.id },
+        db,
+      );
+      expect(updated.updatedAt).toBe(task.updatedAt);
+      expect(updated.projectId).toBe(project.id);
+
+      await expect(
+        updateTask(
+          { workspaceId: workspace.id, taskId: task.id, actorId: member.id, projectId: project.id },
+          db,
+        ),
+      ).rejects.toBeInstanceOf(TaskPermissionError);
     });
   });
 
   describe("评论", () => {
     it("评论他人任务通知责任人；评论自己的任务不通知", async () => {
-      const { owner, team, project } = await setupTeamWithProject(db);
+      const { owner, workspace, project } = await setupWorkspaceWithProject(db);
       const member = await createUser(db, uniqueName("member"));
-      await addMember(db, team.id, member.id, "member");
-      const task = await createTeamTask(
-        { teamId: team.id, projectId: project.id, actorId: owner.id, title: "讨论", assigneeId: member.id },
+      await addMember(db, workspace.id, member.id, "member");
+      const task = await createTask(
+        {
+          workspaceId: workspace.id,
+          projectId: project.id,
+          actorId: owner.id,
+          title: "讨论",
+          assigneeId: member.id,
+        },
         db,
       );
 
-      await addTeamComment(
-        { teamId: team.id, taskId: task.id, actorId: owner.id, content: "  进度如何？  " },
+      await addComment(
+        { workspaceId: workspace.id, taskId: task.id, actorId: owner.id, content: "  进度如何？  " },
         db,
       );
 
       expect(await countNotifications(db, task.id, "task_commented")).toBe(1);
 
-      await addTeamComment(
-        { teamId: team.id, taskId: task.id, actorId: member.id, content: "已完成" },
+      await addComment(
+        { workspaceId: workspace.id, taskId: task.id, actorId: member.id, content: "已完成" },
         db,
       );
 
@@ -550,20 +1031,32 @@ describe.skipIf(!hasTestDatabase)("团队任务 service", () => {
     });
 
     it("幂等撞车：两名成员先后评论同一任务，评论两条、task_commented 一条", async () => {
-      const { owner, team, project } = await setupTeamWithProject(db);
+      const { owner, workspace, project } = await setupWorkspaceWithProject(db);
       const assignee = await createUser(db, uniqueName("assignee"));
       const first = await createUser(db, uniqueName("first"));
       const second = await createUser(db, uniqueName("second"));
-      await addMember(db, team.id, assignee.id, "member");
-      await addMember(db, team.id, first.id, "member");
-      await addMember(db, team.id, second.id, "member");
-      const task = await createTeamTask(
-        { teamId: team.id, projectId: project.id, actorId: owner.id, title: "多人评论", assigneeId: assignee.id },
+      await addMember(db, workspace.id, assignee.id, "member");
+      await addMember(db, workspace.id, first.id, "member");
+      await addMember(db, workspace.id, second.id, "member");
+      const task = await createTask(
+        {
+          workspaceId: workspace.id,
+          projectId: project.id,
+          actorId: owner.id,
+          title: "多人评论",
+          assigneeId: assignee.id,
+        },
         db,
       );
 
-      await addTeamComment({ teamId: team.id, taskId: task.id, actorId: first.id, content: "一" }, db);
-      await addTeamComment({ teamId: team.id, taskId: task.id, actorId: second.id, content: "二" }, db);
+      await addComment(
+        { workspaceId: workspace.id, taskId: task.id, actorId: first.id, content: "一" },
+        db,
+      );
+      await addComment(
+        { workspaceId: workspace.id, taskId: task.id, actorId: second.id, content: "二" },
+        db,
+      );
 
       const commentRows = await db.select().from(comments).where(eq(comments.taskId, task.id));
       expect(commentRows).toHaveLength(2);
@@ -571,78 +1064,129 @@ describe.skipIf(!hasTestDatabase)("团队任务 service", () => {
     });
 
     it("非成员不能评论", async () => {
-      const { owner, team, project } = await setupTeamWithProject(db);
+      const { owner, workspace, project } = await setupWorkspaceWithProject(db);
       const outsider = await createUser(db, uniqueName("outsider"));
-      const task = await createTeamTask(
-        { teamId: team.id, projectId: project.id, actorId: owner.id, title: "任务" },
+      const task = await createTask(
+        { workspaceId: workspace.id, projectId: project.id, actorId: owner.id, title: "任务" },
         db,
       );
 
       await expect(
-        addTeamComment({ teamId: team.id, taskId: task.id, actorId: outsider.id, content: "路过" }, db),
+        addComment(
+          { workspaceId: workspace.id, taskId: task.id, actorId: outsider.id, content: "路过" },
+          db,
+        ),
       ).rejects.toBeInstanceOf(DomainError);
     });
 
     it("只能删除自己的评论：删除他人的被拒绝，删除自己的成功", async () => {
-      const { owner, team, project } = await setupTeamWithProject(db);
+      const { owner, workspace, project } = await setupWorkspaceWithProject(db);
       const member = await createUser(db, uniqueName("member"));
-      await addMember(db, team.id, member.id, "member");
-      const task = await createTeamTask(
-        { teamId: team.id, projectId: project.id, actorId: owner.id, title: "任务" },
+      await addMember(db, workspace.id, member.id, "member");
+      const task = await createTask(
+        { workspaceId: workspace.id, projectId: project.id, actorId: owner.id, title: "任务" },
         db,
       );
-      const comment = await addTeamComment(
-        { teamId: team.id, taskId: task.id, actorId: member.id, content: "我的评论" },
+      const comment = await addComment(
+        { workspaceId: workspace.id, taskId: task.id, actorId: member.id, content: "我的评论" },
         db,
       );
 
       await expect(
-        deleteTeamComment(
-          { teamId: team.id, taskId: task.id, actorId: owner.id, commentId: comment.id },
+        deleteComment(
+          {
+            workspaceId: workspace.id,
+            taskId: task.id,
+            actorId: owner.id,
+            commentId: comment.id,
+          },
           db,
         ),
       ).rejects.toBeInstanceOf(DomainError);
 
-      await deleteTeamComment(
-        { teamId: team.id, taskId: task.id, actorId: member.id, commentId: comment.id },
+      await deleteComment(
+        {
+          workspaceId: workspace.id,
+          taskId: task.id,
+          actorId: member.id,
+          commentId: comment.id,
+        },
         db,
       );
       expect(await db.select().from(comments).where(eq(comments.id, comment.id))).toHaveLength(0);
+    });
+
+    it("评论校验：空内容与超长内容按字段 content 拒绝", async () => {
+      const { owner, workspace } = await setupWorkspace(db);
+      const task = await createTask(
+        { workspaceId: workspace.id, actorId: owner.id, title: "合法" },
+        db,
+      );
+
+      await expect(
+        addComment({ workspaceId: workspace.id, taskId: task.id, actorId: owner.id, content: "   " }, db),
+      ).rejects.toMatchObject({ field: "content" });
+      await expect(
+        addComment(
+          {
+            workspaceId: workspace.id,
+            taskId: task.id,
+            actorId: owner.id,
+            content: "b".repeat(501),
+          },
+          db,
+        ),
+      ).rejects.toMatchObject({ field: "content" });
     });
   });
 
   describe("子任务", () => {
     it("member 不能在他人任务上加子任务", async () => {
-      const { owner, team, project } = await setupTeamWithProject(db);
+      const { owner, workspace, project } = await setupWorkspaceWithProject(db);
       const member = await createUser(db, uniqueName("member"));
-      await addMember(db, team.id, member.id, "member");
-      const task = await createTeamTask(
-        { teamId: team.id, projectId: project.id, actorId: owner.id, title: "任务", assigneeId: owner.id },
+      await addMember(db, workspace.id, member.id, "member");
+      const task = await createTask(
+        {
+          workspaceId: workspace.id,
+          projectId: project.id,
+          actorId: owner.id,
+          title: "任务",
+          assigneeId: owner.id,
+        },
         db,
       );
 
       await expect(
-        addTeamSubtask({ teamId: team.id, taskId: task.id, actorId: member.id, title: "拆解" }, db),
+        addSubtask(
+          { workspaceId: workspace.id, taskId: task.id, actorId: member.id, title: "拆解" },
+          db,
+        ),
       ).rejects.toBeInstanceOf(TaskPermissionError);
     });
 
     it("在自己的任务上加 / 勾 / 删子任务成功；勾选不改主任务状态与 updatedAt", async () => {
-      const { team, project } = await setupTeamWithProject(db);
+      const { workspace, project } = await setupWorkspaceWithProject(db);
       const member = await createUser(db, uniqueName("member"));
-      await addMember(db, team.id, member.id, "member");
-      const task = await createTeamTask(
-        { teamId: team.id, projectId: project.id, actorId: member.id, title: "任务" },
+      await addMember(db, workspace.id, member.id, "member");
+      const task = await createTask(
+        { workspaceId: workspace.id, projectId: project.id, actorId: member.id, title: "任务" },
         db,
       );
 
-      const subtask = await addTeamSubtask(
-        { teamId: team.id, taskId: task.id, actorId: member.id, title: "第一步" },
+      const subtask = await addSubtask(
+        { workspaceId: workspace.id, taskId: task.id, actorId: member.id, title: "第一步" },
         db,
       );
       expect(subtask).toMatchObject({ taskId: task.id, title: "第一步", completed: false });
 
-      const toggled = await toggleTeamSubtask(
-        { teamId: team.id, taskId: task.id, actorId: member.id, subtaskId: subtask.id, completed: true },
+      const toggled = await toggleSubtask(
+        {
+          workspaceId: workspace.id,
+          taskId: task.id,
+          actorId: member.id,
+          subtaskId: subtask.id,
+          completed: true,
+        },
         db,
       );
       expect(toggled.completed).toBe(true);
@@ -652,76 +1196,151 @@ describe.skipIf(!hasTestDatabase)("团队任务 service", () => {
       expect(taskRow!.status).toBe("todo");
       expect(taskRow!.updatedAt.toISOString()).toBe(task.updatedAt);
 
-      await removeTeamSubtask(
-        { teamId: team.id, taskId: task.id, actorId: member.id, subtaskId: subtask.id },
+      const reopened = await toggleSubtask(
+        {
+          workspaceId: workspace.id,
+          taskId: task.id,
+          actorId: member.id,
+          subtaskId: subtask.id,
+          completed: false,
+        },
+        db,
+      );
+      expect(reopened.completed).toBe(false);
+      expect(reopened.completedAt).toBeUndefined();
+
+      await removeSubtask(
+        {
+          workspaceId: workspace.id,
+          taskId: task.id,
+          actorId: member.id,
+          subtaskId: subtask.id,
+        },
         db,
       );
       expect(await db.select().from(subtasks).where(eq(subtasks.id, subtask.id))).toHaveLength(0);
     });
-  });
 
-  describe("可见性", () => {
-    it("非成员列表为空、详情为 null", async () => {
-      const { owner, team, project } = await setupTeamWithProject(db);
-      const outsider = await createUser(db, uniqueName("outsider"));
-      const task = await createTeamTask(
-        { teamId: team.id, projectId: project.id, actorId: owner.id, title: "私有" },
+    it("子任务：跨任务删除被拒绝；标题非法按字段 title 拒绝", async () => {
+      const { owner, workspace } = await setupWorkspace(db);
+      const task = await createTask({ workspaceId: workspace.id, actorId: owner.id, title: "任务 A" }, db);
+      const otherTask = await createTask(
+        { workspaceId: workspace.id, actorId: owner.id, title: "任务 B" },
         db,
       );
 
-      await expect(
-        listTeamProjectTasks({ teamId: team.id, projectId: project.id, actorId: outsider.id }, db),
-      ).resolves.toEqual([]);
-      await expect(
-        getTeamTaskDetail({ teamId: team.id, taskId: task.id, actorId: outsider.id }, db),
-      ).resolves.toBeNull();
-    });
-
-    it("个人任务不能被团队详情查到", async () => {
-      const { owner, team } = await setupTeamWithProject(db);
-      const personalTask = { id: crypto.randomUUID() };
-      await db.insert(tasks).values({
-        id: personalTask.id,
-        spaceType: "personal",
-        title: "个人任务",
-        assigneeId: owner.id,
-        createdById: owner.id,
-      });
-
-      await expect(
-        getTeamTaskDetail({ teamId: team.id, taskId: personalTask.id, actorId: owner.id }, db),
-      ).resolves.toBeNull();
-    });
-
-    it("跨团队操作被拒绝", async () => {
-      const first = await setupTeamWithProject(db);
-      const second = await setupTeamWithProject(db);
-      const task = await createTeamTask(
-        { teamId: first.team.id, projectId: first.project.id, actorId: first.owner.id, title: "跨团队" },
+      const subtask = await addSubtask(
+        { workspaceId: workspace.id, taskId: task.id, actorId: owner.id, title: "可删" },
         db,
       );
+      const [otherSubtask] = await db
+        .insert(subtasks)
+        .values({ taskId: otherTask.id, title: "另一个" })
+        .returning();
 
       await expect(
-        deleteTeamTask(
-          { teamId: second.team.id, taskId: task.id, actorId: second.owner.id },
+        removeSubtask(
+          {
+            workspaceId: workspace.id,
+            taskId: task.id,
+            actorId: owner.id,
+            subtaskId: otherSubtask!.id,
+          },
           db,
         ),
       ).rejects.toBeInstanceOf(DomainError);
+
+      await removeSubtask(
+        { workspaceId: workspace.id, taskId: task.id, actorId: owner.id, subtaskId: subtask.id },
+        db,
+      );
+      expect((await db.select().from(subtasks)).map((row) => row.id)).toEqual([
+        otherSubtask!.id,
+      ]);
+
+      await expect(
+        addSubtask(
+          { workspaceId: workspace.id, taskId: task.id, actorId: owner.id, title: "   " },
+          db,
+        ),
+      ).rejects.toMatchObject({ field: "title" });
+      await expect(
+        addSubtask(
+          {
+            workspaceId: workspace.id,
+            taskId: task.id,
+            actorId: owner.id,
+            title: "a".repeat(101),
+          },
+          db,
+        ),
+      ).rejects.toMatchObject({ field: "title" });
+    });
+  });
+
+  describe("可见性与查询", () => {
+    it("非成员列表为空、详情与按 id 读取为 null、resolveVisibleTask 为 null", async () => {
+      const { owner, workspace, project } = await setupWorkspaceWithProject(db);
+      const outsider = await createUser(db, uniqueName("outsider"));
+      const task = await createTask(
+        { workspaceId: workspace.id, projectId: project.id, actorId: owner.id, title: "私有" },
+        db,
+      );
+
+      await expect(
+        listProjectTasks({ workspaceId: workspace.id, projectId: project.id, actorId: outsider.id }, db),
+      ).resolves.toEqual([]);
+      await expect(
+        listWorkspaceTasks({ workspaceId: workspace.id, actorId: outsider.id }, db),
+      ).resolves.toEqual([]);
+      await expect(
+        getTaskDetail({ workspaceId: workspace.id, taskId: task.id, actorId: outsider.id }, db),
+      ).resolves.toBeNull();
+      await expect(getTaskById(task.id, outsider.id, db)).resolves.toBeNull();
+      await expect(resolveVisibleTask(task.id, outsider.id, db)).resolves.toBeNull();
     });
 
-    it("列表按创建时间升序并带子任务与责任人名", async () => {
-      const { owner, team, project } = await setupTeamWithProject(db);
-      const first = await createTeamTask(
-        { teamId: team.id, projectId: project.id, actorId: owner.id, title: "第一" },
-        db,
-      );
-      await addTeamSubtask({ teamId: team.id, taskId: first.id, actorId: owner.id, title: "子" }, db);
-      const second = await createTeamTask(
-        { teamId: team.id, projectId: project.id, actorId: owner.id, title: "第二" },
+    it("跨 workspace 操作按不存在拒绝", async () => {
+      const first = await setupWorkspaceWithProject(db);
+      const second = await setupWorkspaceWithProject(db);
+      const task = await createTask(
+        { workspaceId: first.workspace.id, projectId: first.project.id, actorId: first.owner.id, title: "跨空间" },
         db,
       );
 
-      // 显式错开创建时间，固定列表排序语义（避免同一时刻创建导致顺序不确定）。
+      await expect(
+        deleteTask(
+          { workspaceId: second.workspace.id, taskId: task.id, actorId: second.owner.id },
+          db,
+        ),
+      ).rejects.toMatchObject({ i18n: { key: "taskNotFound" } });
+    });
+
+    it("listProjectTasks 按创建时间升序并带子任务、责任人名与标签", async () => {
+      const { owner, workspace, project } = await setupWorkspaceWithProject(db);
+      const tag = await createTag(
+        { workspaceId: workspace.id, actorId: owner.id, name: uniqueName("Tag"), color: "purple" },
+        db,
+      );
+      const first = await createTask(
+        {
+          workspaceId: workspace.id,
+          projectId: project.id,
+          actorId: owner.id,
+          title: "第一",
+          tagIds: [tag.id],
+        },
+        db,
+      );
+      await addSubtask(
+        { workspaceId: workspace.id, taskId: first.id, actorId: owner.id, title: "子" },
+        db,
+      );
+      const second = await createTask(
+        { workspaceId: workspace.id, projectId: project.id, actorId: owner.id, title: "第二" },
+        db,
+      );
+
       await db
         .update(tasks)
         .set({ createdAt: new Date("2026-01-01T00:00:00Z") })
@@ -731,72 +1350,90 @@ describe.skipIf(!hasTestDatabase)("团队任务 service", () => {
         .set({ createdAt: new Date("2026-01-01T00:00:01Z") })
         .where(eq(tasks.id, second.id));
 
-      const rows = await listTeamProjectTasks(
-        { teamId: team.id, projectId: project.id, actorId: owner.id },
+      const rows = await listProjectTasks(
+        { workspaceId: workspace.id, projectId: project.id, actorId: owner.id },
         db,
       );
 
       expect(rows.map((row) => row.title)).toEqual(["第一", "第二"]);
       expect(rows[0]!.assigneeName).toBe(owner.nickname);
       expect(rows[0]!.subtasks).toHaveLength(1);
+      expect(rows[0]!.tags?.map((item) => item.id)).toEqual([tag.id]);
     });
-  });
 
-  describe("未指派任务", () => {
-    it("直插 assignee_id=null：列表 assigneeName 为 null，member 不可编辑，owner 可改派", async () => {
-      const { owner, team, project } = await setupTeamWithProject(db);
+    it("listWorkspaceTasks：member 看到项目任务与零散任务，按创建时间升序", async () => {
+      const { owner, workspace, project } = await setupWorkspaceWithProject(db);
+      const loose = await createTask(
+        { workspaceId: workspace.id, actorId: owner.id, title: "零散" },
+        db,
+      );
+      const inProject = await createTask(
+        { workspaceId: workspace.id, projectId: project.id, actorId: owner.id, title: "项目内" },
+        db,
+      );
+
+      const rows = await listWorkspaceTasks({ workspaceId: workspace.id, actorId: owner.id }, db);
+      expect(rows.map((row) => row.id).sort()).toEqual([loose.id, inProject.id].sort());
+      expect(rows.find((row) => row.id === loose.id)!.projectId).toBeNull();
+    });
+
+    it("未指派任务：assigneeName 为 null，member 不可编辑，owner 可改派", async () => {
+      const { owner, workspace, project } = await setupWorkspaceWithProject(db);
       const member = await createUser(db, uniqueName("member"));
-      await addMember(db, team.id, member.id, "member");
+      await addMember(db, workspace.id, member.id, "member");
 
       const row = { id: crypto.randomUUID() };
       await db.insert(tasks).values({
         id: row.id,
+        workspaceId: workspace.id,
         projectId: project.id,
-        spaceType: "team",
         title: "孤儿任务",
         assigneeId: null,
         createdById: owner.id,
       });
 
-      const rows = await listTeamProjectTasks(
-        { teamId: team.id, projectId: project.id, actorId: owner.id },
+      const rows = await listProjectTasks(
+        { workspaceId: workspace.id, projectId: project.id, actorId: owner.id },
         db,
       );
       expect(rows.find((item) => item.id === row.id)!.assigneeName).toBeNull();
 
       await expect(
-        updateTeamTask(
-          { teamId: team.id, taskId: row.id, actorId: member.id, title: "认领" },
+        updateTask(
+          { workspaceId: workspace.id, taskId: row.id, actorId: member.id, title: "认领" },
           db,
         ),
       ).rejects.toBeInstanceOf(TaskPermissionError);
 
-      const updated = await updateTeamTask(
-        { teamId: team.id, taskId: row.id, actorId: owner.id, assigneeId: member.id },
+      const updated = await updateTask(
+        { workspaceId: workspace.id, taskId: row.id, actorId: owner.id, assigneeId: member.id },
         db,
       );
       expect(updated.assigneeId).toBe(member.id);
     });
-  });
 
-  describe("详情", () => {
-    it("组装责任人 / 项目 / 创建人 / 进度与评论作者名", async () => {
-      const { owner, team, project } = await setupTeamWithProject(db);
+    it("详情组装：workspaceSlug / 责任人 / 项目 / 创建人 / 进度与评论作者名", async () => {
+      const { owner, workspace, project } = await setupWorkspaceWithProject(db);
       const member = await createUser(db, uniqueName("member"));
-      await addMember(db, team.id, member.id, "member");
-      const task = await createTeamTask(
-        { teamId: team.id, projectId: project.id, actorId: owner.id, title: "详情", assigneeId: member.id },
+      await addMember(db, workspace.id, member.id, "member");
+      const task = await createTask(
+        {
+          workspaceId: workspace.id,
+          projectId: project.id,
+          actorId: owner.id,
+          title: "详情",
+          assigneeId: member.id,
+        },
         db,
       );
-      const done = await addTeamSubtask(
-        { teamId: team.id, taskId: task.id, actorId: owner.id, title: "已完成" },
+      const done = await addSubtask(
+        { workspaceId: workspace.id, taskId: task.id, actorId: owner.id, title: "已完成" },
         db,
       );
-      const pending = await addTeamSubtask(
-        { teamId: team.id, taskId: task.id, actorId: owner.id, title: "未完成" },
+      const pending = await addSubtask(
+        { workspaceId: workspace.id, taskId: task.id, actorId: owner.id, title: "未完成" },
         db,
       );
-      // 显式错开创建时间，固定列表排序语义（避免同一时刻创建导致顺序不确定）。
       await db
         .update(subtasks)
         .set({ createdAt: new Date("2026-01-01T00:00:00Z") })
@@ -805,25 +1442,34 @@ describe.skipIf(!hasTestDatabase)("团队任务 service", () => {
         .update(subtasks)
         .set({ createdAt: new Date("2026-01-01T00:00:01Z") })
         .where(eq(subtasks.id, pending.id));
-      await toggleTeamSubtask(
-        { teamId: team.id, taskId: task.id, actorId: owner.id, subtaskId: done.id, completed: true },
+      await toggleSubtask(
+        {
+          workspaceId: workspace.id,
+          taskId: task.id,
+          actorId: owner.id,
+          subtaskId: done.id,
+          completed: true,
+        },
         db,
       );
-      await addTeamComment({ teamId: team.id, taskId: task.id, actorId: owner.id, content: "评论" }, db);
-      // 负责人信息处邮箱：详情读模型随责任人一并下发。
+      await addComment(
+        { workspaceId: workspace.id, taskId: task.id, actorId: owner.id, content: "评论" },
+        db,
+      );
       await db
         .update(users)
         .set({ email: "member@example.com" })
         .where(eq(users.id, member.id));
 
-      const detail = await getTeamTaskDetail(
-        { teamId: team.id, taskId: task.id, actorId: member.id },
+      const detail = await getTaskDetail(
+        { workspaceId: workspace.id, taskId: task.id, actorId: member.id },
         db,
       );
 
       expect(detail).toMatchObject({
         id: task.id,
-        spaceType: "team",
+        workspaceId: workspace.id,
+        workspaceSlug: workspace.slug,
         assigneeName: member.nickname,
         assigneeEmail: "member@example.com",
         creatorName: owner.nickname,
@@ -835,894 +1481,994 @@ describe.skipIf(!hasTestDatabase)("团队任务 service", () => {
       });
       expect(detail!.projectName).toBeTruthy();
       expect(detail!.progress).toBe(0.5);
+      expect(detail).not.toHaveProperty("spaceType");
     });
-  });
 
-  describe("开始时间校验", () => {
-    it("创建：格式非法与开始晚于截止都按字段 startDate 拒绝", async () => {
-      const { owner, team, project } = await setupTeamWithProject(db);
+    it("详情：零散任务 projectName 为 null，无子任务时 progress 按状态计算", async () => {
+      const { owner, workspace } = await setupWorkspace(db);
+      const task = await createTask(
+        { workspaceId: workspace.id, actorId: owner.id, title: "散任务" },
+        db,
+      );
+
+      const todoDetail = await getTaskDetail(
+        { workspaceId: workspace.id, taskId: task.id, actorId: owner.id },
+        db,
+      );
+      expect(todoDetail!.projectName).toBeNull();
+      expect(todoDetail!.progress).toBe(0);
+      expect(todoDetail!.workspaceSlug).toBe(workspace.slug);
+
+      await updateTask(
+        { workspaceId: workspace.id, taskId: task.id, actorId: owner.id, status: "in_progress" },
+        db,
+      );
+      const inProgressDetail = await getTaskDetail(
+        { workspaceId: workspace.id, taskId: task.id, actorId: owner.id },
+        db,
+      );
+      expect(inProgressDetail!.progress).toBe(0.5);
+    });
+
+    it("详情：非 UUID taskId 返回 null", async () => {
+      const { owner, workspace } = await setupWorkspace(db);
+      await expect(
+        getTaskDetail({ workspaceId: workspace.id, taskId: "not-a-uuid", actorId: owner.id }, db),
+      ).resolves.toBeNull();
+    });
+
+    it("resolveVisibleTask / getTaskById：成员返回 workspace 上下文", async () => {
+      const { owner, workspace, project } = await setupWorkspaceWithProject(db);
+      const member = await createUser(db, uniqueName("member"));
+      await addMember(db, workspace.id, member.id, "member");
+      const task = await createTask(
+        {
+          workspaceId: workspace.id,
+          projectId: project.id,
+          actorId: owner.id,
+          title: "成员可见",
+          assigneeId: owner.id,
+        },
+        db,
+      );
+
+      const context = await resolveVisibleTask(task.id, member.id, db);
+      expect(context).toMatchObject({
+        task: expect.objectContaining({ id: task.id, workspaceId: workspace.id }),
+        workspace: expect.objectContaining({ id: workspace.id, slug: workspace.slug }),
+        membership: expect.objectContaining({
+          workspaceId: workspace.id,
+          userId: member.id,
+          role: "member",
+        }),
+        guestProjectIds: [],
+      });
+      await expect(getTaskById(task.id, member.id, db)).resolves.toMatchObject({
+        id: task.id,
+        workspaceId: workspace.id,
+      });
+      await expect(resolveVisibleTask(crypto.randomUUID(), member.id, db)).resolves.toBeNull();
+      await expect(resolveVisibleTask("not-a-uuid", member.id, db)).resolves.toBeNull();
+    });
+
+    it("详情与列表：任务校验前拦截非法标题/日期/状态", async () => {
+      const { owner, workspace } = await setupWorkspace(db);
 
       await expect(
-        createTeamTask(
-          { teamId: team.id, projectId: project.id, actorId: owner.id, title: "格式", startDate: "2026/10/28" },
+        createTask({ workspaceId: workspace.id, actorId: owner.id, title: "   " }, db),
+      ).rejects.toMatchObject({ field: "title" });
+      await expect(
+        createTask({ workspaceId: workspace.id, actorId: owner.id, title: "a".repeat(201) }, db),
+      ).rejects.toMatchObject({ field: "title" });
+      await expect(
+        createTask(
+          { workspaceId: workspace.id, actorId: owner.id, title: "合法", dueDate: "2026/11/01" },
+          db,
+        ),
+      ).rejects.toMatchObject({ field: "dueDate" });
+      await expect(
+        createTask(
+          { workspaceId: workspace.id, actorId: owner.id, title: "合法", dueDate: "2026-02-31" },
+          db,
+        ),
+      ).rejects.toMatchObject({ field: "dueDate" });
+      await expect(
+        createTask(
+          { workspaceId: workspace.id, actorId: owner.id, title: "合法", startDate: "2026/10/28" },
           db,
         ),
       ).rejects.toMatchObject({ field: "startDate" });
+
+      const task = await createTask(
+        { workspaceId: workspace.id, actorId: owner.id, title: "合法" },
+        db,
+      );
       await expect(
-        createTeamTask(
+        updateTask(
           {
-            teamId: team.id,
-            projectId: project.id,
+            workspaceId: workspace.id,
+            taskId: task.id,
             actorId: owner.id,
-            title: "晚于截止",
-            startDate: "2026-11-02",
-            dueDate: "2026-11-01",
+            status: "blocked" as TaskStatus,
           },
           db,
         ),
-      ).rejects.toMatchObject({ field: "startDate" });
-      expect(await db.select().from(tasks)).toHaveLength(0);
+      ).rejects.toMatchObject({ field: "status" });
+    });
+  });
+
+  describe("guest 可见性与权限", () => {
+    async function setupGuestScenario() {
+      const { owner, workspace, project } = await setupWorkspaceWithProject(db);
+      const otherProject = await createProject(
+        { workspaceId: workspace.id, actorId: owner.id, name: uniqueName("Other") },
+        db,
+      );
+      const guest = await createUser(db, uniqueName("guest"));
+      await addGuest(db, workspace.id, guest.id, [project.id]);
+      const allowed = await createTask(
+        { workspaceId: workspace.id, projectId: project.id, actorId: owner.id, title: "Allowed" },
+        db,
+      );
+      const denied = await createTask(
+        { workspaceId: workspace.id, projectId: otherProject.id, actorId: owner.id, title: "Denied" },
+        db,
+      );
+      const loose = await createTask(
+        { workspaceId: workspace.id, actorId: owner.id, title: "Loose" },
+        db,
+      );
+      return { owner, workspace, project, otherProject, guest, allowed, denied, loose };
+    }
+
+    it("白名单项目任务可读；非白名单项目任务与零散任务一律 not-found / 空", async () => {
+      const { workspace, project, otherProject, guest, allowed, denied, loose } =
+        await setupGuestScenario();
+
+      expect(
+        (await listProjectTasks(
+          { workspaceId: workspace.id, projectId: project.id, actorId: guest.id },
+          db,
+        )).map((row) => row.id),
+      ).toEqual([allowed.id]);
+      expect(
+        await listProjectTasks(
+          { workspaceId: workspace.id, projectId: otherProject.id, actorId: guest.id },
+          db,
+        ),
+      ).toEqual([]);
+      expect(
+        (await listWorkspaceTasks({ workspaceId: workspace.id, actorId: guest.id }, db)).map(
+          (row) => row.id,
+        ),
+      ).toEqual([allowed.id]);
+
+      await expect(
+        getTaskDetail({ workspaceId: workspace.id, taskId: allowed.id, actorId: guest.id }, db),
+      ).resolves.toMatchObject({ id: allowed.id, workspaceId: workspace.id });
+      await expect(
+        getTaskDetail({ workspaceId: workspace.id, taskId: denied.id, actorId: guest.id }, db),
+      ).resolves.toBeNull();
+      await expect(
+        getTaskDetail({ workspaceId: workspace.id, taskId: loose.id, actorId: guest.id }, db),
+      ).resolves.toBeNull();
+      await expect(getTaskById(allowed.id, guest.id, db)).resolves.toMatchObject({
+        id: allowed.id,
+      });
+      await expect(getTaskById(denied.id, guest.id, db)).resolves.toBeNull();
+      await expect(getTaskById(loose.id, guest.id, db)).resolves.toBeNull();
+
+      const context = await resolveVisibleTask(allowed.id, guest.id, db);
+      expect(context).toMatchObject({
+        task: expect.objectContaining({ id: allowed.id }),
+        workspace: expect.objectContaining({ id: workspace.id }),
+        membership: expect.objectContaining({ role: "guest" }),
+        guestProjectIds: [project.id],
+      });
+      await expect(resolveVisibleTask(denied.id, guest.id, db)).resolves.toBeNull();
+      await expect(resolveVisibleTask(loose.id, guest.id, db)).resolves.toBeNull();
     });
 
-    it("更新：把截止时间改早于已有开始时间被拦截，同时提前开始时间则放行", async () => {
-      const { owner, team, project } = await setupTeamWithProject(db);
-      const task = await createTeamTask(
+    it("guest 不能建任务、评论、编辑/删除/改派/子任务/打标/批量操作", async () => {
+      const { owner, workspace, project, otherProject, guest, allowed, denied } =
+        await setupGuestScenario();
+      const ownerSubtask = await addSubtask(
+        { workspaceId: workspace.id, taskId: allowed.id, actorId: owner.id, title: "子任务" },
+        db,
+      );
+      const ownerComment = await addComment(
+        { workspaceId: workspace.id, taskId: allowed.id, actorId: owner.id, content: "评论" },
+        db,
+      );
+      const tag = await createTag(
+        { workspaceId: workspace.id, actorId: owner.id, name: uniqueName("Tag"), color: "mint" },
+        db,
+      );
+
+      await expect(
+        createTask(
+          { workspaceId: workspace.id, projectId: project.id, actorId: guest.id, title: "游客任务" },
+          db,
+        ),
+      ).rejects.toBeInstanceOf(DomainError);
+
+      await expect(
+        updateTask(
+          { workspaceId: workspace.id, taskId: allowed.id, actorId: guest.id, title: "篡改" },
+          db,
+        ),
+      ).rejects.toBeInstanceOf(TaskPermissionError);
+      await expect(
+        updateTask(
+          { workspaceId: workspace.id, taskId: denied.id, actorId: guest.id, title: "篡改" },
+          db,
+        ),
+      ).rejects.toMatchObject({ i18n: { key: "taskNotFound" } });
+
+      await expect(
+        deleteTask({ workspaceId: workspace.id, taskId: allowed.id, actorId: guest.id }, db),
+      ).rejects.toBeInstanceOf(TaskPermissionError);
+      await expect(
+        deleteTask({ workspaceId: workspace.id, taskId: denied.id, actorId: guest.id }, db),
+      ).rejects.toMatchObject({ i18n: { key: "taskNotFound" } });
+
+      await expect(
+        addSubtask(
+          { workspaceId: workspace.id, taskId: allowed.id, actorId: guest.id, title: "拆解" },
+          db,
+        ),
+      ).rejects.toBeInstanceOf(TaskPermissionError);
+      await expect(
+        toggleSubtask(
+          {
+            workspaceId: workspace.id,
+            taskId: allowed.id,
+            actorId: guest.id,
+            subtaskId: ownerSubtask.id,
+            completed: true,
+          },
+          db,
+        ),
+      ).rejects.toBeInstanceOf(TaskPermissionError);
+      await expect(
+        removeSubtask(
+          {
+            workspaceId: workspace.id,
+            taskId: allowed.id,
+            actorId: guest.id,
+            subtaskId: ownerSubtask.id,
+          },
+          db,
+        ),
+      ).rejects.toBeInstanceOf(TaskPermissionError);
+
+      await expect(
+        addComment(
+          { workspaceId: workspace.id, taskId: allowed.id, actorId: guest.id, content: "路过" },
+          db,
+        ),
+      ).rejects.toBeInstanceOf(DomainError);
+      await expect(
+        addComment(
+          { workspaceId: workspace.id, taskId: denied.id, actorId: guest.id, content: "路过" },
+          db,
+        ),
+      ).rejects.toMatchObject({ i18n: { key: "taskNotFound" } });
+      await expect(
+        deleteComment(
+          {
+            workspaceId: workspace.id,
+            taskId: allowed.id,
+            actorId: guest.id,
+            commentId: ownerComment.id,
+          },
+          db,
+        ),
+      ).rejects.toBeInstanceOf(DomainError);
+
+      await expect(
+        setTaskTags(
+          { workspaceId: workspace.id, taskId: allowed.id, actorId: guest.id, tagIds: [tag.id] },
+          db,
+        ),
+      ).rejects.toBeInstanceOf(TaskPermissionError);
+      await expect(
+        setTaskTags(
+          { workspaceId: workspace.id, taskId: denied.id, actorId: guest.id, tagIds: [tag.id] },
+          db,
+        ),
+      ).rejects.toMatchObject({ i18n: { key: "taskNotFound" } });
+
+      await expect(
+        updateTasks(
+          {
+            workspaceId: workspace.id,
+            actorId: guest.id,
+            ids: [allowed.id],
+            patch: { status: "done" },
+          },
+          db,
+        ),
+      ).rejects.toBeInstanceOf(TaskPermissionError);
+      await expect(
+        updateTasks(
+          {
+            workspaceId: workspace.id,
+            actorId: guest.id,
+            ids: [denied.id],
+            patch: { status: "done" },
+          },
+          db,
+        ),
+      ).rejects.toMatchObject({ i18n: { key: "taskNotFound" } });
+      await expect(
+        deleteTasks({ workspaceId: workspace.id, actorId: guest.id, ids: [allowed.id] }, db),
+      ).rejects.toBeInstanceOf(TaskPermissionError);
+      await expect(
+        deleteTasks({ workspaceId: workspace.id, actorId: guest.id, ids: [denied.id] }, db),
+      ).rejects.toMatchObject({ i18n: { key: "taskNotFound" } });
+
+      expect(otherProject.id).toBeTruthy();
+      const stored = await db.select().from(tasks);
+      expect(stored).toHaveLength(3);
+    });
+
+    it("guest 的我的任务不包含任何任务", async () => {
+      const { workspace, project, guest } = await setupGuestScenario();
+      await db.insert(tasks).values({
+        workspaceId: workspace.id,
+        projectId: project.id,
+        title: "直插指派给游客",
+        status: "todo",
+        assigneeId: guest.id,
+        createdById: guest.id,
+      });
+
+      await expect(listMyTasks(guest.id, {}, db)).resolves.toEqual([]);
+    });
+  });
+
+  describe("任务打标", () => {
+    async function setupTask() {
+      const fixture = await setupWorkspaceWithProject(db);
+      const task = await createTask(
         {
-          teamId: team.id,
-          projectId: project.id,
+          workspaceId: fixture.workspace.id,
+          actorId: fixture.owner.id,
+          projectId: fixture.project.id,
+          title: uniqueName("Tagged"),
+        },
+        db,
+      );
+      return { ...fixture, task };
+    }
+
+    it("设置并全量覆写标签；空数组清空；仅标签变更不推进 updated_at", async () => {
+      const { owner, workspace, task } = await setupTask();
+      const tagA = await createTag(
+        { workspaceId: workspace.id, actorId: owner.id, name: uniqueName("A"), color: "purple" },
+        db,
+      );
+      const tagB = await createTag(
+        { workspaceId: workspace.id, actorId: owner.id, name: uniqueName("B"), color: "mint" },
+        db,
+      );
+
+      const before = await db.select().from(tasks).where(eq(tasks.id, task.id)).limit(1);
+      const updatedAtBefore = before[0]!.updatedAt;
+
+      await setTaskTags(
+        { workspaceId: workspace.id, taskId: task.id, actorId: owner.id, tagIds: [tagA.id] },
+        db,
+      );
+      let rows = await db.select().from(taskTags).where(eq(taskTags.taskId, task.id));
+      expect(rows.map((r) => r.tagId)).toEqual([tagA.id]);
+
+      await setTaskTags(
+        {
+          workspaceId: workspace.id,
+          taskId: task.id,
           actorId: owner.id,
-          title: "日期联动",
-          startDate: "2026-10-01",
-          dueDate: "2026-10-31",
+          tagIds: [tagB.id, tagA.id],
+        },
+        db,
+      );
+      rows = await db.select().from(taskTags).where(eq(taskTags.taskId, task.id));
+      expect(new Set(rows.map((r) => r.tagId))).toEqual(new Set([tagA.id, tagB.id]));
+
+      await setTaskTags(
+        { workspaceId: workspace.id, taskId: task.id, actorId: owner.id, tagIds: [] },
+        db,
+      );
+      rows = await db.select().from(taskTags).where(eq(taskTags.taskId, task.id));
+      expect(rows).toHaveLength(0);
+
+      const after = await db.select().from(tasks).where(eq(tasks.id, task.id)).limit(1);
+      expect(after[0]!.updatedAt.getTime()).toBe(updatedAtBefore.getTime());
+    });
+
+    it("越界 tagId（其他空间的标签）与不存在 tagId 被拒", async () => {
+      const { owner, workspace, task } = await setupTask();
+      const other = await setupWorkspace(db);
+      const foreignTag = await createTag(
+        {
+          workspaceId: other.workspace.id,
+          actorId: other.owner.id,
+          name: uniqueName("Foreign"),
+          color: "coral",
         },
         db,
       );
 
       await expect(
-        updateTeamTask({ teamId: team.id, taskId: task.id, actorId: owner.id, dueDate: "2026-09-30" }, db),
-      ).rejects.toMatchObject({ field: "startDate" });
+        setTaskTags(
+          { workspaceId: workspace.id, taskId: task.id, actorId: owner.id, tagIds: [foreignTag.id] },
+          db,
+        ),
+      ).rejects.toMatchObject({ i18n: { key: "tagInvalidForSpace" }, field: "tags" });
 
-      const updated = await updateTeamTask(
+      await expect(
+        setTaskTags(
+          {
+            workspaceId: workspace.id,
+            taskId: task.id,
+            actorId: owner.id,
+            tagIds: [crypto.randomUUID()],
+          },
+          db,
+        ),
+      ).rejects.toMatchObject({ i18n: { key: "tagInvalidForSpace" }, field: "tags" });
+    });
+
+    it("给任务提交 project 类型标签 → tagTypeMismatch", async () => {
+      const { owner, workspace, task } = await setupTask();
+      const projectTag = await createTag(
         {
-          teamId: team.id,
-          taskId: task.id,
+          workspaceId: workspace.id,
           actorId: owner.id,
-          startDate: "2026-09-01",
-          dueDate: "2026-09-30",
+          name: uniqueName("PT"),
+          color: "mint",
+          type: "project",
         },
         db,
       );
-      expect(updated).toMatchObject({ startDate: "2026-09-01", dueDate: "2026-09-30" });
+
+      await expect(
+        setTaskTags(
+          { workspaceId: workspace.id, taskId: task.id, actorId: owner.id, tagIds: [projectTag.id] },
+          db,
+        ),
+      ).rejects.toMatchObject({ i18n: { key: "tagTypeMismatch" }, field: "tags" });
+    });
+
+    it("member 可给被指派任务打标；他人任务被拒（task:edit）；仅标签更新路径同样鉴权", async () => {
+      const fixture = await setupWorkspaceWithProject(db);
+      const member = await createUser(db, uniqueName("member"));
+      await addMember(db, fixture.workspace.id, member.id, "member");
+      const mine = await createTask(
+        {
+          workspaceId: fixture.workspace.id,
+          actorId: fixture.owner.id,
+          projectId: fixture.project.id,
+          title: "Mine",
+          assigneeId: member.id,
+        },
+        db,
+      );
+      const others = await createTask(
+        {
+          workspaceId: fixture.workspace.id,
+          actorId: fixture.owner.id,
+          projectId: fixture.project.id,
+          title: "Others",
+        },
+        db,
+      );
+      const tag = await createTag(
+        {
+          workspaceId: fixture.workspace.id,
+          actorId: fixture.owner.id,
+          name: uniqueName("M"),
+          color: "mint",
+        },
+        db,
+      );
+
+      await expect(
+        setTaskTags(
+          {
+            workspaceId: fixture.workspace.id,
+            taskId: mine.id,
+            actorId: member.id,
+            tagIds: [tag.id],
+          },
+          db,
+        ),
+      ).resolves.toBeTruthy();
+
+      await expect(
+        setTaskTags(
+          { workspaceId: fixture.workspace.id, taskId: others.id, actorId: member.id, tagIds: [] },
+          db,
+        ),
+      ).rejects.toBeInstanceOf(TaskPermissionError);
+
+      await expect(
+        updateTask(
+          { workspaceId: fixture.workspace.id, taskId: others.id, actorId: member.id, tagIds: [] },
+          db,
+        ),
+      ).rejects.toBeInstanceOf(TaskPermissionError);
     });
   });
-});
 
-describe.skipIf(!hasTestDatabase)("团队任务打标 service", () => {
-  let db: DbClient;
-
-  beforeEach(async () => {
-    db = await setupTestDb();
-  });
-
-  afterAll(async () => {
-    await closeTestDb();
-  });
-
-  /** 每用例独立造数：团队 + 项目 + 一个 owner 建的任务。 */
-  async function setupTask() {
-    const fixture = await setupTeamWithProject(db);
-    const task = await createTeamTask(
-      {
-        teamId: fixture.team.id,
-        actorId: fixture.owner.id,
-        projectId: fixture.project.id,
-        title: uniqueName("Tagged"),
-      },
-      db,
-    );
-    return { ...fixture, task };
-  }
-
-  it("设置并全量覆写标签；空数组清空", async () => {
-    const { owner, team, task } = await setupTask();
-    const tagA = await createTag({ teamId: team.id, actorId: owner.id, name: uniqueName("A"), color: "purple" }, db);
-    const tagB = await createTag({ teamId: team.id, actorId: owner.id, name: uniqueName("B"), color: "mint" }, db);
-
-    await setTeamTaskTags({ teamId: team.id, taskId: task.id, actorId: owner.id, tagIds: [tagA.id] }, db);
-    let rows = await db.select().from(taskTags).where(eq(taskTags.taskId, task.id));
-    expect(rows.map((r) => r.tagId)).toEqual([tagA.id]);
-
-    await setTeamTaskTags({ teamId: team.id, taskId: task.id, actorId: owner.id, tagIds: [tagB.id, tagA.id] }, db);
-    rows = await db.select().from(taskTags).where(eq(taskTags.taskId, task.id));
-    expect(new Set(rows.map((r) => r.tagId))).toEqual(new Set([tagA.id, tagB.id]));
-
-    await setTeamTaskTags({ teamId: team.id, taskId: task.id, actorId: owner.id, tagIds: [] }, db);
-    rows = await db.select().from(taskTags).where(eq(taskTags.taskId, task.id));
-    expect(rows).toHaveLength(0);
-  });
-
-  it("仅标签变更不推进 updated_at（完成日代理口径）", async () => {
-    const { owner, team, task } = await setupTask();
-    const tag = await createTag({ teamId: team.id, actorId: owner.id, name: uniqueName("K"), color: "sky" }, db);
-
-    const before = await db.select().from(tasks).where(eq(tasks.id, task.id)).limit(1);
-    const updatedAtBefore = before[0]!.updatedAt;
-
-    await setTeamTaskTags({ teamId: team.id, taskId: task.id, actorId: owner.id, tagIds: [tag.id] }, db);
-
-    const after = await db.select().from(tasks).where(eq(tasks.id, task.id)).limit(1);
-    expect(after[0]!.updatedAt.getTime()).toBe(updatedAtBefore.getTime());
-  });
-
-  it("越界 tagId（其他空间的标签）被拒", async () => {
-    const { owner, team, task } = await setupTask();
-    const personalTag = await createTag({ ownerId: owner.id, name: uniqueName("Mine"), color: "coral" }, db);
-
-    await expect(
-      setTeamTaskTags({ teamId: team.id, taskId: task.id, actorId: owner.id, tagIds: [personalTag.id] }, db),
-    ).rejects.toMatchObject({ i18n: { key: "tagInvalidForSpace" }, field: "tags" });
-  });
-
-  it("member 可给被指派任务打标；他人任务被拒（task:edit）", async () => {
-    const fixture = await setupTeamWithProject(db);
-    const member = await createUser(db, uniqueName("member"));
-    await addMember(db, fixture.team.id, member.id, "member");
-    const mine = await createTeamTask(
-      { teamId: fixture.team.id, actorId: fixture.owner.id, projectId: fixture.project.id, title: "Mine", assigneeId: member.id },
-      db,
-    );
-    const others = await createTeamTask(
-      { teamId: fixture.team.id, actorId: fixture.owner.id, projectId: fixture.project.id, title: "Others" },
-      db,
-    );
-    const tag = await createTag({ teamId: fixture.team.id, actorId: fixture.owner.id, name: uniqueName("M"), color: "mint" }, db);
-
-    await expect(
-      setTeamTaskTags({ teamId: fixture.team.id, taskId: mine.id, actorId: member.id, tagIds: [tag.id] }, db),
-    ).resolves.toBeTruthy();
-
-    await expect(
-      setTeamTaskTags({ teamId: fixture.team.id, taskId: others.id, actorId: member.id, tagIds: [] }, db),
-    ).rejects.toBeInstanceOf(TaskPermissionError);
-  });
-});
-
-describe.skipIf(!hasTestDatabase)("任务打标边界修复（终审）", () => {
-  let db: DbClient;
-
-  beforeEach(async () => {
-    db = await setupTestDb();
-  });
-
-  afterAll(async () => {
-    await closeTestDb();
-  });
-
-  it("member 不能借 updateTeamTask 仅标签路径改他人任务（task:edit）", async () => {
-    const fixture = await setupTeamWithProject(db);
-    const member = await createUser(db, uniqueName("member"));
-    await addMember(db, fixture.team.id, member.id, "member");
-    const others = await createTeamTask(
-      { teamId: fixture.team.id, actorId: fixture.owner.id, projectId: fixture.project.id, title: "Owners" },
-      db,
-    );
-
-    await expect(
-      updateTeamTask(
-        { teamId: fixture.team.id, taskId: others.id, actorId: member.id, tagIds: [] },
-        db,
-      ),
-    ).rejects.toBeInstanceOf(TaskPermissionError);
-  });
-
-  it("不存在的 tagId 报领域错误（而非外键裸错误）", async () => {
-    const fixture = await setupTeamWithProject(db);
-    const task = await createTeamTask(
-      { teamId: fixture.team.id, actorId: fixture.owner.id, projectId: fixture.project.id, title: uniqueName("Ghost") },
-      db,
-    );
-
-    await expect(
-      setTeamTaskTags(
-        { teamId: fixture.team.id, taskId: task.id, actorId: fixture.owner.id, tagIds: [crypto.randomUUID()] },
-        db,
-      ),
-    ).rejects.toMatchObject({ i18n: { key: "tagInvalidForSpace" }, field: "tags" });
-  });
-});
-
-describe.skipIf(!hasTestDatabase)("任务打标类型收紧（T3）", () => {
-  let db: DbClient;
-
-  beforeEach(async () => {
-    db = await setupTestDb();
-  });
-
-  afterAll(async () => {
-    await closeTestDb();
-  });
-
-  it("给任务提交 project 类型标签 → tagTypeMismatch", async () => {
-    const fixture = await setupTeamWithProject(db);
-    const pTag = await createTag(
-      { teamId: fixture.team.id, actorId: fixture.owner.id, name: uniqueName("PT"), color: "mint", type: "project" },
-      db,
-    );
-    const task = await createTeamTask(
-      { teamId: fixture.team.id, actorId: fixture.owner.id, projectId: fixture.project.id, title: uniqueName("T") },
-      db,
-    );
-
-    await expect(
-      setTeamTaskTags({ teamId: fixture.team.id, taskId: task.id, actorId: fixture.owner.id, tagIds: [pTag.id] }, db),
-    ).rejects.toMatchObject({ i18n: { key: "tagTypeMismatch" }, field: "tags" });
-  });
-});
-
-describe.skipIf(!hasTestDatabase)("任务里程碑关联", () => {
-  let db: DbClient;
-
-  beforeEach(async () => {
-    db = await setupTestDb();
-  });
-
-  afterAll(async () => {
-    await closeTestDb();
-  });
-
-  /** 直插团队项目里程碑（返回单个，便于解构）。 */
-  async function createTeamProjectMilestone(
-    fixture: { team: { id: string }; project: { id: string }; owner: { id: string } },
-    name: string,
-  ) {
-    const milestone = await addTeamProjectMilestone(
-      {
-        teamId: fixture.team.id,
-        projectId: fixture.project.id,
-        actorId: fixture.owner.id,
-        name,
-        dueDate: "2026-12-20",
-      },
-      db,
-    );
-    return [milestone];
-  }
-
-  it("create/update 接受本项目 milestoneId；他项目里程碑 → milestoneInvalid", async () => {
-    const fixture = await setupTeamWithProject(db);
-    const other = await setupTeamWithProject(db);
-
-    const [ownMilestone] = await createTeamProjectMilestone(fixture, "本项节点");
-    const [foreignMilestone] = await createTeamProjectMilestone(other, "外部节点");
-
-    const task = await createTeamTask(
-      {
-        teamId: fixture.team.id,
-        projectId: fixture.project.id,
-        actorId: fixture.owner.id,
-        title: "带里程碑",
-        milestoneId: ownMilestone.id,
-      },
-      db,
-    );
-    expect(task.milestoneId).toBe(ownMilestone.id);
-
-    // 他项目里程碑 → 拒绝
-    await expect(
-      createTeamTask(
+  describe("任务里程碑关联", () => {
+    it("create/update 接受本项目 milestoneId；无项目或他项目里程碑 → milestoneInvalid；删除后脱钩", async () => {
+      const fixture = await setupWorkspaceWithProject(db);
+      const other = await setupWorkspaceWithProject(db);
+      const ownMilestone = await addProjectMilestone(
         {
-          teamId: fixture.team.id,
+          workspaceId: fixture.workspace.id,
           projectId: fixture.project.id,
           actorId: fixture.owner.id,
-          title: "外部里程碑",
-          milestoneId: foreignMilestone.id,
+          name: "本项节点",
+          dueDate: "2026-12-20",
         },
         db,
-      ),
-    ).rejects.toMatchObject({ field: "milestoneId", i18n: { key: "milestoneInvalid" } });
-
-    // update 设置与清空
-    const updated = await updateTeamTask(
-      { teamId: fixture.team.id, taskId: task.id, actorId: fixture.owner.id, milestoneId: null },
-      db,
-    );
-    expect(updated.milestoneId).toBeUndefined();
-    const setAgain = await updateTeamTask(
-      { teamId: fixture.team.id, taskId: task.id, actorId: fixture.owner.id, milestoneId: ownMilestone.id },
-      db,
-    );
-    expect(setAgain.milestoneId).toBe(ownMilestone.id);
-  });
-
-  it("里程碑删除后任务脱钩（FK set null）", async () => {
-    const fixture = await setupTeamWithProject(db);
-    const [milestone] = await createTeamProjectMilestone(fixture, "将删除");
-    const task = await createTeamTask(
-      {
-        teamId: fixture.team.id,
-        projectId: fixture.project.id,
-        actorId: fixture.owner.id,
-        title: "挂钩任务",
-        milestoneId: milestone.id,
-      },
-      db,
-    );
-
-    await db
-      .delete(projectMilestones)
-      .where(eq(projectMilestones.id, milestone.id));
-
-    const rows = await db.select().from(tasks).where(eq(tasks.id, task.id));
-    expect(rows[0]!.milestoneId).toBeNull();
-  });
-});
-
-describe.skipIf(!hasTestDatabase)("团队任务换项目", () => {
-  let db: DbClient;
-
-  beforeEach(async () => {
-    db = await setupTestDb();
-  });
-
-  afterAll(async () => {
-    await closeTestDb();
-  });
-
-  it("换项目：projectId 变更写入新项目并清空里程碑", async () => {
-    const { owner, team, project } = await setupTeamWithProject(db);
-    const target = await createTeamProject(
-      { teamId: team.id, actorId: owner.id, name: uniqueName("Target") },
-      db,
-    );
-    const milestone = await addTeamProjectMilestone(
-      {
-        teamId: team.id,
-        projectId: project.id,
-        actorId: owner.id,
-        name: uniqueName("M"),
-        dueDate: "2026-12-20",
-      },
-      db,
-    );
-    const task = await createTeamTask(
-      {
-        teamId: team.id,
-        projectId: project.id,
-        actorId: owner.id,
-        title: uniqueName("T"),
-        milestoneId: milestone.id,
-      },
-      db,
-    );
-
-    const updated = await updateTeamTask(
-      { teamId: team.id, taskId: task.id, actorId: owner.id, projectId: target.id },
-      db,
-    );
-
-    expect(updated.projectId).toBe(target.id);
-    expect(updated.milestoneId).toBeUndefined();
-  });
-
-  it("换项目：他团队的项目 → projectNotFound", async () => {
-    const { owner, team, project } = await setupTeamWithProject(db);
-    const other = await setupTeamWithProject(db);
-    const task = await createTeamTask(
-      { teamId: team.id, projectId: project.id, actorId: owner.id, title: uniqueName("T") },
-      db,
-    );
-
-    await expect(
-      updateTeamTask(
-        { teamId: team.id, taskId: task.id, actorId: owner.id, projectId: other.project.id },
-        db,
-      ),
-    ).rejects.toMatchObject({ field: "projectId", i18n: { key: "projectNotFound" } });
-  });
-
-  it("member 换他人任务的项目 → TaskPermissionError", async () => {
-    const { owner, team, project } = await setupTeamWithProject(db);
-    const member = await createUser(db, uniqueName("member"));
-    await addMember(db, team.id, member.id, "member");
-    const target = await createTeamProject(
-      { teamId: team.id, actorId: owner.id, name: uniqueName("Target") },
-      db,
-    );
-    const task = await createTeamTask(
-      {
-        teamId: team.id,
-        projectId: project.id,
-        actorId: owner.id,
-        title: uniqueName("T"),
-        assigneeId: owner.id,
-      },
-      db,
-    );
-
-    await expect(
-      updateTeamTask(
-        { teamId: team.id, taskId: task.id, actorId: member.id, projectId: target.id },
-        db,
-      ),
-    ).rejects.toBeInstanceOf(TaskPermissionError);
-  });
-
-  it("projectId 传 null → projectNotFound", async () => {
-    const { owner, team, project } = await setupTeamWithProject(db);
-    const task = await createTeamTask(
-      { teamId: team.id, projectId: project.id, actorId: owner.id, title: uniqueName("T") },
-      db,
-    );
-
-    await expect(
-      updateTeamTask(
-        { teamId: team.id, taskId: task.id, actorId: owner.id, projectId: null as unknown as string },
-        db,
-      ),
-    ).rejects.toMatchObject({ field: "projectId", i18n: { key: "projectNotFound" } });
-  });
-
-  it("换项目：带旧项目 milestoneId → milestoneInvalid", async () => {
-    const { owner, team, project } = await setupTeamWithProject(db);
-    const target = await createTeamProject(
-      { teamId: team.id, actorId: owner.id, name: uniqueName("Target") },
-      db,
-    );
-    const milestone = await addTeamProjectMilestone(
-      {
-        teamId: team.id,
-        projectId: project.id,
-        actorId: owner.id,
-        name: uniqueName("M"),
-        dueDate: "2026-12-20",
-      },
-      db,
-    );
-    const task = await createTeamTask(
-      {
-        teamId: team.id,
-        projectId: project.id,
-        actorId: owner.id,
-        title: uniqueName("T"),
-        milestoneId: milestone.id,
-      },
-      db,
-    );
-
-    await expect(
-      updateTeamTask(
+      );
+      const foreignMilestone = await addProjectMilestone(
         {
-          teamId: team.id,
-          taskId: task.id,
-          actorId: owner.id,
-          projectId: target.id,
-          milestoneId: milestone.id,
+          workspaceId: other.workspace.id,
+          projectId: other.project.id,
+          actorId: other.owner.id,
+          name: "外部节点",
+          dueDate: "2026-12-20",
         },
         db,
-      ),
-    ).rejects.toMatchObject({ field: "milestoneId", i18n: { key: "milestoneInvalid" } });
-  });
+      );
 
-  it("projectId 传原值：不写库、updatedAt 不变", async () => {
-    const { owner, team, project } = await setupTeamWithProject(db);
-    const task = await createTeamTask(
-      { teamId: team.id, projectId: project.id, actorId: owner.id, title: uniqueName("T") },
-      db,
-    );
-
-    const updated = await updateTeamTask(
-      { teamId: team.id, taskId: task.id, actorId: owner.id, projectId: project.id },
-      db,
-    );
-
-    expect(updated.updatedAt).toBe(task.updatedAt);
-    expect(updated.projectId).toBe(project.id);
-  });
-
-  it("member 传原值 projectId 也走权限门 → TaskPermissionError", async () => {
-    const { owner, team, project } = await setupTeamWithProject(db);
-    const member = await createUser(db, uniqueName("member"));
-    await addMember(db, team.id, member.id, "member");
-    const task = await createTeamTask(
-      {
-        teamId: team.id,
-        projectId: project.id,
-        actorId: owner.id,
-        title: uniqueName("T"),
-        assigneeId: owner.id,
-      },
-      db,
-    );
-
-    await expect(
-      updateTeamTask(
-        { teamId: team.id, taskId: task.id, actorId: member.id, projectId: project.id },
+      const task = await createTask(
+        {
+          workspaceId: fixture.workspace.id,
+          projectId: fixture.project.id,
+          actorId: fixture.owner.id,
+          title: "带里程碑",
+          milestoneId: ownMilestone.id,
+        },
         db,
-      ),
-    ).rejects.toBeInstanceOf(TaskPermissionError);
-  });
-});
+      );
+      expect(task.milestoneId).toBe(ownMilestone.id);
 
-describe.skipIf(!hasTestDatabase)("resolveVisibleTask", () => {
-  let db: DbClient;
+      await expect(
+        createTask(
+          {
+            workspaceId: fixture.workspace.id,
+            projectId: fixture.project.id,
+            actorId: fixture.owner.id,
+            title: "外部里程碑",
+            milestoneId: foreignMilestone.id,
+          },
+          db,
+        ),
+      ).rejects.toMatchObject({ field: "milestoneId", i18n: { key: "milestoneInvalid" } });
 
-  beforeEach(async () => {
-    db = await setupTestDb();
-  });
+      await expect(
+        createTask(
+          {
+            workspaceId: fixture.workspace.id,
+            actorId: fixture.owner.id,
+            title: "零散挂里程碑",
+            milestoneId: ownMilestone.id,
+          },
+          db,
+        ),
+      ).rejects.toMatchObject({ field: "milestoneId", i18n: { key: "milestoneInvalid" } });
 
-  afterAll(async () => {
-    await closeTestDb();
-  });
+      const cleared = await updateTask(
+        { workspaceId: fixture.workspace.id, taskId: task.id, actorId: fixture.owner.id, milestoneId: null },
+        db,
+      );
+      expect(cleared.milestoneId).toBeUndefined();
 
-  it("他人 personal 任务、非成员团队任务、随机与非法 id 一律 null", async () => {
-    const actor = await createUser(db, uniqueName("actor"));
-    const stranger = await createUser(db, uniqueName("stranger"));
-    const strangerPersonal = await createPersonalTask(
-      stranger.id,
-      { title: "Stranger notes" },
-      db,
-    );
-    const foreign = await setupTeamWithProject(db);
-    const foreignTask = await createTeamTask(
-      {
-        teamId: foreign.team.id,
-        projectId: foreign.project.id,
-        actorId: foreign.owner.id,
-        title: "Foreign task",
-      },
-      db,
-    );
+      const setAgain = await updateTask(
+        {
+          workspaceId: fixture.workspace.id,
+          taskId: task.id,
+          actorId: fixture.owner.id,
+          milestoneId: ownMilestone.id,
+        },
+        db,
+      );
+      expect(setAgain.milestoneId).toBe(ownMilestone.id);
 
-    expect(await resolveVisibleTask(actor.id, strangerPersonal.id, db)).toBeNull();
-    expect(await resolveVisibleTask(actor.id, foreignTask.id, db)).toBeNull();
-    expect(await resolveVisibleTask(actor.id, crypto.randomUUID(), db)).toBeNull();
-    expect(await resolveVisibleTask(actor.id, "not-a-uuid", db)).toBeNull();
-  });
+      await db
+        .delete(projectMilestones)
+        .where(eq(projectMilestones.id, ownMilestone.id));
 
-  it("本人 personal 任务返回 personal；团队成员（非 assignee）返回 teamId/teamSlug", async () => {
-    const actor = await createUser(db, uniqueName("actor"));
-    const own = await createPersonalTask(actor.id, { title: "Mine" }, db);
-    expect(await resolveVisibleTask(actor.id, own.id, db)).toEqual({ kind: "personal" });
-
-    const { owner, team, project } = await setupTeamWithProject(db);
-    await addMember(db, team.id, actor.id, "member");
-    const teammateTask = await createTeamTask(
-      {
-        teamId: team.id,
-        projectId: project.id,
-        actorId: owner.id,
-        assigneeId: owner.id,
-        title: "Owner task",
-      },
-      db,
-    );
-    expect(await resolveVisibleTask(actor.id, teammateTask.id, db)).toEqual({
-      kind: "team",
-      teamId: team.id,
-      teamSlug: team.slug,
+      const rows = await db.select().from(tasks).where(eq(tasks.id, task.id));
+      expect(rows[0]!.milestoneId).toBeNull();
     });
   });
-});
 
-describe.skipIf(!hasTestDatabase)("listMyTasks", () => {
-  let db: DbClient;
+  describe("listMyTasks", () => {
+    it("跨 workspace 聚合指派给我的任务；workspaceSlug 取代 spaceRef/spaceKind", async () => {
+      const actor = await createUser(db, uniqueName("actor"));
+      const ownWorkspace = await createWorkspace({ name: uniqueName("Own") }, actor.id, db);
+      const ownProject = await createProject(
+        { workspaceId: ownWorkspace.id, actorId: actor.id, name: uniqueName("OwnProj") },
+        db,
+      );
+      const second = await setupWorkspaceWithProject(db);
+      await addMember(db, second.workspace.id, actor.id, "member");
+      const foreign = await setupWorkspaceWithProject(db);
+      const stranger = await createUser(db, uniqueName("stranger"));
+      const otherMember = await createUser(db, uniqueName("other"));
+      await addMember(db, ownWorkspace.id, otherMember.id, "member");
 
-  beforeEach(async () => {
-    db = await setupTestDb();
-  });
+      const ownProjectTask = await createTask(
+        {
+          workspaceId: ownWorkspace.id,
+          projectId: ownProject.id,
+          actorId: actor.id,
+          title: "Own project",
+          dueDate: "2026-12-15",
+        },
+        db,
+      );
+      const ownLoose = await createTask(
+        { workspaceId: ownWorkspace.id, actorId: actor.id, title: "Own loose" },
+        db,
+      );
+      const ownTheirs = await createTask(
+        {
+          workspaceId: ownWorkspace.id,
+          projectId: ownProject.id,
+          actorId: actor.id,
+          title: "Own theirs",
+          assigneeId: otherMember.id,
+        },
+        db,
+      );
+      const secondMine = await createTask(
+        {
+          workspaceId: second.workspace.id,
+          projectId: second.project.id,
+          actorId: actor.id,
+          title: "Second mine",
+          dueDate: "2026-12-16",
+        },
+        db,
+      );
+      const secondTheirs = await createTask(
+        {
+          workspaceId: second.workspace.id,
+          projectId: second.project.id,
+          actorId: second.owner.id,
+          title: "Second theirs",
+          assigneeId: second.owner.id,
+          dueDate: "2026-12-17",
+        },
+        db,
+      );
+      const [foreignAssigned] = await db
+        .insert(tasks)
+        .values({
+          workspaceId: foreign.workspace.id,
+          projectId: foreign.project.id,
+          title: "Foreign assigned",
+          status: "todo",
+          assigneeId: actor.id,
+          createdById: stranger.id,
+          dueDate: "2026-12-18",
+        })
+        .returning({ id: tasks.id });
 
-  afterAll(async () => {
-    await closeTestDb();
-  });
+      const items = await listMyTasks(actor.id, {}, db);
+      const ids = items.map((item) => item.id);
 
-  it("合并 personal owner 与团队 assignee 任务，排除他人与非本团队任务", async () => {
-    const actor = await createUser(db, uniqueName("actor"));
-    const stranger = await createUser(db, uniqueName("stranger"));
+      expect(ids).toHaveLength(3);
+      expect(ids).toEqual(expect.arrayContaining([ownProjectTask.id, ownLoose.id, secondMine.id]));
+      expect(ids).not.toContain(ownTheirs.id);
+      expect(ids).not.toContain(secondTheirs.id);
+      expect(ids).not.toContain(foreignAssigned!.id);
 
-    const personalProject = await createPersonalProject(
-      actor.id,
-      { name: uniqueName("Personal Proj") },
-      db,
-    );
-    const personal = await createPersonalTask(
-      actor.id,
-      { title: "Personal in", projectId: personalProject.id, dueDate: "2026-12-15" },
-      db,
-    );
-    const personalNoProject = await createPersonalTask(
-      actor.id,
-      { title: "Personal loose" },
-      db,
-    );
-    const strangerPersonal = await createPersonalTask(
-      stranger.id,
-      { title: "Stranger", dueDate: "2026-12-15" },
-      db,
-    );
-
-    const { owner, team, project } = await setupTeamWithProject(db);
-    await addMember(db, team.id, actor.id, "member");
-    const teamMine = await createTeamTask(
-      { teamId: team.id, projectId: project.id, actorId: actor.id, title: "Team mine", dueDate: "2026-12-16" },
-      db,
-    );
-    const teamTheirs = await createTeamTask(
-      {
-        teamId: team.id,
-        projectId: project.id,
-        actorId: owner.id,
-        assigneeId: owner.id,
-        title: "Team theirs",
-        dueDate: "2026-12-17",
-      },
-      db,
-    );
-
-    const foreign = await setupTeamWithProject(db);
-    const [foreignAssigned] = await db
-      .insert(tasks)
-      .values({
-        projectId: foreign.project.id,
-        spaceType: "team",
-        title: "Foreign assigned",
-        status: "todo",
+      const byId = new Map(items.map((item) => [item.id, item]));
+      expect(byId.get(ownProjectTask.id)).toMatchObject({
+        workspaceSlug: ownWorkspace.slug,
+        projectSlug: ownProject.slug,
         assigneeId: actor.id,
-        createdById: foreign.owner.id,
-        dueDate: "2026-12-18",
-      })
-      .returning({ id: tasks.id });
-
-    const items = await listMyTasks(actor.id, {}, db);
-    const ids = items.map((item) => item.id);
-
-    expect(ids).toHaveLength(3);
-    expect(ids).toEqual(expect.arrayContaining([personal.id, personalNoProject.id, teamMine.id]));
-    expect(ids).not.toContain(strangerPersonal.id);
-    expect(ids).not.toContain(teamTheirs.id);
-    expect(ids).not.toContain(foreignAssigned!.id);
-
-    const byId = new Map(items.map((item) => [item.id, item]));
-    expect(byId.get(personal.id)).toMatchObject({
-      spaceKind: "personal",
-      spaceRef: "personal",
-      projectSlug: personalProject.slug,
-      assigneeId: actor.id,
-      dueDate: "2026-12-15",
-      status: "todo",
-      priority: "medium",
+        dueDate: "2026-12-15",
+        status: "todo",
+        priority: "medium",
+      });
+      expect(byId.get(ownLoose.id)).toMatchObject({
+        workspaceSlug: ownWorkspace.slug,
+        projectSlug: null,
+        dueDate: null,
+      });
+      expect(byId.get(secondMine.id)).toMatchObject({
+        workspaceSlug: second.workspace.slug,
+        projectSlug: second.project.slug,
+        assigneeId: actor.id,
+        dueDate: "2026-12-16",
+      });
+      expect(Object.keys(byId.get(ownProjectTask.id)!).sort()).toEqual([
+        "assigneeId",
+        "completedAt",
+        "description",
+        "dueDate",
+        "id",
+        "priority",
+        "projectSlug",
+        "startDate",
+        "status",
+        "title",
+        "updatedAt",
+        "workspaceSlug",
+      ]);
+      expect(typeof byId.get(ownProjectTask.id)!.updatedAt).toBe("string");
+      expect(byId.get(ownProjectTask.id)!.completedAt).toBeNull();
     });
-    expect(byId.get(personalNoProject.id)).toMatchObject({
-      spaceKind: "personal",
-      spaceRef: "personal",
-      projectSlug: null,
-      dueDate: null,
+
+    it("from/to 按 due_date 含端点过滤：窗内与端点命中，窗外与无截止排除", async () => {
+      const { owner, workspace } = await setupWorkspace(db);
+      const onFrom = await createTask(
+        { workspaceId: workspace.id, actorId: owner.id, title: "On from", dueDate: "2026-12-10" },
+        db,
+      );
+      const inside = await createTask(
+        { workspaceId: workspace.id, actorId: owner.id, title: "Inside", dueDate: "2026-12-15" },
+        db,
+      );
+      const onTo = await createTask(
+        { workspaceId: workspace.id, actorId: owner.id, title: "On to", dueDate: "2026-12-20" },
+        db,
+      );
+      const before = await createTask(
+        { workspaceId: workspace.id, actorId: owner.id, title: "Before", dueDate: "2026-12-09" },
+        db,
+      );
+      const after = await createTask(
+        { workspaceId: workspace.id, actorId: owner.id, title: "After", dueDate: "2026-12-21" },
+        db,
+      );
+      const noDue = await createTask(
+        { workspaceId: workspace.id, actorId: owner.id, title: "No due" },
+        db,
+      );
+
+      const items = await listMyTasks(owner.id, { from: "2026-12-10", to: "2026-12-20" }, db);
+      const ids = items.map((item) => item.id);
+
+      expect(ids).toHaveLength(3);
+      expect(ids).toEqual(expect.arrayContaining([onFrom.id, inside.id, onTo.id]));
+      expect(ids).not.toContain(before.id);
+      expect(ids).not.toContain(after.id);
+      expect(ids).not.toContain(noDue.id);
     });
-    expect(byId.get(teamMine.id)).toMatchObject({
-      spaceKind: "team",
-      spaceRef: team.slug,
-      projectSlug: project.slug,
-      assigneeId: actor.id,
-      dueDate: "2026-12-16",
+
+    it("overdue / dueSoon / status 过滤按服务端上海今日判定", async () => {
+      const { owner, workspace } = await setupWorkspace(db);
+      const today = todayInShanghai();
+
+      const overdue = await createTask(
+        { workspaceId: workspace.id, actorId: owner.id, title: "Late", dueDate: addDays(today, -2) },
+        db,
+      );
+      const dueToday = await createTask(
+        { workspaceId: workspace.id, actorId: owner.id, title: "Today", dueDate: today },
+        db,
+      );
+      const dueTomorrow = await createTask(
+        { workspaceId: workspace.id, actorId: owner.id, title: "Tomorrow", dueDate: addDays(today, 1) },
+        db,
+      );
+      const donePast = await createTask(
+        { workspaceId: workspace.id, actorId: owner.id, title: "Done late", dueDate: addDays(today, -3) },
+        db,
+      );
+      await updateTask(
+        { workspaceId: workspace.id, taskId: donePast.id, actorId: owner.id, status: "done" },
+        db,
+      );
+      const future = await createTask(
+        { workspaceId: workspace.id, actorId: owner.id, title: "Future", dueDate: addDays(today, 5) },
+        db,
+      );
+
+      const overdueItems = await listMyTasks(owner.id, { overdue: true }, db);
+      expect(overdueItems.map((item) => item.id)).toEqual([overdue.id]);
+
+      const dueSoonItems = await listMyTasks(owner.id, { dueSoon: true }, db);
+      expect(dueSoonItems.map((item) => item.id).sort()).toEqual(
+        [dueToday.id, dueTomorrow.id].sort(),
+      );
+
+      const doneItems = await listMyTasks(owner.id, { status: "done" }, db);
+      expect(doneItems.map((item) => item.id)).toEqual([donePast.id]);
+
+      const futureIds = (await listMyTasks(owner.id, {}, db)).map((item) => item.id);
+      expect(futureIds).toContain(future.id);
     });
-    expect(Object.keys(byId.get(personal.id)!).sort()).toEqual([
-      "assigneeId",
-      "completedAt",
-      "description",
-      "dueDate",
-      "id",
-      "priority",
-      "projectSlug",
-      "spaceKind",
-      "spaceRef",
-      "startDate",
-      "status",
-      "title",
-      "updatedAt",
-    ]);
-    expect(typeof byId.get(personal.id)!.updatedAt).toBe("string");
-    expect(byId.get(personal.id)!.completedAt).toBeNull();
+
+    it("workspaceId / projectIds 范围参数把结果压到指定工作空间与项目", async () => {
+      const actor = await createUser(db, uniqueName("actor"));
+      const workspaceA = await createWorkspace({ name: uniqueName("A") }, actor.id, db);
+      const projectA1 = await createProject(
+        { workspaceId: workspaceA.id, actorId: actor.id, name: uniqueName("ProjA1") },
+        db,
+      );
+      const projectA2 = await createProject(
+        { workspaceId: workspaceA.id, actorId: actor.id, name: uniqueName("ProjA2") },
+        db,
+      );
+      const workspaceB = await setupWorkspaceWithProject(db);
+      await addMember(db, workspaceB.workspace.id, actor.id, "member");
+
+      const loose = await createTask(
+        { workspaceId: workspaceA.id, actorId: actor.id, title: uniqueName("Loose") },
+        db,
+      );
+      const inA1 = await createTask(
+        {
+          workspaceId: workspaceA.id,
+          projectId: projectA1.id,
+          actorId: actor.id,
+          title: uniqueName("A1"),
+        },
+        db,
+      );
+      const inA2 = await createTask(
+        {
+          workspaceId: workspaceA.id,
+          projectId: projectA2.id,
+          actorId: actor.id,
+          title: uniqueName("A2"),
+        },
+        db,
+      );
+      const inB = await createTask(
+        {
+          workspaceId: workspaceB.workspace.id,
+          projectId: workspaceB.project.id,
+          actorId: actor.id,
+          title: uniqueName("B1"),
+        },
+        db,
+      );
+
+      const unscoped = await listMyTasks(actor.id, {}, db);
+      expect(unscoped.map((item) => item.id)).toEqual(
+        expect.arrayContaining([loose.id, inA1.id, inA2.id, inB.id]),
+      );
+
+      const byWorkspace = await listMyTasks(actor.id, { workspaceId: workspaceA.id }, db);
+      expect(byWorkspace.map((item) => item.id).sort()).toEqual(
+        [loose.id, inA1.id, inA2.id].sort(),
+      );
+
+      const byProject = await listMyTasks(
+        actor.id,
+        { workspaceId: workspaceA.id, projectIds: [projectA2.id] },
+        db,
+      );
+      expect(byProject.map((item) => item.id)).toEqual([inA2.id]);
+
+      const byEmptyWhitelist = await listMyTasks(
+        actor.id,
+        { workspaceId: workspaceA.id, projectIds: [] },
+        db,
+      );
+      expect(byEmptyWhitelist).toEqual([]);
+    });
   });
 
-  it("from/to 按 due_date 含端点过滤：窗内与端点命中，窗外与无截止排除", async () => {
-    const actor = await createUser(db, uniqueName("actor"));
-    const onFrom = await createPersonalTask(
-      actor.id,
-      { title: "On from", dueDate: "2026-12-10" },
-      db,
-    );
-    const inside = await createPersonalTask(
-      actor.id,
-      { title: "Inside", dueDate: "2026-12-15" },
-      db,
-    );
-    const onTo = await createPersonalTask(
-      actor.id,
-      { title: "On to", dueDate: "2026-12-20" },
-      db,
-    );
-    const before = await createPersonalTask(
-      actor.id,
-      { title: "Before", dueDate: "2026-12-09" },
-      db,
-    );
-    const after = await createPersonalTask(
-      actor.id,
-      { title: "After", dueDate: "2026-12-21" },
-      db,
-    );
-    const noDue = await createPersonalTask(actor.id, { title: "No due" }, db);
-
-    const items = await listMyTasks(actor.id, { from: "2026-12-10", to: "2026-12-20" }, db);
-    const ids = items.map((item) => item.id);
-
-    expect(ids).toHaveLength(3);
-    expect(ids).toEqual(expect.arrayContaining([onFrom.id, inside.id, onTo.id]));
-    expect(ids).not.toContain(before.id);
-    expect(ids).not.toContain(after.id);
-    expect(ids).not.toContain(noDue.id);
-  });
-
-  it("overdue / dueSoon / status 过滤按服务端上海今日判定", async () => {
-    const actor = await createUser(db, uniqueName("actor"));
-    const today = todayInShanghai();
-
-    const overdue = await createPersonalTask(
-      actor.id,
-      { title: "Late", dueDate: addDays(today, -2) },
-      db,
-    );
-    const dueToday = await createPersonalTask(
-      actor.id,
-      { title: "Today", dueDate: today },
-      db,
-    );
-    const dueTomorrow = await createPersonalTask(
-      actor.id,
-      { title: "Tomorrow", dueDate: addDays(today, 1) },
-      db,
-    );
-    const donePast = await createPersonalTask(
-      actor.id,
-      { title: "Done late", dueDate: addDays(today, -3) },
-      db,
-    );
-    await updatePersonalTask(actor.id, donePast.id, { status: "done" }, db);
-    const future = await createPersonalTask(
-      actor.id,
-      { title: "Future", dueDate: addDays(today, 5) },
-      db,
-    );
-
-    const overdueItems = await listMyTasks(actor.id, { overdue: true }, db);
-    expect(overdueItems.map((item) => item.id)).toEqual([overdue.id]);
-
-    const dueSoonItems = await listMyTasks(actor.id, { dueSoon: true }, db);
-    expect(dueSoonItems.map((item) => item.id).sort()).toEqual(
-      [dueToday.id, dueTomorrow.id].sort(),
-    );
-
-    const doneItems = await listMyTasks(actor.id, { status: "done" }, db);
-    expect(doneItems.map((item) => item.id)).toEqual([donePast.id]);
-
-    const futureIds = (await listMyTasks(actor.id, {}, db)).map((item) => item.id);
-    expect(futureIds).toContain(future.id);
-  });
-
-  it("teamId / projectIds 范围参数把结果压到指定团队与项目", async () => {
-    const actor = await createUser(db, uniqueName("actor"));
-    const teamA = await setupTeamWithProject(db);
-    await addMember(db, teamA.team.id, actor.id, "member");
-    const teamB = await setupTeamWithProject(db);
-    await addMember(db, teamB.team.id, actor.id, "member");
-
-    const personal = await createPersonalTask(actor.id, { title: uniqueName("Personal") }, db);
-    const inA1 = await createTeamTask(
-      {
-        teamId: teamA.team.id,
-        projectId: teamA.project.id,
-        actorId: actor.id,
-        title: uniqueName("A1"),
-      },
-      db,
-    );
-    const projectA2 = await createTeamProject(
-      { teamId: teamA.team.id, actorId: teamA.owner.id, name: uniqueName("ProjA2") },
-      db,
-    );
-    const inA2 = await createTeamTask(
-      { teamId: teamA.team.id, projectId: projectA2.id, actorId: actor.id, title: uniqueName("A2") },
-      db,
-    );
-    const inB = await createTeamTask(
-      {
-        teamId: teamB.team.id,
-        projectId: teamB.project.id,
-        actorId: actor.id,
-        title: uniqueName("B1"),
-      },
-      db,
-    );
-
-    const unscoped = await listMyTasks(actor.id, {}, db);
-    expect(unscoped.map((item) => item.id)).toEqual(
-      expect.arrayContaining([personal.id, inA1.id, inA2.id, inB.id]),
-    );
-
-    const byTeam = await listMyTasks(actor.id, { teamId: teamA.team.id }, db);
-    expect(byTeam.map((item) => item.id).sort()).toEqual([inA1.id, inA2.id].sort());
-
-    const byProject = await listMyTasks(
-      actor.id,
-      { teamId: teamA.team.id, projectIds: [projectA2.id] },
-      db,
-    );
-    expect(byProject.map((item) => item.id)).toEqual([inA2.id]);
-
-    const byEmptyWhitelist = await listMyTasks(
-      actor.id,
-      { teamId: teamA.team.id, projectIds: [] },
-      db,
-    );
-    expect(byEmptyWhitelist).toEqual([]);
-  });
   describe("批量更新与批量删除", () => {
     it("owner 批量改状态：全部行更新、count 正确、done 语义落 completedAt", async () => {
-      const { owner, team, project } = await setupTeamWithProject(db);
-      const t1 = await createTeamTask({ teamId: team.id, projectId: project.id, actorId: owner.id, title: "批量 A" }, db);
-      const t2 = await createTeamTask({ teamId: team.id, projectId: project.id, actorId: owner.id, title: "批量 B" }, db);
+      const { owner, workspace, project } = await setupWorkspaceWithProject(db);
+      const t1 = await createTask(
+        { workspaceId: workspace.id, projectId: project.id, actorId: owner.id, title: "批量 A" },
+        db,
+      );
+      const t2 = await createTask(
+        { workspaceId: workspace.id, projectId: project.id, actorId: owner.id, title: "批量 B" },
+        db,
+      );
 
-      const count = await updateTeamTasks(
-        { teamId: team.id, actorId: owner.id, ids: [t1.id, t2.id], patch: { status: "done" } },
+      const count = await updateTasks(
+        {
+          workspaceId: workspace.id,
+          actorId: owner.id,
+          ids: [t1.id, t2.id],
+          patch: { status: "done" },
+        },
         db,
       );
 
       expect(count).toBe(2);
-      const refreshed1 = (await getTeamTaskDetail({ teamId: team.id, taskId: t1.id, actorId: owner.id }, db))!;
+      const refreshed1 = (await getTaskDetail(
+        { workspaceId: workspace.id, taskId: t1.id, actorId: owner.id },
+        db,
+      ))!;
       expect(refreshed1.status).toBe("done");
-      const row1 = await db.select({ completedAt: tasks.completedAt }).from(tasks).where(eq(tasks.id, t1.id));
+      const row1 = await db
+        .select({ completedAt: tasks.completedAt })
+        .from(tasks)
+        .where(eq(tasks.id, t1.id));
       expect(row1[0]?.completedAt).not.toBeNull();
     });
 
     it("member 批量更新含他人任务：整体回滚（all-or-nothing）", async () => {
-      const { owner, team, project } = await setupTeamWithProject(db);
+      const { owner, workspace, project } = await setupWorkspaceWithProject(db);
       const member = await createUser(db, uniqueName("member"));
-      await addMember(db, team.id, member.id, "member");
-      const own = await createTeamTask({ teamId: team.id, projectId: project.id, actorId: member.id, title: "member 自己的" }, db);
-      const others = await createTeamTask({ teamId: team.id, projectId: project.id, actorId: owner.id, title: "owner 的" }, db);
+      await addMember(db, workspace.id, member.id, "member");
+      const own = await createTask(
+        { workspaceId: workspace.id, projectId: project.id, actorId: member.id, title: "member 自己的" },
+        db,
+      );
+      const others = await createTask(
+        { workspaceId: workspace.id, projectId: project.id, actorId: owner.id, title: "owner 的" },
+        db,
+      );
 
       await expect(
-        updateTeamTasks(
-          { teamId: team.id, actorId: member.id, ids: [own.id, others.id], patch: { status: "done" } },
+        updateTasks(
+          {
+            workspaceId: workspace.id,
+            actorId: member.id,
+            ids: [own.id, others.id],
+            patch: { status: "done" },
+          },
           db,
         ),
       ).rejects.toThrow();
 
-      const refreshed = (await getTeamTaskDetail({ teamId: team.id, taskId: own.id, actorId: member.id }, db))!;
+      const refreshed = (await getTaskDetail(
+        { workspaceId: workspace.id, taskId: own.id, actorId: member.id },
+        db,
+      ))!;
       expect(refreshed.status).not.toBe("done");
     });
 
     it("member 批量更新自己的任务：成功", async () => {
-      const { owner, team, project } = await setupTeamWithProject(db);
+      const { workspace, project } = await setupWorkspaceWithProject(db);
       const member = await createUser(db, uniqueName("member"));
-      await addMember(db, team.id, member.id, "member");
-      const own = await createTeamTask({ teamId: team.id, projectId: project.id, actorId: member.id, title: "member 自己的" }, db);
+      await addMember(db, workspace.id, member.id, "member");
+      const own = await createTask(
+        { workspaceId: workspace.id, projectId: project.id, actorId: member.id, title: "member 自己的" },
+        db,
+      );
 
-      const count = await updateTeamTasks(
-        { teamId: team.id, actorId: member.id, ids: [own.id], patch: { priority: "high" } },
+      const count = await updateTasks(
+        {
+          workspaceId: workspace.id,
+          actorId: member.id,
+          ids: [own.id],
+          patch: { priority: "high" },
+        },
         db,
       );
       expect(count).toBe(1);
     });
 
     it("owner 批量删除：行被删除；含不存在 id 时抛错", async () => {
-      const { owner, team, project } = await setupTeamWithProject(db);
-      const t1 = await createTeamTask({ teamId: team.id, projectId: project.id, actorId: owner.id, title: "删除 A" }, db);
+      const { owner, workspace, project } = await setupWorkspaceWithProject(db);
+      const t1 = await createTask(
+        { workspaceId: workspace.id, projectId: project.id, actorId: owner.id, title: "删除 A" },
+        db,
+      );
 
-      const count = await deleteTeamTasks({ teamId: team.id, actorId: owner.id, ids: [t1.id] }, db);
+      const count = await deleteTasks(
+        { workspaceId: workspace.id, actorId: owner.id, ids: [t1.id] },
+        db,
+      );
       expect(count).toBe(1);
 
       await expect(
-        deleteTeamTasks({ teamId: team.id, actorId: owner.id, ids: [crypto.randomUUID()] }, db),
+        deleteTasks(
+          { workspaceId: workspace.id, actorId: owner.id, ids: [crypto.randomUUID()] },
+          db,
+        ),
       ).rejects.toThrow();
     });
   });
