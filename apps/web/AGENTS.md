@@ -26,13 +26,15 @@ The Next.js web app of the monorepo: pages + Server Actions + Route Handlers + U
 
 ```
 app/            Routes: page.tsx (landing for anonymous / redirect for logged in),
-                (auth)/, (dashboard)/ (guarded by requireUser(); includes the
-                top-level documents module documents/page.tsx = /documents index +
-                documents/[docId]/ = editor and moments/page.tsx = /moments
-                (owner-only, independent of workspace), neither a space module;
-                personal settings at top-level settings/; space/ with personal +
-                [teamSlug] modules and [teamSlug]/settings; mcp-integration,
-                invites, teams, about),
+                (auth)/, (dashboard)/ (guarded by requireUser(); top-level
+                documents/page.tsx = /documents index + documents/[docId]/ =
+                editor and moments/page.tsx = /moments (owner-only, independent
+                of workspace), neither a workspace module; personal settings at
+                top-level settings/; invites/ (workspace invitations + my join
+                requests); workspaces/new + workspaces/join; mcp-integration,
+                about; space/[workspaceSlug]/ with dashboard, projects (+ new,
+                [projectSlug]), tasks (+ [taskId]), calendar, analysis, tags,
+                settings),
                 admin/ (separate admin console layout, requireAdmin() guard, outside
                 AppShell / (dashboard)/layout.tsx), api/ (cron/, notifications/,
                 documents/images/, avatars/, task-attachments/)
@@ -41,13 +43,14 @@ features/       Domain modules: admin, analysis, auth, calendar, dashboard, docu
                 (the tasks module's view implementation directory), landing, mcp
                 (integration page: actions.ts, McpIntegrationPanel,
                 GenerateTokenDialog, client-config, tools-manifest), moments,
-                notifications, personal, projects, tags, task-attachments, tasks,
-                teams, users.
+                notifications, projects, tags, task-attachments, tasks, users,
+                workspaces (access.ts, home.ts, actions.ts, components/,
+                invites/, joins/, members/).
                 Each has actions.ts (Server Actions) / components/; domain
                 services (data access + business rules) live in
                 @open-doing/core (packages/core/src/features/) — web keeps only
                 the web-local services (auth, admin, calendar, moments,
-                dashboard my-tasks, team invites/joins/members). landing is the
+                workspace invites/joins/members). landing is the
                 exception (showcase components + one anonymous locale action,
                 no service/DB access)
 components/     ui/ shared components (ConfirmModal, StatCard, … + vendored shadcn/
@@ -111,12 +114,20 @@ pnpm --filter @open-doing/web exec playwright install chromium   # first e2e run
 
 ## Writing code here
 
-- Server Actions: validate input → check permissions (every action authorizes itself; centralized helpers in `features/teams`) → call service → return `ActionResult<T>` with field errors.
+- Server Actions: validate input → check permissions (every action authorizes itself; centralized helpers in `@open-doing/core/features/workspaces/permissions` and `@open-doing/core/features/tasks/permissions`) → call service → return `ActionResult<T>` with field errors.
 - Business rules and data access live in feature `service.ts`, never in pages.
 - Radix-based interactive components (Dialog, AlertDialog, DropdownMenu, Popover, Select, Sheet) only inside `"use client"` components; pages pass serializable props. Optimistic updates use the "sync props → state during render" pattern with `router.refresh()`. `ConfirmModal` does not auto-close on confirm — the consumer closes in its success branch; `loading` disables Esc and the cancel button.
 - Domain errors: service throws `<X>Error(zh fallback, field, { key, params })`; never display the constructor's Chinese directly — it is translated per request locale.
-- Routes use slugs for teams/projects and opaque IDs for task details and documents (`/documents/[docId]`). `personal` is a reserved spaceRef.
+- Routes use slugs for workspaces/projects and opaque IDs for task details (`/space/{workspaceSlug}/tasks/{taskId}`) and documents (`/documents/[docId]`); every internal href comes from `packages/core/src/lib/routes.ts`. Workspace slugs are globally unique — there is no reserved spaceRef, and `/space/personal` / `/teams/*` are removed (404, no redirects).
 - Component interaction tests use jsdom (`@vitest-environment jsdom` pragma) + `createRoot` + React `act` + `vi.useFakeTimers` — there is no @testing-library in this repo; static components may use `renderToStaticMarkup`. Overlay tests assert the exit-hold contract (content present during the hold window, removed after `OD_MS.* + 50`).
+
+## Workspaces, roles and guests
+
+- Access: `features/workspaces/access.ts` resolves `{ workspace, membership, guestProjectIds, userId }` by slug; `requireWorkspaceAccess` calls `notFound()` for unknown workspaces and non-members (anti-oracle). `space/[workspaceSlug]/layout.tsx` runs it above every loading boundary; pages re-check it themselves.
+- Roles are `owner | admin | member | guest` (`@open-doing/core/features/workspaces/permissions`). UI gates on `can(role, action)`, but every Server Action re-authorizes. Guests are read-only, are scoped to whitelisted projects inside queries (`getGuestProjectIds`), never see loose tasks, and get only the minimal settings view.
+- Sidebar: `SpaceSwitcher` lists every workspace the user belongs to (no personal entry) plus 新建工作空间 / 凭码加入; `SpaceNavMenu` renders the same seven modules for every workspace (工作空间管理 = the `settings` route) and keeps 文档 / 时刻 / 待处理邀请 / MCP 集成 / 管理控制台 / 关于系统 in the account group.
+- `/space/{workspaceSlug}/settings` is 工作空间管理: rename, invitations (role, plus the guest project whitelist), join code and approval queue, members with role control, and transfer / dissolve / leave (transfer and dissolve are not rendered for the default workspace).
+- Documents location copy is 工作空间 / Workspace (`documents.locationWorkspace`); the enum is `private | workspace | project`.
 
 ## Design guards (`src/design/`)
 
@@ -131,12 +142,12 @@ pnpm --filter @open-doing/web exec playwright install chromium   # first e2e run
 ## Task attachments
 
 - Core service/permissions/policy/storage in `packages/core/src/features/task-attachments/` (storage re-exports the documents S3 adapter); Server Actions, upload helper, and components in `apps/web/src/features/task-attachments/`; Route Handlers in `apps/web/src/app/api/task-attachments/` (`POST /api/task-attachments` multipart `file` + `taskId`; `GET /api/task-attachments/{attachmentId}/download` streams with `Content-Disposition: attachment` and `nosniff`) — Route Handlers because the 20MB limit exceeds the Server Action body cap.
-- Policy: ≤20MB, extension allowlist (`policy.ts`). Object key `task-attachments/{attachmentId}/{sanitizedFileName}` in the shared MinIO bucket; the metadata row persists `object_key`. Upload failure rolls back the stored object; deleting an attachment removes the object then the row; deleting the owning task cascades metadata and leaves objects orphaned. Task attachments are not exposed via MCP tools.
+- Policy: ≤20MB, extension allowlist (`policy.ts`). Object key `task-attachments/{attachmentId}/{sanitizedFileName}` in the shared MinIO bucket; the metadata row persists `object_key`. Upload failure rolls back the stored object; deleting an attachment removes the object then the row; deleting the owning task cascades metadata and leaves objects orphaned. Roles (`permissions.ts`): owner/admin/member upload, owner/admin delete anything and members only their own uploads, guests may list and download attachments of whitelisted project tasks but neither upload nor delete. Task attachments are not exposed via MCP tools.
 
 ## Tasks module URL contract
 
-`/space/{spaceRef}/tasks` is the single tasks surface: board by default, `?view=list` for the table, `?view=gantt` for the read-only Gantt timeline (three fixed left columns — title / due date / time remaining — grouped by project beside a density-switchable timeline; color encodes schedule health only — overdue red, due-soon amber, everything else neutral; older-done and unscheduled tasks collapse at the bottom; the status and project filters apply) (filters: `?project=`, `?assignee=unassigned`, `?status` / `?overdue` / `?dueSoon`). The list view paginates client-side (10 rows per page, 20 / 50 selectable) and carries its position only through task-detail origin params: `?from=tasks[&view=list&page&size]` on the detail link. `lib/task-origin.ts` is the single place that builds/parses these params; team and personal detail pages use it to render "← Back to tasks" (returning to the same list page) instead of "← Back to project". Entries from project / calendar / dashboard / notifications stay unchanged. The task list also carries a milestone column (`tasks.milestone_id` LEFT JOIN) and a milestone filter that renders only with project context (project detail tasks tab always; tasks module only when `?project=` is selected — options injected via `ListFiltersContextValue.milestoneOptions`); the project tab mirrors the milestone value into `?milestone=` alongside `?status=&priority=&tag=`.
+`/space/{workspaceSlug}/tasks` is the single tasks surface: board by default, `?view=list` for the table, `?view=gantt` for the read-only Gantt timeline (three fixed left columns — title / due date / time remaining — grouped by project beside a density-switchable timeline; color encodes schedule health only — overdue red, due-soon amber, everything else neutral; older-done and unscheduled tasks collapse at the bottom; the status and project filters apply) (filters: `?project=`, `?assignee=unassigned`, `?status` / `?overdue` / `?dueSoon`). The list view paginates client-side (10 rows per page, 20 / 50 selectable) and carries its position only through task-detail origin params: `?from=tasks[&view=list&page&size]` on the detail link. `lib/task-origin.ts` is the single place that builds/parses these params; the single task detail page `/space/{workspaceSlug}/tasks/{taskId}` uses it to render "← Back to tasks" (returning to the same list page) instead of "← Back to project". Entries from project / calendar / dashboard / notifications stay unchanged. There is no project-nested task detail route — every task, project tasks included, links through `workspaceTaskHref`. The task list also carries a milestone column (`tasks.milestone_id` LEFT JOIN) and a milestone filter that renders only with project context (project detail tasks tab always; tasks module only when `?project=` is selected — options injected via `ListFiltersContextValue.milestoneOptions`); the project tab mirrors the milestone value into `?milestone=` alongside `?status=&priority=&tag=`.
 
-Project detail pages (`/space/{spaceRef}/projects/{slug}`) carry tabs `?tab=tasks|activity` (default overview; parser in `lib/project-tab.ts`, tab row in `ProjectDetailTabs`). The tasks tab is a **list-only** view (`SpaceTaskTable` via `ProjectTasksList`) with status/tag/priority filters whose values mirror into `?status=&priority=&tag=` (replaceState, restored on tab remount by `parseProjectTaskFilters`); links from it carry `?from=project[&view=list&page&size]` and the detail pages render "← Back to project" back to `?tab=tasks` at the same view position (`projectTasksBackHref` in `lib/task-origin.ts`). The activity tab renders `project_activities` (append-only diff-based audit rows written in the services) merged with `project_comments` via `listProjectTimeline` (`packages/core/src/features/projects/activities.ts`) — comments support **single-level replies** (`parent_id`, flattened to the root at write time, nested under the root at read time); comments are author-delete-only (deleting a root cascades its replies). The shared `TaskListFilters` dropdowns (status/priority/tag) also serve the tasks module list view, which passes its own `tagOptions` and keeps filters local (non-URL).
+Project detail pages (`/space/{workspaceSlug}/projects/{slug}`) carry tabs `?tab=tasks|activity` (default overview; parser in `lib/project-tab.ts`, tab row in `ProjectDetailTabs`). The tasks tab is a **list-only** view (`SpaceTaskTable` via `ProjectTasksList`) with status/tag/priority filters whose values mirror into `?status=&priority=&tag=` (replaceState, restored on tab remount by `parseProjectTaskFilters`); links from it carry `?from=project[&view=list&page&size]` and the task detail page renders "← Back to project" back to `?tab=tasks` at the same view position (`projectTasksBackHref` in `lib/task-origin.ts`). The activity tab renders `project_activities` (append-only diff-based audit rows written in the services) merged with `project_comments` via `listProjectTimeline` (`packages/core/src/features/projects/activities.ts`) — comments support **single-level replies** (`parent_id`, flattened to the root at write time, nested under the root at read time); comments are author-delete-only (deleting a root cascades its replies). The shared `TaskListFilters` dropdowns (status/priority/tag) also serve the tasks module list view, which passes its own `tagOptions` and keeps filters local (non-URL).
 
-Project **dependencies** (`project_dependencies`, `blocker_id`/`blocked_id`, pair-unique, no self-pairs) express inter-project blocking within one space: from a project's view the two directions are `blocking` (I block the other) and `blockedBy` (it blocks me). They are declared in the project form's dependencies menu (draft state, saved on submit) and add/remove immediately from the dependency rows on the detail page (overview + properties panel); the service enforces same-space candidates, validates pairs, and rejects cycles. Edit hosts mounting `ProjectForm` must pass `project.dependencies` — omitting the field means "don't touch" (the submit payload skips `dependencies` when the draft was not initialized from loaded data). The `project` prop identity must be stable, since the sync-props pattern resets the form draft whenever identity changes.
+Project **dependencies** (`project_dependencies`, `blocker_id`/`blocked_id`, pair-unique, no self-pairs) express inter-project blocking within one workspace: from a project's view the two directions are `blocking` (I block the other) and `blockedBy` (it blocks me). They are declared in the project form's dependencies menu (draft state, saved on submit) and add/remove immediately from the dependency rows on the detail page (overview + properties panel); the service enforces same-workspace candidates, validates pairs, and rejects cycles (guests only see dependencies between whitelisted projects). Edit hosts mounting `ProjectForm` must pass `project.dependencies` — omitting the field means "don't touch" (the submit payload skips `dependencies` when the draft was not initialized from loaded data). The `project` prop identity must be stable, since the sync-props pattern resets the form draft whenever identity changes.

@@ -6,19 +6,20 @@ The data layer of the monorepo: Drizzle schema/client/migrations, domain service
 
 - `src/server/db/` — `schema.ts` (authoritative table/column definitions), `client.ts`, `testing.ts` (replays migrations + truncates the test database).
 - `drizzle/` — generated SQL migrations, replayable on an empty database.
-- `src/features/<domain>/` — domain services (`service.ts`), permission helpers (`permissions.ts`), and domain-specific modules; each domain's schema tables live in `schema.ts`.
-- `src/lib/` — shared pure helpers (e.g. `today.ts` for Asia/Shanghai "today", `domain-error.ts`, `domain-failure.ts`, `slug.ts`).
+- `src/features/<domain>/` — domain services (`service.ts`), permission helpers (`permissions.ts`), and domain-specific modules; each domain's schema tables live in `schema.ts`. `workspaces/` owns workspaces, memberships, roles, invites, join requests and the guest project whitelist (`service.ts`, `members.ts`, `permissions.ts`).
+- `src/lib/` — shared pure helpers (e.g. `today.ts` for Asia/Shanghai "today", `domain-error.ts`, `domain-failure.ts`, `slug.ts`, `routes.ts` — the single source of internal hrefs).
 - `src/i18n/` — translator shared by server-side code.
 
 ## Schema and migrations
 
-- Primary keys are native `uuid` with `gen_random_uuid()`; timestamps are `timestamptz` (absolute instants, no custom timestamp type). Slugs locate teams/projects; task details and documents use opaque IDs.
+- Primary keys are native `uuid` with `gen_random_uuid()`; timestamps are `timestamptz` (absolute instants, no custom timestamp type). Slugs locate workspaces (globally unique) and projects (unique per workspace); task details and documents use opaque IDs.
+- Every business table carries `workspace_id` (`projects`, `tags`, `tasks`, `notifications`, `api_keys`; `documents.workspace_id` with location `private | workspace | project`); `tasks.space_type` is gone and `users.default_workspace_id` marks each user's default workspace.
 - Change `src/server/db/schema.ts`, then from the repo root run `pnpm db:generate` (drizzle-kit generate) and `pnpm db:migrate` (drizzle-kit migrate). drizzle-kit does NOT read `apps/web/.env.local` — export env vars first.
 - Migrations must stay replayable on an empty database; production entrypoints replay them on deploy. Never edit applied migrations — generate a new one.
 
 ## Services and errors
 
-- Keep data access and business rules in `src/features/<domain>/service.ts`; never scatter them into pages/actions. Pure role checks belong in `permissions.ts` (no DB imports), while visibility is resolved in the service.
+- Keep data access and business rules in `src/features/<domain>/service.ts`; never scatter them into pages/actions. Workspace-level decisions live in `features/workspaces/permissions.ts` (`can` / `assertCan` / `canManageRoleChange` / `canTransferTo` / `canAccessProject` are pure; `getMembership` / `getGuestProjectIds` query the DB). The task, document and task-attachment `permissions.ts` modules stay pure — they import `WorkspaceRole` type-only — while visibility (membership, guest whitelist) is resolved in the service.
 - Service errors are `DomainError` subclasses: `new <X>Error(zh fallback, field, { key, params })`. The Chinese constructor message is a fallback only and must never be displayed directly; clients render by key. Domain error keys go in the domain's i18n namespace, generic failures in `errors`.
 - Never hardcode user-visible copy — the cjk-guard test scans `packages/core/src` and fails on CJK outside comments/whitelist.
 - Drizzle row types stay inside core; map them to serializable domain models (defined in `@open-doing/types`) at the features layer when crossing the boundary.
