@@ -20,18 +20,16 @@ export const TEST_IDS = {
     skeleton: "route-loading-skeleton",
   },
   projects: {
-    newPersonalProjectButton: "new-personal-project-button",
-    projectNameInput: "personal-project-name-input",
-    projectSubmitButton: "personal-project-submit-button",
-    teamProjectNameInput: "workspace-project-name-input",
-    teamProjectSubmitButton: "workspace-project-submit-button",
+    workspaceProjectNameInput: "workspace-project-name-input",
+    workspaceProjectSubmitButton: "workspace-project-submit-button",
     projectsListPage: "projects-list-page",
-    projectsNewTeamButton: "projects-new-workspace-button",
+    projectsNewWorkspaceButton: "projects-new-workspace-button",
     projectsListRow: "project-row",
     projectsCreateDialog: "workspace-project-create-dialog",
     /** 工作空间项目表单依赖菜单：触发器与「被阻塞…」二级子菜单。 */
-    teamProjectDependenciesTrigger: "workspace-project-dependencies-trigger",
-    teamProjectDependenciesBlockedBySub: "workspace-project-dependencies-blockedby-sub",
+    workspaceProjectDependenciesTrigger: "workspace-project-dependencies-trigger",
+    workspaceProjectDependenciesBlockedBySub:
+      "workspace-project-dependencies-blockedby-sub",
     /** 项目详情属性卡的「被阻塞」依赖行。 */
     propertiesDependenciesBlockedByRow: "properties-dependencies-blockedBy-row",
   },
@@ -57,21 +55,12 @@ export const TEST_IDS = {
     priorityDot: "priority-dot",
     /** 任务详情页优先级 MetaRow 的 Select 触发器（可编辑时渲染）。 */
     detailPrioritySelect: "detail-priority-select",
-    /** 列表页状态列的下拉触发器（StatusTag 徽标本体）。 */
-    statusMenuTrigger: "status-menu-trigger",
-    /** 操作列编辑按钮。 */
-    rowEdit: "row-edit",
-    /** 操作列删除按钮（无删除权时不渲染）。 */
-    rowDelete: "row-delete",
     /** 列表行状态 pill（SpaceTaskTable 单 pill 触发器）。 */
     taskStatusPill: "task-status-pill",
     cardStatusButton: (status: "todo" | "in_progress" | "done") =>
       `task-status-button-${status}`,
   },
   kanban: {
-    columnTodo: "kanban-column-todo",
-    columnInProgress: "kanban-column-in-progress",
-    columnDone: "kanban-column-done",
     spaceColumnTodo: "space-kanban-column-todo",
     spaceColumnInProgress: "space-kanban-column-in-progress",
     spaceColumnDone: "space-kanban-column-done",
@@ -149,16 +138,17 @@ export const TEST_IDS = {
     avatarFileInput: "settings-avatar-file-input",
     avatarPreviewImg: "settings-avatar-preview-img",
   },
-  teams: {
-    createTeamHeading: "create-workspace-heading",
-    teamNameInput: "workspace-name-input",
-    createTeamButton: "create-workspace-button",
+  workspaces: {
+    createWorkspaceHeading: "create-workspace-heading",
+    workspaceNameInput: "workspace-name-input",
+    createWorkspaceButton: "create-workspace-button",
     inviteUidInput: "invite-uid-input",
+    /** 邀请表单的角色 Select 触发器（选项 admin / member / guest）。 */
+    inviteRoleSelect: "invite-role-select",
     inviteSendButton: "invite-send-button",
     invitePendingHeading: "invite-pending-heading",
     inviteAcceptButton: "invite-accept-button",
     inviteDeclineButton: "invite-decline-button",
-    invitesEmpty: "invites-empty",
     accountUid: "account-uid",
     memberRemoveButton: "member-remove-button",
     memberRemoveConfirmButton: "member-remove-confirm-button",
@@ -167,10 +157,26 @@ export const TEST_IDS = {
     joinCodeInput: "join-code-input",
     joinSubmitButton: "join-submit-button",
   },
-  teamDanger: {
-    dissolveTeamButton: "dissolve-workspace-button",
+  workspaceDanger: {
+    dissolveWorkspaceButton: "dissolve-workspace-button",
     dissolveConfirmInput: "dissolve-confirm-input",
     dissolveConfirmButton: "dissolve-confirm-button",
+  },
+  mcp: {
+    enabledSwitch: "mcp-enabled-switch",
+    generateTrigger: "mcp-generate-trigger",
+    generateTokenDialog: "generate-token-dialog",
+    generateTokenNameInput: "generate-token-name-input",
+    /** 生成弹窗的工作空间 Select 触发器。 */
+    generateWorkspaceSelect: "generate-workspace-select",
+    /** 无可绑定工作空间时的提示。 */
+    noWorkspacesHint: "mcp-no-workspaces-hint",
+    generatePresetCollab: "generate-preset-collab",
+    generateSubmit: "generate-submit",
+    generateTool: (name: string) => `generate-tool-${name}`,
+    keyReveal: "mcp-key-reveal",
+    keyRevealClose: "mcp-key-reveal-close",
+    configBlock: "mcp-config-block",
   },
   admin: {
     /** 用户列表搜索框（停止输入后写回 `?q=`）。 */
@@ -233,6 +239,7 @@ export const TEST_IDS = {
     search: "docs-search",
     filterTrigger: "docs-filter-trigger",
     filterOptionPrivate: "docs-filter-option-private",
+    filterOptionWorkspace: "docs-filter-option-workspace",
     settingsTrigger: "docs-settings-trigger",
     groupMode: (mode: "time" | "location" | "none") => `docs-group-${mode}`,
     groupRow: "docs-group-row",

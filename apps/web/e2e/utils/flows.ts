@@ -58,7 +58,7 @@ export function defaultWorkspaceSlug(username: string): string {
   return username.toLowerCase().replace(/[^a-z0-9]+/g, "") || "ws";
 }
 
-/** 生成不会与其它用例冲突的展示名称（项目 / 团队 / 任务）。 */
+/** 生成不会与其它用例冲突的展示名称（项目 / 工作空间 / 任务）。 */
 export function uniqueLabel(prefix: string): string {
   return `${prefix} ${randomUUID().slice(0, 6)}`;
 }
@@ -178,13 +178,12 @@ export async function expectReactLocatorReady(locator: Locator): Promise<void> {
 }
 
 /**
- * 由项目名称推导个人项目 slug（与服务端 `generateUniqueSlug` 同口径）。
+ * 由项目名称推导工作空间项目 slug（与服务端 `generateUniqueSlug` 同口径）。
  *
- * 个人 Dashboard 不再在侧栏列出项目，创建后没有可点击的项目入口；
  * e2e 的标签均为 ASCII 且带随机后缀（建库后不会触发 `-2` 冲突后缀），
  * 因此可以直接按同一规则算出项目页地址。
  */
-export function personalProjectSlug(projectName: string): string {
+export function workspaceProjectSlug(projectName: string): string {
   return (
     projectName
       .toLowerCase()
@@ -194,38 +193,52 @@ export function personalProjectSlug(projectName: string): string {
 }
 
 /**
- * 在个人空间创建项目（Dashboard 页头「新建个人项目」→ 弹窗）。
+ * 在工作空间项目列表页经页头「新建项目」弹窗创建项目。
  *
- * 必须从 `/space/personal/dashboard` 调用——新 IA 只在页头提供该入口。
+ * 调用方必须已经停在 `/space/{workspaceSlug}/projects`：项目创建入口只
+ * 在该页页头渲染（owner / admin 可见）。成功以 toast 确认（文案本身是被测行为）。
  */
-export async function createPersonalProject(
+export async function createProjectFromListPage(
   page: Page,
   projectName: string,
 ): Promise<void> {
-  await page.getByTestId(TEST_IDS.projects.newPersonalProjectButton).click();
+  await expectReactControlReady(page, TEST_IDS.projects.projectsNewWorkspaceButton);
+  await page.getByTestId(TEST_IDS.projects.projectsNewWorkspaceButton).click();
 
-  const dialog = page.getByRole("dialog");
+  const dialog = page.getByTestId(TEST_IDS.projects.projectsCreateDialog);
   await expect(dialog).toBeVisible();
   // 弹窗的 afterOpenChange 会在开启动画结束后 resetFields；等它完成再填写，
   // 否则刚填入的值会被重置（Ant Design 关闭后卸载表单的行为）。
   await page.waitForTimeout(500);
   await dialog
-    .getByTestId(TEST_IDS.projects.projectNameInput)
+    .getByTestId(TEST_IDS.projects.workspaceProjectNameInput)
     .fill(projectName);
-  await dialog.getByTestId(TEST_IDS.projects.projectSubmitButton).click();
+  await dialog
+    .getByTestId(TEST_IDS.projects.workspaceProjectSubmitButton)
+    .click();
 
-  // 新 IA 不再把项目挂到侧栏，只能以成功 toast 确认创建完成（文案本身是被测行为）。
   await expect(page.getByText("项目已创建")).toBeVisible();
   await expect(dialog).toBeHidden();
 }
 
-/** 打开个人项目页（按名称推导 slug，验证页面真实渲染）。 */
-export async function openPersonalProject(
+/** 打开工作空间项目列表页并创建项目。 */
+export async function createWorkspaceProject(
   page: Page,
+  workspaceSlug: string,
+  projectName: string,
+): Promise<void> {
+  await page.goto(`/space/${workspaceSlug}/projects`);
+  await createProjectFromListPage(page, projectName);
+}
+
+/** 打开工作空间项目页（按名称推导 slug，验证页面真实渲染）。 */
+export async function openWorkspaceProject(
+  page: Page,
+  workspaceSlug: string,
   projectName: string,
 ): Promise<void> {
   await page.goto(
-    `/space/personal/projects/${personalProjectSlug(projectName)}`,
+    `/space/${workspaceSlug}/projects/${workspaceProjectSlug(projectName)}`,
   );
   await expect(
     page.getByRole("heading", { name: projectName, level: 1 }).first(),
@@ -233,15 +246,22 @@ export async function openPersonalProject(
 }
 
 /**
- * 在项目页创建个人任务。
+ * 在项目页经页头「＋ 新建任务」创建工作空间任务。
  *
  * `dueDate` 使用 `YYYY-MM-DD`（与应用及数据库 date 列口径一致）。
- * 项目页已收敛为概览（不渲染任务列表）：创建成功后跳到任务模块的
- * 「列表」视图（`?view=list&project={slug}`）断言任务行真实出现。
+ * 项目页只渲染概览：创建成功后跳到任务模块的「列表」视图
+ * （`?view=list`，带 `projectSlug` 时按项目过滤）断言任务行真实出现。
  */
-export async function createPersonalTask(
+export async function createWorkspaceTask(
   page: Page,
-  input: { title: string; dueDate?: string; priority?: "low" | "medium" | "high" },
+  input: {
+    workspaceSlug: string;
+    /** 当前项目页的 slug；用于收尾断言时按项目过滤列表。 */
+    projectSlug?: string;
+    title: string;
+    dueDate?: string;
+    priority?: "low" | "medium" | "high";
+  },
 ): Promise<void> {
   await expectReactControlReady(page, TEST_IDS.tasks.newTaskButton);
   await page.getByTestId(TEST_IDS.tasks.newTaskButton).click();
@@ -265,11 +285,11 @@ export async function createPersonalTask(
   await dialog.getByTestId(TEST_IDS.tasks.createSubmitButton).click();
 
   await expect(dialog).toBeHidden();
-  // 任务模块列表视图（按当前项目过滤）：任务行出现即创建已落库。
-  const projectSlug = personalProjectSlug(
-    decodeURIComponent(new URL(page.url()).pathname.split("/").pop() ?? ""),
-  );
-  await page.goto(`/space/personal/tasks?view=list&project=${projectSlug}`);
+  // 任务模块列表视图：任务行出现即创建已落库。
+  const listPath = input.projectSlug
+    ? `/space/${input.workspaceSlug}/tasks?view=list&project=${input.projectSlug}`
+    : `/space/${input.workspaceSlug}/tasks?view=list`;
+  await page.goto(listPath);
   await expect(
     page
       .getByTestId(TEST_IDS.kanban.taskTable)
@@ -277,15 +297,20 @@ export async function createPersonalTask(
   ).toBeVisible();
 }
 
-/** 从项目列表打开任务详情。 */
-export async function openPersonalTask(
+/** 从任务列表打开任务详情。 */
+export async function openWorkspaceTask(
   page: Page,
+  workspaceSlug: string,
   title: string,
 ): Promise<void> {
-  await page.getByRole("link", { name: title, exact: true }).click();
+  const link = page.getByRole("link", { name: title, exact: true });
+  await expectReactLocatorReady(link);
+  await link.click();
   // 列表行按 task-origin 契约带 ?from=tasks&view=…（见 lib/task-origin.ts），
   // 详情路径断言允许尾部查询串。
-  await expect(page).toHaveURL(/\/space\/personal\/tasks\/[0-9a-f-]+(\?.*)?$/);
+  await expect(page).toHaveURL(
+    new RegExp(`/space/${workspaceSlug}/tasks/[0-9a-f-]+(\\?.*)?$`),
+  );
   await expect(
     page.getByRole("heading", { name: title, level: 1 }),
   ).toBeVisible();

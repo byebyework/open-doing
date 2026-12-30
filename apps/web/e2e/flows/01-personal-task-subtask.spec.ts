@@ -3,35 +3,42 @@ import { expect, test } from "@playwright/test";
 import zhMessages from "../../src/i18n/messages/zh.json";
 import { TEST_IDS } from "../utils/testids";
 import {
-  createPersonalProject,
-  createPersonalTask,
-  openPersonalProject,
-  openPersonalTask,
+  createWorkspaceProject,
+  createWorkspaceTask,
+  defaultWorkspaceSlug,
+  openWorkspaceProject,
+  openWorkspaceTask,
   registerUser,
   uniqueLabel,
   uniqueUsername,
+  workspaceProjectSlug,
 } from "../utils/flows";
 
 /**
- * 关键流 1：注册 → 建个人项目 → 建任务 → 勾选子任务。
+ * 关键流 1：注册 → 建工作空间项目 → 建任务 → 勾选子任务。
  *
  * 账号由注册页创建，全部写操作走 Server Action + 真实数据库；
  * 子任务勾选后刷新页面仍为已完成，确认不是纯客户端状态。
  */
-test.describe("flow 1: 个人项目与子任务", () => {
+test.describe("flow 1: 工作空间项目与子任务", () => {
   test("新用户创建项目、任务并勾选子任务", async ({ page }) => {
     const username = uniqueUsername("e2e_p1");
+    const slug = defaultWorkspaceSlug(username);
     const projectName = uniqueLabel("E2E project");
     const taskTitle = uniqueLabel("E2E task");
     const subtaskTitle = uniqueLabel("E2E subtask");
 
     await registerUser(page, username);
 
-    await createPersonalProject(page, projectName);
-    await openPersonalProject(page, projectName);
+    await createWorkspaceProject(page, slug, projectName);
+    await openWorkspaceProject(page, slug, projectName);
 
-    await createPersonalTask(page, { title: taskTitle });
-    await openPersonalTask(page, taskTitle);
+    await createWorkspaceTask(page, {
+      workspaceSlug: slug,
+      projectSlug: workspaceProjectSlug(projectName),
+      title: taskTitle,
+    });
+    await openWorkspaceTask(page, slug, taskTitle);
 
     await page.getByTestId(TEST_IDS.tasks.subtaskInput).fill(subtaskTitle);
     await page.getByTestId(TEST_IDS.tasks.subtaskAddButton).click();
@@ -56,14 +63,19 @@ test.describe("flow 1: 个人项目与子任务", () => {
 
   test("编辑任务弹窗重开后回显任务当前值", async ({ page }) => {
     const username = uniqueUsername("e2e_editr");
+    const slug = defaultWorkspaceSlug(username);
     const projectName = uniqueLabel("E2E edit reset project");
     const taskTitle = uniqueLabel("E2E edit reset task");
 
     await registerUser(page, username);
-    await createPersonalProject(page, projectName);
-    await openPersonalProject(page, projectName);
-    await createPersonalTask(page, { title: taskTitle });
-    await openPersonalTask(page, taskTitle);
+    await createWorkspaceProject(page, slug, projectName);
+    await openWorkspaceProject(page, slug, projectName);
+    await createWorkspaceTask(page, {
+      workspaceSlug: slug,
+      projectSlug: workspaceProjectSlug(projectName),
+      title: taskTitle,
+    });
+    await openWorkspaceTask(page, slug, taskTitle);
 
     // 打开编辑弹窗 → 改标题（不保存）→ Esc 关闭 → 重开：应回显任务的当前值。
     await page.getByTestId(TEST_IDS.tasks.editOpenButton).click();
@@ -85,11 +97,12 @@ test.describe("flow 1: 个人项目与子任务", () => {
 
 test("超长描述提交被拦截并显示字段错误（不静默失败）", async ({ page }) => {
   const username = uniqueUsername("e2e_p3");
+  const slug = defaultWorkspaceSlug(username);
   const projectName = uniqueLabel("E2E desc project");
 
   await registerUser(page, username);
-  await createPersonalProject(page, projectName);
-  await openPersonalProject(page, projectName);
+  await createWorkspaceProject(page, slug, projectName);
+  await openWorkspaceProject(page, slug, projectName);
 
   await page.getByTestId(TEST_IDS.tasks.newTaskButton).click();
   const dialog = page.getByRole("dialog");

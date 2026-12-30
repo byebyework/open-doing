@@ -2,20 +2,21 @@ import { expect, test } from "@playwright/test";
 
 import { TEST_IDS } from "../utils/testids";
 import {
-  createPersonalProject,
-  createPersonalTask,
-  openPersonalProject,
-  personalProjectSlug,
+  createWorkspaceProject,
+  createWorkspaceTask,
+  defaultWorkspaceSlug,
+  openWorkspaceProject,
   registerUser,
   uniqueLabel,
   uniqueUsername,
+  workspaceProjectSlug,
 } from "../utils/flows";
 
 /**
- * 关键流 3：看板拖卡（空间看板）。
+ * 关键流 3：看板拖卡（工作空间看板）。
  *
- * 项目页已收敛为概览：任务看板在 `/space/personal/tasks`（`?project={slug}`
- * 可按项目过滤，页头「新建任务」弹窗默认选中当前项目），建卡经任务模块
+ * 项目页只渲染概览：任务看板在 `/space/{workspaceSlug}/tasks`（`?project={slug}`
+ * 可按项目过滤，页头「新建任务」弹窗默认选中当前项目），建卡经项目页
  * 页头弹窗。用 `page.mouse` 按下 → 移动 → 释放模拟 @dnd-kit 的
  * PointerSensor，把「未开始」列的任务拖到「进行中」列，断言列归属变化，
  * 并通过刷新页面确认状态已写入数据库。
@@ -23,17 +24,23 @@ import {
 test.describe("flow 3: 看板拖拽", () => {
   test("拖到下一列后任务状态持久化", async ({ page }) => {
     const username = uniqueUsername("e2e_kb");
+    const slug = defaultWorkspaceSlug(username);
     const projectName = uniqueLabel("E2E board");
     const taskTitle = uniqueLabel("E2E draggable");
 
     await registerUser(page, username);
-    await createPersonalProject(page, projectName);
+    await createWorkspaceProject(page, slug, projectName);
 
     // 任务模块看板按项目过滤：建卡助手收尾停在「列表」视图断言任务行，
     // 拖拽前回到看板视图。
-    const boardPath = `/space/personal/tasks?project=${personalProjectSlug(projectName)}`;
-    await page.goto(boardPath);
-    await createPersonalTask(page, { title: taskTitle });
+    const projectSlug = workspaceProjectSlug(projectName);
+    const boardPath = `/space/${slug}/tasks?project=${projectSlug}`;
+    await openWorkspaceProject(page, slug, projectName);
+    await createWorkspaceTask(page, {
+      workspaceSlug: slug,
+      projectSlug,
+      title: taskTitle,
+    });
     await page.goto(boardPath);
 
     const todoColumn = page.getByTestId(TEST_IDS.kanban.spaceColumnTodo);
@@ -119,11 +126,12 @@ test.describe("flow 3: 看板拖拽", () => {
 
   test("新建任务弹窗重开后不残留上次输入", async ({ page }) => {
     const username = uniqueUsername("e2e_kbreset");
+    const slug = defaultWorkspaceSlug(username);
     const projectName = uniqueLabel("E2E reset board");
 
     await registerUser(page, username);
-    await createPersonalProject(page, projectName);
-    await openPersonalProject(page, projectName);
+    await createWorkspaceProject(page, slug, projectName);
+    await openWorkspaceProject(page, slug, projectName);
 
     // 打开 → 输入 → Esc 关闭 → 重开：标题应为空（antd resetFields 语义）。
     await page.getByTestId(TEST_IDS.tasks.newTaskButton).click();
