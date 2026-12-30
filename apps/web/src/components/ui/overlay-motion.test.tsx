@@ -124,6 +124,7 @@ describe("overlay motion 常量与 variants", () => {
       overlayOut: 200,
       modalIn: 420,
       modalOut: 200,
+      modalResize: 220,
       popIn: 280,
       popOut: 150,
       sheetIn: 400,

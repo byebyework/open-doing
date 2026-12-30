@@ -4,7 +4,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { generateJoinCode } from "@open-doing/core/lib/join-code";
 import { generateUid } from "@open-doing/core/lib/uid";
 import type { DbClient } from "@open-doing/core/server/db/client";
-import { notifications, projects, tasks, teams, users } from "@open-doing/core/server/db/schema";
+import { notifications, projects, tasks, users, workspaces } from "@open-doing/core/server/db/schema";
 import { closeTestDb, setupTestDb } from "@open-doing/core/server/db/testing";
 
 import { runDueScan, shanghaiToday } from "./due-scan";
@@ -39,7 +39,7 @@ async function createUser(
   return { id };
 }
 
-/** 造数上下文：owner + assignee（可指定提醒开关），一个团队项目。 */
+/** 造数上下文：owner + assignee（可指定提醒开关），一个工作空间项目。 */
 async function seed(
   db: DbClient,
   assigneePrefs: {
@@ -50,29 +50,29 @@ async function seed(
   const owner = await createUser(db, "owner");
   const assignee = await createUser(db, "assignee", assigneePrefs);
 
-  const team = { id: crypto.randomUUID() };
-  await db.insert(teams).values({
-    id: team.id,
+  const workspace = { id: crypto.randomUUID() };
+  await db.insert(workspaces).values({
+    id: workspace.id,
     name: "增长突击队",
     slug: "growth-squad",
     ownerId: owner.id,
     joinCode: generateJoinCode(),
   });
-  const teamProject = { id: crypto.randomUUID() };
+  const workspaceProject = { id: crypto.randomUUID() };
   await db
     .insert(projects)
-    .values({ id: teamProject.id, teamId: team.id, name: "官网改版", slug: "website-revamp" });
+    .values({ id: workspaceProject.id, workspaceId: workspace.id, name: "官网改版", slug: "website-revamp" });
 
-  return { owner, assignee, team, teamProject };
+  return { owner, assignee, workspace, workspaceProject };
 }
 
-/** 插入一条任务，默认是「未完成、团队项目、指派给 assignee」。 */
+/** 插入一条任务，默认是「未完成、指派给 assignee」。 */
 async function createTask(
   db: DbClient,
   input: {
     createdById: string;
+    workspaceId: string;
     projectId?: string | null;
-    spaceType?: "personal" | "team";
     title?: string;
     status?: "todo" | "in_progress" | "done";
     assigneeId?: string | null;
@@ -82,8 +82,8 @@ async function createTask(
   const id = crypto.randomUUID();
   await db.insert(tasks).values({
     id,
+    workspaceId: input.workspaceId,
     projectId: input.projectId ?? null,
-    spaceType: input.spaceType ?? "team",
     title: input.title ?? "任务",
     status: input.status ?? "todo",
     assigneeId: input.assigneeId,
@@ -109,10 +109,11 @@ describe.skipIf(!hasTestDatabase)("到期扫描 runDueScan", () => {
   });
 
   it("昨天到期未完成任务：给 assignee 产生 1 条 task_overdue，连跑两次仍只有 1 条", async () => {
-    const { owner, assignee, team, teamProject } = await seed(db);
+    const { owner, assignee, workspace, workspaceProject } = await seed(db);
     const task = await createTask(db, {
       createdById: owner.id,
-      projectId: teamProject.id,
+      workspaceId: workspace.id,
+      projectId: workspaceProject.id,
       assigneeId: assignee.id,
       dueDate: YESTERDAY,
     });
@@ -125,8 +126,8 @@ describe.skipIf(!hasTestDatabase)("到期扫描 runDueScan", () => {
       userId: assignee.id,
       type: "task_overdue",
       taskId: task.id,
-      teamId: team.id,
-      projectId: teamProject.id,
+      workspaceId: workspace.id,
+      projectId: workspaceProject.id,
       actorId: null,
       read: false,
     });
@@ -137,24 +138,27 @@ describe.skipIf(!hasTestDatabase)("到期扫描 runDueScan", () => {
   });
 
   it("今天 / 明天到期各产生 1 条 task_due_soon，后天到期不产生", async () => {
-    const { owner, assignee, teamProject } = await seed(db);
+    const { owner, assignee, workspace, workspaceProject } = await seed(db);
     const dueToday = await createTask(db, {
       createdById: owner.id,
-      projectId: teamProject.id,
+      workspaceId: workspace.id,
+      projectId: workspaceProject.id,
       assigneeId: assignee.id,
       title: "今天到期",
       dueDate: TODAY,
     });
     const dueTomorrow = await createTask(db, {
       createdById: owner.id,
-      projectId: teamProject.id,
+      workspaceId: workspace.id,
+      projectId: workspaceProject.id,
       assigneeId: assignee.id,
       title: "明天到期",
       dueDate: TOMORROW,
     });
     const dueLater = await createTask(db, {
       createdById: owner.id,
-      projectId: teamProject.id,
+      workspaceId: workspace.id,
+      projectId: workspaceProject.id,
       assigneeId: assignee.id,
       title: "后天到期",
       dueDate: DAY_AFTER_TOMORROW,
@@ -173,10 +177,11 @@ describe.skipIf(!hasTestDatabase)("到期扫描 runDueScan", () => {
   });
 
   it("已完成任务与未指派任务都不产生通知，且不报错", async () => {
-    const { owner, assignee, teamProject } = await seed(db);
+    const { owner, assignee, workspace, workspaceProject } = await seed(db);
     const doneTask = await createTask(db, {
       createdById: owner.id,
-      projectId: teamProject.id,
+      workspaceId: workspace.id,
+      projectId: workspaceProject.id,
       assigneeId: assignee.id,
       status: "done",
       title: "已完成的逾期任务",
@@ -184,7 +189,8 @@ describe.skipIf(!hasTestDatabase)("到期扫描 runDueScan", () => {
     });
     const unassignedTask = await createTask(db, {
       createdById: owner.id,
-      projectId: teamProject.id,
+      workspaceId: workspace.id,
+      projectId: workspaceProject.id,
       assigneeId: null,
       title: "未指派任务",
       dueDate: YESTERDAY,
@@ -199,10 +205,11 @@ describe.skipIf(!hasTestDatabase)("到期扫描 runDueScan", () => {
   });
 
   it("扫描后把截止日期改到过去再扫：新增 1 条 task_overdue，与已有 task_due_soon 并存", async () => {
-    const { owner, assignee, teamProject } = await seed(db);
+    const { owner, assignee, workspace, workspaceProject } = await seed(db);
     const task = await createTask(db, {
       createdById: owner.id,
-      projectId: teamProject.id,
+      workspaceId: workspace.id,
+      projectId: workspaceProject.id,
       assigneeId: assignee.id,
       title: "临期后逾期",
       dueDate: TODAY,
@@ -220,11 +227,11 @@ describe.skipIf(!hasTestDatabase)("到期扫描 runDueScan", () => {
     expect(rows.every((row) => row.taskId === task.id)).toBe(true);
   });
 
-  it("个人任务同样被扫描并通知 assignee（teamId / projectId 为 null）", async () => {
-    const { owner, assignee } = await seed(db);
+  it("零散任务（无项目）同样被扫描并通知 assignee（projectId 为 null）", async () => {
+    const { owner, assignee, workspace } = await seed(db);
     const personalTask = await createTask(db, {
       createdById: owner.id,
-      spaceType: "personal",
+      workspaceId: workspace.id,
       title: "写周报",
       assigneeId: assignee.id,
       dueDate: YESTERDAY,
@@ -237,26 +244,28 @@ describe.skipIf(!hasTestDatabase)("到期扫描 runDueScan", () => {
     expect(rows[0]).toMatchObject({
       type: "task_overdue",
       taskId: personalTask.id,
-      teamId: null,
+      workspaceId: workspace.id,
       projectId: null,
       actorId: null,
     });
   });
 
   it("关闭逾期提醒：逾期任务不投递 task_overdue，临期任务照常投递 task_due_soon", async () => {
-    const { owner, assignee, teamProject } = await seed(db, {
+    const { owner, assignee, workspace, workspaceProject } = await seed(db, {
       overdueReminderEnabled: false,
     });
     const overdueTask = await createTask(db, {
       createdById: owner.id,
-      projectId: teamProject.id,
+      workspaceId: workspace.id,
+      projectId: workspaceProject.id,
       assigneeId: assignee.id,
       title: "已逾期",
       dueDate: YESTERDAY,
     });
     const dueSoonTask = await createTask(db, {
       createdById: owner.id,
-      projectId: teamProject.id,
+      workspaceId: workspace.id,
+      projectId: workspaceProject.id,
       assigneeId: assignee.id,
       title: "临期",
       dueDate: TOMORROW,
@@ -272,19 +281,21 @@ describe.skipIf(!hasTestDatabase)("到期扫描 runDueScan", () => {
   });
 
   it("关闭临期提醒：临期任务不投递 task_due_soon，逾期任务照常投递 task_overdue", async () => {
-    const { owner, assignee, teamProject } = await seed(db, {
+    const { owner, assignee, workspace, workspaceProject } = await seed(db, {
       dueSoonReminderEnabled: false,
     });
     const overdueTask = await createTask(db, {
       createdById: owner.id,
-      projectId: teamProject.id,
+      workspaceId: workspace.id,
+      projectId: workspaceProject.id,
       assigneeId: assignee.id,
       title: "已逾期",
       dueDate: YESTERDAY,
     });
     const dueSoonTask = await createTask(db, {
       createdById: owner.id,
-      projectId: teamProject.id,
+      workspaceId: workspace.id,
+      projectId: workspaceProject.id,
       assigneeId: assignee.id,
       title: "临期",
       dueDate: TODAY,
@@ -300,17 +311,19 @@ describe.skipIf(!hasTestDatabase)("到期扫描 runDueScan", () => {
   });
 
   it("开关全开（默认）：两类通知照常投递，重复扫描仍幂等", async () => {
-    const { owner, assignee, teamProject } = await seed(db);
+    const { owner, assignee, workspace, workspaceProject } = await seed(db);
     const overdueTask = await createTask(db, {
       createdById: owner.id,
-      projectId: teamProject.id,
+      workspaceId: workspace.id,
+      projectId: workspaceProject.id,
       assigneeId: assignee.id,
       title: "已逾期",
       dueDate: YESTERDAY,
     });
     const dueSoonTask = await createTask(db, {
       createdById: owner.id,
-      projectId: teamProject.id,
+      workspaceId: workspace.id,
+      projectId: workspaceProject.id,
       assigneeId: assignee.id,
       title: "临期",
       dueDate: TOMORROW,
@@ -329,13 +342,14 @@ describe.skipIf(!hasTestDatabase)("到期扫描 runDueScan", () => {
   });
 
   it("开关只过滤 cron 投递：领域通知与存量通知都不受影响", async () => {
-    const { owner, assignee, teamProject } = await seed(db, {
+    const { owner, assignee, workspace, workspaceProject } = await seed(db, {
       dueSoonReminderEnabled: false,
       overdueReminderEnabled: false,
     });
     const task = await createTask(db, {
       createdById: owner.id,
-      projectId: teamProject.id,
+      workspaceId: workspace.id,
+      projectId: workspaceProject.id,
       assigneeId: assignee.id,
       title: "已逾期",
       dueDate: YESTERDAY,
