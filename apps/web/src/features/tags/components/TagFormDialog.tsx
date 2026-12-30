@@ -20,14 +20,12 @@ import { tagColorStyle } from "./tag-colors";
 import { TagPill } from "./TagPill";
 
 
-/** 空间定位：团队空间带 teamId，个人空间缺省（action 取会话用户）。 */
-export type TagSpace = { kind: "team"; teamId: string } | { kind: "personal" };
-
 /** TagFormDialog 入参：`editing` 传空即创建态；类型创建后不可改。删除走模块表格。 */
 export interface TagFormDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  space: TagSpace;
+  /** 标签所属工作空间。 */
+  workspaceId: string;
   /** 编辑态的标签（null = 创建）。 */
   editing: TagWithUsage | null;
   /** 保存成功后回调（父组件刷新本地列表 + RSC）。 */
@@ -104,7 +102,7 @@ function ColorDots({
 export function TagFormDialog({
   open,
   onOpenChange,
-  space,
+  workspaceId,
   editing,
   onSaved,
 }: TagFormDialogProps) {
@@ -154,8 +152,8 @@ export function TagFormDialog({
     setFieldError(null);
     try {
       const result = isEdit
-        ? await updateTagAction({ ...(space.kind === "team" ? { teamId: space.teamId } : {}), tagId: editing!.id, name, color, description: description.trim() || null })
-        : await createTagAction({ ...(space.kind === "team" ? { teamId: space.teamId } : {}), name, color, type, description: description.trim() || null });
+        ? await updateTagAction({ workspaceId, tagId: editing!.id, name, color, description: description.trim() || null })
+        : await createTagAction({ workspaceId, name, color, type, description: description.trim() || null });
       if (!result.ok) {
         setFieldError(result.errors.name ?? result.errors.description ?? result.errors.form ?? null);
         return;

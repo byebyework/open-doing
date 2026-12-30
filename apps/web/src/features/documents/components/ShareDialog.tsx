@@ -39,8 +39,8 @@ const SHARE_OPTION =
 /**
  * Share 弹窗（照原型 SharePopover）：location 三选迁移 + Copy link。
  * 仅根文档（子文档的共享即父文档的共享，入口在 DocumentEditor 隐藏）。
- * 团队选项只在文档已有团队上下文时出现——私有文档迁往团队无签名可推的
- * 目标团队，服务层按不存在拒绝，这里就不提供该入口。
+ * 工作空间选项只在文档已有工作空间上下文时出现——私有文档迁往工作空间
+ * 无签名可推的目标工作空间，服务层按不存在拒绝，这里就不提供该入口。
  */
 export function ShareDialog({ doc, projectOptions, open, onOpenChange, trigger }: ShareDialogProps) {
   const t = useTranslations("documents");
@@ -121,21 +121,21 @@ export function ShareDialog({ doc, projectOptions, open, onOpenChange, trigger }
               <Check aria-hidden className="size-3.5 shrink-0" />
             ) : null}
           </button>
-          {doc.teamId !== null ? (
+          {doc.workspaceId !== null ? (
             <button
               type="button"
-              data-testid="share-option-team"
+              data-testid="share-option-workspace"
               role="radio"
-              aria-checked={location === "team"}
+              aria-checked={location === "workspace"}
               className={SHARE_OPTION}
-              onClick={() => setLocation("team")}
+              onClick={() => setLocation("workspace")}
             >
               <Users aria-hidden className="size-3.5 shrink-0" />
-              <span className="flex-1">{t("locationTeam")}</span>
+              <span className="flex-1">{t("locationWorkspace")}</span>
               <span className="text-[11px] font-normal text-[var(--ink-400)]">
-                {t("shareMutTeam")}
+                {t("shareMutWorkspace")}
               </span>
-              {location === "team" ? (
+              {location === "workspace" ? (
                 <Check aria-hidden className="size-3.5 shrink-0" />
               ) : null}
             </button>

@@ -11,9 +11,9 @@ import type { AppLocale } from "@open-doing/core/i18n/config";
 import zh from "@/i18n/messages/zh.json";
 
 import {
-  addTeamProjectMilestoneAction,
-  deleteTeamProjectMilestoneAction,
-  updateTeamProjectMilestoneAction,
+  addWorkspaceProjectMilestoneAction,
+  deleteWorkspaceProjectMilestoneAction,
+  updateWorkspaceProjectMilestoneAction,
 } from "../actions";
 import { ProjectMilestonesSection } from "./ProjectMilestonesSection";
 
@@ -27,9 +27,9 @@ vi.mock("../actions", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../actions")>();
   return {
     ...actual,
-    addTeamProjectMilestoneAction: vi.fn(),
-    deleteTeamProjectMilestoneAction: vi.fn(),
-    updateTeamProjectMilestoneAction: vi.fn(),
+    addWorkspaceProjectMilestoneAction: vi.fn(),
+    deleteWorkspaceProjectMilestoneAction: vi.fn(),
+    updateWorkspaceProjectMilestoneAction: vi.fn(),
   };
 });
 
@@ -37,9 +37,9 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
 }));
 
-const mockAdd = vi.mocked(addTeamProjectMilestoneAction);
-const mockDelete = vi.mocked(deleteTeamProjectMilestoneAction);
-const mockUpdate = vi.mocked(updateTeamProjectMilestoneAction);
+const mockAdd = vi.mocked(addWorkspaceProjectMilestoneAction);
+const mockDelete = vi.mocked(deleteWorkspaceProjectMilestoneAction);
+const mockUpdate = vi.mocked(updateWorkspaceProjectMilestoneAction);
 
 const PROJECT_ID = "44444444-4444-4444-4444-444444444444";
 
@@ -83,7 +83,7 @@ describe("ProjectMilestonesSection", () => {
       root.render(
         <NextIntlClientProvider locale={"zh" as AppLocale} messages={zh}>
           <ProjectMilestonesSection
-            space={{ kind: "team", teamId: "66666666-6666-6666-6666-666666666666" }}
+            workspaceId="66666666-6666-6666-6666-666666666666"
             projectId={PROJECT_ID}
             milestones={props.milestones}
             canManage={props.canManage ?? true}
@@ -179,7 +179,7 @@ describe("ProjectMilestonesSection", () => {
     expect(mockAdd).toHaveBeenCalledTimes(1);
     expect(mockAdd.mock.calls[0]).toEqual([
       {
-        teamId: "66666666-6666-6666-6666-666666666666",
+        workspaceId: "66666666-6666-6666-6666-666666666666",
         projectId: PROJECT_ID,
         name: "评审",
         description: undefined,
@@ -221,7 +221,7 @@ describe("ProjectMilestonesSection", () => {
     expect(mockUpdate).toHaveBeenCalledTimes(1);
     expect(mockUpdate.mock.calls[0]).toEqual([
       {
-        teamId: "66666666-6666-6666-6666-666666666666",
+        workspaceId: "66666666-6666-6666-6666-666666666666",
         projectId: PROJECT_ID,
         milestoneId: milestone().id,
         name: "改名",
@@ -243,7 +243,7 @@ describe("ProjectMilestonesSection", () => {
     expect(mockDelete).toHaveBeenCalledTimes(1);
     expect(mockDelete.mock.calls[0]).toEqual([
       {
-        teamId: "66666666-6666-6666-6666-666666666666",
+        workspaceId: "66666666-6666-6666-6666-666666666666",
         projectId: PROJECT_ID,
         milestoneId: milestone().id,
       },

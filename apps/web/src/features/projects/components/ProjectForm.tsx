@@ -40,14 +40,10 @@ import { Button } from "@/components/ui/shadcn/button";
 import { Alert } from "@/components/ui/shadcn/alert";
 import { Input } from "@/components/ui/shadcn/input";
 import { Textarea } from "@/components/ui/shadcn/textarea";
-import {
-  createPersonalProjectAction,
-  updatePersonalProjectAction,
-} from "@/features/personal/projects/actions";
 import { applyActionErrors } from "@/lib/action-form";
 import {
-  createTeamProjectAction,
-  updateTeamProjectAction,
+  createWorkspaceProjectAction,
+  updateWorkspaceProjectAction,
 } from "../actions";
 import {
   PROJECT_DESCRIPTION_MAX_LENGTH,
@@ -57,9 +53,6 @@ import {
 import { MilestoneDatePopover } from "./MilestoneDatePopover";
 import { ProjectMilestoneEditor, type MilestoneDraftInput } from "./ProjectMilestoneEditor";
 import { ProjectStatusPill } from "./ProjectStatusPill";
-
-/** 表单服务的空间：团队（带 teamId）或个人。 */
-export type ProjectFormSpace = { kind: "team"; teamId: string } | { kind: "personal" };
 
 /** 编辑态项目入参：详情页/弹窗持有的 Project 均可直传。 */
 export interface ProjectFormProject {
@@ -80,10 +73,11 @@ export interface ProjectFormProject {
 }
 
 export interface ProjectFormProps {
-  space: ProjectFormSpace;
+  /** 项目归属的工作空间。 */
+  workspaceId: string;
   /** 项目类型标签池（RSC 注入；空池不渲染标签区）。 */
   projectTagPool: Tag[];
-  /** 团队成员池（RSC 注入；负责人/成员 pill 数据源；个人空间不传）。 */
+  /** 工作空间成员池（RSC 注入；负责人/成员 pill 数据源）。 */
   memberPool?: ProjectMemberRef[];
   /** 依赖候选池（RSC 注入；空池子菜单显示空态）。 */
   dependencyPool?: ProjectDependencyCandidate[];
@@ -91,7 +85,7 @@ export interface ProjectFormProps {
   project?: ProjectFormProject;
   onSuccess: (project: Project) => void;
   onCancel?: () => void;
-  /** testid 前缀，团队页用 "team-project"、个人页用 "personal-project"。 */
+  /** testid 前缀（缺省 "project"）。 */
   testIdPrefix?: string;
   /**
    * Radix exit-hold 幂等闸：弹窗关闭（含退出保持窗口）时为 false，
@@ -111,14 +105,14 @@ const PRIORITIES: { value: TaskPriority; testidSuffix: string }[] = [
 ];
 
 /**
- * 团队/个人共用项目表单（新建与编辑统一 Linear pill 行布局）。
+ * 工作空间项目表单（新建与编辑统一 Linear pill 行布局）。
  *
  * 标题 → 简述 → 属性行（状态/负责人/成员/起止/优先级/标签）→ 详细描述 →
  * 里程碑折叠行（仅新建；编辑态统一在详情页管理）。字段错误按 field 回填，
  * 里程碑错误（field "milestones"）落表单级错误位。
  */
 export function ProjectForm({
-  space,
+  workspaceId,
   projectTagPool,
   memberPool = [],
   dependencyPool = [],
@@ -162,7 +156,7 @@ export function ProjectForm({
 
   const isEdit = Boolean(project);
   // 负责人/成员只在团队空间且池非空时渲染/提交（服务层再做不变式校验）
-  const showMembership = space.kind === "team" && memberPool.length > 0;
+  const showMembership = memberPool.length > 0;
 
   // zod schema 在组件内构建：长度文案取自 next-intl。
   const schema = z.object({
@@ -257,59 +251,33 @@ export function ProjectForm({
     };
 
     try {
-      const result =
-        space.kind === "team"
-          ? isEdit
-            ? await updateTeamProjectAction({
-                teamId: space.teamId,
-                projectId: project!.id,
-                name: base.name,
-                summary: base.summary,
-                description: base.description,
-                startDate: base.startDate,
-                endDate: base.endDate,
-                priority: base.priority,
-                ...membershipPayload,
-                tagIds: base.tagIds,
-                dependencies: base.dependencies,
-              })
-            : await createTeamProjectAction({
-                teamId: space.teamId,
-                name: base.name,
-                summary: base.summary,
-                description: base.description,
-                startDate: base.startDate,
-                endDate: base.endDate,
-                priority: base.priority,
-                ...membershipPayload,
-                tagIds: base.tagIds,
-                milestones: base.milestones,
-                dependencies: base.dependencies,
-              })
-          : isEdit
-            ? await updatePersonalProjectAction(project!.id, {
-                name: base.name,
-                summary: base.summary,
-                description: base.description,
-                startDate: base.startDate,
-                endDate: base.endDate,
-                priority: base.priority,
-                status,
-                tagIds: base.tagIds,
-                dependencies: base.dependencies,
-              })
-            : await createPersonalProjectAction({
-                name: base.name,
-                summary: base.summary,
-                description: base.description,
-                startDate: base.startDate,
-                endDate: base.endDate,
-                priority: base.priority,
-                status,
-                tagIds: base.tagIds,
-                milestones: base.milestones,
-                dependencies: base.dependencies,
-              });
+      const result = isEdit
+        ? await updateWorkspaceProjectAction({
+            workspaceId,
+            projectId: project!.id,
+            name: base.name,
+            summary: base.summary,
+            description: base.description,
+            startDate: base.startDate,
+            endDate: base.endDate,
+            priority: base.priority,
+            ...membershipPayload,
+            tagIds: base.tagIds,
+            dependencies: base.dependencies,
+          })
+        : await createWorkspaceProjectAction({
+            workspaceId,
+            name: base.name,
+            summary: base.summary,
+            description: base.description,
+            startDate: base.startDate,
+            endDate: base.endDate,
+            priority: base.priority,
+            ...membershipPayload,
+            tagIds: base.tagIds,
+            milestones: base.milestones,
+            dependencies: base.dependencies,
+          });
 
       if (!result.ok) {
         applyActionErrors(result.errors, {
@@ -599,7 +567,7 @@ export function ProjectForm({
           blockedBy={dependencies.blockedBy}
           onChange={setDependencies}
           testIdPrefix={testIdPrefix}
-          grouped={space.kind === "team"}
+          grouped
         />
       </div>
 

@@ -2,7 +2,7 @@ import type { Tag } from "@open-doing/types";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { getCurrentUser } from "@/features/auth/session";
-import { TeamPermissionError } from "@open-doing/core/features/teams/permissions";
+import { WorkspacePermissionError } from "@open-doing/core/features/workspaces/permissions";
 import { DomainError } from "@open-doing/core/lib/domain-error";
 
 import {
@@ -22,7 +22,7 @@ vi.mock("@/features/auth/session", async (importOriginal) => {
 });
 
 vi.mock("@open-doing/core/features/tags/service", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@open-doing/core/features/tags/service")>();
+  const actual = await importOriginal<typeof import("@/features/tags/service")>();
   return {
     ...actual,
     createTag: vi.fn(),
@@ -36,12 +36,11 @@ const mockCreate = vi.mocked(createTag);
 const mockUpdate = vi.mocked(updateTag);
 const mockDelete = vi.mocked(deleteTag);
 
-const TEAM_ID = "00000000-0000-0000-0000-000000000002";
+const WORKSPACE_ID = "00000000-0000-0000-0000-000000000002";
 
 const fakeTag: Tag = {
   id: "00000000-0000-0000-0000-000000000001",
-  teamId: TEAM_ID,
-  ownerId: null,
+  workspaceId: WORKSPACE_ID,
   name: "Research",
   color: "purple",
   createdAt: "2026-11-19T00:00:00.000Z",
@@ -58,9 +57,9 @@ describe("标签 actions", () => {
     mockGetCurrentUser.mockResolvedValue(null);
 
     const [created, updated, deleted] = await Promise.all([
-      createTagAction({ teamId: TEAM_ID, name: "X", color: "mint" }),
-      updateTagAction({ teamId: TEAM_ID, tagId: fakeTag.id, name: "Y" }),
-      deleteTagAction({ teamId: TEAM_ID, tagId: fakeTag.id }),
+      createTagAction({ workspaceId: WORKSPACE_ID, name: "X", color: "mint" }),
+      updateTagAction({ workspaceId: WORKSPACE_ID, tagId: fakeTag.id, name: "Y" }),
+      deleteTagAction({ workspaceId: WORKSPACE_ID, tagId: fakeTag.id }),
     ]);
 
     expect(created).toMatchObject({ ok: false, errors: { form: expect.any(String) } });
@@ -78,48 +77,32 @@ describe("标签 actions", () => {
     mockDelete.mockResolvedValue(undefined);
 
     await expect(
-      createTagAction({ teamId: TEAM_ID, name: "Research", color: "purple" }),
+      createTagAction({ workspaceId: WORKSPACE_ID, name: "Research", color: "purple" }),
     ).resolves.toEqual({ ok: true, data: fakeTag });
     expect(mockCreate).toHaveBeenCalledWith({
-      teamId: TEAM_ID,
+      workspaceId: WORKSPACE_ID,
       actorId: "u1",
       name: "Research",
       color: "purple",
     });
 
     await expect(
-      updateTagAction({ teamId: TEAM_ID, tagId: fakeTag.id, name: "Renamed" }),
+      updateTagAction({ workspaceId: WORKSPACE_ID, tagId: fakeTag.id, name: "Renamed" }),
     ).resolves.toEqual({ ok: true, data: { ...fakeTag, name: "Renamed" } });
     expect(mockUpdate).toHaveBeenCalledWith({
-      teamId: TEAM_ID,
+      workspaceId: WORKSPACE_ID,
       actorId: "u1",
       tagId: fakeTag.id,
       name: "Renamed",
     });
 
-    await expect(deleteTagAction({ teamId: TEAM_ID, tagId: fakeTag.id })).resolves.toEqual({
-      ok: true,
-      data: true,
-    });
+    await expect(
+      deleteTagAction({ workspaceId: WORKSPACE_ID, tagId: fakeTag.id }),
+    ).resolves.toEqual({ ok: true, data: true });
     expect(mockDelete).toHaveBeenCalledWith({
-      teamId: TEAM_ID,
+      workspaceId: WORKSPACE_ID,
       actorId: "u1",
       tagId: fakeTag.id,
-    });
-  });
-
-  it("个人空间：不传 teamId 即 ownerId = 会话用户", async () => {
-    mockGetCurrentUser.mockResolvedValue({ id: "u1" } as never);
-    mockCreate.mockResolvedValue({ ...fakeTag, teamId: null, ownerId: "u1" });
-
-    await expect(
-      createTagAction({ name: "Personal", color: "tangerine" }),
-    ).resolves.toMatchObject({ ok: true });
-    expect(mockCreate).toHaveBeenCalledWith({
-      ownerId: "u1",
-      actorId: "u1",
-      name: "Personal",
-      color: "tangerine",
     });
   });
 
@@ -129,7 +112,7 @@ describe("标签 actions", () => {
       new DomainError("duplicate", "name", { key: "tagNameDuplicate" }),
     );
 
-    const result = await createTagAction({ teamId: TEAM_ID, name: "Dup", color: "mint" });
+    const result = await createTagAction({ workspaceId: WORKSPACE_ID, name: "Dup", color: "mint" });
     expect(result).toMatchObject({ ok: false, errors: { name: expect.any(String) } });
   });
 
@@ -139,15 +122,15 @@ describe("标签 actions", () => {
       new DomainError("not found", undefined, { key: "tagNotFound" }),
     );
 
-    const result = await deleteTagAction({ teamId: TEAM_ID, tagId: fakeTag.id });
+    const result = await deleteTagAction({ workspaceId: WORKSPACE_ID, tagId: fakeTag.id });
     expect(result).toMatchObject({ ok: false, errors: { form: expect.any(String) } });
   });
 
   it("权限错误：映射为表单级 403 文案", async () => {
     mockGetCurrentUser.mockResolvedValue({ id: "u1" } as never);
-    mockCreate.mockRejectedValue(new TeamPermissionError("team:manage_projects"));
+    mockCreate.mockRejectedValue(new WorkspacePermissionError("workspace:manage_tags"));
 
-    const result = await createTagAction({ teamId: TEAM_ID, name: "Nope", color: "mint" });
+    const result = await createTagAction({ workspaceId: WORKSPACE_ID, name: "Nope", color: "mint" });
     expect(result).toMatchObject({ ok: false, errors: { form: expect.any(String) } });
   });
 });

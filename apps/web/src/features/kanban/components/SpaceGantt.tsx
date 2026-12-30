@@ -1,6 +1,6 @@
 "use client";
 
-import type { KanbanCardItem, TeamKanbanCardItem } from "@open-doing/core/features/kanban/service";
+import type { KanbanCardItem } from "@open-doing/core/features/kanban/service";
 import { addDays, type TaskStatus } from "@open-doing/types";
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
@@ -45,8 +45,7 @@ import {
 } from "../gantt-layout";
 
 export interface SpaceGanttProps {
-  variant: "personal" | "team";
-  rows: KanbanCardItem[] | TeamKanbanCardItem[];
+  rows: KanbanCardItem[];
   today: string;
   taskHrefs: Record<string, string>;
   taskOrigin?: "tasks" | "project";
@@ -160,7 +159,6 @@ function fineLabel(date: string, scale: GanttScale, locale: string): string {
 }
 
 export function SpaceGantt({
-  variant,
   rows,
   today,
   taskHrefs,
@@ -646,9 +644,7 @@ export function SpaceGantt({
             )}
           />
           <span className="min-w-0 truncate text-[13px] font-semibold text-[var(--ink-900)]">
-            {variant === "team"
-              ? group.projectName
-              : group.projectName || t("personalFallback")}
+            {group.projectName || t("noProjectLabel")}
           </span>
           <span className="text-[12px] text-[var(--ink-400)]">
             {group.rows.length}

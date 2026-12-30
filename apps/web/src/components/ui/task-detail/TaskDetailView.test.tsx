@@ -14,8 +14,9 @@ const { TaskDetailView } = await import("./TaskDetailView");
 
 const task: TaskDetailModel = {
   id: "11111111-1111-1111-1111-111111111111",
+  workspaceId: "00000000-0000-0000-0000-00000000000a",
+  workspaceSlug: "team-a",
   projectId: "22222222-2222-2222-2222-222222222222",
-  spaceType: "team",
   title: "整理项目里程碑",
   status: "todo",
   priority: "medium",
@@ -52,7 +53,7 @@ function render(
     >
       <TaskDetailView
         task={{ ...task, ...overrides }}
-        space="team"
+        workspaceId={task.workspaceId}
         permissions={permissions}
         onAction={{
           toggleSubtask: async () => {},

@@ -81,16 +81,9 @@ export default async function DocumentPage({
     listPinnedDocuments(user.id),
   ]);
 
-  const workspace = workspaces.find((entry) => entry.id === doc.workspaceId);
-
   return (
     <DocumentEditor
       doc={doc}
-      space={
-        workspace
-          ? { kind: "team", teamSlug: workspace.slug }
-          : { kind: "personal" }
-      }
       canEdit={canEdit}
       parentChain={parentChain}
       childDocuments={childDocuments}

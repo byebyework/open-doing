@@ -27,11 +27,10 @@ class ResizeObserverStub {
 }
 globalThis.ResizeObserver = globalThis.ResizeObserver ?? (ResizeObserverStub as never);
 
-const teamTag: Tag = {
+const wsTag: Tag = {
   id: "tag-team",
-  teamId: "team-1",
-  ownerId: null,
-  name: "团队标签",
+  workspaceId: "team-1",
+  name: "工作空间标签",
   color: "purple",
   type: "task",
   createdAt: "",
@@ -42,8 +41,7 @@ const baseProps: TaskFormDialogProps = {
   open: true,
   onOpenChange: () => {},
   mode: "create",
-  space: "team",
-  teamId: "team-1",
+  workspaceId: "team-1",
   projects: [
     { id: "p1", name: "项目一" },
     { id: "p2", name: "项目二" },
@@ -55,7 +53,7 @@ const baseProps: TaskFormDialogProps = {
     { id: "u1", name: "甲" },
     { id: "u2", name: "乙" },
   ],
-  tagPool: [teamTag],
+  tagPool: [wsTag],
   milestoneOptionsByProject: {
     p1: [{ id: "m1", name: "里程碑一" }],
     p2: [{ id: "m2", name: "里程碑二" }],
@@ -162,7 +160,7 @@ describe("TaskFormDialog", () => {
     expect(toggle()?.getAttribute("aria-expanded")).toBe("false");
   });
 
-  it("团队形态渲染责任人 pill，个人形态不渲染", () => {
+  it("成员池非空渲染责任人 pill，为空不渲染", () => {
     render();
     expect(
       document.body.querySelector('[data-testid="task-assignee-select"]'),
@@ -173,8 +171,6 @@ describe("TaskFormDialog", () => {
         <NextIntlClientProvider locale={"zh" as AppLocale} messages={zh}>
           <TaskFormDialog
             {...baseProps}
-            space="personal"
-            teamId={undefined}
             allowNoProject
             members={[]}
             projects={[{ id: "p1", name: "项目一" }]}

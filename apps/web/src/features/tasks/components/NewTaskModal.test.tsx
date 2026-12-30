@@ -10,7 +10,7 @@ import type { AppLocale } from "@open-doing/core/i18n/config";
 import zh from "@/i18n/messages/zh.json";
 
 vi.mock("../actions", () => ({
-  createPersonalTaskAction: vi.fn(),
+  createWorkspaceTaskAction: vi.fn(),
 }));
 vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn() },
@@ -19,7 +19,7 @@ vi.mock("sonner", () => ({
 import { NewTaskModal } from "./NewTaskModal";
 
 /** 空标签池时标签选择区仍渲染（入口常显，空态由选择器承担）。 */
-describe("NewTaskModal（个人）空标签池", () => {
+describe("NewTaskModal 空标签池", () => {
   let container: HTMLDivElement;
   let root: Root;
 
@@ -43,8 +43,11 @@ describe("NewTaskModal（个人）空标签池", () => {
         <NextIntlClientProvider locale={"zh" as AppLocale} messages={zh}>
           <NewTaskModal
             open
+            workspaceId="ws-1"
             projects={[{ id: "p1", name: "Proj" }]}
             defaultProjectId="p1"
+            members={[{ id: "u1", name: "A" }]}
+            defaultAssigneeId="u1"
             onSuccess={() => {}}
             onCancel={() => {}}
             tagPool={[]}
@@ -56,7 +59,7 @@ describe("NewTaskModal（个人）空标签池", () => {
   }
 
   function openMenu(testid: string) {
-    const trigger = document.querySelector(`[data-testid="${testid}"]`);
+    const trigger = document.body.querySelector(`[data-testid="${testid}"]`);
     if (!trigger) throw new Error(`missing trigger ${testid}`);
     act(() => {
       trigger.dispatchEvent(
@@ -98,17 +101,44 @@ describe("NewTaskModal（个人）空标签池", () => {
     ).toBeNull();
   });
 
-  it("无项目时隐藏里程碑 pill（即使项目有选项）", () => {
+  it("主 pill 按优先级→责任人→项目→标签排列，里程碑与日期收进更多菜单", () => {
     render({ p1: [{ id: "m1", name: "里程碑一" }] });
 
-    openMenu("task-more-props");
-    click("task-more-milestone");
-    expect(document.querySelector('[data-testid="task-milestone-select"]')).not.toBeNull();
-
-    openMenu("task-project-select");
-    click("task-project-option-__none__");
+    const ids = [
+      "task-priority-select",
+      "task-assignee-select",
+      "task-project-select",
+      "task-tag-picker-trigger",
+    ];
+    const nodes = ids.map((id) =>
+      document.body.querySelector(`[data-testid="${id}"]`),
+    );
+    nodes.forEach((node, index) => {
+      expect(node, ids[index]).not.toBeNull();
+    });
+    for (let index = 1; index < nodes.length; index += 1) {
+      expect(
+        nodes[index - 1]!.compareDocumentPosition(nodes[index]!) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    }
 
     expect(document.querySelector('[data-testid="task-milestone-select"]')).toBeNull();
+    expect(document.querySelector('[data-testid="task-start-date-input"]')).toBeNull();
+    expect(document.querySelector('[data-testid="task-due-date-input"]')).toBeNull();
+
+    openMenu("task-more-props");
+    expect(document.body.querySelector('[data-testid="task-more-milestone"]')).not.toBeNull();
+    expect(document.body.querySelector('[data-testid="task-more-start-date"]')).not.toBeNull();
+    expect(document.body.querySelector('[data-testid="task-more-due-date"]')).not.toBeNull();
+
+    click("task-more-milestone");
+    openMenu("task-milestone-select");
+    const items = document.body.querySelectorAll(
+      '[data-testid^="task-milestone-option-"]',
+    );
+    expect(items).toHaveLength(2);
+    expect(document.body.textContent).toContain("里程碑一");
   });
 
   it("结构对齐项目弹窗：默认紧凑壳（680px，可展开 900px）、内联大标题、属性胶囊行、footer 右对齐", () => {
@@ -128,6 +158,7 @@ describe("NewTaskModal（个人）空标签池", () => {
 
     for (const id of [
       "task-priority-select",
+      "task-assignee-select",
       "task-project-select",
       "task-tag-picker-trigger",
       "task-more-props",
@@ -140,6 +171,13 @@ describe("NewTaskModal（个人）空标签池", () => {
     )!;
     const footer = submit.closest("div")!;
     expect(footer.className).toContain("justify-end");
+    expect(footer.className).not.toMatch(/\bmt-/);
+
+    // 责任人胶囊值镜像旧 Select 的 memberSelf 语义（默认责任人显示「（我）」）。
+    const assigneePill = document.body.querySelector(
+      '[data-testid="task-assignee-select"]',
+    )!;
+    expect(assigneePill.textContent).toContain("（我）");
   });
 
   it("起止日期可从更多菜单展开到属性胶囊行，与 AttrPill 同风格", () => {
@@ -158,7 +196,7 @@ describe("NewTaskModal（个人）空标签池", () => {
     }
 
     const startLabel = document.body.querySelector<HTMLLabelElement>(
-      'label[for="personal-task-start-date"]',
+      'label[for="workspace-task-start-date"]',
     )!;
     expect(startLabel, "date field lost its label").not.toBeNull();
     expect(startLabel.className).toContain("rounded-full");
@@ -166,4 +204,3 @@ describe("NewTaskModal（个人）空标签池", () => {
     expect(document.body.querySelector(".grid-cols-2")).toBeNull();
   });
 });
-

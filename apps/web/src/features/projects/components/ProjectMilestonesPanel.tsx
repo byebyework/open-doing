@@ -8,10 +8,10 @@ import { useState } from "react";
 import { ProjectMilestonesSection } from "./ProjectMilestonesSection";
 import { CollapseReveal } from "./CollapseReveal";
 import type { ProjectMilestone } from "@open-doing/types";
-import { type ProjectFormSpace } from "./ProjectForm";
 
 export interface ProjectMilestonesPanelProps {
-  space: ProjectFormSpace;
+  /** 项目归属的工作空间。 */
+  workspaceId: string;
   projectId: string;
   milestones: ProjectMilestone[];
   canManage: boolean;
@@ -21,7 +21,7 @@ export interface ProjectMilestonesPanelProps {
 
 /** 右侧 Milestones 卡：标题 + 复用 ProjectMilestonesSection（增删改）。 */
 export function ProjectMilestonesPanel({
-  space,
+  workspaceId,
   projectId,
   milestones,
   canManage,
@@ -75,7 +75,7 @@ export function ProjectMilestonesPanel({
       </div>
       <CollapseReveal open={!collapsed}>
         <ProjectMilestonesSection
-          space={space}
+          workspaceId={workspaceId}
           projectId={projectId}
           milestones={milestones}
           canManage={canManage}

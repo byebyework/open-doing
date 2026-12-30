@@ -68,9 +68,10 @@ export interface TaskFormDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   mode: "create" | "edit";
-  space: "personal" | "team";
-  teamId?: string;
+  /** 任务所属工作空间（成员选择器与标签池同源；缺省不展示责任人）。 */
+  workspaceId?: string;
   projects: { id: string; name: string }[];
+  /** 允许「不属于项目」（工作空间零散任务）；false 时项目必选。 */
   allowNoProject: boolean;
   defaultProjectId?: string | null;
   defaultAssigneeId?: string | null;
@@ -85,9 +86,9 @@ export interface TaskFormDialogProps {
   testIdPrefix?: string;
   titleTestId?: string;
   submitTestId?: string;
-  /** 分组渲染项目选项（仪表盘跨空间用）；提供时 `projects` 仅用于回显查找。 */
+  /** 分组渲染项目选项（仪表盘跨工作空间用）；提供时 `projects` 仅用于回显查找。 */
   projectGroups?: TaskFormProjectGroup[];
-  /** 覆盖项目 pill 的标签文案（缺省按 space 取 tasks.projectLabel / spaceProjectLabel）。 */
+  /** 覆盖项目 pill 的标签文案（缺省 tasks.projectPillLabel）。 */
   projectMenuLabel?: string;
   /** 编辑态已有附件（RSC 预取）；新建态不传。 */
   attachments?: TaskAttachmentItem[];
@@ -133,14 +134,13 @@ function resolveInitialProjectId(input: {
 }
 
 function resolveAssigneeId(input: {
-  space: "personal" | "team";
   members: { id: string; name: string }[];
   defaultAssigneeId?: string | null;
   hasInitial: boolean;
   initialAssigneeId?: string | null;
 }): string {
-  const { space, members, defaultAssigneeId, hasInitial, initialAssigneeId } = input;
-  if (space !== "team" || members.length === 0) return "";
+  const { members, defaultAssigneeId, hasInitial, initialAssigneeId } = input;
+  if (members.length === 0) return "";
   if (hasInitial) {
     return initialAssigneeId &&
       members.some((member) => member.id === initialAssigneeId)
@@ -160,7 +160,7 @@ function resolveAssigneeId(input: {
  * 任务新建 / 编辑共享表单（900 档 structured 壳）。
  *
  * `projectId` 在表单内用 NO_PROJECT 哨兵承载空值，提交时统一映射为 null；
- * 团队形态项目必选、个人/仪表盘经 allowNoProject 提供「不属于项目」。
+ * 项目必选与否由 allowNoProject 决定（工作空间零散任务走「不属于项目」）。
  * 每次打开经 generation 更换内层 form key，等价 resetFields（不写 useEffect）；
  * 退出保持窗口内 `open === false` 作提交幂等闸门。
  */
@@ -168,8 +168,7 @@ export function TaskFormDialog({
   open,
   onOpenChange,
   mode,
-  space,
-  teamId,
+  workspaceId,
   projects,
   allowNoProject,
   defaultProjectId,
@@ -238,8 +237,7 @@ export function TaskFormDialog({
         expanded={expanded}
         onOpenChange={onOpenChange}
         mode={mode}
-        space={space}
-        teamId={teamId}
+        workspaceId={workspaceId}
         projects={projects}
         allowNoProject={allowNoProject}
         defaultProjectId={defaultProjectId}
@@ -273,8 +271,7 @@ function TaskFormBody({
   expanded,
   onOpenChange,
   mode,
-  space,
-  teamId,
+  workspaceId,
   projects,
   allowNoProject,
   defaultProjectId,
@@ -331,7 +328,6 @@ function TaskFormBody({
         description: initialValues?.description ?? "",
       },
       assigneeId: resolveAssigneeId({
-        space,
         members,
         defaultAssigneeId,
         hasInitial: hasInitialAssignee,
@@ -349,13 +345,12 @@ function TaskFormBody({
     dueDate: Boolean(initial.form.dueDate),
   }));
 
-  const contextKey = `${space}:${teamId ?? ""}`;
+  const contextKey = workspaceId ?? "";
   const [syncedContextKey, setSyncedContextKey] = useState(contextKey);
   if (contextKey !== syncedContextKey) {
     setSyncedContextKey(contextKey);
     setAssigneeId(
       resolveAssigneeId({
-        space,
         members,
         defaultAssigneeId,
         hasInitial: false,
@@ -369,7 +364,7 @@ function TaskFormBody({
     });
   }
 
-  const projectRequired = space === "team" || !allowNoProject;
+  const projectRequired = !allowNoProject;
   const schema = z.object({
     title: z
       .string()
@@ -422,7 +417,7 @@ function TaskFormBody({
     (milestoneOptions.length > 0 ||
       (mode === "edit" && Boolean(milestoneValue)));
 
-  const showAssignee = space === "team" && members.length > 0;
+  const showAssignee = members.length > 0;
 
   const currentAssignee = members.find((member) => member.id === assigneeId);
   const assigneeDisplay = !currentAssignee
@@ -441,13 +436,9 @@ function TaskFormBody({
       if (projectValue === NO_PROJECT) return t("noProjectOption");
       return projects.find((project) => project.id === projectValue)?.name;
     }
-    if (projectValue === NO_PROJECT) return t("personalLooseOption");
+    if (projectValue === NO_PROJECT) return t("noProjectOption");
     if (!projectValue) return undefined;
-    const project = projects.find((item) => item.id === projectValue);
-    if (!project) return undefined;
-    return space === "team"
-      ? project.name
-      : t("personalProjectOption", { name: project.name });
+    return projects.find((item) => item.id === projectValue)?.name;
   }
 
   function selectProject(nextProjectId: string | null): void {
@@ -456,12 +447,7 @@ function TaskFormBody({
     onProjectChange?.(nextProjectId);
   }
 
-  const fieldIdPrefix =
-    testIdPrefix === "task"
-      ? space === "team"
-        ? "team"
-        : "personal"
-      : testIdPrefix;
+  const fieldIdPrefix = testIdPrefix === "task" ? "workspace" : testIdPrefix;
   const titleTestIdValue = titleTestId ?? `${testIdPrefix}-title-input`;
   const submitTestIdValue = submitTestId ?? `${testIdPrefix}-submit-button`;
   const titleErrorId = `${fieldIdPrefix}-task-title-error`;
@@ -816,10 +802,7 @@ function TaskFormBody({
         <AttrPillMenu
           testid={`${testIdPrefix}-project-select`}
           icon={<FolderIcon className="size-4" aria-hidden="true" />}
-          label={
-            projectMenuLabel ??
-            (space === "team" ? t("projectPillLabel") : t("spaceProjectLabel"))
-          }
+          label={projectMenuLabel ?? t("projectPillLabel")}
           value={projectDisplayValue()}
           valueActive={Boolean(projectGroups)}
           disabled={submitting}
@@ -868,11 +851,7 @@ function TaskFormBody({
                     className="size-4 text-[var(--color-text-muted)]"
                     aria-hidden="true"
                   />
-                  <span className="flex-1">
-                    {space === "team"
-                      ? project.name
-                      : t("personalProjectOption", { name: project.name })}
-                  </span>
+                  <span className="flex-1">{project.name}</span>
                   {projectValue === project.id ? (
                     <CheckIcon
                       className="size-4 text-[var(--color-text)]"
@@ -881,7 +860,7 @@ function TaskFormBody({
                   ) : null}
                 </DropdownMenuItem>
               ))}
-              {allowNoProject && space !== "team" ? (
+              {allowNoProject ? (
                 <DropdownMenuItem
                   data-testid={`${testIdPrefix}-project-option-${NO_PROJECT}`}
                   onSelect={() => {
@@ -892,7 +871,7 @@ function TaskFormBody({
                     className="size-4 text-[var(--color-text-muted)]"
                     aria-hidden="true"
                   />
-                  <span className="flex-1">{t("personalLooseOption")}</span>
+                  <span className="flex-1">{t("noProjectOption")}</span>
                   {projectValue === NO_PROJECT ? (
                     <CheckIcon
                       className="size-4 text-[var(--color-text)]"
@@ -907,11 +886,6 @@ function TaskFormBody({
 
         {/* 空池也渲染：TaskTagPicker 自带 tags.emptyPool 空态（入口常显）。 */}
         <TaskTagPicker
-          space={
-            space === "team" && teamId
-              ? { kind: "team", teamId }
-              : { kind: "personal" }
-          }
           pool={tagPool}
           value={tagIds}
           onChange={setTagIds}

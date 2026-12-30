@@ -2,36 +2,36 @@ import type { Project } from "@open-doing/types";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { getCurrentUser } from "@/features/auth/session";
-import { TeamPermissionError } from "@open-doing/core/features/teams/permissions";
+import { WorkspacePermissionError } from "@open-doing/core/features/workspaces/permissions";
 import { DomainError } from "@open-doing/core/lib/domain-error";
 
 import {
   addProjectCommentAction,
   addProjectDependencyAction,
-  addTeamProjectMilestoneAction,
-  createTeamProjectAction,
+  addWorkspaceProjectMilestoneAction,
+  createWorkspaceProjectAction,
   deleteProjectCommentAction,
-  deleteTeamProjectAction,
-  deleteTeamProjectMilestoneAction,
-  listTeamProjectMilestonesAction,
+  deleteWorkspaceProjectAction,
+  deleteWorkspaceProjectMilestoneAction,
+  listWorkspaceProjectMilestonesAction,
   removeProjectDependencyAction,
-  updateTeamProjectAction,
-  updateTeamProjectMilestoneAction,
-  updateTeamProjectStatusAction,
+  updateWorkspaceProjectAction,
+  updateWorkspaceProjectMilestoneAction,
+  updateWorkspaceProjectStatusAction,
 } from "./actions";
 import {
   addProjectComment,
-  addTeamProjectDependency,
-  addTeamProjectMilestone,
-  createTeamProject,
+  addProjectDependency,
+  addProjectMilestone,
+  createProject,
   deleteProjectComment,
-  deleteTeamProject,
-  deleteTeamProjectMilestone,
-  listTeamProjectMilestones,
-  removeTeamProjectDependency,
-  updateTeamProject,
-  updateTeamProjectMilestone,
-  updateTeamProjectStatus,
+  deleteProject,
+  deleteProjectMilestone,
+  listProjectMilestones,
+  removeProjectDependency,
+  updateProject,
+  updateProjectMilestone,
+  updateProjectStatus,
 } from "@open-doing/core/features/projects/service";
 
 /**
@@ -47,41 +47,40 @@ vi.mock("@open-doing/core/features/projects/service", async (importOriginal) => 
   const actual = await importOriginal<typeof import("@open-doing/core/features/projects/service")>();
   return {
     ...actual,
-    createTeamProject: vi.fn(),
-    updateTeamProject: vi.fn(),
-    deleteTeamProject: vi.fn(),
-    addTeamProjectMilestone: vi.fn(),
-    deleteTeamProjectMilestone: vi.fn(),
-    listTeamProjectMilestones: vi.fn(),
-    updateTeamProjectMilestone: vi.fn(),
-    updateTeamProjectStatus: vi.fn(),
+    createProject: vi.fn(),
+    updateProject: vi.fn(),
+    deleteProject: vi.fn(),
+    addProjectMilestone: vi.fn(),
+    deleteProjectMilestone: vi.fn(),
+    listProjectMilestones: vi.fn(),
+    updateProjectMilestone: vi.fn(),
+    updateProjectStatus: vi.fn(),
     addProjectComment: vi.fn(),
     deleteProjectComment: vi.fn(),
-    addTeamProjectDependency: vi.fn(),
-    removeTeamProjectDependency: vi.fn(),
+    addProjectDependency: vi.fn(),
+    removeProjectDependency: vi.fn(),
   };
 });
 
 const mockGetCurrentUser = vi.mocked(getCurrentUser);
-const mockCreate = vi.mocked(createTeamProject);
-const mockUpdate = vi.mocked(updateTeamProject);
-const mockDelete = vi.mocked(deleteTeamProject);
-const mockAddMilestone = vi.mocked(addTeamProjectMilestone);
-const mockDeleteMilestone = vi.mocked(deleteTeamProjectMilestone);
-const mockListMilestones = vi.mocked(listTeamProjectMilestones);
-const mockUpdateMilestone = vi.mocked(updateTeamProjectMilestone);
-const mockUpdateStatus = vi.mocked(updateTeamProjectStatus);
+const mockCreate = vi.mocked(createProject);
+const mockUpdate = vi.mocked(updateProject);
+const mockDelete = vi.mocked(deleteProject);
+const mockAddMilestone = vi.mocked(addProjectMilestone);
+const mockDeleteMilestone = vi.mocked(deleteProjectMilestone);
+const mockListMilestones = vi.mocked(listProjectMilestones);
+const mockUpdateMilestone = vi.mocked(updateProjectMilestone);
+const mockUpdateStatus = vi.mocked(updateProjectStatus);
 const mockAddComment = vi.mocked(addProjectComment);
 const mockDeleteComment = vi.mocked(deleteProjectComment);
-const mockAddDependency = vi.mocked(addTeamProjectDependency);
-const mockRemoveDependency = vi.mocked(removeTeamProjectDependency);
+const mockAddDependency = vi.mocked(addProjectDependency);
+const mockRemoveDependency = vi.mocked(removeProjectDependency);
 
-const TEAM_ID = "00000000-0000-0000-0000-000000000002";
+const WORKSPACE_ID = "00000000-0000-0000-0000-000000000002";
 
 const fakeProject: Project = {
   id: "00000000-0000-0000-0000-000000000001",
-  teamId: TEAM_ID,
-  ownerId: null,
+  workspaceId: WORKSPACE_ID,
   name: "Website Revamp",
   slug: "website-revamp",
   description: undefined,
@@ -100,7 +99,7 @@ const fakeMilestone = {
   createdAt: "2026-11-20T00:00:00.000Z",
 };
 
-describe("团队项目 actions", () => {
+describe("工作空间项目 actions", () => {
   afterEach(() => {
     vi.resetAllMocks();
   });
@@ -109,13 +108,13 @@ describe("团队项目 actions", () => {
     mockGetCurrentUser.mockResolvedValue(null);
 
     await expect(
-      createTeamProjectAction({ teamId: TEAM_ID, name: "X" }),
+      createWorkspaceProjectAction({ workspaceId: WORKSPACE_ID, name: "X" }),
     ).resolves.toEqual({ ok: false, errors: { form: "请先登录" } });
     await expect(
-      updateTeamProjectAction({ teamId: TEAM_ID, projectId: fakeProject.id, name: "X" }),
+      updateWorkspaceProjectAction({ workspaceId: WORKSPACE_ID, projectId: fakeProject.id, name: "X" }),
     ).resolves.toEqual({ ok: false, errors: { form: "请先登录" } });
     await expect(
-      deleteTeamProjectAction({ teamId: TEAM_ID, projectId: fakeProject.id }),
+      deleteWorkspaceProjectAction({ workspaceId: WORKSPACE_ID, projectId: fakeProject.id }),
     ).resolves.toEqual({ ok: false, errors: { form: "请先登录" } });
 
     expect(mockCreate).not.toHaveBeenCalled();
@@ -136,10 +135,10 @@ describe("团队项目 actions", () => {
       isDisabled: false,
       createdAt: "",
     });
-    mockCreate.mockRejectedValue(new TeamPermissionError("team:manage_projects"));
+    mockCreate.mockRejectedValue(new WorkspacePermissionError("workspace:manage_projects"));
 
     await expect(
-      createTeamProjectAction({ teamId: TEAM_ID, name: "X" }),
+      createWorkspaceProjectAction({ workspaceId: WORKSPACE_ID, name: "X" }),
     ).resolves.toEqual({ ok: false, errors: { form: "没有权限执行该操作" } });
   });
 
@@ -159,7 +158,7 @@ describe("团队项目 actions", () => {
     mockCreate.mockRejectedValue(new DomainError("请输入项目名称", "name"));
 
     await expect(
-      createTeamProjectAction({ teamId: TEAM_ID, name: "" }),
+      createWorkspaceProjectAction({ workspaceId: WORKSPACE_ID, name: "" }),
     ).resolves.toEqual({ ok: false, errors: { name: "请输入项目名称" } });
   });
 
@@ -170,8 +169,8 @@ describe("团队项目 actions", () => {
     );
 
     await expect(
-      createTeamProjectAction({
-        teamId: TEAM_ID,
+      createWorkspaceProjectAction({
+        workspaceId: WORKSPACE_ID,
         name: "Loop",
         dependencies: { blocking: [], blockedBy: [] },
       }),
@@ -194,7 +193,7 @@ describe("团队项目 actions", () => {
     mockDelete.mockRejectedValue(new Error("boom"));
 
     await expect(
-      deleteTeamProjectAction({ teamId: TEAM_ID, projectId: fakeProject.id }),
+      deleteWorkspaceProjectAction({ workspaceId: WORKSPACE_ID, projectId: fakeProject.id }),
     ).resolves.toEqual({ ok: false, errors: { form: "操作失败，请稍后重试" } });
   });
 
@@ -216,27 +215,27 @@ describe("团队项目 actions", () => {
     mockDelete.mockResolvedValue(undefined);
 
     await expect(
-      createTeamProjectAction({ teamId: TEAM_ID, name: "Website Revamp" }),
+      createWorkspaceProjectAction({ workspaceId: WORKSPACE_ID, name: "Website Revamp" }),
     ).resolves.toEqual({ ok: true, data: fakeProject });
     await expect(
-      updateTeamProjectAction({ teamId: TEAM_ID, projectId: fakeProject.id, name: "New" }),
+      updateWorkspaceProjectAction({ workspaceId: WORKSPACE_ID, projectId: fakeProject.id, name: "New" }),
     ).resolves.toEqual({ ok: true, data: fakeProject });
     await expect(
-      deleteTeamProjectAction({ teamId: TEAM_ID, projectId: fakeProject.id }),
+      deleteWorkspaceProjectAction({ workspaceId: WORKSPACE_ID, projectId: fakeProject.id }),
     ).resolves.toEqual({ ok: true, data: true });
 
     expect(mockCreate).toHaveBeenCalledWith(
-      { teamId: TEAM_ID, actorId: "u1", name: "Website Revamp" },
+      { workspaceId: WORKSPACE_ID, actorId: "u1", name: "Website Revamp" },
     );
     expect(mockDelete).toHaveBeenCalledWith({
-      teamId: TEAM_ID,
+      workspaceId: WORKSPACE_ID,
       projectId: fakeProject.id,
       actorId: "u1",
     });
   });
 });
 
-describe("团队项目 actions：优先级与里程碑透传", () => {
+describe("工作空间项目 actions：优先级与里程碑透传", () => {
   afterEach(() => {
     vi.resetAllMocks();
   });
@@ -246,8 +245,8 @@ describe("团队项目 actions：优先级与里程碑透传", () => {
     mockCreate.mockResolvedValue(fakeProject);
     mockUpdate.mockResolvedValue(fakeProject);
 
-    await createTeamProjectAction({
-      teamId: TEAM_ID,
+    await createWorkspaceProjectAction({
+      workspaceId: WORKSPACE_ID,
       name: "X",
       priority: "high",
       status: "planned",
@@ -257,7 +256,7 @@ describe("团队项目 actions：优先级与里程碑透传", () => {
       dependencies: { blocking: ["p1"], blockedBy: ["p2"] },
     });
     expect(mockCreate).toHaveBeenCalledWith({
-      teamId: TEAM_ID,
+      workspaceId: WORKSPACE_ID,
       actorId: "u1",
       name: "X",
       priority: "high",
@@ -268,8 +267,8 @@ describe("团队项目 actions：优先级与里程碑透传", () => {
       dependencies: { blocking: ["p1"], blockedBy: ["p2"] },
     });
 
-    await updateTeamProjectAction({
-      teamId: TEAM_ID,
+    await updateWorkspaceProjectAction({
+      workspaceId: WORKSPACE_ID,
       projectId: fakeProject.id,
       priority: "low",
       status: "completed",
@@ -277,7 +276,7 @@ describe("团队项目 actions：优先级与里程碑透传", () => {
       dependencies: { blocking: [], blockedBy: ["p3"] },
     });
     expect(mockUpdate).toHaveBeenCalledWith({
-      teamId: TEAM_ID,
+      workspaceId: WORKSPACE_ID,
       projectId: fakeProject.id,
       actorId: "u1",
       priority: "low",
@@ -287,13 +286,13 @@ describe("团队项目 actions：优先级与里程碑透传", () => {
     });
   });
 
-  it("addTeamProjectMilestoneAction：透传 + 未登录 + 权限错误", async () => {
+  it("addWorkspaceProjectMilestoneAction：透传 + 未登录 + 权限错误", async () => {
     mockGetCurrentUser.mockResolvedValue({ id: "u1" } as never);
     mockAddMilestone.mockResolvedValue(fakeMilestone);
 
     await expect(
-      addTeamProjectMilestoneAction({
-        teamId: TEAM_ID,
+      addWorkspaceProjectMilestoneAction({
+        workspaceId: WORKSPACE_ID,
         projectId: fakeProject.id,
         name: "上线",
         description: "发布",
@@ -301,7 +300,7 @@ describe("团队项目 actions：优先级与里程碑透传", () => {
       }),
     ).resolves.toEqual({ ok: true, data: fakeMilestone });
     expect(mockAddMilestone).toHaveBeenCalledWith({
-      teamId: TEAM_ID,
+      workspaceId: WORKSPACE_ID,
       projectId: fakeProject.id,
       actorId: "u1",
       name: "上线",
@@ -311,40 +310,40 @@ describe("团队项目 actions：优先级与里程碑透传", () => {
 
     mockGetCurrentUser.mockResolvedValue(null);
     await expect(
-      addTeamProjectMilestoneAction({ teamId: TEAM_ID, projectId: fakeProject.id, name: "X" }),
+      addWorkspaceProjectMilestoneAction({ workspaceId: WORKSPACE_ID, projectId: fakeProject.id, name: "X" }),
     ).resolves.toEqual({ ok: false, errors: { form: "请先登录" } });
 
     mockGetCurrentUser.mockResolvedValue({ id: "u1" } as never);
-    mockAddMilestone.mockRejectedValue(new TeamPermissionError("team:manage_projects"));
+    mockAddMilestone.mockRejectedValue(new WorkspacePermissionError("workspace:manage_projects"));
     await expect(
-      addTeamProjectMilestoneAction({ teamId: TEAM_ID, projectId: fakeProject.id, name: "X" }),
+      addWorkspaceProjectMilestoneAction({ workspaceId: WORKSPACE_ID, projectId: fakeProject.id, name: "X" }),
     ).resolves.toEqual({ ok: false, errors: { form: "没有权限执行该操作" } });
   });
 
-  it("listTeamProjectMilestonesAction：透传 + 未登录", async () => {
+  it("listWorkspaceProjectMilestonesAction：透传 + 未登录", async () => {
     mockGetCurrentUser.mockResolvedValue({ id: "u1" } as never);
     mockListMilestones.mockResolvedValue([]);
 
     await expect(
-      listTeamProjectMilestonesAction({ teamId: TEAM_ID, projectId: fakeProject.id }),
+      listWorkspaceProjectMilestonesAction({ workspaceId: WORKSPACE_ID, projectId: fakeProject.id }),
     ).resolves.toEqual({ ok: true, data: [] });
-    expect(mockListMilestones).toHaveBeenCalledWith(TEAM_ID, fakeProject.id);
+    expect(mockListMilestones).toHaveBeenCalledWith(WORKSPACE_ID, fakeProject.id, "u1");
 
     mockGetCurrentUser.mockResolvedValue(null);
     await expect(
-      listTeamProjectMilestonesAction({ teamId: TEAM_ID, projectId: fakeProject.id }),
+      listWorkspaceProjectMilestonesAction({ workspaceId: WORKSPACE_ID, projectId: fakeProject.id }),
     ).resolves.toEqual({ ok: false, errors: { form: "请先登录" } });
   });
 
-  it("updateTeamProjectStatusAction：透传 + 未登录", async () => {
+  it("updateWorkspaceProjectStatusAction：透传 + 未登录", async () => {
     mockGetCurrentUser.mockResolvedValue({ id: "u1" } as never);
     mockUpdateStatus.mockResolvedValue({ ...fakeProject, status: "canceled" });
 
     await expect(
-      updateTeamProjectStatusAction({ teamId: TEAM_ID, projectId: fakeProject.id, status: "canceled" }),
+      updateWorkspaceProjectStatusAction({ workspaceId: WORKSPACE_ID, projectId: fakeProject.id, status: "canceled" }),
     ).resolves.toEqual({ ok: true, data: { ...fakeProject, status: "canceled" } });
     expect(mockUpdateStatus).toHaveBeenCalledWith({
-      teamId: TEAM_ID,
+      workspaceId: WORKSPACE_ID,
       projectId: fakeProject.id,
       actorId: "u1",
       status: "canceled",
@@ -352,17 +351,17 @@ describe("团队项目 actions：优先级与里程碑透传", () => {
 
     mockGetCurrentUser.mockResolvedValue(null);
     await expect(
-      updateTeamProjectStatusAction({ teamId: TEAM_ID, projectId: fakeProject.id, status: "planned" }),
+      updateWorkspaceProjectStatusAction({ workspaceId: WORKSPACE_ID, projectId: fakeProject.id, status: "planned" }),
     ).resolves.toEqual({ ok: false, errors: { form: "请先登录" } });
   });
 
-  it("updateTeamProjectMilestoneAction：透传", async () => {
+  it("updateWorkspaceProjectMilestoneAction：透传", async () => {
     mockGetCurrentUser.mockResolvedValue({ id: "u1" } as never);
     mockUpdateMilestone.mockResolvedValue(fakeMilestone);
 
     await expect(
-      updateTeamProjectMilestoneAction({
-        teamId: TEAM_ID,
+      updateWorkspaceProjectMilestoneAction({
+        workspaceId: WORKSPACE_ID,
         projectId: fakeProject.id,
         milestoneId: fakeMilestone.id,
         name: "新名",
@@ -370,7 +369,7 @@ describe("团队项目 actions：优先级与里程碑透传", () => {
       }),
     ).resolves.toEqual({ ok: true, data: fakeMilestone });
     expect(mockUpdateMilestone).toHaveBeenCalledWith({
-      teamId: TEAM_ID,
+      workspaceId: WORKSPACE_ID,
       projectId: fakeProject.id,
       milestoneId: fakeMilestone.id,
       actorId: "u1",
@@ -379,19 +378,19 @@ describe("团队项目 actions：优先级与里程碑透传", () => {
     });
   });
 
-  it("deleteTeamProjectMilestoneAction：透传 + 未登录", async () => {
+  it("deleteWorkspaceProjectMilestoneAction：透传 + 未登录", async () => {
     mockGetCurrentUser.mockResolvedValue({ id: "u1" } as never);
     mockDeleteMilestone.mockResolvedValue(undefined);
 
     await expect(
-      deleteTeamProjectMilestoneAction({
-        teamId: TEAM_ID,
+      deleteWorkspaceProjectMilestoneAction({
+        workspaceId: WORKSPACE_ID,
         projectId: fakeProject.id,
         milestoneId: fakeMilestone.id,
       }),
     ).resolves.toEqual({ ok: true, data: true });
     expect(mockDeleteMilestone).toHaveBeenCalledWith({
-      teamId: TEAM_ID,
+      workspaceId: WORKSPACE_ID,
       projectId: fakeProject.id,
       milestoneId: fakeMilestone.id,
       actorId: "u1",
@@ -399,8 +398,8 @@ describe("团队项目 actions：优先级与里程碑透传", () => {
 
     mockGetCurrentUser.mockResolvedValue(null);
     await expect(
-      deleteTeamProjectMilestoneAction({
-        teamId: TEAM_ID,
+      deleteWorkspaceProjectMilestoneAction({
+        workspaceId: WORKSPACE_ID,
         projectId: fakeProject.id,
         milestoneId: fakeMilestone.id,
       }),
@@ -426,7 +425,7 @@ describe("项目依赖即时 actions", () => {
     createdAt: "",
   };
   const depInput = {
-    teamId: TEAM_ID,
+    workspaceId: WORKSPACE_ID,
     projectId: fakeProject.id,
     direction: "blocking" as const,
     targetId: "00000000-0000-0000-0000-000000000005",
@@ -448,10 +447,10 @@ describe("项目依赖即时 actions", () => {
     expect(mockRemoveDependency).not.toHaveBeenCalled();
   });
 
-  it("权限错误：TeamPermissionError → 「没有权限执行该操作」", async () => {
+  it("权限错误：WorkspacePermissionError → 「没有权限执行该操作」", async () => {
     mockGetCurrentUser.mockResolvedValue(fakeUser);
-    mockAddDependency.mockRejectedValue(new TeamPermissionError("team:manage_projects"));
-    mockRemoveDependency.mockRejectedValue(new TeamPermissionError("team:manage_projects"));
+    mockAddDependency.mockRejectedValue(new WorkspacePermissionError("workspace:manage_projects"));
+    mockRemoveDependency.mockRejectedValue(new WorkspacePermissionError("workspace:manage_projects"));
 
     await expect(addProjectDependencyAction(depInput)).resolves.toEqual({
       ok: false,
@@ -470,7 +469,7 @@ describe("项目依赖即时 actions", () => {
 
     await expect(addProjectDependencyAction(depInput)).resolves.toEqual({ ok: true, data: null });
     expect(mockAddDependency).toHaveBeenCalledWith({
-      teamId: TEAM_ID,
+      workspaceId: WORKSPACE_ID,
       projectId: fakeProject.id,
       actorId: "u1",
       direction: "blocking",
@@ -483,7 +482,7 @@ describe("项目依赖即时 actions", () => {
       data: null,
     });
     expect(mockRemoveDependency).toHaveBeenCalledWith({
-      teamId: TEAM_ID,
+      workspaceId: WORKSPACE_ID,
       projectId: fakeProject.id,
       actorId: "u1",
       direction: "blockedBy",

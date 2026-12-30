@@ -12,10 +12,10 @@ import zh from "@/i18n/messages/zh.json";
 
 import { vi } from "vitest";
 import {
-  deleteTeamProjectAction,
-  deleteTeamProjectsAction,
-  updateTeamProjectStatusAction,
-  updateTeamProjectsStatusAction,
+  deleteWorkspaceProjectAction,
+  deleteWorkspaceProjectsAction,
+  updateWorkspaceProjectStatusAction,
+  updateWorkspaceProjectsStatusAction,
 } from "../actions";
 import {
   filterProjectRows,
@@ -35,10 +35,10 @@ vi.mock("../actions", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../actions")>();
   return {
     ...actual,
-    deleteTeamProjectAction: vi.fn(),
-    deleteTeamProjectsAction: vi.fn(),
-    updateTeamProjectStatusAction: vi.fn(),
-    updateTeamProjectsStatusAction: vi.fn(),
+    deleteWorkspaceProjectAction: vi.fn(),
+    deleteWorkspaceProjectsAction: vi.fn(),
+    updateWorkspaceProjectStatusAction: vi.fn(),
+    updateWorkspaceProjectsStatusAction: vi.fn(),
   };
 });
 
@@ -52,8 +52,7 @@ vi.mock("../actions", async (importOriginal) => {
 function tag(id: string, name: string): Tag {
   return {
     id,
-    teamId: null,
-    ownerId: null,
+    workspaceId: "66666666-6666-6666-6666-666666666666",
     name,
     color: "purple",
     type: "project",
@@ -245,21 +244,6 @@ describe("ProjectListTable（DOM 探针）", () => {
     container.remove();
   });
 
-  function renderTablePersonal(inputRows: ProjectListRow[]) {
-    act(() => {
-      root.render(
-        <NextIntlClientProvider locale={"zh" as AppLocale} messages={zh}>
-          <ProjectListTable
-            rows={inputRows}
-            space={{ kind: "personal" }}
-            canManage
-            today="2026-12-01"
-          />
-        </NextIntlClientProvider>,
-      );
-    });
-  }
-
   function click(testid: string) {
     const button = document.body.querySelector<HTMLButtonElement>(`[data-testid="${testid}"]`);
     if (!button) throw new Error(`missing button ${testid}`);
@@ -285,7 +269,7 @@ describe("ProjectListTable（DOM 探针）", () => {
         <NextIntlClientProvider locale={"zh" as AppLocale} messages={zh}>
           <ProjectListTable
             rows={inputRows}
-            space={{ kind: "team", teamId: "66666666-6666-6666-6666-666666666666" }}
+            workspaceId="66666666-6666-6666-6666-666666666666"
             canManage={canManage}
             today="2026-12-01"
           />
@@ -324,7 +308,7 @@ describe("ProjectListTable（DOM 探针）", () => {
     expect(actions?.className).toContain("group-focus-within:opacity-100");
   });
 
-  it("团队表格包含选择列与 7 个业务列（负责人/截止时间在列）", () => {
+  it("表格包含选择列与 7 个业务列（负责人/截止时间在列）", () => {
     renderTable(rows);
     const headers = Array.from(document.body.querySelectorAll("th")).map((th) => th.textContent);
     expect(headers).toHaveLength(8);
@@ -337,15 +321,8 @@ describe("ProjectListTable（DOM 探针）", () => {
     expect(document.body.textContent).toContain("负责人甲");
   });
 
-  it("个人空间包含选择列与 6 个业务列（无负责人列）", () => {
-    renderTablePersonal(rows);
-    const headers = Array.from(document.body.querySelectorAll("th")).map((th) => th.textContent);
-    expect(headers).toHaveLength(7);
-    expect(headers.some((h) => h?.includes("负责人"))).toBe(false);
-  });
-
   it("状态就地改：pill 选项点击调用 status action", async () => {
-    vi.mocked(updateTeamProjectStatusAction).mockResolvedValue({
+    vi.mocked(updateWorkspaceProjectStatusAction).mockResolvedValue({
       ok: true,
       data: { ...rows[0]!, tags: undefined, lead: null, members: [] } as never,
     });
@@ -354,8 +331,8 @@ describe("ProjectListTable（DOM 探针）", () => {
     click("project-status-option-canceled");
     await act(async () => {});
     await act(async () => {});
-    expect(updateTeamProjectStatusAction).toHaveBeenCalledWith({
-      teamId: "66666666-6666-6666-6666-666666666666",
+    expect(updateWorkspaceProjectStatusAction).toHaveBeenCalledWith({
+      workspaceId: "66666666-6666-6666-6666-666666666666",
       projectId: "a",
       status: "canceled",
     });
@@ -460,17 +437,17 @@ describe("ProjectListTable（DOM 探针）", () => {
 describe("ProjectListTable 批量操作", () => {
   let container: HTMLDivElement;
   let root: Root;
-  const teamId = "66666666-6666-6666-6666-666666666666";
+  const workspaceId = "66666666-6666-6666-6666-666666666666";
 
   beforeEach(() => {
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
-    vi.mocked(updateTeamProjectsStatusAction).mockResolvedValue({
+    vi.mocked(updateWorkspaceProjectsStatusAction).mockResolvedValue({
       ok: true,
       data: { count: 1 },
     });
-    vi.mocked(deleteTeamProjectsAction).mockResolvedValue({
+    vi.mocked(deleteWorkspaceProjectsAction).mockResolvedValue({
       ok: true,
       data: { count: 1 },
     });
@@ -487,7 +464,7 @@ describe("ProjectListTable 批量操作", () => {
         <NextIntlClientProvider locale={"zh" as AppLocale} messages={zh}>
           <ProjectListTable
             rows={[rows[0]!]}
-            space={{ kind: "team", teamId }}
+            workspaceId={workspaceId}
             canManage
             today="2026-12-01"
           />
@@ -522,8 +499,8 @@ describe("ProjectListTable 批量操作", () => {
     await act(async () => {});
     await act(async () => {});
 
-    expect(updateTeamProjectsStatusAction).toHaveBeenCalledWith({
-      teamId,
+    expect(updateWorkspaceProjectsStatusAction).toHaveBeenCalledWith({
+      workspaceId,
       ids: ["a"],
       status: "completed",
     });
@@ -541,7 +518,7 @@ describe("ProjectListTable 批量操作", () => {
     await act(async () => {});
     await act(async () => {});
 
-    expect(deleteTeamProjectsAction).toHaveBeenCalledWith({ teamId, ids: ["a"] });
+    expect(deleteWorkspaceProjectsAction).toHaveBeenCalledWith({ workspaceId, ids: ["a"] });
   });
 });
 
@@ -553,7 +530,7 @@ describe("ProjectListTable 行内删除", () => {
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
-    vi.mocked(deleteTeamProjectAction).mockResolvedValue({
+    vi.mocked(deleteWorkspaceProjectAction).mockResolvedValue({
       ok: true,
       data: { ...rows[0]!, tags: undefined, lead: null, members: [] } as never,
     });
@@ -570,7 +547,7 @@ describe("ProjectListTable 行内删除", () => {
         <NextIntlClientProvider locale={"zh" as AppLocale} messages={zh}>
           <ProjectListTable
             rows={[rows[0]!]}
-            space={{ kind: "team", teamId: "66666666-6666-6666-6666-666666666666" }}
+            workspaceId="66666666-6666-6666-6666-666666666666"
             canManage
             today="2026-12-01"
           />
@@ -622,9 +599,9 @@ describe("ProjectListTable 行内删除", () => {
     await act(async () => {});
     await act(async () => {});
 
-    expect(deleteTeamProjectAction).toHaveBeenCalledWith(
+    expect(deleteWorkspaceProjectAction).toHaveBeenCalledWith(
       expect.objectContaining({
-        teamId: "66666666-6666-6666-6666-666666666666",
+        workspaceId: "66666666-6666-6666-6666-666666666666",
         projectId: "a",
       }),
     );

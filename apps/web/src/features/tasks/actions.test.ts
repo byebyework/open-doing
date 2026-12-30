@@ -2,31 +2,31 @@ import type { Comment, Subtask, Task } from "@open-doing/types";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { getCurrentUser } from "@/features/auth/session";
-import { TeamPermissionError } from "@open-doing/core/features/teams/permissions";
+import { WorkspacePermissionError } from "@open-doing/core/features/workspaces/permissions";
 import { DomainError } from "@open-doing/core/lib/domain-error";
 
 import {
-  addTeamCommentAction,
-  addTeamSubtaskAction,
-  createTeamTaskAction,
-  deleteTeamCommentAction,
-  deleteTeamTaskAction,
-  removeTeamSubtaskAction,
-  setTeamTaskTagsAction,
-  toggleTeamSubtaskAction,
-  updateTeamTaskAction,
+  addWorkspaceCommentAction,
+  addWorkspaceSubtaskAction,
+  createWorkspaceTaskAction,
+  deleteWorkspaceCommentAction,
+  deleteWorkspaceTaskAction,
+  removeWorkspaceSubtaskAction,
+  setWorkspaceTaskTagsAction,
+  toggleWorkspaceSubtaskAction,
+  updateWorkspaceTaskAction,
 } from "./actions";
 import { TaskPermissionError } from "@open-doing/core/features/tasks/permissions";
 import {
-  addTeamComment,
-  addTeamSubtask,
-  createTeamTask,
-  deleteTeamComment,
-  deleteTeamTask,
-  removeTeamSubtask,
-  setTeamTaskTags,
-  toggleTeamSubtask,
-  updateTeamTask,
+  addComment,
+  addSubtask,
+  createTask,
+  deleteComment,
+  deleteTask,
+  removeSubtask,
+  setTaskTags,
+  toggleSubtask,
+  updateTask,
 } from "@open-doing/core/features/tasks/service";
 
 /**
@@ -39,41 +39,41 @@ vi.mock("@/features/auth/session", async (importOriginal) => {
 });
 
 vi.mock("@open-doing/core/features/tasks/service", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@open-doing/core/features/tasks/service")>();
+  const actual = await importOriginal<typeof import("@/features/tasks/service")>();
   return {
     ...actual,
-    createTeamTask: vi.fn(),
-    updateTeamTask: vi.fn(),
-    deleteTeamTask: vi.fn(),
-    addTeamSubtask: vi.fn(),
-    removeTeamSubtask: vi.fn(),
-    toggleTeamSubtask: vi.fn(),
-    addTeamComment: vi.fn(),
-    deleteTeamComment: vi.fn(),
-    setTeamTaskTags: vi.fn(),
+    createTask: vi.fn(),
+    updateTask: vi.fn(),
+    deleteTask: vi.fn(),
+    addSubtask: vi.fn(),
+    removeSubtask: vi.fn(),
+    toggleSubtask: vi.fn(),
+    addComment: vi.fn(),
+    deleteComment: vi.fn(),
+    setTaskTags: vi.fn(),
   };
 });
 
 const mockGetCurrentUser = vi.mocked(getCurrentUser);
-const mockCreate = vi.mocked(createTeamTask);
-const mockUpdate = vi.mocked(updateTeamTask);
-const mockDelete = vi.mocked(deleteTeamTask);
-const mockAddSubtask = vi.mocked(addTeamSubtask);
-const mockRemoveSubtask = vi.mocked(removeTeamSubtask);
-const mockToggleSubtask = vi.mocked(toggleTeamSubtask);
-const mockAddComment = vi.mocked(addTeamComment);
-const mockDeleteComment = vi.mocked(deleteTeamComment);
-const mockSetTags = vi.mocked(setTeamTaskTags);
+const mockCreate = vi.mocked(createTask);
+const mockUpdate = vi.mocked(updateTask);
+const mockDelete = vi.mocked(deleteTask);
+const mockAddSubtask = vi.mocked(addSubtask);
+const mockRemoveSubtask = vi.mocked(removeSubtask);
+const mockToggleSubtask = vi.mocked(toggleSubtask);
+const mockAddComment = vi.mocked(addComment);
+const mockDeleteComment = vi.mocked(deleteComment);
+const mockSetTags = vi.mocked(setTaskTags);
 
-const TEAM_ID = "00000000-0000-0000-0000-000000000002";
+const WORKSPACE_ID = "00000000-0000-0000-0000-000000000002";
 const PROJECT_ID = "00000000-0000-0000-0000-000000000003";
 const TASK_ID = "00000000-0000-0000-0000-000000000004";
 const MEMBER_ID = "00000000-0000-0000-0000-000000000005";
 
 const fakeTask: Task = {
   id: TASK_ID,
+  workspaceId: WORKSPACE_ID,
   projectId: PROJECT_ID,
-  spaceType: "team",
   title: "写周报",
   description: undefined,
   status: "todo",
@@ -114,23 +114,35 @@ const sessionUser = {
   createdAt: "",
 };
 
-/** 覆盖全部 8 个 action 的调用形式（未登录用例共用）。 */
+/** 覆盖全部 action 的调用形式（未登录用例共用）。 */
 const allActions = [
-  () => createTeamTaskAction({ teamId: TEAM_ID, projectId: PROJECT_ID, title: "X" }),
-  () => updateTeamTaskAction(TASK_ID, { teamId: TEAM_ID, title: "X" }),
-  () => deleteTeamTaskAction({ teamId: TEAM_ID, taskId: TASK_ID }),
-  () => addTeamSubtaskAction({ teamId: TEAM_ID, taskId: TASK_ID, title: "子" }),
-  () => removeTeamSubtaskAction({ teamId: TEAM_ID, taskId: TASK_ID, subtaskId: fakeSubtask.id }),
+  () => createWorkspaceTaskAction({ workspaceId: WORKSPACE_ID, projectId: PROJECT_ID, title: "X" }),
+  () => updateWorkspaceTaskAction(TASK_ID, { workspaceId: WORKSPACE_ID, title: "X" }),
+  () => deleteWorkspaceTaskAction({ workspaceId: WORKSPACE_ID, taskId: TASK_ID }),
+  () => addWorkspaceSubtaskAction({ workspaceId: WORKSPACE_ID, taskId: TASK_ID, title: "子" }),
   () =>
-    toggleTeamSubtaskAction({
-      teamId: TEAM_ID,
+    removeWorkspaceSubtaskAction({
+      workspaceId: WORKSPACE_ID,
+      taskId: TASK_ID,
+      subtaskId: fakeSubtask.id,
+    }),
+  () =>
+    toggleWorkspaceSubtaskAction({
+      workspaceId: WORKSPACE_ID,
       taskId: TASK_ID,
       subtaskId: fakeSubtask.id,
       completed: true,
     }),
-  () => addTeamCommentAction({ teamId: TEAM_ID, taskId: TASK_ID, content: "评论" }),
-  () => deleteTeamCommentAction({ teamId: TEAM_ID, taskId: TASK_ID, commentId: fakeComment.id }),
-  () => setTeamTaskTagsAction({ teamId: TEAM_ID, taskId: TASK_ID, tagIds: [] }),
+  () =>
+    addWorkspaceCommentAction({ workspaceId: WORKSPACE_ID, taskId: TASK_ID, content: "评论" }),
+  () =>
+    deleteWorkspaceCommentAction({
+      workspaceId: WORKSPACE_ID,
+      taskId: TASK_ID,
+      commentId: fakeComment.id,
+    }),
+  () =>
+    setWorkspaceTaskTagsAction({ workspaceId: WORKSPACE_ID, taskId: TASK_ID, tagIds: [] }),
 ];
 
 const mockedServices = [
@@ -144,7 +156,7 @@ const mockedServices = [
   mockDeleteComment,
 ];
 
-describe("团队任务 actions", () => {
+describe("工作空间任务 actions", () => {
   afterEach(() => {
     vi.resetAllMocks();
   });
@@ -169,16 +181,16 @@ describe("团队任务 actions", () => {
     mockUpdate.mockRejectedValue(new TaskPermissionError("task:edit"));
 
     await expect(
-      updateTeamTaskAction(TASK_ID, { teamId: TEAM_ID, title: "X" }),
+      updateWorkspaceTaskAction(TASK_ID, { workspaceId: WORKSPACE_ID, title: "X" }),
     ).resolves.toEqual({ ok: false, errors: { form: "没有权限执行该操作" } });
   });
 
-  it("团队权限错误：映射为 form「没有权限执行该操作」", async () => {
+  it("工作空间权限错误：映射为 form「没有权限执行该操作」", async () => {
     mockGetCurrentUser.mockResolvedValue(sessionUser);
-    mockDelete.mockRejectedValue(new TeamPermissionError("team:manage_projects"));
+    mockDelete.mockRejectedValue(new WorkspacePermissionError("workspace:manage_projects"));
 
     await expect(
-      deleteTeamTaskAction({ teamId: TEAM_ID, taskId: TASK_ID }),
+      deleteWorkspaceTaskAction({ workspaceId: WORKSPACE_ID, taskId: TASK_ID }),
     ).resolves.toEqual({ ok: false, errors: { form: "没有权限执行该操作" } });
   });
 
@@ -187,7 +199,7 @@ describe("团队任务 actions", () => {
     mockCreate.mockRejectedValue(new DomainError("请输入任务标题", "title"));
 
     await expect(
-      createTeamTaskAction({ teamId: TEAM_ID, projectId: PROJECT_ID, title: "" }),
+      createWorkspaceTaskAction({ workspaceId: WORKSPACE_ID, projectId: PROJECT_ID, title: "" }),
     ).resolves.toEqual({ ok: false, errors: { title: "请输入任务标题" } });
   });
 
@@ -196,7 +208,7 @@ describe("团队任务 actions", () => {
     mockAddComment.mockRejectedValue(new Error("boom"));
 
     await expect(
-      addTeamCommentAction({ teamId: TEAM_ID, taskId: TASK_ID, content: "评论" }),
+      addWorkspaceCommentAction({ workspaceId: WORKSPACE_ID, taskId: TASK_ID, content: "评论" }),
     ).resolves.toEqual({ ok: false, errors: { form: "操作失败，请稍后重试" } });
   });
 
@@ -206,31 +218,35 @@ describe("团队任务 actions", () => {
     mockDelete.mockResolvedValue(undefined);
 
     await expect(
-      createTeamTaskAction({ teamId: TEAM_ID, projectId: PROJECT_ID, title: "写周报" }),
+      createWorkspaceTaskAction({
+        workspaceId: WORKSPACE_ID,
+        projectId: PROJECT_ID,
+        title: "写周报",
+      }),
     ).resolves.toEqual({ ok: true, data: fakeTask });
     await expect(
-      deleteTeamTaskAction({ teamId: TEAM_ID, taskId: TASK_ID }),
+      deleteWorkspaceTaskAction({ workspaceId: WORKSPACE_ID, taskId: TASK_ID }),
     ).resolves.toEqual({ ok: true, data: true });
 
     expect(mockCreate).toHaveBeenCalledWith({
-      teamId: TEAM_ID,
+      workspaceId: WORKSPACE_ID,
       projectId: PROJECT_ID,
       title: "写周报",
       actorId: MEMBER_ID,
     });
     expect(mockDelete).toHaveBeenCalledWith({
-      teamId: TEAM_ID,
+      workspaceId: WORKSPACE_ID,
       taskId: TASK_ID,
       actorId: MEMBER_ID,
     });
   });
 
-  it("updateTeamTaskAction 透传 projectId", async () => {
+  it("updateWorkspaceTaskAction 透传 projectId", async () => {
     mockGetCurrentUser.mockResolvedValue(sessionUser);
     mockUpdate.mockResolvedValue(fakeTask);
 
-    const result = await updateTeamTaskAction(TASK_ID, {
-      teamId: TEAM_ID,
+    const result = await updateWorkspaceTaskAction(TASK_ID, {
+      workspaceId: WORKSPACE_ID,
       projectId: PROJECT_ID,
     });
 
@@ -240,14 +256,14 @@ describe("团队任务 actions", () => {
     );
   });
 
-  it("updateTeamTaskAction 把 projectNotFound 映射到 projectId 字段错误", async () => {
+  it("updateWorkspaceTaskAction 把 projectNotFound 映射到 projectId 字段错误", async () => {
     mockGetCurrentUser.mockResolvedValue(sessionUser);
     mockUpdate.mockRejectedValue(
       new DomainError("项目不存在或无权访问", "projectId", { key: "projectNotFound" }),
     );
 
-    const result = await updateTeamTaskAction(TASK_ID, {
-      teamId: TEAM_ID,
+    const result = await updateWorkspaceTaskAction(TASK_ID, {
+      workspaceId: WORKSPACE_ID,
       projectId: PROJECT_ID,
     });
 
@@ -263,8 +279,8 @@ describe("团队任务 actions", () => {
       new DomainError("越界标签", "tags", { key: "tagInvalidForSpace" }),
     );
 
-    const result = await setTeamTaskTagsAction({
-      teamId: TEAM_ID,
+    const result = await setWorkspaceTaskTagsAction({
+      workspaceId: WORKSPACE_ID,
       taskId: TASK_ID,
       tagIds: ["00000000-0000-0000-0000-000000000009"],
     });

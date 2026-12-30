@@ -9,7 +9,7 @@ const fakeT: TranslateFn = (key, values) => {
     "errors.notLoggedIn": "请先登录",
     "errors.forbidden": "没有权限执行该操作",
     "errors.operationFailed": "操作失败，请稍后重试",
-    "errors.teamForbidden": "没有权限查看该团队",
+    "errors.workspaceForbidden": "没有权限查看该工作空间",
     "settings.saveFailed": "设置保存失败，请稍后重试",
   };
   const template = routes[key];
@@ -44,10 +44,10 @@ describe("standardFailures", () => {
     });
   });
 
-  it("自定义文案走同一 translator(如团队无权限、设置保存失败)", () => {
-    expect(failures.custom("errors.teamForbidden")).toEqual({
+  it("自定义文案走同一 translator(如工作空间无权限、设置保存失败)", () => {
+    expect(failures.custom("errors.workspaceForbidden")).toEqual({
       ok: false,
-      errors: { form: "没有权限查看该团队" },
+      errors: { form: "没有权限查看该工作空间" },
     });
     expect(failures.custom("settings.saveFailed")).toEqual({
       ok: false,

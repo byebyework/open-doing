@@ -28,17 +28,11 @@ import { Input } from "@/components/ui/shadcn/input";
 import { Textarea } from "@/components/ui/shadcn/textarea";
 import { DatePill } from "@/components/ui/date-picker";
 import { UserAvatar } from "@/components/ui/UserAvatar";
-import { addPersonalProjectMilestoneAction } from "@/features/personal/projects/actions";
-import { addTeamProjectMilestoneAction } from "../actions";
 import {
-  deletePersonalProjectMilestoneAction,
-  updatePersonalProjectMilestoneAction,
-  updatePersonalProjectAction,
-} from "@/features/personal/projects/actions";
-import {
-  deleteTeamProjectMilestoneAction,
-  updateTeamProjectMilestoneAction,
-  updateTeamProjectAction,
+  addWorkspaceProjectMilestoneAction,
+  deleteWorkspaceProjectMilestoneAction,
+  updateWorkspaceProjectMilestoneAction,
+  updateWorkspaceProjectAction,
 } from "../actions";
 import { PROJECT_NAME_MAX_LENGTH } from "@open-doing/core/features/projects/constants";
 import type { MilestoneProgress } from "@open-doing/core/features/projects/service";
@@ -49,7 +43,6 @@ import { TagPill } from "@/features/tags/components/TagPill";
 
 import { AttrPillMenu } from "./AttrPillMenu";
 import { DependencyRows, type DependencyRowsProps } from "./DependencyRows";
-import { type ProjectFormSpace } from "./ProjectForm";
 
 export interface ProjectOverviewPanelProps {
   project: Project;
@@ -59,7 +52,8 @@ export interface ProjectOverviewPanelProps {
   projectTagPool?: import("@open-doing/types").Tag[];
   displayLead: ProjectMemberRef | null;
   canManage: boolean;
-  space: ProjectFormSpace;
+  /** 项目归属的工作空间。 */
+  workspaceId: string;
   /** 依赖边快照（listProjectDependencies；缺省空 → 仅按 canManage 渲染 + 入口行）。 */
   dependencies?: DependencyRowsProps["dependencies"];
   /** 依赖候选池（+ 弹层数据源；组件内过滤当前项目）。 */
@@ -94,7 +88,7 @@ export function ProjectOverviewPanel({
   projectTagPool = [],
   displayLead,
   canManage,
-  space,
+  workspaceId,
   dependencies = { blocking: [], blockedBy: [] },
   dependencyPool = [],
   spacePath = "",
@@ -152,10 +146,7 @@ export function ProjectOverviewPanel({
     if (saving) return;
     setSaving(true);
     try {
-      const result =
-        space.kind === "team"
-          ? await updateTeamProjectAction({ teamId: space.teamId, projectId, ...payload })
-          : await updatePersonalProjectAction(projectId, payload);
+      const result = await updateWorkspaceProjectAction({ workspaceId, projectId, ...payload });
       if (!result.ok) {
         toast.error(result.errors.form ?? tErrors("operationFailed"));
         return false;
@@ -175,20 +166,13 @@ export function ProjectOverviewPanel({
     if (saving || newMilestoneName.trim().length === 0) return;
     setSaving(true);
     try {
-      const result =
-        space.kind === "team"
-          ? await addTeamProjectMilestoneAction({
-              teamId: space.teamId,
-              projectId,
-              name: newMilestoneName.trim(),
-              description: newMilestoneDescription.trim() || undefined,
-              dueDate: newMilestoneDue || null,
-            })
-          : await addPersonalProjectMilestoneAction(projectId, {
-              name: newMilestoneName.trim(),
-              description: newMilestoneDescription.trim() || undefined,
-              dueDate: newMilestoneDue || null,
-            });
+      const result = await addWorkspaceProjectMilestoneAction({
+        workspaceId,
+        projectId,
+        name: newMilestoneName.trim(),
+        description: newMilestoneDescription.trim() || undefined,
+        dueDate: newMilestoneDue || null,
+      });
       if (!result) {
         toast.error(tErrors("operationFailed"));
         return;
@@ -216,17 +200,12 @@ export function ProjectOverviewPanel({
   const saveMilestoneRename = async (milestoneId: string) => {
     if (milestoneEditName.trim().length === 0) return;
     try {
-      const result =
-        space.kind === "team"
-          ? await updateTeamProjectMilestoneAction({
-              teamId: space.teamId,
-              projectId,
-              milestoneId,
-              name: milestoneEditName.trim(),
-            })
-          : await updatePersonalProjectMilestoneAction(projectId, milestoneId, {
-              name: milestoneEditName.trim(),
-            });
+      const result = await updateWorkspaceProjectMilestoneAction({
+        workspaceId,
+        projectId,
+        milestoneId,
+        name: milestoneEditName.trim(),
+      });
       if (!result.ok) {
         toast.error(result.errors.form ?? tErrors("operationFailed"));
         return;
@@ -241,10 +220,7 @@ export function ProjectOverviewPanel({
   /** 主列行删除。 */
   const removeMilestoneById = async (milestoneId: string) => {
     try {
-      const result =
-        space.kind === "team"
-          ? await deleteTeamProjectMilestoneAction({ teamId: space.teamId, projectId, milestoneId })
-          : await deletePersonalProjectMilestoneAction(projectId, milestoneId);
+      const result = await deleteWorkspaceProjectMilestoneAction({ workspaceId, projectId, milestoneId });
       if (!result.ok) {
         toast.error(result.errors.form ?? tErrors("operationFailed"));
         return;
@@ -436,7 +412,7 @@ export function ProjectOverviewPanel({
           disabled={!canManage || saving}
           quiet
         />
-        {space.kind === "team" && displayLead ? (
+        {displayLead ? (
           <span className="inline-flex items-center gap-1.5 text-[var(--color-text-secondary)]">
             <UserAvatar userId={displayLead.id} name={displayLead.name} size={22} />
             {displayLead.name}
@@ -484,7 +460,7 @@ export function ProjectOverviewPanel({
       ) : null}
 
       <DependencyRows
-        space={space}
+        workspaceId={workspaceId}
         spacePath={spacePath}
         projectId={project.id}
         dependencies={dependencies}
@@ -600,16 +576,12 @@ export function ProjectOverviewPanel({
                   <MilestoneDatePopover
                     value={item.milestone.dueDate ?? ""}
                     onChange={(dueDate) => {
-                      void (space.kind === "team"
-                        ? updateTeamProjectMilestoneAction({
-                            teamId: space.teamId,
-                            projectId,
-                            milestoneId: item.milestone.id,
-                            dueDate,
-                          })
-                        : updatePersonalProjectMilestoneAction(projectId, item.milestone.id, {
-                            dueDate,
-                          }));
+                      void updateWorkspaceProjectMilestoneAction({
+                        workspaceId,
+                        projectId,
+                        milestoneId: item.milestone.id,
+                        dueDate,
+                      });
                       router.refresh();
                     }}
                     disabled={!canManage || saving}
@@ -679,16 +651,12 @@ export function ProjectOverviewPanel({
                   onBlur={() => {
                     const next = milestoneDescDrafts[item.milestone.id] ?? item.milestone.description ?? "";
                     if (!canManage || next === (item.milestone.description ?? "")) return;
-                    void (space.kind === "team"
-                      ? updateTeamProjectMilestoneAction({
-                          teamId: space.teamId,
-                          projectId,
-                          milestoneId: item.milestone.id,
-                          description: next,
-                        })
-                      : updatePersonalProjectMilestoneAction(projectId, item.milestone.id, {
-                          description: next,
-                        }));
+                    void updateWorkspaceProjectMilestoneAction({
+                      workspaceId,
+                      projectId,
+                      milestoneId: item.milestone.id,
+                      description: next,
+                    });
                     router.refresh();
                   }}
                   disabled={!canManage || saving}

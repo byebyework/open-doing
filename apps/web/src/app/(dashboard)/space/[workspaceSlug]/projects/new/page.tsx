@@ -69,8 +69,8 @@ export default async function NewWorkspaceProjectPage({
 
       <section className={`mt-5 ${CARD_SHELL} p-5`}>
         <TeamProjectCreatePanel
-          teamId={workspace.id}
-          teamSlug={workspace.slug}
+          workspaceId={workspace.id}
+          workspaceSlug={workspace.slug}
           projectTagPool={projectTagPool}
           dependencyPool={dependencyPool}
         />

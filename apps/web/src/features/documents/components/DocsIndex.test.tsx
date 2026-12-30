@@ -56,7 +56,7 @@ function doc(overrides: Partial<Document> & { id: string }): Document {
   return {
     parentId: null,
     locationType: "private",
-    teamId: null,
+    workspaceId: null,
     ownerId: VIEWER,
     locationProjectId: null,
     title: "",
@@ -75,7 +75,7 @@ const docB = doc({
   id: "doc-b",
   title: "Beta",
   locationType: "project",
-  teamId: "team-1",
+  workspaceId: "team-1",
   ownerId: null,
   locationProjectId: PROJECT_ID,
   createdById: OTHER,
@@ -85,8 +85,8 @@ const docB = doc({
 const docC = doc({
   id: "doc-c",
   title: "Gamma",
-  locationType: "team",
-  teamId: "team-1",
+  locationType: "workspace",
+  workspaceId: "team-1",
   ownerId: null,
   createdById: OTHER,
   createdByName: "陈默",
@@ -106,7 +106,6 @@ function renderDocsIndex(
           documents={[docA, docB, docC, docChild]}
           pinnedDocuments={[]}
           viewerId={VIEWER}
-          space={{ kind: "personal" }}
           projects={projects}
           today={TODAY}
           {...props}
@@ -268,11 +267,11 @@ describe("DocsIndex", () => {
 
     await clickAsync(q('[data-testid="docs-new-button"]')!);
 
-    expect(createDocumentAction).toHaveBeenCalledWith({ space: { kind: "personal" } });
+    expect(createDocumentAction).toHaveBeenCalledWith({});
     expect(push).toHaveBeenCalledWith("/documents/doc-a");
   });
 
-  it("ambient 团队空间：打开和新建文档时保留 ?space=", async () => {
+  it("ambient 工作空间：打开和新建文档时保留 ?space=", async () => {
     window.history.replaceState(null, "", "/documents?space=growth");
     renderDocsIndex();
 
@@ -283,9 +282,7 @@ describe("DocsIndex", () => {
     createDocumentAction.mockResolvedValue({ ok: true, data: docA });
     await clickAsync(q('[data-testid="docs-new-button"]')!);
 
-    expect(createDocumentAction).toHaveBeenCalledWith({
-      space: { kind: "personal" },
-    });
+    expect(createDocumentAction).toHaveBeenCalledWith({});
     expect(push).toHaveBeenCalledWith("/documents/doc-a?space=growth");
   });
 

@@ -27,20 +27,17 @@ import { formatTaskDate } from "@/lib/date-display";
 import { PriorityDot } from "@/components/ui/PriorityChip";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { Button } from "@/components/ui/shadcn/button";
-import { updatePersonalTaskAction } from "@/features/personal/tasks/actions";
 import { TaskTags } from "@/features/tags/components/TaskTags";
 import { canEditTask } from "@open-doing/core/features/tasks/permissions";
-import { updateTeamTaskAction } from "@/features/tasks/actions";
-import type { TeamRole } from "@open-doing/core/features/teams/permissions";
+import { updateWorkspaceTaskAction } from "@/features/tasks/actions";
+import type { WorkspaceRole } from "@open-doing/types";
 import { appendTaskOrigin } from "@/lib/task-origin";
 import { getWeekStart } from "@open-doing/core/lib/today";
 
 import { getOlderDoneTasksAction } from "../actions";
 import type {
   KanbanCardItem,
-  SpaceBoard,
-  TeamKanbanCardItem,
-  TeamSpaceBoard,
+  WorkspaceBoard,
 } from "@open-doing/core/features/kanban/service";
 import { useIsDesktop } from "./useIsDesktop";
 
@@ -51,22 +48,21 @@ const KANBAN_COLUMN_TESTIDS: Record<TaskStatus, string> = {
   done: "space-kanban-column-done",
 };
 
-/** 空间看板入参（个人 / 团队共用，团队专有字段可选）。 */
+/** 工作空间看板入参。 */
 export interface SpaceKanbanProps {
-  variant: "personal" | "team";
   /** 已按 URL 筛选过滤后的看板数据。
    *
    * `doneTotal`/`doneOlderCount` 必须是 URL 筛选后的值（post-filter）；页面/RSC
    * 负责按筛选重算，组件不自行过滤。
    */
-  board: SpaceBoard | TeamSpaceBoard;
+  board: WorkspaceBoard;
   projects: { id: string; name: string; slug: string }[];
   /** 今天（Asia/Shanghai，`YYYY-MM-DD`）。 */
   today: string;
-  // 团队专有
-  teamId?: string;
-  teamSlug?: string;
-  role?: TeamRole;
+  /** 任务归属的工作空间。 */
+  workspaceId: string;
+  workspaceSlug: string;
+  role?: WorkspaceRole;
   actorId?: string;
   /** taskId → 详情页 href（RSC 用 routes builder 生成，可能缺少部分卡片）。 */
   taskHrefs: Record<string, string>;
@@ -90,14 +86,8 @@ export const STATUS_KEYS: Record<TaskStatus, "colTodo" | "colInProgress" | "colD
   done: "colDone",
 };
 
-/**
- * 组件内部卡片模型：个人卡没有指派人字段，团队卡在基类上补充
- * `assigneeId` / `assigneeName`（可选，运行时由 variant 决定是否存在）。
- */
-type BoardCard = KanbanCardItem & {
-  assigneeId?: string | null;
-  assigneeName?: string | null;
-};
+/** 组件内部卡片模型（工作空间看板卡片）。 */
+type BoardCard = KanbanCardItem;
 
 /** 组件内部看板状态：done 拆成近 7 天与「更早」展开部分。 */
 interface LocalBoard {
@@ -111,7 +101,7 @@ interface LocalBoard {
 }
 
 /** props.board → 本地状态（doneRecent 即 done 列的 7 天视图）。 */
-function toLocalBoard(board: SpaceBoard | TeamSpaceBoard): LocalBoard {
+function toLocalBoard(board: WorkspaceBoard): LocalBoard {
   return {
     todo: board.todo,
     inProgress: board.inProgress,
@@ -155,30 +145,21 @@ function completedThisWeek(completedAt: string, weekStart: string): boolean {
   );
 }
 
-/** 项目归属标识：语义色圆点（团队紫 / 个人薄荷）+ 文字，无底色——与彩色
+/** 项目归属标识：语义色圆点（紫）+ 文字，无底色——与彩色
  * 分类标签 chip（TagPill）拉开视觉层级（色点文字 = 归属，chip = 属性标记）。
- * 无项目的零散个人任务显示「个人」。导出给列表视图（SpaceTaskTable）的
+ * 不属于项目的零散任务显示「不属于项目」。导出给列表视图（SpaceTaskTable）的
  * 项目列复用同一口径。 */
 export function ProjectTag({
-  variant,
   projectName,
 }: {
-  variant: "personal" | "team";
   projectName: string;
 }) {
   const t = useTranslations("kanban");
-  const isTeam = variant === "team";
-  const label = isTeam ? projectName : projectName || t("personalFallback");
+  const label = projectName || t("noProjectLabel");
 
   return (
     <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 text-[11px] font-semibold text-[var(--ink-700)]">
-      <span
-        aria-hidden
-        className={cn(
-          "size-[7px] flex-none rounded-full",
-          isTeam ? "bg-[var(--purple-600)]" : "bg-[var(--accent-mint)]",
-        )}
-      />
+      <span aria-hidden className="size-[7px] flex-none rounded-full bg-[var(--purple-600)]" />
       <span className="truncate">{label}</span>
     </span>
   );
@@ -263,15 +244,13 @@ export function DueLabel({
 
 /** 卡片移动端（<861px）的状态切换按钮：无编辑权时整组禁用。 */
 function SpaceStatusButtons({
-  variant,
   card,
-  teamId,
+  workspaceId,
   editable,
   onChanged,
 }: {
-  variant: "personal" | "team";
   card: BoardCard;
-  teamId?: string;
+  workspaceId: string;
   editable: boolean;
   onChanged: () => void;
 }) {
@@ -285,14 +264,7 @@ function SpaceStatusButtons({
 
     setPending(status);
     try {
-      const result =
-        variant === "personal"
-          ? await updatePersonalTaskAction(card.id, { status })
-          : teamId
-            ? await updateTeamTaskAction(card.id, { teamId, status })
-            : null;
-
-      if (!result) return;
+      const result = await updateWorkspaceTaskAction(card.id, { workspaceId, status });
 
       if (!result.ok) {
         toast.error(firstError(result.errors, tErrors("operationFailed")));
@@ -344,12 +316,10 @@ const KANBAN_CARD_SHELL =
  * DragOverlay 的 pointer-events: none 不可交互）。
  */
 function SpaceKanbanCardFace({
-  variant,
   card,
   today,
   href,
 }: {
-  variant: "personal" | "team";
   card: BoardCard;
   today: string;
   href?: string;
@@ -368,7 +338,7 @@ function SpaceKanbanCardFace({
           h-5（= 标签 chip 高度）：无 chip 的行内容垂直居中，首行高度不随
           内容浮动，列内/列间卡片底边对齐。 */}
       <div className="mb-2 flex h-5 min-w-0 items-center gap-1.5">
-        <ProjectTag variant={variant} projectName={card.projectName} />
+        <ProjectTag projectName={card.projectName} />
         {card.tags && card.tags.length > 0 ? (
           <TaskTags tags={card.tags} max={2} nowrap />
         ) : null}
@@ -395,31 +365,25 @@ function SpaceKanbanCardFace({
         <span className={`block ${titleClassName}`}>{card.title}</span>
       )}
 
-      <div
-        className={`mt-2.5 flex items-center gap-2 ${
-          variant === "team" ? "" : "justify-between"
-        }`}
-      >
+      <div className="mt-2.5 flex items-center gap-2">
         <PriorityDot priority={card.priority} />
-        {variant === "team" ? (
-          card.assigneeName ? (
-            <span className="flex min-w-0 items-center gap-1.5 text-[13px] text-[var(--ink-500)]">
-              {/* Avatar color is keyed by user id; "" is a deterministic sentinel never seeded from the name. */}
-              <UserAvatar
-                userId={card.assigneeId ?? ""}
-                name={card.assigneeName}
-                size={22}
-              />
-              <span className="truncate">{card.assigneeName}</span>
-            </span>
-          ) : (
-            <span className="inline-flex h-[22px] flex-none items-center rounded-full bg-[var(--surface-inset)] px-2 text-[11px] font-medium text-[var(--ink-500)]">
-              {tTasks("unassigned")}
-            </span>
-          )
-        ) : null}
+        {card.assigneeName ? (
+          <span className="flex min-w-0 items-center gap-1.5 text-[13px] text-[var(--ink-500)]">
+            {/* Avatar color is keyed by user id; "" is a deterministic sentinel never seeded from the name. */}
+            <UserAvatar
+              userId={card.assigneeId ?? ""}
+              name={card.assigneeName}
+              size={22}
+            />
+            <span className="truncate">{card.assigneeName}</span>
+          </span>
+        ) : (
+          <span className="inline-flex h-[22px] flex-none items-center rounded-full bg-[var(--surface-inset)] px-2 text-[11px] font-medium text-[var(--ink-500)]">
+            {tTasks("unassigned")}
+          </span>
+        )}
 
-        <span className={variant === "team" ? "ml-auto" : undefined}>
+        <span className="ml-auto">
           <DueLabel card={card} today={today} />
         </span>
       </div>
@@ -429,22 +393,20 @@ function SpaceKanbanCardFace({
 
 /** 单张任务卡片。 */
 function SpaceKanbanCard({
-  variant,
   card,
   today,
   href,
   draggable,
   editable,
-  teamId,
+  workspaceId,
   onChanged,
 }: {
-  variant: "personal" | "team";
   card: BoardCard;
   today: string;
   href?: string;
   draggable: boolean;
   editable: boolean;
-  teamId?: string;
+  workspaceId: string;
   onChanged: () => void;
 }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
@@ -471,7 +433,6 @@ function SpaceKanbanCard({
         }`}
       >
         <SpaceKanbanCardFace
-          variant={variant}
           card={card}
           today={today}
           href={href}
@@ -480,9 +441,8 @@ function SpaceKanbanCard({
 
       <div className="mt-2.5 min-[861px]:hidden">
         <SpaceStatusButtons
-          variant={variant}
           card={card}
-          teamId={teamId}
+          workspaceId={workspaceId}
           editable={editable}
           onChanged={onChanged}
         />
@@ -493,7 +453,6 @@ function SpaceKanbanCard({
 
 /** 看板单列（同时是拖放目标）。 */
 function SpaceKanbanColumn({
-  variant,
   status,
   cards,
   today,
@@ -505,13 +464,12 @@ function SpaceKanbanColumn({
   loadingOlder,
   onToggleOlder,
   taskHrefs,
-  teamId,
+  workspaceId,
   isDesktop,
   canEditCard,
   onChanged,
   dragging,
 }: {
-  variant: "personal" | "team";
   status: TaskStatus;
   cards: BoardCard[];
   today: string;
@@ -523,7 +481,7 @@ function SpaceKanbanColumn({
   loadingOlder: boolean;
   onToggleOlder: () => void;
   taskHrefs: Record<string, string>;
-  teamId?: string;
+  workspaceId: string;
   isDesktop: boolean;
   canEditCard: (card: BoardCard) => boolean;
   onChanged: () => void;
@@ -607,13 +565,12 @@ function SpaceKanbanColumn({
             return (
               <SpaceKanbanCard
                 key={card.id}
-                variant={variant}
                 card={card}
                 today={today}
                 href={taskHrefs[card.id]}
                 draggable={isDesktop && editable}
                 editable={editable}
-                teamId={teamId}
+                workspaceId={workspaceId}
                 onChanged={onChanged}
               />
             );
@@ -701,20 +658,19 @@ function moveCard(
 }
 
 /**
- * 空间级 Kanban（个人 / 团队共用，对照 `space-kanban-*.html`）。
+ * 工作空间 Kanban（对照 `space-kanban-*.html`）。
  *
  * - 三列「待办 / 进行中 / 已完成」，跨项目聚合；
- * - ≥861px 可拖拽（团队卡需 `canEditTask`），拖卡落列即乐观更新状态，
+ * - ≥861px 可拖拽（需 `canEditTask`），拖卡落列即乐观更新状态，
  *   失败回滚并 `message.error`；拖拽只改状态、不改项目；
  * - <861px 单列堆叠，卡内状态按钮完成流转；
  * - done 列默认只显示近 7 天，尾部「查看更早」原地展开全部已完成任务。
  */
 export function SpaceKanban({
-  variant,
   board,
   today,
-  teamId,
-  teamSlug,
+  workspaceId,
+  workspaceSlug,
   role,
   actorId,
   taskHrefs,
@@ -792,10 +748,8 @@ export function SpaceKanban({
 
   const weekStart = getWeekStart(today);
 
-  /** 编辑权只看角色 / 责任人，与视口无关；个人空间恒可编辑。 */
+  /** 编辑权只看角色 / 责任人，与视口无关。 */
   function canEditCard(card: BoardCard): boolean {
-    if (variant === "personal") return true;
-
     return canEditTask({
       role: role ?? null,
       actorId: actorId ?? "",
@@ -827,27 +781,14 @@ export function SpaceKanban({
     applyStatus(cardId, nextStatus);
 
     try {
-      let errors: Record<string, string> | null = null;
+      const result = await updateWorkspaceTaskAction(cardId, {
+        workspaceId,
+        status: nextStatus,
+      });
 
-      if (variant === "personal") {
-        const result = await updatePersonalTaskAction(cardId, {
-          status: nextStatus,
-        });
-        if (!result.ok) errors = result.errors;
-      } else if (teamId) {
-        const result = await updateTeamTaskAction(cardId, {
-          teamId,
-          status: nextStatus,
-        });
-        if (!result.ok) errors = result.errors;
-      } else {
+      if (!result.ok) {
         setLocal((current) => moveCard(current, cardId, originalStatus));
-        return;
-      }
-
-      if (errors) {
-        setLocal((current) => moveCard(current, cardId, originalStatus));
-        toast.error(firstError(errors, tErrors("operationFailed")));
+        toast.error(firstError(result.errors, tErrors("operationFailed")));
         return;
       }
 
@@ -875,35 +816,17 @@ export function SpaceKanban({
     setLoadingOlder(true);
     try {
       // 展开取数必须沿用当前 URL 筛选，否则「更早」列表会把过滤外的卡混进来。
-      const result = await getOlderDoneTasksAction(
-        variant === "team"
-          ? {
-              spaceType: "team",
-              teamSlug: teamSlug ?? "",
-              ...(expandFilter ?? {}),
-            }
-          : {
-              spaceType: "personal",
-              ...(expandFilter?.projectSlug
-                ? { projectSlug: expandFilter.projectSlug }
-                : {}),
-            },
-      );
+      const result = await getOlderDoneTasksAction({
+        workspaceSlug,
+        ...(expandFilter ?? {}),
+      });
 
       if (!result.ok) {
         toast.error(tKanban("loadFailed"));
         return;
       }
 
-      // 团队分支的运行期载荷是 TeamKanbanCardItem[]：producer 为
-      // getOlderDoneTeamTasks()，且 Server Action 序列化保留全部自有属性；
-      // 冻结签名是 KanbanCardItem[]，故此处按运行期保证收窄。
-      const older =
-        variant === "team"
-          ? (result.data as TeamKanbanCardItem[])
-          : result.data;
-
-      setLocal((current) => ({ ...current, doneOlder: older }));
+      setLocal((current) => ({ ...current, doneOlder: result.data }));
       setExpanded(true);
     } catch {
       toast.error(tKanban("loadFailed"));
@@ -982,7 +905,6 @@ export function SpaceKanban({
           return (
             <SpaceKanbanColumn
               key={status}
-              variant={variant}
               status={status}
               cards={column.cards}
               today={today}
@@ -996,7 +918,7 @@ export function SpaceKanban({
                 void toggleOlderDone();
               }}
               taskHrefs={cardHrefs}
-              teamId={teamId}
+              workspaceId={workspaceId}
               isDesktop={isDesktop}
               canEditCard={canEditCard}
               onChanged={() => router.refresh()}
@@ -1016,7 +938,6 @@ export function SpaceKanban({
             }`}
           >
             <SpaceKanbanCardFace
-              variant={variant}
               card={draggingCard.card}
               today={today}
               href={cardHrefs[draggingCard.card.id]}

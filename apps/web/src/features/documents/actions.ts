@@ -21,8 +21,8 @@ import type { ActionResult } from "@/features/auth/actions";
 
 type Failure = Extract<ActionResult<never>, { ok: false }>;
 
-/** Server Action 入参里的空间声明（serializable）；personal 的 ownerId 服务端取会话用户。 */
-export type DocumentSpaceInput = { kind: "personal" } | { kind: "team"; teamId: string };
+/** Server Action 入参里的空间声明（serializable）；文档归属唯一工作空间。 */
+export type DocumentSpaceInput = { workspaceId: string };
 
 export type DocumentTargetInput = { projectId: string } | { taskId: string };
 
@@ -45,15 +45,15 @@ async function toFailure(error: unknown): Promise<Failure> {
   return (await standardFailuresForRequest()).unexpected();
 }
 
-/** 会话用户 -> 服务层 DocSpace；personal 的 ownerId 恒为会话本人。 */
+/** 会话用户 -> 服务层 DocSpace；未声明空间即建私有文档（ownerId = 会话本人）。 */
 function resolveSpace(
   user: { id: string },
   input?: DocumentSpaceInput,
-): { kind: "personal"; ownerId: string } | { kind: "team"; teamId: string } {
-  if (!input || input.kind === "personal") {
-    return { kind: "personal", ownerId: user.id };
+): { kind: "private"; ownerId: string } | { kind: "workspace"; workspaceId: string } {
+  if (!input) {
+    return { kind: "private", ownerId: user.id };
   }
-  return { kind: "team", teamId: input.teamId };
+  return { kind: "workspace", workspaceId: input.workspaceId };
 }
 
 /** 挂靠目标只允许二选一，防止伪造双字段入参。 */
@@ -69,8 +69,8 @@ function resolveTarget(input: DocumentTargetInput): DocumentTargetInput | null {
 }
 
 /**
- * 创建文档（「+ 新建文档」立即创建流）：space 缺省为会话用户个人空间，
- * 新文档 location 默认私有（服务层语义）。
+ * 创建文档（「+ 新建文档」立即创建流）：`space` 缺省创建私有文档（服务层
+ * 用会话用户兜底校验），传 workspaceId 则以工作空间位置创建。
  */
 export async function createDocumentAction(input: {
   space?: DocumentSpaceInput;
@@ -138,8 +138,8 @@ export async function deleteDocumentAction(
 }
 
 /**
- * 迁移根文档 location（Share 弹窗 / Move to 菜单同源）。目标团队上下文由
- * 服务层从文档本身推导（私有文档没有团队上下文，服务层按不存在拒绝）。
+ * 迁移根文档 location（Share 弹窗 / Move to 菜单同源）。目标工作空间上下文由
+ * 服务层从文档本身推导（私有文档没有工作空间上下文，服务层按不存在拒绝）。
  */
 export async function migrateLocationAction(input: {
   documentId: string;
@@ -165,7 +165,7 @@ export async function migrateLocationAction(input: {
 }
 
 /**
- * 挂靠文档到项目 / 任务；私有文档挂团队对象时服务层抛
+ * 挂靠文档到项目 / 任务；私有文档挂工作空间对象时服务层抛
  * `documents.privateLinkUpgradeRequired`，确认后带 `allowShareUpgrade` 重调。
  */
 export async function linkDocumentAction(input: {
@@ -226,7 +226,7 @@ export async function toggleDocumentPinAction(
   }
 }
 
-/** 空间文档列表（只列根文档；tab / 搜索由调用方传入）。 */
+/** 工作空间文档列表（只列根文档；tab / 搜索由调用方传入）。 */
 export async function listSpaceDocumentsAction(input: {
   space: DocumentSpaceInput;
   tab?: "recent" | "mine" | "shared";
@@ -248,7 +248,7 @@ export async function listSpaceDocumentsAction(input: {
   }
 }
 
-/** 选取文档弹窗数据源：空间内可见根文档，排除已挂靠到目标对象的文档。 */
+/** 选取文档弹窗数据源：工作空间内可见根文档，排除已挂靠到目标对象的文档。 */
 export async function listLinkableDocumentsAction(input: {
   space: DocumentSpaceInput;
   excludeTarget: DocumentTargetInput;

@@ -41,8 +41,7 @@ globalThis.ResizeObserver = globalThis.ResizeObserver ?? (ResizeObserverStub as 
 
 const tag: Tag = {
   id: "66666666-6666-6666-6666-666666666666",
-  teamId: "77777777-7777-7777-7777-777777777777",
-  ownerId: null,
+  workspaceId: "77777777-7777-7777-7777-777777777777",
   name: "后端",
   color: "purple",
   type: "task",
@@ -52,8 +51,9 @@ const tag: Tag = {
 
 const task: TaskDetailModel = {
   id: "11111111-1111-1111-1111-111111111111",
+  workspaceId: "77777777-7777-7777-7777-777777777777",
+  workspaceSlug: "team-a",
   projectId: "22222222-2222-2222-2222-222222222222",
-  spaceType: "team",
   title: "整理项目里程碑",
   description: "梳理里程碑范围",
   status: "todo",
@@ -122,7 +122,7 @@ describe("编辑任务弹窗", () => {
     vi.resetAllMocks();
   });
 
-  function renderDetail(space: "personal" | "team" = "team"): void {
+  function renderDetail(): void {
     const onAction: TaskDetailViewActions = {
       toggleSubtask: async () => {},
       updateStatus: async () => {},
@@ -137,9 +137,8 @@ describe("编辑任务弹窗", () => {
       root.render(
         <NextIntlClientProvider locale="zh" messages={zh}>
           <TaskDetailView
-            task={space === "personal" ? { ...task, spaceType: "personal" } : task}
-            space={space}
-            teamId="77777777-7777-7777-7777-777777777777"
+            task={task}
+            workspaceId={task.workspaceId}
             permissions={editable}
             onAction={onAction}
             onSaveTask={saveTask}

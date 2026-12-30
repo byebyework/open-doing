@@ -1,19 +1,23 @@
 "use server";
 
 import type { Tag, TagColor, TagType, Task } from "@open-doing/types";
-import { eq } from "drizzle-orm";
 
 import type { ActionResult } from "@/features/auth/actions";
 import { getCurrentUser } from "@/features/auth/session";
-import { TeamPermissionError } from "@open-doing/core/features/teams/permissions";
-import { db } from "@open-doing/core/server/db/client";
-import { projects, tasks } from "@open-doing/core/server/db/schema";
+import { WorkspacePermissionError } from "@open-doing/core/features/workspaces/permissions";
 import { DomainError } from "@open-doing/core/lib/domain-error";
 import { standardFailuresForRequest } from "@/lib/action-failure";
 
-import { createTag, deleteTag, deleteTags, updateTag } from "@open-doing/core/features/tags/service";
-import { setTeamTaskTags } from "@open-doing/core/features/tasks/service";
-import { setPersonalTaskTags } from "@open-doing/core/features/personal/tasks/service";
+import {
+  createTag,
+  deleteTag,
+  deleteTags,
+  updateTag,
+} from "@open-doing/core/features/tags/service";
+import {
+  resolveVisibleTask,
+  setTaskTags,
+} from "@open-doing/core/features/tasks/service";
 
 type Failure = Extract<ActionResult<never>, { ok: false }>;
 
@@ -35,7 +39,7 @@ async function toFailure(error: unknown): Promise<Failure> {
     }
     return { ok: false, errors: { [error.field ?? "form"]: error.message } };
   }
-  if (error instanceof TeamPermissionError) {
+  if (error instanceof WorkspacePermissionError) {
     return (await standardFailuresForRequest()).forbidden();
   }
 
@@ -43,19 +47,9 @@ async function toFailure(error: unknown): Promise<Failure> {
   return (await standardFailuresForRequest()).unexpected();
 }
 
-/** 归一化空间入参：`teamId` 传了走团队分支，缺省即个人空间（ownerId = 会话用户）。 */
-function withSpace(
-  user: { id: string },
-  input: { teamId?: string },
-): { teamId?: string; ownerId?: string; actorId: string } {
-  return input.teamId
-    ? { teamId: input.teamId, actorId: user.id }
-    : { ownerId: user.id, actorId: user.id };
-}
-
-/** 新建标签（团队空间 owner/admin；个人空间本人）。 */
+/** 新建标签（workspace:manage_tags）。 */
 export async function createTagAction(input: {
-  teamId?: string;
+  workspaceId: string;
   name: string;
   color: TagColor;
   /** 标签类型；缺省 'task'。 */
@@ -68,7 +62,8 @@ export async function createTagAction(input: {
 
   try {
     const tag = await createTag({
-      ...withSpace(user, input),
+      workspaceId: input.workspaceId,
+      actorId: user.id,
       name: input.name,
       color: input.color,
       type: input.type,
@@ -82,7 +77,7 @@ export async function createTagAction(input: {
 
 /** 更新标签（改名 / 换色；未传字段保持不变）。 */
 export async function updateTagAction(input: {
-  teamId?: string;
+  workspaceId: string;
   tagId: string;
   name?: string;
   color?: TagColor;
@@ -94,7 +89,8 @@ export async function updateTagAction(input: {
 
   try {
     const tag = await updateTag({
-      ...withSpace(user, input),
+      workspaceId: input.workspaceId,
+      actorId: user.id,
       tagId: input.tagId,
       name: input.name,
       color: input.color,
@@ -106,18 +102,18 @@ export async function updateTagAction(input: {
   }
 }
 
-/** 数据表批量删除标签（作用域内 all-or-nothing）。 */
-export async function deleteTagsAction(
-  input: { ids: string[]; teamId?: string },
-): Promise<ActionResult<{ count: number }>> {
+/** 数据表批量删除标签（工作空间内 all-or-nothing）。 */
+export async function deleteTagsAction(input: {
+  workspaceId: string;
+  ids: string[];
+}): Promise<ActionResult<{ count: number }>> {
   const user = await getCurrentUser();
   if (!user) return (await standardFailuresForRequest()).notLoggedIn();
 
   try {
     const count = await deleteTags({
       ids: input.ids,
-      teamId: input.teamId,
-      ownerId: input.teamId ? undefined : user.id,
+      workspaceId: input.workspaceId,
       actorId: user.id,
     });
     return { ok: true, data: { count } };
@@ -128,14 +124,18 @@ export async function deleteTagsAction(
 
 /** 删除标签（task_tags 外键级联清理）。 */
 export async function deleteTagAction(input: {
-  teamId?: string;
+  workspaceId: string;
   tagId: string;
 }): Promise<ActionResult<true>> {
   const user = await getCurrentUser();
   if (!user) return (await standardFailuresForRequest()).notLoggedIn();
 
   try {
-    await deleteTag({ ...withSpace(user, input), tagId: input.tagId });
+    await deleteTag({
+      workspaceId: input.workspaceId,
+      actorId: user.id,
+      tagId: input.tagId,
+    });
     return { ok: true, data: true };
   } catch (error) {
     return toFailure(error);
@@ -143,9 +143,9 @@ export async function deleteTagAction(input: {
 }
 
 /**
- * 任务打标（详情页即改即存）：按任务归属路由——团队任务走
- * `setTeamTaskTags`（task:edit 权限），个人任务走 `setPersonalTaskTags`
- * （owner-only）。全量覆写语义；仅标签变更不推进 updated_at。
+ * 任务打标（详情页即改即存）：先按任务 id 解析可见任务定位工作空间，
+ * 再走 `setTaskTags`（task:edit 权限）。全量覆写语义；仅标签变更不推进
+ * updated_at。不可见任务与其他任务同口径返回 taskNotFound（anti-oracle）。
  */
 export async function setTaskTagsAction(input: {
   taskId: string;
@@ -155,34 +155,13 @@ export async function setTaskTagsAction(input: {
   if (!user) return (await standardFailuresForRequest()).notLoggedIn();
 
   try {
-    const [row] = await db
-      .select({
-        spaceType: tasks.spaceType,
-        teamId: projects.teamId,
-      })
-      .from(tasks)
-      .leftJoin(projects, eq(tasks.projectId, projects.id))
-      .where(eq(tasks.id, input.taskId))
-      .limit(1);
-
-    if (!row) {
+    const context = await resolveVisibleTask(input.taskId, user.id);
+    if (!context) {
       throw new DomainError("任务不存在或无权访问", undefined, { key: "taskNotFound" });
     }
 
-    if (row.spaceType === "team") {
-      if (!row.teamId) {
-        throw new DomainError("任务不存在或无权访问", undefined, { key: "taskNotFound" });
-      }
-      const task = await setTeamTaskTags({
-        teamId: row.teamId,
-        taskId: input.taskId,
-        actorId: user.id,
-        tagIds: input.tagIds,
-      });
-      return { ok: true, data: task };
-    }
-
-    const task = await setPersonalTaskTags({
+    const task = await setTaskTags({
+      workspaceId: context.workspace.id,
       taskId: input.taskId,
       actorId: user.id,
       tagIds: input.tagIds,

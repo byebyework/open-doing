@@ -21,13 +21,13 @@ import { workspaceTaskHref } from "@open-doing/core/lib/routes";
 import type { TaskFormSubmitValues } from "./TaskFormDialog";
 import { deleteTaskAttachmentAction } from "@/features/task-attachments/actions";
 import {
-  addTeamCommentAction,
-  addTeamSubtaskAction,
-  deleteTeamCommentAction,
-  deleteTeamTaskAction,
-  removeTeamSubtaskAction,
-  toggleTeamSubtaskAction,
-  updateTeamTaskAction,
+  addWorkspaceCommentAction,
+  addWorkspaceSubtaskAction,
+  deleteWorkspaceCommentAction,
+  deleteWorkspaceTaskAction,
+  removeWorkspaceSubtaskAction,
+  toggleWorkspaceSubtaskAction,
+  updateWorkspaceTaskAction,
 } from "../actions";
 
 /** Server Action 失败时取第一条可展示文案（兜底文案由调用方按语言传入）。 */
@@ -49,11 +49,12 @@ class DetailActionError extends Error {
 }
 
 
-/** 团队任务详情页 client 包装件入参。 */
+/** 工作空间任务详情页 client 包装件入参。 */
 export interface TeamTaskDetailClientProps {
   /** 服务端组装的详情模型（含 `creatorName`）。 */
   task: TaskDetailModel;
-  teamId: string;
+  /** 任务归属的工作空间。 */
+  workspaceId: string;
   /** 返回链接地址（项目页，或来源为任务模块时的任务模块地址）。 */
   backHref: string;
   /** 返回链接文案（缺省「← 返回项目」；任务模块来源传「← 返回任务」）。 */
@@ -66,9 +67,9 @@ export interface TeamTaskDetailClientProps {
   currentUserId: string;
   /** 服务端按角色计算的权限位。 */
   permissions: TaskDetailPermissions;
-  /** 团队成员（责任人选择器选项）；email 选填，用于负责人信息处展示。 */
+  /** 工作空间成员（责任人选择器选项）；email 选填，用于负责人信息处展示。 */
   assigneeOptions: { id: string; name: string; email?: string | null }[];
-  /** 本团队标签池（RSC 注入；详情页标签编辑区用）。 */
+  /** 本工作空间标签池（RSC 注入；详情页标签编辑区用）。 */
   tagPool?: Tag[];
   /** 项目里程碑选项（详情内联选择）。 */
   milestoneOptions?: { id: string; name: string }[];
@@ -76,22 +77,22 @@ export interface TeamTaskDetailClientProps {
   milestoneOptionsByProject: Record<string, { id: string; name: string }[]>;
   /** 项目选择器选项（编辑弹窗；含 slug 供换项目导航）。 */
   projectOptions: { id: string; name: string; slug: string }[];
-  /** 团队 slug（换项目后重建详情 URL 用）。 */
-  teamSlug: string;
+  /** 工作空间 slug（换项目后重建详情 URL 用）。 */
+  workspaceSlug: string;
   /** RSC 预取的任务附件。 */
   attachments?: TaskAttachmentItem[];
 }
 
 /**
- * 团队任务详情页包装件：把共享件 `TaskDetailView` 的 `onAction` / `onAssign`
- * 映射到团队任务 Server Actions，并在成功后刷新服务端数据。
+ * 工作空间任务详情页包装件：把共享件 `TaskDetailView` 的 `onAction` / `onAssign`
+ * 映射到工作空间任务 Server Actions，并在成功后刷新服务端数据。
  *
  * 删除任务例外：跳转离开由 `TaskDetailView` 负责，避免先刷新已删除的
  * 详情页造成 404 闪屏。
  */
 export function TeamTaskDetailClient({
   task,
-  teamId,
+  workspaceId,
   backHref,
   backLabel,
   breadcrumbItems,
@@ -103,7 +104,7 @@ export function TeamTaskDetailClient({
   milestoneOptions,
   milestoneOptionsByProject,
   projectOptions,
-  teamSlug,
+  workspaceSlug,
   attachments,
 }: TeamTaskDetailClientProps) {
   const router = useRouter();
@@ -133,8 +134,8 @@ export function TeamTaskDetailClient({
   const onAction: TaskDetailViewActions = {
     toggleSubtask: async (subtaskId, completed) => {
       await runAction(() =>
-        toggleTeamSubtaskAction({
-          teamId,
+        toggleWorkspaceSubtaskAction({
+          workspaceId,
           taskId: task.id,
           subtaskId,
           completed,
@@ -144,17 +145,17 @@ export function TeamTaskDetailClient({
     },
     updateStatus: async (status) => {
       await runAction(() =>
-        updateTeamTaskAction(task.id, { teamId, status }),
+        updateWorkspaceTaskAction(task.id, { workspaceId, status }),
       );
       router.refresh();
     },
     updateTask: async (input) => {
       const { projectId, ...rest } = input;
       await runAction(() =>
-        updateTeamTaskAction(task.id, {
-          teamId,
+        updateWorkspaceTaskAction(task.id, {
+          workspaceId,
           ...rest,
-          ...(typeof projectId === "string" ? { projectId } : {}),
+          ...(projectId !== undefined ? { projectId } : {}),
         }),
       );
       const target =
@@ -163,36 +164,38 @@ export function TeamTaskDetailClient({
           : undefined;
       if (target) {
         router.replace(
-          `${workspaceTaskHref(teamSlug, task.id)}${window.location.search}`,
+          `${workspaceTaskHref(workspaceSlug, task.id)}${window.location.search}`,
         );
         return;
       }
       router.refresh();
     },
     deleteTask: async () => {
-      await runAction(() => deleteTeamTaskAction({ teamId, taskId: task.id }));
+      await runAction(() =>
+        deleteWorkspaceTaskAction({ workspaceId, taskId: task.id }),
+      );
     },
     addComment: async (content) => {
       await runAction(() =>
-        addTeamCommentAction({ teamId, taskId: task.id, content }),
+        addWorkspaceCommentAction({ workspaceId, taskId: task.id, content }),
       );
       router.refresh();
     },
     deleteComment: async (commentId) => {
       await runAction(() =>
-        deleteTeamCommentAction({ teamId, taskId: task.id, commentId }),
+        deleteWorkspaceCommentAction({ workspaceId, taskId: task.id, commentId }),
       );
       router.refresh();
     },
     addSubtask: async (title) => {
       await runAction(() =>
-        addTeamSubtaskAction({ teamId, taskId: task.id, title }),
+        addWorkspaceSubtaskAction({ workspaceId, taskId: task.id, title }),
       );
       router.refresh();
     },
     removeSubtask: async (subtaskId) => {
       await runAction(() =>
-        removeTeamSubtaskAction({ teamId, taskId: task.id, subtaskId }),
+        removeWorkspaceSubtaskAction({ workspaceId, taskId: task.id, subtaskId }),
       );
       router.refresh();
     },
@@ -200,7 +203,7 @@ export function TeamTaskDetailClient({
 
   async function handleAssign(assigneeId: string) {
     await runAction(() =>
-      updateTeamTaskAction(task.id, { teamId, assigneeId }),
+      updateWorkspaceTaskAction(task.id, { workspaceId, assigneeId }),
     );
     router.refresh();
   }
@@ -208,14 +211,14 @@ export function TeamTaskDetailClient({
   async function handleSaveTask(
     values: TaskFormSubmitValues,
   ): Promise<ActionResult<unknown>> {
-    const result = await updateTeamTaskAction(task.id, {
-      teamId,
+    const result = await updateWorkspaceTaskAction(task.id, {
+      workspaceId,
       title: values.title,
       description: values.description,
       priority: values.priority,
       dueDate: values.dueDate,
       startDate: values.startDate,
-      projectId: values.projectId ?? task.projectId ?? "",
+      projectId: values.projectId ?? task.projectId ?? null,
       milestoneId: values.milestoneId,
       assigneeId: values.assigneeId ?? undefined,
       tagIds: values.tagIds,
@@ -227,7 +230,7 @@ export function TeamTaskDetailClient({
           : undefined;
       if (target) {
         router.replace(
-          `${workspaceTaskHref(teamSlug, task.id)}${window.location.search}`,
+          `${workspaceTaskHref(workspaceSlug, task.id)}${window.location.search}`,
         );
       } else {
         router.refresh();
@@ -259,8 +262,7 @@ export function TeamTaskDetailClient({
   return (
     <TaskDetailView
       task={task}
-      space="team"
-      teamId={teamId}
+      workspaceId={workspaceId}
       tagPool={tagPool}
       milestoneOptions={milestoneOptions}
       milestoneOptionsByProject={milestoneOptionsByProject}
@@ -281,7 +283,6 @@ export function TeamTaskDetailClient({
         tagPool ? (
           <TaskTagsCell
             taskId={task.id}
-            space={{ kind: "team", teamId }}
             pool={tagPool}
             tags={task.tags ?? []}
             canEdit={permissions.canEdit}

@@ -9,35 +9,24 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppLocale } from "@open-doing/core/i18n/config";
 import zh from "@/i18n/messages/zh.json";
 
-import { createTeamProjectAction, updateTeamProjectAction } from "../actions";
 import {
-  createPersonalProjectAction,
-  updatePersonalProjectAction,
-} from "@/features/personal/projects/actions";
+  createWorkspaceProjectAction,
+  updateWorkspaceProjectAction,
+} from "../actions";
 import { ProjectForm, type ProjectFormProps } from "./ProjectForm";
 
 /**
  * 沿用 ProjectStatsCard.test.tsx 的 jsdom + act 最小探针写法。
  *
  * 覆盖:优先级 segmented 缺省与切换、里程碑编辑器添加/移除/空名禁用、
- * 编辑态不含里程碑编辑器、团队/个人 action 分派、退出保持窗口幂等闸。
+ * 编辑态不含里程碑编辑器、工作空间 action 分派、退出保持窗口幂等闸。
  */
 vi.mock("../actions", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../actions")>();
   return {
     ...actual,
-    createTeamProjectAction: vi.fn(),
-    updateTeamProjectAction: vi.fn(),
-  };
-});
-
-vi.mock("@/features/personal/projects/actions", async (importOriginal) => {
-  const actual =
-    await importOriginal<typeof import("@/features/personal/projects/actions")>();
-  return {
-    ...actual,
-    createPersonalProjectAction: vi.fn(),
-    updatePersonalProjectAction: vi.fn(),
+    createWorkspaceProjectAction: vi.fn(),
+    updateWorkspaceProjectAction: vi.fn(),
   };
 });
 
@@ -49,18 +38,15 @@ class ResizeObserverStub {
 }
 globalThis.ResizeObserver = globalThis.ResizeObserver ?? (ResizeObserverStub as never);
 
-const mockTeamCreate = vi.mocked(createTeamProjectAction);
-const mockTeamUpdate = vi.mocked(updateTeamProjectAction);
-const mockPersonalCreate = vi.mocked(createPersonalProjectAction);
-const mockPersonalUpdate = vi.mocked(updatePersonalProjectAction);
+const mockTeamCreate = vi.mocked(createWorkspaceProjectAction);
+const mockTeamUpdate = vi.mocked(updateWorkspaceProjectAction);
 
-const TEAM_ID = "11111111-1111-1111-1111-111111111111";
+const WORKSPACE_ID = "11111111-1111-1111-1111-111111111111";
 
 function fakeProjectResult() {
   return {
     id: "22222222-2222-2222-2222-222222222222",
-    teamId: TEAM_ID,
-    ownerId: null,
+    workspaceId: WORKSPACE_ID,
     name: "X",
     slug: "x",
     priority: "high" as const,
@@ -94,7 +80,7 @@ describe("ProjectForm", () => {
       root.render(
         <NextIntlClientProvider locale={"zh" as AppLocale} messages={zh}>
           <ProjectForm
-            space={{ kind: "team", teamId: TEAM_ID }}
+            workspaceId={WORKSPACE_ID}
             projectTagPool={[]}
             testIdPrefix="test-project"
             {...props}
@@ -193,7 +179,7 @@ describe("ProjectForm", () => {
 
     expect(mockTeamCreate).toHaveBeenCalledTimes(1);
     expect(mockTeamCreate.mock.calls[0]![0]).toMatchObject({
-      teamId: TEAM_ID,
+      workspaceId: WORKSPACE_ID,
       name: "Prio Project",
       priority: "high",
       status: "backlog",
@@ -201,7 +187,7 @@ describe("ProjectForm", () => {
     });
   });
 
-  it("团队 memberPool：选负责人/勾成员后 payload 携带且 lead 自动并入", async () => {
+  it("memberPool：选负责人/勾成员后 payload 携带且 lead 自动并入", async () => {
     mockTeamCreate.mockResolvedValue({ ok: true, data: fakeProjectResult() });
     renderForm({
       memberPool: [
@@ -377,7 +363,7 @@ describe("ProjectForm", () => {
 
     expect(mockTeamUpdate).toHaveBeenCalledTimes(1);
     expect(mockTeamUpdate.mock.calls[0]![0]).toMatchObject({
-      teamId: TEAM_ID,
+      workspaceId: WORKSPACE_ID,
       projectId: "33333333-3333-3333-3333-333333333333",
       priority: "low",
       status: "backlog",
@@ -385,25 +371,6 @@ describe("ProjectForm", () => {
       memberIds: [],
     });
     expect(mockTeamCreate).not.toHaveBeenCalled();
-  });
-
-  it("个人空间分派：走 createPersonalProjectAction", async () => {
-    mockPersonalCreate.mockResolvedValue({
-      ok: true,
-      data: { ...fakeProjectResult(), teamId: null, ownerId: "u1" },
-    });
-    renderForm({ space: { kind: "personal" } });
-
-    setInput("test-project-name-input", "Personal");
-    submit();
-    await act(async () => {});
-    await act(async () => {});
-
-    expect(mockPersonalCreate).toHaveBeenCalledTimes(1);
-    expect(mockTeamCreate).not.toHaveBeenCalled();
-    // 个人空间不渲染负责人/成员 pill
-    expect(document.body.querySelector('[data-testid="test-project-lead-pill"]')).toBeNull();
-    expect(document.body.querySelector('[data-testid="test-project-members-pill"]')).toBeNull();
   });
 
   it("点击添加后按钮消失、编辑卡拉出；取消回到未添加状态", async () => {
@@ -511,7 +478,7 @@ describe("ProjectForm", () => {
     renderForm({
       project: { id: "33333333-3333-3333-3333-333333333333", name: "NoTags" },
       projectTagPool: [
-        { id: "t1", teamId: TEAM_ID, ownerId: null, name: "核心目标", color: "purple", type: "project", updatedAt: "", createdAt: "" },
+        { id: "t1", workspaceId: WORKSPACE_ID, name: "核心目标", color: "purple", type: "project", updatedAt: "", createdAt: "" },
       ],
     });
 
@@ -532,7 +499,7 @@ describe("ProjectForm", () => {
         root.render(
           <NextIntlClientProvider locale={"zh" as AppLocale} messages={zh}>
             <ProjectForm
-              space={{ kind: "team", teamId: TEAM_ID }}
+              workspaceId={WORKSPACE_ID}
               projectTagPool={[]}
               testIdPrefix="test-project"
               open={open}
@@ -606,7 +573,7 @@ describe("ProjectForm", () => {
     expect(pillText("test-project-dependencies-trigger")).toContain("1");
   });
 
-  it("团队编辑态（已装载 dependencies）：勾选后提交，payload 携带 dependencies", async () => {
+  it("编辑态（已装载 dependencies）：勾选后提交，payload 携带 dependencies", async () => {
     mockTeamUpdate.mockResolvedValue({ ok: true, data: fakeProjectResult() });
     renderForm({
       project: {

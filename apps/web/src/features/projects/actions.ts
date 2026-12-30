@@ -11,25 +11,25 @@ import type {
 
 import type { ActionResult } from "@/features/auth/actions";
 import { getCurrentUser } from "@/features/auth/session";
-import { TeamPermissionError } from "@open-doing/core/features/teams/permissions";
+import { WorkspacePermissionError } from "@open-doing/core/features/workspaces/permissions";
 import { DomainError } from "@open-doing/core/lib/domain-error";
 
 import type { ProjectComment, ProjectMilestoneInput } from "@open-doing/core/features/projects/service";
 import {
   addProjectComment,
-  addTeamProjectDependency,
-  addTeamProjectMilestone,
-  createTeamProject,
+  addProjectDependency,
+  addProjectMilestone,
+  createProject,
+  deleteProject,
   deleteProjectComment,
-  deleteTeamProject,
-  deleteTeamProjects,
-  deleteTeamProjectMilestone,
-  listTeamProjectMilestones,
-  removeTeamProjectDependency,
-  updateTeamProject,
-  updateTeamProjectMilestone,
-  updateTeamProjectStatus,
-  updateTeamProjectsStatus,
+  deleteProjects,
+  deleteProjectMilestone,
+  listProjectMilestones,
+  removeProjectDependency,
+  updateProject,
+  updateProjectMilestone,
+  updateProjectStatus,
+  updateProjectsStatus,
 } from "@open-doing/core/features/projects/service";
 import { standardFailuresForRequest } from "@/lib/action-failure";
 
@@ -51,7 +51,7 @@ async function toFailure(error: unknown): Promise<Failure> {
     }
     return { ok: false, errors: { [error.field ?? "form"]: error.message } };
   }
-  if (error instanceof TeamPermissionError) {
+  if (error instanceof WorkspacePermissionError) {
     return (await standardFailuresForRequest()).forbidden();
   }
 
@@ -59,18 +59,18 @@ async function toFailure(error: unknown): Promise<Failure> {
   return (await standardFailuresForRequest()).unexpected();
 }
 
-/** 创建团队项目（仅 owner/admin，服务层再次校验）。 */
-export async function createTeamProjectAction(input: {
-  teamId: string;
+/** 创建工作空间项目（仅 owner/admin，服务层再次校验）。 */
+export async function createWorkspaceProjectAction(input: {
+  workspaceId: string;
   name: string;
   /** 一句话简述（≤100 字符）。 */
   summary?: string;
   description?: string;
   /** 项目状态；缺省 backlog。 */
   status?: ProjectStatus;
-  /** 负责人（团队成员）；缺省 null。 */
+  /** 负责人（工作空间成员）；缺省 null。 */
   leadId?: string | null;
-  /** 初始成员（团队成员）。 */
+  /** 初始成员（工作空间成员）。 */
   memberIds?: string[];
   /** 起止日期（`YYYY-MM-DD`，可空）。 */
   startDate?: string | null;
@@ -90,16 +90,16 @@ export async function createTeamProjectAction(input: {
   }
 
   try {
-    const project = await createTeamProject({ ...input, actorId: user.id });
+    const project = await createProject({ ...input, actorId: user.id });
     return { ok: true, data: project };
   } catch (error) {
     return toFailure(error);
   }
 }
 
-/** 修改团队项目（仅 owner/admin）；slug 不变。 */
-export async function updateTeamProjectAction(input: {
-  teamId: string;
+/** 修改工作空间项目（仅 owner/admin）；slug 不变。 */
+export async function updateWorkspaceProjectAction(input: {
+  workspaceId: string;
   projectId: string;
   name?: string;
   /** 一句话简述；`null`/空串清空。 */
@@ -127,16 +127,16 @@ export async function updateTeamProjectAction(input: {
   }
 
   try {
-    const project = await updateTeamProject({ ...input, actorId: user.id });
+    const project = await updateProject({ ...input, actorId: user.id });
     return { ok: true, data: project };
   } catch (error) {
     return toFailure(error);
   }
 }
 
-/** 新增团队项目里程碑（仅 owner/admin，服务层再次校验）。 */
-export async function addTeamProjectMilestoneAction(input: {
-  teamId: string;
+/** 新增工作空间项目里程碑（仅 owner/admin，服务层再次校验）。 */
+export async function addWorkspaceProjectMilestoneAction(input: {
+  workspaceId: string;
   projectId: string;
   name: string;
   description?: string;
@@ -149,16 +149,16 @@ export async function addTeamProjectMilestoneAction(input: {
   }
 
   try {
-    const milestone = await addTeamProjectMilestone({ ...input, actorId: user.id });
+    const milestone = await addProjectMilestone({ ...input, actorId: user.id });
     return { ok: true, data: milestone };
   } catch (error) {
     return toFailure(error);
   }
 }
 
-/** 删除团队项目里程碑（仅 owner/admin，服务层再次校验）。 */
-export async function deleteTeamProjectMilestoneAction(input: {
-  teamId: string;
+/** 删除工作空间项目里程碑（仅 owner/admin，服务层再次校验）。 */
+export async function deleteWorkspaceProjectMilestoneAction(input: {
+  workspaceId: string;
   projectId: string;
   milestoneId: string;
 }): Promise<ActionResult<true>> {
@@ -168,24 +168,25 @@ export async function deleteTeamProjectMilestoneAction(input: {
   }
 
   try {
-    await deleteTeamProjectMilestone({ ...input, actorId: user.id });
+    await deleteProjectMilestone({ ...input, actorId: user.id });
     return { ok: true, data: true };
   } catch (error) {
     return toFailure(error);
   }
 }
 
-/** 删除团队项目（仅 owner/admin）；任务 / 子任务 / 评论 / 通知级联删除。 */
-/** 数据表批量更新团队项目状态（requireManageRole 在 service 事务内断言）。 */
-export async function updateTeamProjectsStatusAction(
-  input: { teamId: string; ids: string[]; status: ProjectStatus },
-): Promise<ActionResult<{ count: number }>> {
+/** 数据表批量更新工作空间项目状态（requireManageRole 在 service 事务内断言）。 */
+export async function updateWorkspaceProjectsStatusAction(input: {
+  workspaceId: string;
+  ids: string[];
+  status: ProjectStatus;
+}): Promise<ActionResult<{ count: number }>> {
   const user = await getCurrentUser();
   if (!user) return (await standardFailuresForRequest()).notLoggedIn();
 
   try {
-    const count = await updateTeamProjectsStatus({
-      teamId: input.teamId,
+    const count = await updateProjectsStatus({
+      workspaceId: input.workspaceId,
       actorId: user.id,
       ids: input.ids,
       status: input.status,
@@ -196,23 +197,29 @@ export async function updateTeamProjectsStatusAction(
   }
 }
 
-/** 数据表批量删除团队项目（级联任务/里程碑由 FK 承担）。 */
-export async function deleteTeamProjectsAction(
-  input: { teamId: string; ids: string[] },
-): Promise<ActionResult<{ count: number }>> {
+/** 数据表批量删除工作空间项目（级联任务/里程碑由 FK 承担）。 */
+export async function deleteWorkspaceProjectsAction(input: {
+  workspaceId: string;
+  ids: string[];
+}): Promise<ActionResult<{ count: number }>> {
   const user = await getCurrentUser();
   if (!user) return (await standardFailuresForRequest()).notLoggedIn();
 
   try {
-    const count = await deleteTeamProjects({ teamId: input.teamId, actorId: user.id, ids: input.ids });
+    const count = await deleteProjects({
+      workspaceId: input.workspaceId,
+      actorId: user.id,
+      ids: input.ids,
+    });
     return { ok: true, data: { count } };
   } catch (error) {
     return toFailure(error);
   }
 }
 
-export async function deleteTeamProjectAction(input: {
-  teamId: string;
+/** 删除工作空间项目（仅 owner/admin）；任务 / 子任务 / 评论 / 通知级联删除。 */
+export async function deleteWorkspaceProjectAction(input: {
+  workspaceId: string;
   projectId: string;
 }): Promise<ActionResult<true>> {
   const user = await getCurrentUser();
@@ -221,14 +228,14 @@ export async function deleteTeamProjectAction(input: {
   }
 
   try {
-    await deleteTeamProject({ ...input, actorId: user.id });
+    await deleteProject({ ...input, actorId: user.id });
     return { ok: true, data: true };
   } catch (error) {
     return toFailure(error);
   }
 }
 
-/** 新增项目评论（可见即可评：团队成员 / 个人 owner；服务层再次校验）。 */
+/** 新增项目评论（可见即可评：工作空间成员；服务层再次校验）。 */
 export async function addProjectCommentAction(input: {
   projectId: string;
   content: string;
@@ -266,9 +273,9 @@ export async function deleteProjectCommentAction(input: {
   }
 }
 
-/** 列出团队项目里程碑（owner/admin，服务层校验；drawer 打开时按需取数）。 */
-export async function listTeamProjectMilestonesAction(input: {
-  teamId: string;
+/** 列出工作空间项目里程碑（成员可见；drawer 打开时按需取数）。 */
+export async function listWorkspaceProjectMilestonesAction(input: {
+  workspaceId: string;
   projectId: string;
 }): Promise<ActionResult<ProjectMilestone[]>> {
   const user = await getCurrentUser();
@@ -277,16 +284,20 @@ export async function listTeamProjectMilestonesAction(input: {
   }
 
   try {
-    const milestones = await listTeamProjectMilestones(input.teamId, input.projectId);
+    const milestones = await listProjectMilestones(
+      input.workspaceId,
+      input.projectId,
+      user.id,
+    );
     return { ok: true, data: milestones };
   } catch (error) {
     return toFailure(error);
   }
 }
 
-/** 更新团队项目里程碑（仅 owner/admin，服务层再次校验）。 */
-export async function updateTeamProjectMilestoneAction(input: {
-  teamId: string;
+/** 更新工作空间项目里程碑（仅 owner/admin，服务层再次校验）。 */
+export async function updateWorkspaceProjectMilestoneAction(input: {
+  workspaceId: string;
   projectId: string;
   milestoneId: string;
   name?: string;
@@ -300,16 +311,16 @@ export async function updateTeamProjectMilestoneAction(input: {
   }
 
   try {
-    const milestone = await updateTeamProjectMilestone({ ...input, actorId: user.id });
+    const milestone = await updateProjectMilestone({ ...input, actorId: user.id });
     return { ok: true, data: milestone };
   } catch (error) {
     return toFailure(error);
   }
 }
 
-/** 更新团队项目状态（owner/admin）：就地改状态的专用写路径。 */
-export async function updateTeamProjectStatusAction(input: {
-  teamId: string;
+/** 更新工作空间项目状态（owner/admin）：就地改状态的专用写路径。 */
+export async function updateWorkspaceProjectStatusAction(input: {
+  workspaceId: string;
   projectId: string;
   status: ProjectStatus;
 }): Promise<ActionResult<Project>> {
@@ -319,7 +330,7 @@ export async function updateTeamProjectStatusAction(input: {
   }
 
   try {
-    const project = await updateTeamProjectStatus({ ...input, actorId: user.id });
+    const project = await updateProjectStatus({ ...input, actorId: user.id });
     return { ok: true, data: project };
   } catch (error) {
     return toFailure(error);
@@ -328,7 +339,7 @@ export async function updateTeamProjectStatusAction(input: {
 
 /** 即时新增一条依赖边（owner/admin，服务层再次校验）；已存在则幂等成功。 */
 export async function addProjectDependencyAction(input: {
-  teamId: string;
+  workspaceId: string;
   projectId: string;
   direction: ProjectDependencyDirection;
   targetId: string;
@@ -339,7 +350,7 @@ export async function addProjectDependencyAction(input: {
   }
 
   try {
-    await addTeamProjectDependency({ ...input, actorId: user.id });
+    await addProjectDependency({ ...input, actorId: user.id });
     return { ok: true, data: null };
   } catch (error) {
     return toFailure(error);
@@ -348,7 +359,7 @@ export async function addProjectDependencyAction(input: {
 
 /** 即时删除一条依赖边（owner/admin）；边不存在则幂等成功。 */
 export async function removeProjectDependencyAction(input: {
-  teamId: string;
+  workspaceId: string;
   projectId: string;
   direction: ProjectDependencyDirection;
   targetId: string;
@@ -359,7 +370,7 @@ export async function removeProjectDependencyAction(input: {
   }
 
   try {
-    await removeTeamProjectDependency({ ...input, actorId: user.id });
+    await removeProjectDependency({ ...input, actorId: user.id });
     return { ok: true, data: null };
   } catch (error) {
     return toFailure(error);

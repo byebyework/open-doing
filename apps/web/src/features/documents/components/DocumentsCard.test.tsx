@@ -48,7 +48,7 @@ function doc(overrides: Partial<Document> & { id: string }): Document {
   return {
     parentId: null,
     locationType: "team",
-    teamId: "team-1",
+    workspaceId: "team-1",
     ownerId: null,
     locationProjectId: null,
     title: "Alpha",
@@ -66,14 +66,14 @@ const privateDoc = doc({
   id: "doc-b",
   title: "Beta",
   locationType: "private",
-  teamId: null,
+  workspaceId: null,
   ownerId: "u1",
 });
 
 const baseProps = {
   documents: [teamDoc, privateDoc],
   target: { kind: "task", taskId: "task-1" } as const,
-  space: { kind: "personal" } as const,
+  space: { workspaceId: "team-1", workspaceSlug: "eng" },
   canLink: true,
   viewerId: "u1",
 };
@@ -209,7 +209,7 @@ describe("DocumentsCard", () => {
     await clickAsync(q('[data-testid="documents-create-link"]')!);
 
     expect(createDocumentAction).toHaveBeenCalledWith({
-      space: { kind: "personal" },
+      space: { workspaceId: "team-1", workspaceSlug: "eng" },
     });
     expect(linkDocumentAction).toHaveBeenCalledWith({
       documentId: "doc-new",
@@ -221,7 +221,7 @@ describe("DocumentsCard", () => {
 
   it("新建并挂靠（团队空间）：以团队位置创建，无需升级挂靠", async () => {
     renderDocumentsCard({
-      space: { kind: "team", teamId: "team-1", teamSlug: "eng" },
+      space: { workspaceId: "team-1", workspaceSlug: "eng" },
     });
     const created = doc({ id: "doc-new", title: "" });
     createDocumentAction.mockResolvedValue({ ok: true, data: created });
@@ -230,8 +230,8 @@ describe("DocumentsCard", () => {
     await clickAsync(q('[data-testid="documents-create-link"]')!);
 
     expect(createDocumentAction).toHaveBeenCalledWith({
-      space: { kind: "team", teamId: "team-1" },
-      locationType: "team",
+      space: { workspaceId: "team-1", workspaceSlug: "eng" },
+      locationType: "workspace",
     });
     expect(linkDocumentAction).toHaveBeenCalledWith({
       documentId: "doc-new",

@@ -68,13 +68,13 @@ const mockListSpace = vi.mocked(listSpaceDocuments);
 const mockListLinkable = vi.mocked(listLinkableDocuments);
 
 const DOC_ID = "00000000-0000-0000-0000-0000000000d0";
-const TEAM_ID = "00000000-0000-0000-0000-0000000000e0";
+const WORKSPACE_ID = "00000000-0000-0000-0000-0000000000e0";
 
 const fakeDoc: Document = {
   id: DOC_ID,
   parentId: null,
   locationType: "private",
-  teamId: null,
+  workspaceId: null,
   ownerId: "u1",
   locationProjectId: null,
   title: "会议纪要",
@@ -94,11 +94,11 @@ describe("documents actions", () => {
     mockGetCurrentUser.mockResolvedValue(null);
 
     const [created, updated, deleted, toggled, listed] = await Promise.all([
-      createDocumentAction({ space: { kind: "personal" } }),
+      createDocumentAction({}),
       updateDocumentAction(DOC_ID, { title: "X" }),
       deleteDocumentAction(DOC_ID),
       toggleDocumentPinAction(DOC_ID),
-      listSpaceDocumentsAction({ space: { kind: "personal" } }),
+      listSpaceDocumentsAction({ space: { workspaceId: WORKSPACE_ID } }),
     ]);
 
     for (const result of [created, updated, deleted, toggled, listed]) {
@@ -114,21 +114,21 @@ describe("documents actions", () => {
     expect(mockListSpace).not.toHaveBeenCalled();
   });
 
-  it("登录成功：个人空间缺省 ownerId = 会话用户", async () => {
+  it("登录成功：未声明空间即私有文档（ownerId = 会话用户）", async () => {
     mockGetCurrentUser.mockResolvedValue({ id: "u1" } as never);
     mockCreate.mockResolvedValue(fakeDoc);
 
-    await expect(createDocumentAction({ space: { kind: "personal" } })).resolves.toEqual({
+    await expect(createDocumentAction({})).resolves.toEqual({
       ok: true,
       data: fakeDoc,
     });
     expect(mockCreate).toHaveBeenCalledWith({
       actorId: "u1",
-      space: { kind: "personal", ownerId: "u1" },
+      space: { kind: "private", ownerId: "u1" },
     });
   });
 
-  it("登录成功：团队空间透传 teamId；编辑 / 删除 / 迁移照传 documentId", async () => {
+  it("登录成功：工作空间透传 workspaceId；编辑 / 删除 / 迁移照传 documentId", async () => {
     mockGetCurrentUser.mockResolvedValue({ id: "u1" } as never);
     mockCreate.mockResolvedValue(fakeDoc);
     mockUpdate.mockResolvedValue(fakeDoc);
@@ -136,11 +136,11 @@ describe("documents actions", () => {
     mockMigrate.mockResolvedValue(fakeDoc);
 
     await expect(
-      createDocumentAction({ space: { kind: "team", teamId: TEAM_ID } }),
+      createDocumentAction({ space: { workspaceId: WORKSPACE_ID } }),
     ).resolves.toMatchObject({ ok: true });
     expect(mockCreate).toHaveBeenCalledWith({
       actorId: "u1",
-      space: { kind: "team", teamId: TEAM_ID },
+      space: { kind: "workspace", workspaceId: WORKSPACE_ID },
     });
 
     await expect(
@@ -158,13 +158,13 @@ describe("documents actions", () => {
     await expect(
       migrateLocationAction({
         documentId: DOC_ID,
-        locationType: "team",
+        locationType: "workspace",
       }),
     ).resolves.toMatchObject({ ok: true });
     expect(mockMigrate).toHaveBeenCalledWith({
       documentId: DOC_ID,
       actorId: "u1",
-      locationType: "team",
+      locationType: "workspace",
     });
   });
 
@@ -193,14 +193,14 @@ describe("documents actions", () => {
     await expect(
       linkDocumentAction({
         documentId: DOC_ID,
-        target: { projectId: TEAM_ID },
+        target: { projectId: WORKSPACE_ID },
         allowShareUpgrade: true,
       }),
     ).resolves.toMatchObject({ ok: true });
     expect(mockLink).toHaveBeenCalledWith({
       documentId: DOC_ID,
       actorId: "u1",
-      target: { projectId: TEAM_ID },
+      target: { projectId: WORKSPACE_ID },
       allowShareUpgrade: true,
     });
 
@@ -220,25 +220,27 @@ describe("documents actions", () => {
     mockListLinkable.mockResolvedValue([fakeDoc]);
 
     await expect(
-      listSpaceDocumentsAction({ space: { kind: "team", teamId: TEAM_ID }, tab: "mine" }),
+      listSpaceDocumentsAction(
+        { space: { workspaceId: WORKSPACE_ID }, tab: "mine" },
+      ),
     ).resolves.toEqual({ ok: true, data: [fakeDoc] });
     expect(mockListSpace).toHaveBeenCalledWith({
       viewerId: "u1",
-      space: { kind: "team", teamId: TEAM_ID },
+      space: { kind: "workspace", workspaceId: WORKSPACE_ID },
       tab: "mine",
     });
 
     await expect(
       listLinkableDocumentsAction({
-        space: { kind: "personal" },
-        excludeTarget: { projectId: TEAM_ID },
+        space: { workspaceId: WORKSPACE_ID },
+        excludeTarget: { projectId: WORKSPACE_ID },
         search: "纪要",
       }),
     ).resolves.toMatchObject({ ok: true });
     expect(mockListLinkable).toHaveBeenCalledWith({
       viewerId: "u1",
-      space: { kind: "personal", ownerId: "u1" },
-      excludeTarget: { projectId: TEAM_ID },
+      space: { kind: "workspace", workspaceId: WORKSPACE_ID },
+      excludeTarget: { projectId: WORKSPACE_ID },
       search: "纪要",
     });
   });

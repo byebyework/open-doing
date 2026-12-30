@@ -112,7 +112,7 @@ export default async function WorkspaceTaskDetailPage({
   let backHref = project
     ? workspaceProjectHref(workspace.slug, project.slug)
     : moduleHref(workspace.slug, "tasks");
-  let backLabel: string | undefined = project ? undefined : t("backToMyTasks");
+  let backLabel: string | undefined = project ? undefined : t("backToTasks");
   if (origin.fromTasks) {
     backHref = taskModuleBackHref(workspace.slug, origin);
     backLabel = t("backToTasks");
@@ -153,8 +153,8 @@ export default async function WorkspaceTaskDetailPage({
       task={task}
       milestoneOptions={milestoneOptions}
       milestoneOptionsByProject={milestoneOptionsByProject}
-      teamId={workspace.id}
-      teamSlug={workspace.slug}
+      workspaceId={workspace.id}
+      workspaceSlug={workspace.slug}
       projectOptions={projects.map(({ id, name, slug }) => ({
         id,
         name,

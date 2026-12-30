@@ -83,7 +83,6 @@ dayjs.extend(relativeTime);
 /** DocumentEditor 入参（brief 固定契约 + RSC 预取数据）。 */
 export interface DocumentEditorProps {
   doc: Document;
-  space: { kind: "team"; teamSlug: string } | { kind: "personal" };
   /** 服务端按 canEditDocument 判定好的编辑权（可见即可编辑协作语义）。 */
   canEdit: boolean;
   /** 父链（根 → 直接父，RSC 沿 parent_id 预取）。 */
@@ -257,7 +256,9 @@ export function DocumentEditor({
     setCreatingChild(true);
     try {
       const result = await createDocumentAction({
-        space: doc.teamId ? { kind: "team", teamId: doc.teamId } : { kind: "personal" },
+        ...(doc.workspaceId
+          ? { space: { workspaceId: doc.workspaceId } }
+          : {}),
         parentId: doc.id,
       });
       if (!result.ok) {
@@ -414,8 +415,8 @@ export function DocumentEditor({
   const locationLabel =
     rootDoc.locationType === "private"
       ? t("crumbPrivate")
-      : rootDoc.locationType === "team"
-        ? t("locationTeam")
+      : rootDoc.locationType === "workspace"
+        ? t("locationWorkspace")
         : (projectOptions.find((project) => project.id === rootDoc.locationProjectId)?.name ??
           rootDoc.locationProjectId ??
           "");
@@ -435,7 +436,7 @@ export function DocumentEditor({
           <span data-testid="doc-crumb" className="flex min-w-0 items-center gap-1.5">
             {rootDoc.locationType === "private" ? (
               <Lock aria-hidden className="size-3.5 shrink-0" />
-            ) : rootDoc.locationType === "team" ? (
+            ) : rootDoc.locationType === "workspace" ? (
               <Users aria-hidden className="size-3.5 shrink-0" />
             ) : (
               <Box aria-hidden className="size-3.5 shrink-0" />

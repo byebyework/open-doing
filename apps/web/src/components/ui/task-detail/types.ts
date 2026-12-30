@@ -22,8 +22,8 @@ export interface TaskDetailViewProps {
    * 缺省时编辑弹窗的项目 pill 无可选项。
    */
   projectOptions?: { id: string; name: string; slug: string }[];
-  /** personal 时隐藏责任人选择器与管理员类控件。 */
-  space: "personal" | "team";
+  /** 任务归属的工作空间（编辑弹窗内标签/成员选项定位）。 */
+  workspaceId?: string;
   permissions: TaskDetailPermissions;
   onAction: TaskDetailViewActions;
   /**
@@ -31,43 +31,37 @@ export interface TaskDetailViewProps {
    * 缺省时回退为沿用 `onAction.updateTask` 抛错语义。
    */
   onSaveTask?: (values: TaskFormSubmitValues) => Promise<ActionResult<unknown>>;
-  /** 团队空间 ID（编辑弹窗内标签选择器定位团队标签池）。 */
-  teamId?: string;
   /** 标签池（编辑弹窗多选标签）。 */
   tagPool?: Tag[];
   /** 各项目里程碑选项（编辑弹窗按当前项目展示里程碑）。 */
   milestoneOptionsByProject?: Record<string, { id: string; name: string }[]>;
   /**
-   * 「← 返回项目」链接地址：页面按任务归属传入（所属项目页，无项目任务传个人空间首页）。
+   * 「← 返回项目」链接地址：页面按任务归属传入（所属项目页，零散任务传任务模块）。
    *
-   * 冻结契约本身未包含该字段，但控制器裁决要求页面传入返回地址；
-   * 作为**可选**成员追加，不影响 J-5 原样消费（缺省回退到个人空间首页）。
+   * 缺省时返回链接退化为「← 返回项目」指向工作空间任务模块不可用——
+   * 页面必须传入。
    */
   backHref?: string;
   /**
-   * 返回链接文案：默认「← 返回项目」；个人任务不属于项目时传
-   * 「← 返回我的任务」，避免指向个人空间首页却仍写「项目」造成误导。
+   * 返回链接文案：默认「← 返回项目」；任务模块来源传
+   * 「← 返回任务」，避免指向任务模块却仍写「项目」造成误导。
    */
   backLabel?: string;
   /**
-   * 顶部面包屑层级（加法扩展）。由 RSC 页面按空间、来源参数和项目信息组装；
+   * 顶部面包屑层级（加法扩展）。由 RSC 页面按工作空间、来源参数和项目信息组装；
    * 缺省时保留旧的单一返回链接，兼容既有独立渲染与测试。
    */
   breadcrumbItems?: BreadcrumbItem[];
   /** 面包屑导航的可访问名称（页面传 `common.breadcrumb`）。 */
   breadcrumbAriaLabel?: string;
   /**
-   * 当前登录用户 ID：用于判断评论是否显示「删除」入口。
-   *
-   * 冻结契约本身未包含当前用户；作为**可选**成员追加，不影响 J-5 原样
-   * 消费。缺省时回退为任务责任人（个人任务恒为本人）；团队态应由 J-5
-   * 显式传入，避免非责任人看不到自己评论的删除入口。
+   * 当前登录用户 ID：用于判断评论是否显示「删除」入口，以及
+   * 责任人 callout 的身份判定。缺省时回退为任务责任人。
    */
   currentUserId?: string;
   /**
-   * 可指派成员选项（J-5 加法扩展）：仅在团队态、`permissions.canAssign`
-   * 为 true 且同时提供 `onAssign` 时渲染责任人选择器；个人页不传，
-   * 行为零变化。
+   * 可指派成员选项：`permissions.canAssign` 为 true 且同时提供
+   * `onAssign` 时渲染责任人选择器。
    */
   assigneeOptions?: { id: string; name: string; email?: string | null }[];
   /**

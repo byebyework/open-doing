@@ -21,27 +21,28 @@ vi.mock("next/navigation", () => ({
 }));
 
 vi.mock("../actions", () => ({
-  addTeamCommentAction: vi.fn(),
-  addTeamSubtaskAction: vi.fn(),
-  deleteTeamCommentAction: vi.fn(),
-  deleteTeamTaskAction: vi.fn(),
-  removeTeamSubtaskAction: vi.fn(),
-  toggleTeamSubtaskAction: vi.fn(),
-  updateTeamTaskAction: vi.fn(),
+  addWorkspaceCommentAction: vi.fn(),
+  addWorkspaceSubtaskAction: vi.fn(),
+  deleteWorkspaceCommentAction: vi.fn(),
+  deleteWorkspaceTaskAction: vi.fn(),
+  removeWorkspaceSubtaskAction: vi.fn(),
+  toggleWorkspaceSubtaskAction: vi.fn(),
+  updateWorkspaceTaskAction: vi.fn(),
 }));
 
 vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }));
 
-const { updateTeamTaskAction } = await import("../actions");
+const { updateWorkspaceTaskAction } = await import("../actions");
 const { TeamTaskDetailClient } = await import("./TeamTaskDetailClient");
 const { toast } = await import("sonner");
 
 const task: TaskDetailModel = {
   id: "11111111-1111-1111-1111-111111111111",
+  workspaceId: "66666666-6666-6666-6666-666666666666",
+  workspaceSlug: "team-a",
   projectId: "22222222-2222-2222-2222-222222222222",
-  spaceType: "team",
   title: "整理项目里程碑",
   status: "todo",
   priority: "medium",
@@ -71,8 +72,8 @@ describe("TeamTaskDetailClient 保存 projectId", () => {
     root = createRoot(container);
     routerMock.refresh.mockClear();
     routerMock.replace.mockClear();
-    vi.mocked(updateTeamTaskAction).mockReset();
-    vi.mocked(updateTeamTaskAction).mockResolvedValue({
+    vi.mocked(updateWorkspaceTaskAction).mockReset();
+    vi.mocked(updateWorkspaceTaskAction).mockResolvedValue({
       ok: true,
       data: task as never,
     });
@@ -93,8 +94,8 @@ describe("TeamTaskDetailClient 保存 projectId", () => {
         <NextIntlClientProvider locale="zh" messages={zh}>
           <TeamTaskDetailClient
             task={task}
-            teamId="66666666-6666-6666-6666-666666666666"
-            teamSlug="team-a"
+            workspaceId="66666666-6666-6666-6666-666666666666"
+            workspaceSlug="team-a"
             backHref="/space/team-a/projects/website"
             currentUserId="44444444-4444-4444-4444-444444444444"
             permissions={{ canEdit: true, canDelete: true, canAssign: true }}
@@ -126,10 +127,10 @@ describe("TeamTaskDetailClient 保存 projectId", () => {
       save.click();
     });
 
-    expect(updateTeamTaskAction).toHaveBeenCalledWith(
+    expect(updateWorkspaceTaskAction).toHaveBeenCalledWith(
       task.id,
       expect.objectContaining({
-        teamId: "66666666-6666-6666-6666-666666666666",
+        workspaceId: "66666666-6666-6666-6666-666666666666",
         projectId: task.projectId,
         title: task.title,
       }),
@@ -139,7 +140,7 @@ describe("TeamTaskDetailClient 保存 projectId", () => {
   });
 
   it("保存失败时返回原始 ActionResult、不 toast、弹窗保持打开并内联错误", async () => {
-    vi.mocked(updateTeamTaskAction).mockResolvedValue({
+    vi.mocked(updateWorkspaceTaskAction).mockResolvedValue({
       ok: false,
       errors: { title: "标题校验失败" },
     });
@@ -148,8 +149,8 @@ describe("TeamTaskDetailClient 保存 projectId", () => {
         <NextIntlClientProvider locale="zh" messages={zh}>
           <TeamTaskDetailClient
             task={task}
-            teamId="66666666-6666-6666-6666-666666666666"
-            teamSlug="team-a"
+            workspaceId="66666666-6666-6666-6666-666666666666"
+            workspaceSlug="team-a"
             backHref="/space/team-a/projects/website"
             currentUserId="44444444-4444-4444-4444-444444444444"
             permissions={{ canEdit: true, canDelete: true, canAssign: true }}

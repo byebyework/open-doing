@@ -16,9 +16,9 @@ import { TaskTags } from "./TaskTags";
 /** 沿用仓库 jsdom + act 最小探针写法。覆盖：勾选/取消回调、pool 空提示、
  * canEdit=false 只读、TaskTags 截断 +N、失效标签跳过渲染。 */
 const fakePool: Tag[] = [
-  { id: "t1", teamId: "team-1", ownerId: null, name: "调研", color: "purple", createdAt: "", type: "task", updatedAt: "" },
-  { id: "t2", teamId: "team-1", ownerId: null, name: "Bug", color: "coral", createdAt: "", type: "task", updatedAt: "" },
-  { id: "t3", teamId: "team-1", ownerId: null, name: "前端", color: "sky", createdAt: "", type: "task", updatedAt: "" },
+  { id: "t1", workspaceId: "ws-1", name: "调研", color: "purple", createdAt: "", type: "task", updatedAt: "" },
+  { id: "t2", workspaceId: "ws-1", name: "Bug", color: "coral", createdAt: "", type: "task", updatedAt: "" },
+  { id: "t3", workspaceId: "ws-1", name: "前端", color: "sky", createdAt: "", type: "task", updatedAt: "" },
 ];
 
 function createHarness() {
@@ -36,7 +36,6 @@ function createHarness() {
       root.render(
         <NextIntlClientProvider locale="zh" messages={zh}>
           <TaskTagPicker
-            space={{ kind: "team", teamId: "team-1" }}
             pool={props.pool ?? fakePool}
             value={props.value}
             onChange={props.onChange ?? vi.fn()}

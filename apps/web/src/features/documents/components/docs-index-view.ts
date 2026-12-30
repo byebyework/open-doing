@@ -11,7 +11,7 @@ export type DocsOrderKey = "lastEdited" | "created" | "name";
 export type DocsSortDir = "asc" | "desc";
 export type DocsColumnKey = "location" | "lastEdited" | "created";
 
-/** 位置筛选项：`private` / `team` / `project:<projectId>`。 */
+/** 位置筛选项：`private` / `workspace` / `project:<projectId>`。 */
 export type DocsLocFilter = string;
 
 export const DOCS_TABS: DocsTab[] = ["recent", "mine", "shared"];
@@ -60,7 +60,7 @@ export function parseDocsSettings(
     .filter(
       (key) =>
         key === "private" ||
-        key === "team" ||
+        key === "workspace" ||
         (key.startsWith("project:") && key.length > "project:".length),
     );
 
@@ -97,7 +97,7 @@ export function matchDocsLoc(
   if (loc.length === 0) return true;
   return loc.some((key) => {
     if (key === "private") return doc.locationType === "private";
-    if (key === "team") return doc.locationType === "team";
+    if (key === "workspace") return doc.locationType === "workspace";
     if (key.startsWith("project:")) {
       return (
         doc.locationType === "project" &&
@@ -145,7 +145,7 @@ export interface DocsGroup {
 
 export interface DocsGroupLabels {
   private: string;
-  team: string;
+  workspace: string;
   project: (name: string) => string;
   today: string;
   earlier: string;
@@ -186,9 +186,9 @@ export function groupDocuments(
         documents: documents.filter((doc) => doc.locationType === "private"),
       },
       {
-        key: "team",
-        label: labels.team,
-        documents: documents.filter((doc) => doc.locationType === "team"),
+        key: "workspace",
+        label: labels.workspace,
+        documents: documents.filter((doc) => doc.locationType === "workspace"),
       },
       ...projectIds.map((projectId) => ({
         key: `project:${projectId}`,

@@ -118,7 +118,6 @@ export default async function WorkspaceCalendarPage(
 
       <div className="mt-5">
         <SpaceCalendar
-          variant="team"
           month={month}
           today={today}
           data={data}
@@ -130,7 +129,7 @@ export default async function WorkspaceCalendarPage(
                   projects: projects.map(({ id, name }) => ({ id, name })),
                   tagPool: taskTagPool,
                   milestoneOptionsByProject,
-                  teamId: workspace.id,
+                  workspaceId: workspace.id,
                   members: memberList.map(({ user: member }) => ({
                     id: member.id,
                     name: displayName(member),

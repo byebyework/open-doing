@@ -165,7 +165,7 @@ export default async function WorkspaceProjectsPage(
         <div className="mt-6">
           <ProjectListTable
             rows={rows}
-            space={{ kind: "team", teamId: workspace.id }}
+            workspaceId={workspace.id}
             canManage={canManageProjects}
             today={today}
             initialView={initialView}

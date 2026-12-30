@@ -17,13 +17,9 @@ import { attrPillTriggerClass } from "@/features/projects/components/AttrPill";
 import { tagColorStyle } from "./tag-colors";
 import { TagPill } from "./TagPill";
 
-/** 空间定位（与 TagManagerDialog 同形）。 */
-export type PickerSpace = { kind: "team"; teamId: string } | { kind: "personal" };
-
 /** TaskTagPicker 入参：受控多选，表单内随提交带上 tagIds。 */
 export interface TaskTagPickerProps {
-  space: PickerSpace;
-  /** 当前空间标签池（RSC 注入）。 */
+  /** 当前工作空间标签池（RSC 注入）。 */
   pool: Tag[];
   value: string[];
   onChange: (tagIds: string[]) => void;

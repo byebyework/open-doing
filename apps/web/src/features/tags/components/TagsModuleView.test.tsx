@@ -44,8 +44,7 @@ function tag(id: string, name: string, type: "project" | "task"): TagWithUsage {
     color: "purple",
     description: `${name} description`,
     usageCount: 1,
-    ownerId: "user-1",
-    teamId: null,
+    workspaceId: "ws-1",
     createdAt: "2026-12-01T00:00:00.000Z",
     updatedAt: "2026-12-20T00:00:00.000Z",
   };
@@ -72,15 +71,12 @@ describe("TagsModuleView", () => {
     vi.clearAllMocks();
   });
 
-  function render(
-    canManage = true,
-    space: { kind: "personal" } | { kind: "team"; teamId: string } = { kind: "personal" },
-  ): void {
+  function render(canManage = true, workspaceId = "ws-1"): void {
     act(() => {
       root.render(
         <NextIntlClientProvider locale={"zh" as AppLocale} messages={zh}>
           <TagsModuleView
-            space={space}
+            workspaceId={workspaceId}
             initialTags={initialTags}
             canManage={canManage}
           />
@@ -127,15 +123,15 @@ describe("TagsModuleView", () => {
     await act(async () => {});
     await act(async () => {});
 
-    expect(deleteTagsAction).toHaveBeenCalledWith({ ids: ["tag-a", "tag-b"] });
+    expect(deleteTagsAction).toHaveBeenCalledWith({ ids: ["tag-a", "tag-b"], workspaceId: "ws-1" });
     expect(toastSuccess).toHaveBeenCalled();
     expect(refresh).toHaveBeenCalled();
     expect(document.querySelectorAll('[data-testid="tags-module-row"]')).toHaveLength(0);
   });
 
-  it("passes the team scope to batch deletion", async () => {
+  it("passes the workspace scope to batch deletion", async () => {
     deleteTagsAction.mockResolvedValue({ ok: true, data: { count: 1 } });
-    render(true, { kind: "team", teamId: "team-1" });
+    render(true, "ws-1");
 
     click("tags-row-select-tag-a");
     click("tags-batch-delete");
@@ -145,7 +141,7 @@ describe("TagsModuleView", () => {
 
     expect(deleteTagsAction).toHaveBeenCalledWith({
       ids: ["tag-a"],
-      teamId: "team-1",
+      workspaceId: "ws-1",
     });
   });
 

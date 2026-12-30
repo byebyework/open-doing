@@ -60,14 +60,13 @@ import {
 
 dayjs.extend(relativeTime);
 
-/** DocsIndex 入参（索引页跨空间聚合；space 供后续编辑器 / 弹窗透传）。 */
+/** DocsIndex 入参（索引页跨工作空间聚合）。 */
 export interface DocsIndexProps {
   /** 空间内可见根文档（服务端按 tab=recent 全量取回，组件内过滤）。 */
   documents: Document[];
   /** 当前用户置顶的文档（服务端可见性已过滤）。 */
   pinnedDocuments: Document[];
   viewerId: string;
-  space: { kind: "team"; teamSlug: string } | { kind: "personal" };
   /** 项目池（location 列 / 筛选项的 id -> 名称）。 */
   projects: { id: string; name: string }[];
   /** 基准日（Asia/Shanghai YYYY-MM-DD），「今天 / 更早」分组用。 */
@@ -114,7 +113,7 @@ const DOCS_FILTER_OPTION =
 /** location -> 行首图标（模块级静态映射，避免渲染期取组件）。 */
 const LOCATION_ICONS = {
   private: Lock,
-  team: Users,
+  workspace: Users,
   project: Box,
 } as const;
 
@@ -300,7 +299,7 @@ export function DocsIndex({
     projectNames,
     {
       private: t("locationPrivate"),
-      team: t("locationTeam"),
+      workspace: t("locationWorkspace"),
       project: (name: string) => t("groupLocationProject", { name }),
       today: t("groupToday"),
       earlier: t("groupEarlier"),
@@ -313,8 +312,8 @@ export function DocsIndex({
       ? doc.locationProjectId
         ? (projectNames.get(doc.locationProjectId) ?? doc.locationProjectId)
         : ""
-      : doc.locationType === "team"
-        ? t("locationTeam")
+      : doc.locationType === "workspace"
+        ? t("locationWorkspace")
         : t("locationPrivate");
 
   const columns: DataTableColumn<Document>[] = [
@@ -578,14 +577,14 @@ export function DocsIndex({
                 </button>
                 <button
                   type="button"
-                  data-testid="docs-filter-option-team"
-                  aria-pressed={settings.loc.includes("team")}
+                  data-testid="docs-filter-option-workspace"
+                  aria-pressed={settings.loc.includes("workspace")}
                   className={DOCS_FILTER_OPTION}
-                  onClick={() => toggleLocFilter("team")}
+                  onClick={() => toggleLocFilter("workspace")}
                 >
                   <Users aria-hidden className="size-3.5 shrink-0 text-[var(--ink-400)]" />
-                  <span className="flex-1 text-left">{t("locationTeam")}</span>
-                  {settings.loc.includes("team") ? (
+                  <span className="flex-1 text-left">{t("locationWorkspace")}</span>
+                  {settings.loc.includes("workspace") ? (
                     <Check aria-hidden className="size-3.5 text-[var(--primary)]" />
                   ) : null}
                 </button>

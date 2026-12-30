@@ -11,28 +11,22 @@ import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { Button } from "@/components/ui/shadcn/button";
 import { Input } from "@/components/ui/shadcn/input";
 import {
-  addPersonalProjectMilestoneAction,
-  deletePersonalProjectMilestoneAction,
-  updatePersonalProjectMilestoneAction,
-} from "@/features/personal/projects/actions";
-import {
-  addTeamProjectMilestoneAction,
-  deleteTeamProjectMilestoneAction,
-  updateTeamProjectMilestoneAction,
+  addWorkspaceProjectMilestoneAction,
+  deleteWorkspaceProjectMilestoneAction,
+  updateWorkspaceProjectMilestoneAction,
 } from "../actions";
 import { MilestoneDatePopover } from "./MilestoneDatePopover";
 import {
   ProjectMilestoneEditor,
   type MilestoneDraftInput,
 } from "./ProjectMilestoneEditor";
-import type { ProjectFormSpace } from "./ProjectForm";
-
 export interface ProjectMilestonesSectionProps {
-  space: ProjectFormSpace;
+  /** 项目归属的工作空间。 */
+  workspaceId: string;
   projectId: string;
   /** RSC 注入（dueDate ASC NULLS LAST 排序）。 */
   milestones: ProjectMilestone[];
-  /** 团队 owner/admin、个人 owner 才为 true。 */
+  /** owner/admin 才为 true。 */
   canManage: boolean;
   /** 增删成功后的附加回调（嵌入 Drawer 等自有数据面时重取列表）。 */
   onChanged?: () => void;
@@ -56,7 +50,7 @@ export interface ProjectMilestonesSectionProps {
  * 二次确认，失败保持弹窗）。删除成功静默 + refresh（严格极简）。
  */
 export function ProjectMilestonesSection({
-  space,
+  workspaceId,
   projectId,
   milestones,
   canManage,
@@ -95,20 +89,13 @@ export function ProjectMilestonesSection({
     setSubmitting(true);
 
     try {
-      const result =
-        space.kind === "team"
-          ? await addTeamProjectMilestoneAction({
-              teamId: space.teamId,
-              projectId,
-              name: draft.name,
-              description: draft.description,
-              dueDate: draft.dueDate,
-            })
-          : await addPersonalProjectMilestoneAction(projectId, {
-              name: draft.name,
-              description: draft.description,
-              dueDate: draft.dueDate,
-            });
+      const result = await addWorkspaceProjectMilestoneAction({
+        workspaceId,
+        projectId,
+        name: draft.name,
+        description: draft.description,
+        dueDate: draft.dueDate,
+      });
 
       if (!result.ok) {
         toast.error(result.errors.form ?? result.errors.milestones ?? tErrors("operationFailed"));
@@ -133,10 +120,12 @@ export function ProjectMilestonesSection({
     setSubmitting(true);
 
     try {
-      const result =
-        space.kind === "team"
-          ? await updateTeamProjectMilestoneAction({ teamId: space.teamId, projectId, milestoneId, ...input })
-          : await updatePersonalProjectMilestoneAction(projectId, milestoneId, input);
+      const result = await updateWorkspaceProjectMilestoneAction({
+        workspaceId,
+        projectId,
+        milestoneId,
+        ...input,
+      });
 
       if (!result.ok) {
         toast.error(result.errors.form ?? result.errors.milestones ?? tErrors("operationFailed"));
@@ -158,14 +147,11 @@ export function ProjectMilestonesSection({
     setDeleting(true);
 
     try {
-      const result =
-        space.kind === "team"
-          ? await deleteTeamProjectMilestoneAction({
-              teamId: space.teamId,
-              projectId,
-              milestoneId: deleteTarget.id,
-            })
-          : await deletePersonalProjectMilestoneAction(projectId, deleteTarget.id);
+      const result = await deleteWorkspaceProjectMilestoneAction({
+        workspaceId,
+        projectId,
+        milestoneId: deleteTarget.id,
+      });
 
       if (!result.ok) {
         toast.error(result.errors.form ?? tErrors("operationFailed"));

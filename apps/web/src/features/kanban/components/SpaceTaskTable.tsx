@@ -19,19 +19,14 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/shadcn/dropdown-menu";
-import {
-  deletePersonalTasksAction,
-  updatePersonalTaskAction,
-  updatePersonalTasksAction,
-} from "@/features/personal/tasks/actions";
 import { TaskTags } from "@/features/tags/components/TaskTags";
 import { canEditTask } from "@open-doing/core/features/tasks/permissions";
 import {
-  deleteTeamTasksAction,
-  updateTeamTaskAction,
-  updateTeamTasksAction,
+  deleteWorkspaceTasksAction,
+  updateWorkspaceTaskAction,
+  updateWorkspaceTasksAction,
 } from "@/features/tasks/actions";
-import type { TeamRole } from "@open-doing/core/features/teams/permissions";
+import type { WorkspaceRole } from "@open-doing/types";
 import {
   appendTaskOrigin,
   DEFAULT_TASK_PAGE_SIZE,
@@ -41,7 +36,7 @@ import {
 
 import { useListFilters } from "../list-filters-context";
 import { filterTaskRows, sortTaskRows } from "../sort-task-rows";
-import type { KanbanCardItem, TeamKanbanCardItem } from "@open-doing/core/features/kanban/service";
+import type { KanbanCardItem } from "@open-doing/core/features/kanban/service";
 import {
   DueLabel,
   firstError,
@@ -50,28 +45,21 @@ import {
   STATUS_ORDER,
 } from "./SpaceKanban";
 
-/**
- * 组件内部行模型：个人行没有指派人字段，团队行在基类上补充
- * `assigneeId` / `assigneeName`（可选，运行时由 variant 决定是否存在）。
- */
-type TaskRow = KanbanCardItem & {
-  assigneeId?: string | null;
-  assigneeName?: string | null;
-};
+/** 组件内部行模型（工作空间看板卡片）。 */
+type TaskRow = KanbanCardItem;
 
-/** 空间级任务列表入参（个人 / 团队共用，团队专有字段可选）。 */
+/** 工作空间任务列表入参。 */
 export interface SpaceTaskTableProps {
-  variant: "personal" | "team";
-  /** 运行时由 variant 决定：个人传 `KanbanCardItem[]`，团队传 `TeamKanbanCardItem[]`。 */
-  rows: KanbanCardItem[] | TeamKanbanCardItem[];
+  rows: KanbanCardItem[];
   /** 今天（Asia/Shanghai，`YYYY-MM-DD`），逾期 / 临期判定用。 */
   today: string;
   /** taskId → 详情页 href（RSC 用 routes builder 生成，可能缺少部分卡片）。 */
   taskHrefs: Record<string, string>;
-  // 团队专有
-  teamId?: string;
-  teamSlug?: string;
-  role?: TeamRole;
+  /** 任务归属的工作空间。 */
+  workspaceId: string;
+  /** 当前成员角色（行级编辑权与批量操作授权用）。 */
+  role?: WorkspaceRole;
+  /** 当前用户 id。 */
   actorId?: string;
   /**
    * 详情链接来源。传 `"tasks"` 时行标题链接带 `?from=tasks&view=list`，
@@ -169,14 +157,14 @@ function TaskRowStatusPill({
 }
 
 /**
- * 空间级任务列表（个人 / 团队共用，任务页「列表」视图）。
+ * 工作空间任务列表（任务页「列表」视图）。
  *
- * - 7 列：标题 / 项目 / 标签 / 优先级 / 状态 / 进度 / 截止；团队在状态后
- *   插入负责人列（8 列）；项目上下文（`taskOrigin="project"`）同表仅一个
- *   项目，所属项目列不渲染；标题链接 + 行内状态切换即 v1 全部行内能力，无操作列；
+ * - 8 列：标题 / 项目 / 标签 / 优先级 / 状态 / 负责人 / 进度 / 截止；
+ *   项目上下文（`taskOrigin="project"`）同表仅一个项目，所属项目列不渲染；
+ *   标题链接 + 行内状态切换即 v1 全部行内能力，无操作列；
  * - 默认排序 `sortTaskRows`（截止升序 null 最后，同日优先级高在前）；
  * - 状态切换乐观更新（sync props → state during render），失败回滚并 toast，
- *   action 分支与错误口径照抄 `SpaceKanban`（个人 / 团队 / 缺 teamId 三分支）；
+ *   错误口径照抄 `SpaceKanban`；
  * - 截止列复用看板 `DueLabel`（逾期红 / 临期琥珀 / done 完成日期，`today` 口径）；
  * - 客户端分页：默认每页 10 条（可选 20 / 50），条数超过 10 才出现分页行；
  *   换筛选 / 换条数回第 1 页，页码越界渲染期收敛（行集合刷新不跳页）；
@@ -184,11 +172,10 @@ function TaskRowStatusPill({
  *   「← 返回任务」据此回到同一页（`lib/task-origin`）。
  */
 export function SpaceTaskTable({
-  variant,
   rows,
   today,
   taskHrefs,
-  teamId,
+  workspaceId,
   role,
   actorId,
   taskOrigin,
@@ -256,10 +243,8 @@ export function SpaceTaskTable({
     status: TaskStatus;
   } | null>(null);
 
-  /** 编辑权只看角色 / 责任人；个人空间恒可编辑。 */
+  /** 编辑权只看角色 / 责任人。 */
   function canEditRow(row: TaskRow): boolean {
-    if (variant === "personal") return true;
-
     return canEditTask({
       role: role ?? null,
       actorId: actorId ?? "",
@@ -288,22 +273,10 @@ export function SpaceTaskTable({
       );
 
     try {
-      let errors: Record<string, string> | null = null;
-
-      if (variant === "personal") {
-        const result = await updatePersonalTaskAction(row.id, { status });
-        if (!result.ok) errors = result.errors;
-      } else if (teamId) {
-        const result = await updateTeamTaskAction(row.id, { teamId, status });
-        if (!result.ok) errors = result.errors;
-      } else {
+      const result = await updateWorkspaceTaskAction(row.id, { workspaceId, status });
+      if (!result.ok) {
         revert();
-        return;
-      }
-
-      if (errors) {
-        revert();
-        toast.error(firstError(errors, tErrors("operationFailed")));
+        toast.error(firstError(result.errors, tErrors("operationFailed")));
         return;
       }
 
@@ -318,12 +291,13 @@ export function SpaceTaskTable({
 
   async function changeBatchStatus(ids: string[], value: string) {
     const status = value as TaskStatus;
-    let result: Awaited<ReturnType<typeof updateTeamTasksAction>>;
+    let result: Awaited<ReturnType<typeof updateWorkspaceTasksAction>>;
     try {
-      result =
-        variant === "personal"
-          ? await updatePersonalTasksAction(ids, { status })
-          : await updateTeamTasksAction({ teamId: teamId!, ids, patch: { status } });
+      result = await updateWorkspaceTasksAction({
+        workspaceId,
+        ids,
+        patch: { status },
+      });
     } catch {
       toast.error(tCommon("networkError"));
       throw new Error("Batch status request failed");
@@ -338,12 +312,13 @@ export function SpaceTaskTable({
 
   async function changeBatchPriority(ids: string[], value: string) {
     const priority = value as "high" | "medium" | "low";
-    let result: Awaited<ReturnType<typeof updateTeamTasksAction>>;
+    let result: Awaited<ReturnType<typeof updateWorkspaceTasksAction>>;
     try {
-      result =
-        variant === "personal"
-          ? await updatePersonalTasksAction(ids, { priority })
-          : await updateTeamTasksAction({ teamId: teamId!, ids, patch: { priority } });
+      result = await updateWorkspaceTasksAction({
+        workspaceId,
+        ids,
+        patch: { priority },
+      });
     } catch {
       toast.error(tCommon("networkError"));
       throw new Error("Batch priority request failed");
@@ -357,12 +332,9 @@ export function SpaceTaskTable({
   }
 
   async function deleteBatchTasks(ids: string[]) {
-    let result: Awaited<ReturnType<typeof deleteTeamTasksAction>>;
+    let result: Awaited<ReturnType<typeof deleteWorkspaceTasksAction>>;
     try {
-      result =
-        variant === "personal"
-          ? await deletePersonalTasksAction(ids)
-          : await deleteTeamTasksAction({ teamId: teamId!, ids });
+      result = await deleteWorkspaceTasksAction({ workspaceId, ids });
     } catch {
       toast.error(tCommon("networkError"));
       throw new Error("Batch delete request failed");
@@ -420,12 +392,8 @@ export function SpaceTaskTable({
   const isProjectContext = taskOrigin === "project";
   // 项目详情是单项目数据面：使用更紧凑但不删列的列节奏，并让容器门控与
   // 表格真实 minWidth 同源，避免「已解除内滚但表格仍宽于容器」的裁切。
-  const projectMinWidth = variant === "team" ? 980 : 880;
-  const tableMinWidth = isProjectContext
-    ? projectMinWidth
-    : variant === "team"
-      ? 1080
-      : 920;
+  const projectMinWidth = 980;
+  const tableMinWidth = isProjectContext ? projectMinWidth : 1080;
   const projectColumnWidths = {
     milestone: 84,
     tags: 92,
@@ -437,14 +405,10 @@ export function SpaceTaskTable({
   } as const;
   // 类名保留完整字面量，Tailwind 容器查询变体才能在扫描期生成。
   const stickyHeader = isProjectContext
-    ? variant === "team"
-      ? "@min-[980px]:sticky @min-[980px]:top-0 @min-[980px]:bg-[var(--card)]"
-      : "@min-[880px]:sticky @min-[880px]:top-0 @min-[880px]:bg-[var(--card)]"
+    ? "@min-[980px]:sticky @min-[980px]:top-0 @min-[980px]:bg-[var(--card)]"
     : "@min-[861px]:sticky @min-[861px]:top-0 @min-[861px]:bg-[var(--card)]";
   const overflowGate = isProjectContext
-    ? variant === "team"
-      ? "@min-[980px]:overflow-visible"
-      : "@min-[880px]:overflow-visible"
+    ? "@min-[980px]:overflow-visible"
     : "@min-[861px]:overflow-visible";
 
   const columns: DataTableColumn<TaskRow>[] = [
@@ -482,7 +446,7 @@ export function SpaceTaskTable({
           header: t("projectLabel"),
           meta: { width: 110, headerClassName: stickyHeader },
           cell: ({ row: { original: row } }: { row: { original: TaskRow } }) => (
-            <ProjectTag variant={variant} projectName={row.projectName} />
+            <ProjectTag projectName={row.projectName} />
           ),
         } satisfies DataTableColumn<TaskRow>]
       : []),
@@ -531,33 +495,31 @@ export function SpaceTaskTable({
         />
       ),
     },
-    ...(variant === "team"
-      ? [{
-          id: "assignee",
-          header: t("assigneeLabel"),
-          meta: {
-            width: isProjectContext ? projectColumnWidths.assignee : 120,
-            headerClassName: stickyHeader,
-            cellClassName: "whitespace-nowrap",
-          },
-          cell: ({ row: { original: row } }: { row: { original: TaskRow } }) =>
-            row.assigneeName ? (
-              <span className="flex items-center gap-2 text-[13px] text-[var(--ink-900)]">
-                {/* Avatar color is keyed by user id; "" is a deterministic sentinel never seeded from the name. */}
-                <UserAvatar
-                  userId={row.assigneeId ?? ""}
-                  name={row.assigneeName}
-                  size={26}
-                />
-                <span className="min-w-0 truncate">{row.assigneeName}</span>
-              </span>
-            ) : (
-              <span className="text-[13px] text-[var(--ink-400)]">
-                {t("unassigned")}
-              </span>
-            ),
-        } satisfies DataTableColumn<TaskRow>]
-      : []),
+    {
+      id: "assignee",
+      header: t("assigneeLabel"),
+      meta: {
+        width: isProjectContext ? projectColumnWidths.assignee : 120,
+        headerClassName: stickyHeader,
+        cellClassName: "whitespace-nowrap",
+      },
+      cell: ({ row: { original: row } }: { row: { original: TaskRow } }) =>
+        row.assigneeName ? (
+          <span className="flex items-center gap-2 text-[13px] text-[var(--ink-900)]">
+            {/* Avatar color is keyed by user id; "" is a deterministic sentinel never seeded from the name. */}
+            <UserAvatar
+              userId={row.assigneeId ?? ""}
+              name={row.assigneeName}
+              size={26}
+            />
+            <span className="min-w-0 truncate">{row.assigneeName}</span>
+          </span>
+        ) : (
+          <span className="text-[13px] text-[var(--ink-400)]">
+            {t("unassigned")}
+          </span>
+        ),
+    },
     {
       id: "progress",
       header: t("colProgress"),

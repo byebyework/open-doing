@@ -29,7 +29,8 @@ export interface DocumentsCardProps {
   /** 已挂靠到目标对象的文档（服务层按可见性过滤）。 */
   documents: Document[];
   target: { kind: "task"; taskId: string } | { kind: "project"; projectId: string };
-  space: { kind: "team"; teamId: string; teamSlug: string } | { kind: "personal" };
+  /** 所在工作空间（新建并挂靠以工作空间位置创建）。 */
+  space: { workspaceId: string; workspaceSlug: string };
   canLink: boolean;
   viewerId: string;
   /** 视觉外壳：默认 card 供项目详情；bare 供任务详情开放画布。 */
@@ -38,8 +39,7 @@ export interface DocumentsCardProps {
 
 /**
  * 详情页文档卡片：已挂文档行（点开直达 + × 解除，无二次确认）+
- * 「挂靠文档」选取弹窗 + 「新建并挂靠」（团队空间以团队位置创建，
- * 个人空间保持私有创建——两处都无需升级挂靠）。
+ * 「挂靠文档」选取弹窗 + 「新建并挂靠」（以工作空间位置创建，无需升级挂靠）。
  */
 export function DocumentsCard({
   documents,
@@ -57,8 +57,7 @@ export function DocumentsCard({
 
   const actionTarget: DocumentTargetInput =
     target.kind === "task" ? { taskId: target.taskId } : { projectId: target.projectId };
-  const actionSpace: DocumentSpaceInput =
-    space.kind === "team" ? { kind: "team", teamId: space.teamId } : { kind: "personal" };
+  const actionSpace: DocumentSpaceInput = { workspaceId: space.workspaceId };
 
   const untitled = t("noTitle");
 
@@ -89,7 +88,7 @@ export function DocumentsCard({
     try {
       const created = await createDocumentAction({
         space: actionSpace,
-        ...(space.kind === "team" ? { locationType: "team" as const } : {}),
+        locationType: "workspace",
       });
       if (!created.ok) {
         toast.error(created.errors.form ?? t("createFailed"));

@@ -17,7 +17,7 @@ import zh from "@/i18n/messages/zh.json";
 import {
   addProjectDependencyAction,
   removeProjectDependencyAction,
-  updateTeamProjectAction,
+  updateWorkspaceProjectAction,
 } from "../actions";
 import { ProjectPropertiesPanel } from "./ProjectPropertiesPanel";
 
@@ -37,20 +37,19 @@ vi.mock("../actions", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../actions")>();
   return {
     ...actual,
-    updateTeamProjectAction: vi.fn(),
+    updateWorkspaceProjectAction: vi.fn(),
     addProjectDependencyAction: vi.fn(),
     removeProjectDependencyAction: vi.fn(),
   };
 });
 
-const mockUpdate = vi.mocked(updateTeamProjectAction);
+const mockUpdate = vi.mocked(updateWorkspaceProjectAction);
 const mockAddDependency = vi.mocked(addProjectDependencyAction);
 const mockRemoveDependency = vi.mocked(removeProjectDependencyAction);
 
 const project: Project = {
   id: "p1",
-  teamId: "team-1",
-  ownerId: null,
+  workspaceId: "ws-1",
   name: "项目甲",
   slug: "p1",
   status: "backlog",
@@ -109,7 +108,7 @@ describe("ProjectPropertiesPanel 成员行", () => {
             project={project}
             memberPool={roster}
             canManage
-            space={{ kind: "team", teamId: "team-1" }}
+            workspaceId="ws-1"
           />
         </NextIntlClientProvider>,
       );
@@ -139,7 +138,7 @@ describe("ProjectPropertiesPanel 成员行", () => {
             project={project}
             memberPool={roster}
             canManage
-            space={{ kind: "team", teamId: "team-1" }}
+            workspaceId="ws-1"
           />
         </NextIntlClientProvider>,
       );
@@ -167,7 +166,7 @@ describe("ProjectPropertiesPanel 成员行", () => {
             project={project}
             memberPool={roster}
             canManage
-            space={{ kind: "team", teamId: "team-1" }}
+            workspaceId="ws-1"
           />
         </NextIntlClientProvider>,
       );
@@ -208,7 +207,7 @@ describe("ProjectPropertiesPanel 成员行", () => {
             project={manyProject}
             memberPool={manyRoster}
             canManage
-            space={{ kind: "team", teamId: "team-1" }}
+            workspaceId="ws-1"
           />
         </NextIntlClientProvider>,
       );
@@ -232,7 +231,7 @@ describe("ProjectPropertiesPanel 成员行", () => {
             project={project}
             memberPool={roster}
             canManage
-            space={{ kind: "team", teamId: "team-1" }}
+            workspaceId="ws-1"
           />
         </NextIntlClientProvider>,
       );
@@ -263,7 +262,7 @@ describe("ProjectPropertiesPanel 成员行", () => {
             project={project}
             memberPool={roster}
             canManage
-            space={{ kind: "team", teamId: "team-1" }}
+            workspaceId="ws-1"
           />
         </NextIntlClientProvider>,
       );
@@ -293,7 +292,7 @@ describe("ProjectPropertiesPanel 成员行", () => {
             project={project}
             memberPool={roster}
             canManage
-            space={{ kind: "team", teamId: "team-1" }}
+            workspaceId="ws-1"
           />
         </NextIntlClientProvider>,
       );
@@ -385,7 +384,7 @@ describe("ProjectPropertiesPanel 依赖行", () => {
             project={projectOverride ?? project}
             memberPool={roster}
             canManage={canManage}
-            space={{ kind: "team", teamId: "team-1" }}
+            workspaceId="ws-1"
             dependencies={dependencies}
             dependencyPool={dependencyPool}
             spacePath={spacePath}
@@ -415,7 +414,7 @@ describe("ProjectPropertiesPanel 依赖行", () => {
     ).toBeNull();
   });
 
-  it("canManage：点 × 调团队 remove，+ 勾选调 add", async () => {
+  it("canManage：点 × 调 remove，+ 勾选调 add", async () => {
     renderPanel({
       canManage: true,
       dependencies: {
@@ -428,7 +427,7 @@ describe("ProjectPropertiesPanel 依赖行", () => {
     click('[data-testid="properties-dependency-remove-blockedBy-d1"]');
     await act(async () => {});
     expect(mockRemoveDependency).toHaveBeenCalledWith({
-      teamId: "team-1",
+      workspaceId: "ws-1",
       projectId: "p1",
       direction: "blockedBy",
       targetId: "d1",
@@ -439,7 +438,7 @@ describe("ProjectPropertiesPanel 依赖行", () => {
     await act(async () => {});
     await act(async () => {});
     expect(mockAddDependency).toHaveBeenCalledWith({
-      teamId: "team-1",
+      workspaceId: "ws-1",
       projectId: "p1",
       direction: "blockedBy",
       targetId: "c2",
@@ -471,7 +470,7 @@ describe("ProjectPropertiesPanel 依赖行", () => {
     await act(async () => {});
 
     expect(mockAddDependency).toHaveBeenCalledWith({
-      teamId: "team-1",
+      workspaceId: "ws-1",
       projectId: "p1",
       direction: "blockedBy",
       targetId: "c2",

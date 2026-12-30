@@ -8,14 +8,13 @@ import { toast } from "sonner";
 import type { Tag } from "@open-doing/types";
 
 import { setTaskTagsAction } from "../actions";
-import { TaskTagPicker, type PickerSpace } from "./TaskTagPicker";
+import { TaskTagPicker } from "./TaskTagPicker";
 import { TaskTags } from "./TaskTags";
 
 /** TaskTagsCell 入参：表格标签列 / 详情行内标签行的统一单元。 */
 export interface TaskTagsCellProps {
   taskId: string;
-  space: PickerSpace;
-  /** 当前空间标签池（RSC 注入）。 */
+  /** 当前工作空间标签池（RSC 注入）。 */
   pool: Tag[];
   /** 任务当前标签（读路径已解析；被删标签不在内）。 */
   tags: Tag[];
@@ -30,7 +29,7 @@ export interface TaskTagsCellProps {
  * 统一入口（icon popover，即改即存走 setTaskTagsAction）；
  * 空标签且可编辑时常驻低对比 ghost 按钮（键盘可达，非 hover 揭示）。
  */
-export function TaskTagsCell({ taskId, space, pool, tags, canEdit, max = 2 }: TaskTagsCellProps) {
+export function TaskTagsCell({ taskId, pool, tags, canEdit, max = 2 }: TaskTagsCellProps) {
   const t = useTranslations("tags");
   const router = useRouter();
   const [current, setCurrent] = useState<Tag[]>(tags);
@@ -65,7 +64,6 @@ export function TaskTagsCell({ taskId, space, pool, tags, canEdit, max = 2 }: Ta
     <span className="inline-flex items-center gap-1.5" data-testid="task-tags-cell">
       {isEmpty ? null : <TaskTags tags={current} max={max} />}
       <TaskTagPicker
-        space={space}
         pool={pool}
         value={current.map((tag) => tag.id)}
         onChange={onChange}

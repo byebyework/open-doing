@@ -31,16 +31,10 @@ import {
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { PriorityChip, PriorityDot } from "@/components/ui/PriorityChip";
 import {
-  deletePersonalProjectAction,
-  deletePersonalProjectsAction,
-  updatePersonalProjectStatusAction,
-  updatePersonalProjectsStatusAction,
-} from "@/features/personal/projects/actions";
-import {
-  deleteTeamProjectAction,
-  deleteTeamProjectsAction,
-  updateTeamProjectStatusAction,
-  updateTeamProjectsStatusAction,
+  deleteWorkspaceProjectAction,
+  deleteWorkspaceProjectsAction,
+  updateWorkspaceProjectStatusAction,
+  updateWorkspaceProjectsStatusAction,
 } from "../actions";
 import {
   DEFAULT_PROJECT_LIST_VIEW,
@@ -49,7 +43,6 @@ import {
   type ProjectListView,
   type ProjectSort,
 } from "@/lib/project-list-view";
-import type { ProjectFormSpace } from "./ProjectForm";
 import { ProjectStatusIcon, ProjectStatusPill } from "./ProjectStatusPill";
 
 /** 每页行数（客户端分页；筛选变化重置页码）。 */
@@ -66,9 +59,9 @@ export interface ProjectListRow {
   priority: TaskPriority;
   tags: Tag[];
   status: ProjectStatus;
-  /** 团队负责人；个人空间为 null。 */
+  /** 项目负责人；未设置时为 null。 */
   lead: ProjectMemberRef | null;
-  /** 项目成员视图（团队空间组装；个人空间空数组）。 */
+  /** 项目成员视图（工作空间组装）。 */
   members: ProjectMemberRef[];
   /** 0–100 整数（RSC 侧 Math.round(progress*100)）。 */
   progressPercent: number;
@@ -205,14 +198,15 @@ function isOverdue(row: ProjectListRow, today: string): boolean {
 /** 项目列表表格：筛选栏 + 客户端分页 + 项目链接与行内状态/操作。 */
 export function ProjectListTable({
   rows,
-  space,
+  workspaceId,
   canManage,
   today,
   initialView = DEFAULT_PROJECT_LIST_VIEW,
 }: {
   rows: ProjectListRow[];
-  space: ProjectFormSpace;
-  /** 团队 owner/admin、个人 owner（状态就地改 + Drawer 里程碑管理入口）。 */
+  /** 项目归属的工作空间。 */
+  workspaceId: string;
+  /** owner/admin（状态就地改 + Drawer 里程碑管理入口）。 */
   canManage: boolean;
   /** 上海时区的今天，由 RSC 传入以保证服务端/客户端判定一致。 */
   today: string;
@@ -226,12 +220,11 @@ export function ProjectListTable({
   const tDashboard = useTranslations("dashboard");
   const router = useRouter();
   const [view, setView] = useState<ProjectListView>(initialView);
-  const spaceKey = space.kind === "team" ? space.teamId : "personal";
-  const [previousSpaceKey, setPreviousSpaceKey] = useState(spaceKey);
+  const [previousViewKey, setPreviousViewKey] = useState(initialView);
   // Router.refresh() may carry stale RSC search params after history.replaceState.
-  // Reset from props only for a real space switch; popstate handles history navigation.
-  if (previousSpaceKey !== spaceKey) {
-    setPreviousSpaceKey(spaceKey);
+  // Reset from props only for a real view switch; popstate handles history navigation.
+  if (previousViewKey !== initialView) {
+    setPreviousViewKey(initialView);
     setView(initialView);
   }
   const selectionResetKey = projectListViewToParams(view).toString();
@@ -256,10 +249,11 @@ export function ProjectListTable({
   const changeStatus = async (row: ProjectListRow, status: ProjectStatus) => {
     if (!canManage || status === row.status) return;
     try {
-      const result =
-        space.kind === "team"
-          ? await updateTeamProjectStatusAction({ teamId: space.teamId, projectId: row.id, status })
-          : await updatePersonalProjectStatusAction(row.id, status);
+      const result = await updateWorkspaceProjectStatusAction({
+        workspaceId,
+        projectId: row.id,
+        status,
+      });
       if (!result.ok) {
         toast.error(result.errors.form ?? tErrors("operationFailed"));
         return;
@@ -274,10 +268,10 @@ export function ProjectListTable({
     if (!pendingDelete || deleting) return;
     setDeleting(true);
     try {
-      const result =
-        space.kind === "team"
-          ? await deleteTeamProjectAction({ teamId: space.teamId, projectId: pendingDelete.id })
-          : await deletePersonalProjectAction(pendingDelete.id);
+      const result = await deleteWorkspaceProjectAction({
+        workspaceId,
+        projectId: pendingDelete.id,
+      });
       if (!result.ok) {
         toast.error(result.errors.form ?? tErrors("operationFailed"));
         return;
@@ -294,12 +288,9 @@ export function ProjectListTable({
   const changeBatchStatus = async (ids: string[], value: string) => {
     if (!canManage) return;
     const status = value as ProjectStatus;
-    let result: Awaited<ReturnType<typeof updateTeamProjectsStatusAction>>;
+    let result: Awaited<ReturnType<typeof updateWorkspaceProjectsStatusAction>>;
     try {
-      result =
-        space.kind === "team"
-          ? await updateTeamProjectsStatusAction({ teamId: space.teamId, ids, status })
-          : await updatePersonalProjectsStatusAction(ids, status);
+      result = await updateWorkspaceProjectsStatusAction({ workspaceId, ids, status });
     } catch {
       toast.error(tErrors("operationFailed"));
       throw new Error("Batch status request failed");
@@ -314,12 +305,9 @@ export function ProjectListTable({
 
   const deleteBatchProjects = async (ids: string[]) => {
     if (!canManage) return;
-    let result: Awaited<ReturnType<typeof deleteTeamProjectsAction>>;
+    let result: Awaited<ReturnType<typeof deleteWorkspaceProjectsAction>>;
     try {
-      result =
-        space.kind === "team"
-          ? await deleteTeamProjectsAction({ teamId: space.teamId, ids })
-          : await deletePersonalProjectsAction(ids);
+      result = await deleteWorkspaceProjectsAction({ workspaceId, ids });
     } catch {
       toast.error(tErrors("operationFailed"));
       throw new Error("Batch delete request failed");
@@ -470,8 +458,8 @@ export function ProjectListTable({
     { value: "priority_desc", label: t("sortPriority") },
   ];
 
-  // 团队 7 列（含负责人）；个人 6 列（负责人恒为自己，不展示）。
-  const showLeadColumn = space.kind === "team";
+  // 7 列（含负责人）：工作空间项目可指派给任意成员，负责人列有信息量。
+  const showLeadColumn = true;
 
   const leadColumn: DataTableColumn<ProjectListRow> = {
     accessorKey: "lead",

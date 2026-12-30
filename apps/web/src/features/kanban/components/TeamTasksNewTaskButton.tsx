@@ -5,12 +5,12 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/shadcn/button";
-import { NewTeamTaskModal } from "@/features/tasks/components/NewTeamTaskModal";
+import { NewTaskModal } from "@/features/tasks/components/NewTaskModal";
 import type { Tag } from "@open-doing/types";
 
-/** 团队空间任务页头「新建任务」：复用团队新建任务弹窗（成员均可见）。 */
+/** 任务页头「新建任务」：复用工作空间新建任务弹窗（成员均可见）。 */
 export function TeamTasksNewTaskButton({
-  teamId,
+  workspaceId,
   projects,
   defaultProjectId,
   members,
@@ -18,16 +18,16 @@ export function TeamTasksNewTaskButton({
   tagPool,
   milestoneOptionsByProject,
 }: {
-  teamId: string;
-  /** 可选的团队项目（当前空间可见范围）。 */
+  workspaceId: string;
+  /** 可选的工作空间项目（当前可见范围）。 */
   projects: { id: string; name: string }[];
   /** 当前 URL 筛选的项目；作为弹窗默认选中项（可改）。 */
   defaultProjectId?: string | null;
-  /** 可指派的团队成员。 */
-  members: { id: string; name: string }[];
+  /** 可指派的工作空间成员。 */
+  members?: { id: string; name: string }[];
   /** 默认责任人（通常为当前用户）。 */
   defaultAssigneeId?: string | null;
-  /** 本团队任务类型标签池（RSC 注入；为空时弹窗不渲染标签选择区）。 */
+  /** 本工作空间任务类型标签池（RSC 注入；为空时弹窗不渲染标签选择区）。 */
   tagPool: Tag[];
   /** 按项目预加载的里程碑选项。 */
   milestoneOptionsByProject: Record<string, { id: string; name: string }[]>;
@@ -40,9 +40,9 @@ export function TeamTasksNewTaskButton({
     <>
       <Button onClick={() => setOpen(true)}>{t("newTaskButton")}</Button>
 
-      <NewTeamTaskModal
+      <NewTaskModal
         open={open}
-        teamId={teamId}
+        workspaceId={workspaceId}
         projects={projects}
         defaultProjectId={defaultProjectId}
         members={members}

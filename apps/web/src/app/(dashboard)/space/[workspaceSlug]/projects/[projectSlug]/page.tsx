@@ -156,7 +156,6 @@ export default async function WorkspaceProjectPage({
   // 面板用项目快照：members 由 listProjectMembers 装载（getWorkspaceProjectBySlug 不带成员），
   // Properties 卡据此回显成员；否则保存刷新后回显未设置。
   const detailProject = { ...project, members: projectMembers };
-  const space = { kind: "team" as const, teamId: workspace.id };
   const spacePath = `/space/${workspace.slug}`;
 
   // ---- 动态 tab：活动 + 评论时间线（最近 100 条，createdAt 倒序）----
@@ -212,12 +211,10 @@ export default async function WorkspaceProjectPage({
         }))}
       >
         <SpaceTaskTable
-          variant="team"
           rows={rows}
           today={today}
           taskHrefs={taskHrefs}
-          teamId={workspace.id}
-          teamSlug={workspace.slug}
+          workspaceId={workspace.id}
           role={membership.role}
           actorId={user.id}
           taskOrigin="project"
@@ -245,7 +242,7 @@ export default async function WorkspaceProjectPage({
         actions={
           canCreateTasks ? (
             <TeamProjectHeader
-              teamId={workspace.id}
+              workspaceId={workspace.id}
               project={{
                 id: project.id,
                 name: project.name,
@@ -278,13 +275,13 @@ export default async function WorkspaceProjectPage({
               project={detailProject}
               memberPool={memberRoster}
               canManage={canManageProjects}
-              space={space}
+              workspaceId={workspace.id}
               dependencies={dependencies}
               dependencyPool={dependencyPool}
               spacePath={spacePath}
             />
             <ProjectMilestonesPanel
-              space={space}
+              workspaceId={workspace.id}
               projectId={project.id}
               milestones={milestoneProgress.map((item) => item.milestone)}
               progress={Object.fromEntries(
@@ -320,7 +317,7 @@ export default async function WorkspaceProjectPage({
                   projectMembers.find((m) => m.id === project.leadId) ?? null
                 }
                 canManage={canManageProjects}
-                space={space}
+                workspaceId={workspace.id}
                 dependencies={dependencies}
                 dependencyPool={dependencyPool}
                 spacePath={spacePath}
@@ -329,11 +326,7 @@ export default async function WorkspaceProjectPage({
                 <DocumentsCard
                   documents={documents}
                   target={{ kind: "project", projectId: project.id }}
-                  space={{
-                    kind: "team",
-                    teamId: workspace.id,
-                    teamSlug: workspace.slug,
-                  }}
+                  space={{ workspaceId: workspace.id, workspaceSlug: workspace.slug }}
                   canLink
                   viewerId={user.id}
                 />

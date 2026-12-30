@@ -23,8 +23,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/shadcn/popover";
-import { NewTaskModal } from "@/features/personal/tasks/components/NewTaskModal";
-import { NewTeamTaskModal } from "@/features/tasks/components/NewTeamTaskModal";
+import { NewTaskModal } from "@/features/tasks/components/NewTaskModal";
 import {
   WEEKDAY_KEYS,
   daysBetween,
@@ -41,9 +40,8 @@ import {
 } from "./calendar-grid";
 import type { CalendarTaskItem, SpaceCalendarData } from "../service";
 
-/** 空间日历入参（个人 / 团队共用，团队专有入口由 variant 决定）。 */
+/** 工作空间日历入参。 */
 export interface SpaceCalendarProps {
-  variant: "personal" | "team";
   /** 所显示月份 "YYYY-MM"（页面已校验） */
   month: string;
   /** YYYY-MM-DD，服务端注入 */
@@ -53,8 +51,6 @@ export interface SpaceCalendarProps {
   taskHrefs: Record<string, string>;
   /** 模块根路径，翻月 push `${basePath}?month=YYYY-MM` */
   basePath: string;
-  /** 「N 项任务没有截止日期 →」的跳转 href；仅 variant=personal 使用 */
-  noDueHref?: string;
   /**
    * 格子「+」新建任务入口（可选；缺省则日历保持只读）。
    * 项目 / 成员选项由页面（服务端）取好传入，本组件只负责弹窗接线。
@@ -64,17 +60,17 @@ export interface SpaceCalendarProps {
 
 /** 格子「+」新建任务入口所需的选项数据。 */
 export interface SpaceCalendarCreateTask {
-  /** 个人 / 团队项目选项（新建弹窗项目下拉）。 */
+  /** 工作空间项目选项（新建弹窗项目下拉）。 */
   projects: { id: string; name: string }[];
-  /** 本空间 task 标签池（必传——缺省空池会渲染假空态）。 */
+  /** 本工作空间 task 标签池（必传——缺省空池会渲染假空态）。 */
   tagPool: Tag[];
   /** 按项目预加载的里程碑选项。 */
   milestoneOptionsByProject: Record<string, { id: string; name: string }[]>;
-  /** 团队空间专用：团队 ID（variant=team 时必填）。 */
-  teamId?: string;
-  /** 团队空间专用：可指派成员。 */
+  /** 任务归属的工作空间 ID。 */
+  workspaceId: string;
+  /** 可指派成员。 */
   members?: { id: string; name: string }[];
-  /** 团队空间专用：默认责任人（通常为当前用户）。 */
+  /** 默认责任人（通常为当前用户）。 */
   defaultAssigneeId?: string | null;
 }
 
@@ -150,41 +146,27 @@ function toneOf(item: CalendarTaskItem, today: string): Tone {
 }
 
 /**
- * 本周清单条目的右侧 meta（逐 variant 对齐原型）：
- * - 个人：done「已完成」/ 逾期 / 今天显示项目名 / 未来倒计时；
- * - 团队：done「已完成」/ 逾期 / 未来倒计时（今天无 meta）。
+ * 本周清单条目的右侧 meta：done「已完成」/ 逾期 / 未来倒计时（今天无 meta）。
  */
 /** 本周清单右侧 meta 描述符：文案 key 由 `WeekItem` 渲染期翻译。 */
 type WeekMeta =
   | { kind: "done" }
   | { kind: "overdue"; days: number }
-  | { kind: "project"; text: string }
   | { kind: "daysLeft"; days: number };
 
-function weekMeta(
-  item: CalendarTaskItem,
-  today: string,
-  variant: "personal" | "team",
-): WeekMeta | null {
+function weekMeta(item: CalendarTaskItem, today: string): WeekMeta | null {
   if (item.done) return { kind: "done" };
 
   const diff = daysBetween(today, item.dueDate);
 
   if (diff < 0) return { kind: "overdue", days: -diff };
 
-  if (diff === 0) {
-    // 原型：个人版今天组显示项目名作为 meta；团队版无 meta。
-    if (variant === "personal" && item.projectName) {
-      return { kind: "project", text: item.projectName };
-    }
-
-    return null;
-  }
+  if (diff === 0) return null;
 
   return { kind: "daysLeft", days: diff };
 }
 
-/** 团队负责人头像：首字 + 按 assigneeId 哈希的定色盘底色（chip 14px / 侧栏 16px）。 */
+/** 负责人头像：首字 + 按 assigneeId 哈希的定色盘底色（chip 14px / 侧栏 16px）。 */
 function AssigneeBadge({
   seed,
   name,
@@ -273,15 +255,13 @@ function TaskTitle({
 
 /**
  * 月网格单条任务 chip：胶囊形、左侧 3px 紧迫度色条、低饱和底，
- * 团队负责人前缀头像；done 无底色纯文本划线（对照 space-calendar-v2.html）。
+ * 负责人前缀头像；done 无底色纯文本划线（对照 space-calendar-v2.html）。
  */
 function CalendarChip({
-  variant,
   item,
   today,
   href,
 }: {
-  variant: "personal" | "team";
   item: CalendarTaskItem;
   today: string;
   href?: string;
@@ -307,21 +287,19 @@ function CalendarChip({
     >
       <span className={`w-[3px] shrink-0 ${CHIP_BAR_CLASS[tone]}`} />
 
-      {variant === "team" ? (
-        item.assigneeName ? (
-          // 拉伸容器内垂直居中：外层 items-stretch 供色条满高，头像固定
-          // 14px 若直接放进去会被顶到 chip 上沿（与文字基线错位）。
-          <span className="flex shrink-0 items-center pl-[3px]">
-            <AssigneeBadge
-              seed={item.assigneeId ?? item.assigneeName}
-              name={item.assigneeName}
-              size={14}
-            />
-          </span>
-        ) : (
-          <ChipUnassignedTag />
-        )
-      ) : null}
+      {item.assigneeName ? (
+        // 拉伸容器内垂直居中：外层 items-stretch 供色条满高，头像固定
+        // 14px 若直接放进去会被顶到 chip 上沿（与文字基线错位）。
+        <span className="flex shrink-0 items-center pl-[3px]">
+          <AssigneeBadge
+            seed={item.assigneeId ?? item.assigneeName}
+            name={item.assigneeName}
+            size={14}
+          />
+        </span>
+      ) : (
+        <ChipUnassignedTag />
+      )}
 
       <TaskTitle
         item={item}
@@ -343,7 +321,6 @@ function CalendarChip({
  *   （e2e 07 以 `td[title]` 定位日期格）。
  */
 function CalendarDayCell({
-  variant,
   cellDateKey,
   items,
   today,
@@ -351,7 +328,6 @@ function CalendarDayCell({
   taskHrefs,
   onAddTask,
 }: {
-  variant: "personal" | "team";
   cellDateKey: string;
   items: CalendarTaskItem[];
   today: string;
@@ -415,7 +391,6 @@ function CalendarDayCell({
         {visible.map((item) => (
           <CalendarChip
             key={item.id}
-            variant={variant}
             item={item}
             today={today}
             href={taskHrefs[item.id]}
@@ -471,19 +446,17 @@ function CalendarIcon() {
 
 /** 本周清单单条：标题 + 右侧 meta（时间线节点由日分组渲染）。 */
 function WeekItem({
-  variant,
   item,
   today,
   href,
 }: {
-  variant: "personal" | "team";
   item: CalendarTaskItem;
   today: string;
   href?: string;
 }) {
   const tCalendar = useTranslations("calendar");
   const tStatus = useTranslations("status");
-  const meta = weekMeta(item, today, variant);
+  const meta = weekMeta(item, today);
   const titleClassName = `min-w-0 flex-1 truncate ${
     item.done ? "line-through" : ""
   }`;
@@ -501,7 +474,7 @@ function WeekItem({
         item.done ? "text-[var(--ink-400)]" : "text-[var(--ink-900)]"
       }`}
     >
-      {variant === "team" ? <SidebarAssignee item={item} /> : null}
+      <SidebarAssignee item={item} />
 
       <TaskTitle item={item} href={href} className={titleClassName} />
 
@@ -513,9 +486,7 @@ function WeekItem({
             ? tStatus("completed")
             : meta.kind === "overdue"
               ? tCalendar("metaOverdue", { days: meta.days })
-              : meta.kind === "daysLeft"
-                ? tCalendar("metaDaysLeft", { days: meta.days })
-                : meta.text}
+              : tCalendar("metaDaysLeft", { days: meta.days })}
         </span>
       ) : null}
     </div>
@@ -524,13 +495,11 @@ function WeekItem({
 
 /** 「本月即将到期」单条：迷你日期块（大数字 + 月份角标）+ 标题 + 倒计时。 */
 function UpcomingItem({
-  variant,
   item,
   today,
   locale,
   href,
 }: {
-  variant: "personal" | "team";
   item: CalendarTaskItem;
   today: string;
   locale: string;
@@ -562,7 +531,7 @@ function UpcomingItem({
         </span>
       </span>
 
-      {variant === "team" ? <SidebarAssignee item={item} /> : null}
+      <SidebarAssignee item={item} />
 
       <TaskTitle
         item={item}
@@ -580,7 +549,7 @@ function UpcomingItem({
 }
 
 /**
- * 空间级 Calendar v2（个人 / 团队共用，对照 `space-calendar-v2.html`）。
+ * 工作空间 Calendar v2（对照 `space-calendar-v2.html`）。
  *
  * 视觉：无边框画布（去竖向格线、hover 浮现格底）、渐变今天盘 + 描边环、
  * 胶囊 chip（左色条 + 低饱和底）、固定格高内容截断；侧栏改为竖向时间线
@@ -597,13 +566,11 @@ function UpcomingItem({
  *   `new Date("YYYY-MM-DD")` 的 UTC 解析。
  */
 export function SpaceCalendar({
-  variant,
   month,
   today,
   data,
   taskHrefs,
   basePath,
-  noDueHref,
   createTask,
 }: SpaceCalendarProps) {
   const router = useRouter();
@@ -720,7 +687,6 @@ export function SpaceCalendar({
             className={`${tdProps.className ?? ""} p-0 align-top`}
           >
             <CalendarDayCell
-              variant={variant}
               cellDateKey={key}
               items={itemsByDate.get(key) ?? []}
               today={today}
@@ -732,7 +698,7 @@ export function SpaceCalendar({
         );
       },
     }),
-    [variant, itemsByDate, today, month, taskHrefs, createTask],
+    [itemsByDate, today, month, taskHrefs, createTask],
   );
 
   const upcomingVisible = upcomingExpanded
@@ -759,33 +725,13 @@ export function SpaceCalendar({
     <div>
       {/* ===== 顶部说明行（原型 filterbar） ===== */}
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        {variant === "personal" ? (
-          data.noDueCount > 0 ? (
-            <span className="text-[12px] text-[var(--ink-400)]">
-              {noDueHref ? (
-                <Link
-                  href={noDueHref}
-                  className="font-medium text-[var(--purple-600)] hover:underline"
-                >
-                  {tCalendar("noDueLink", { count: data.noDueCount })}
-                </Link>
-              ) : (
-                <span className="font-medium text-[var(--purple-600)]">
-                  {tCalendar("noDueLink", { count: data.noDueCount })}
-                </span>
-              )}
-              {tCalendar("viewInDashboard")}
-            </span>
-          ) : null
-        ) : (
-          // 未指派任务上日历的说明收敛为 ⓘ 徽章，触发器保留短摘要。
-          <HintBadge
-            ariaLabel={tCalendar("teamHintAria")}
-            summary={tCalendar("teamHintSummary")}
-            title={tCalendar("teamHintTitle")}
-            items={[tCalendar("teamHint"), tCalendar("teamHintClick")]}
-          />
-        )}
+        {/* 未指派任务上日历的说明收敛为 ⓘ 徽章，触发器保留短摘要。 */}
+        <HintBadge
+          ariaLabel={tCalendar("teamHintAria")}
+          summary={tCalendar("teamHintSummary")}
+          title={tCalendar("teamHintTitle")}
+          items={[tCalendar("teamHint"), tCalendar("teamHintClick")]}
+        />
 
         <span className="flex-1" />
         <HintBadge
@@ -1014,7 +960,6 @@ export function SpaceCalendar({
                       {group.items.map((item) => (
                         <WeekItem
                           key={item.id}
-                          variant={variant}
                           item={item}
                           today={today}
                           href={taskHrefs[item.id]}
@@ -1047,7 +992,6 @@ export function SpaceCalendar({
                 {upcomingVisible.map((item) => (
                   <UpcomingItem
                     key={item.id}
-                    variant={variant}
                     item={item}
                     today={today}
                     locale={locale}
@@ -1078,40 +1022,23 @@ export function SpaceCalendar({
 
       {/* 格子「+」触发的新建任务弹窗（按所点日期预填截止日）。 */}
       {createTask ? (
-        variant === "personal" ? (
-          <NewTaskModal
-            open={createDate !== null}
-            projects={createTask.projects}
-            tagPool={createTask.tagPool}
-            milestoneOptionsByProject={createTask.milestoneOptionsByProject}
-            defaultDueDate={createDate}
-            onSuccess={() => {
-              setCreateDate(null);
-              router.refresh();
-            }}
-            onCancel={() => {
-              setCreateDate(null);
-            }}
-          />
-        ) : (
-          <NewTeamTaskModal
-            open={createDate !== null}
-            teamId={createTask.teamId ?? ""}
-            projects={createTask.projects}
-            tagPool={createTask.tagPool}
-            milestoneOptionsByProject={createTask.milestoneOptionsByProject}
-            members={createTask.members ?? []}
-            defaultAssigneeId={createTask.defaultAssigneeId ?? null}
-            defaultDueDate={createDate}
-            onSuccess={() => {
-              setCreateDate(null);
-              router.refresh();
-            }}
-            onCancel={() => {
-              setCreateDate(null);
-            }}
-          />
-        )
+        <NewTaskModal
+          open={createDate !== null}
+          workspaceId={createTask.workspaceId}
+          projects={createTask.projects}
+          tagPool={createTask.tagPool}
+          milestoneOptionsByProject={createTask.milestoneOptionsByProject}
+          members={createTask.members ?? []}
+          defaultAssigneeId={createTask.defaultAssigneeId ?? null}
+          defaultDueDate={createDate}
+          onSuccess={() => {
+            setCreateDate(null);
+            router.refresh();
+          }}
+          onCancel={() => {
+            setCreateDate(null);
+          }}
+        />
       ) : null}
     </div>
   );

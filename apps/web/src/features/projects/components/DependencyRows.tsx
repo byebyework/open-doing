@@ -13,23 +13,19 @@ import { toast } from "sonner";
 
 import type { ActionResult } from "@/features/auth/actions";
 import {
-  addProjectDependencyAction as addTeamProjectDependencyAction,
-  removeProjectDependencyAction as removeTeamProjectDependencyAction,
+  addProjectDependencyAction,
+  removeProjectDependencyAction,
 } from "@/features/projects/actions";
-import {
-  addProjectDependencyAction as addPersonalProjectDependencyAction,
-  removeProjectDependencyAction as removePersonalProjectDependencyAction,
-} from "@/features/personal/projects/actions";
 
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/shadcn/dropdown-menu";
 import { AttrPillMenu } from "./AttrPillMenu";
 
 import { DependencyPickerList } from "./DependencyPickerList";
-import { type ProjectFormSpace } from "./ProjectForm";
 
 export interface DependencyRowsProps {
-  space: ProjectFormSpace;
-  /** 详情页路由前缀（团队 `/space/{teamSlug}`、个人 `/space/personal`）。 */
+  /** 项目归属的工作空间。 */
+  workspaceId: string;
+  /** 详情页路由前缀（`/space/{workspaceSlug}`）。 */
   spacePath: string;
   projectId: string;
   dependencies: { blocking: ProjectDependencyRef[]; blockedBy: ProjectDependencyRef[] };
@@ -55,7 +51,7 @@ const REMOVE_CLASS =
  * 或 `canManage` 时渲染；两行都不满足则整体零占位。
  */
 export function DependencyRows({
-  space,
+  workspaceId,
   spacePath,
   projectId,
   dependencies,
@@ -84,21 +80,12 @@ export function DependencyRows({
 
   const addDependency = (direction: ProjectDependencyDirection, targetId: string) =>
     applyResult(
-      space.kind === "team"
-        ? addTeamProjectDependencyAction({ teamId: space.teamId, projectId, direction, targetId })
-        : addPersonalProjectDependencyAction(projectId, { direction, targetId }),
+      addProjectDependencyAction({ workspaceId, projectId, direction, targetId }),
     );
 
   const removeDependency = (direction: ProjectDependencyDirection, targetId: string) =>
     applyResult(
-      space.kind === "team"
-        ? removeTeamProjectDependencyAction({
-            teamId: space.teamId,
-            projectId,
-            direction,
-            targetId,
-          })
-        : removePersonalProjectDependencyAction(projectId, { direction, targetId }),
+      removeProjectDependencyAction({ workspaceId, projectId, direction, targetId }),
     );
 
   const candidatesFor = (direction: ProjectDependencyDirection) => {
@@ -145,7 +132,7 @@ export function DependencyRows({
           onToggle={(id) => void addDependency(direction, id)}
           testIdPrefix={testIdPrefix}
           direction={direction}
-          grouped={space.kind === "team"}
+          grouped
         />
       </div>
     </AttrPillMenu>

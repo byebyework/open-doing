@@ -10,15 +10,13 @@ import { toast } from "sonner";
 import { DatePill } from "@/components/ui/date-picker";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { TagPill } from "@/features/tags/components/TagPill";
-import { updatePersonalProjectAction } from "@/features/personal/projects/actions";
-import { updateTeamProjectAction } from "../actions";
+import { updateWorkspaceProjectAction } from "../actions";
 import { DropdownMenuCheckboxItem, DropdownMenuItem } from "@/components/ui/shadcn/dropdown-menu";
 
 import { AttrPillMenu } from "./AttrPillMenu";
 import { CollapseReveal } from "./CollapseReveal";
 import { DependencyRows, type DependencyRowsProps } from "./DependencyRows";
 import { ProjectStatusPill } from "./ProjectStatusPill";
-import { type ProjectFormSpace } from "./ProjectForm";
 
 /** 成员行头像栈封顶数；超出并入「+N」圆点（悬停显示全名单）。 */
 const MEMBER_AVATAR_LIMIT = 4;
@@ -27,7 +25,8 @@ export interface ProjectPropertiesPanelProps {
   project: Project;
   memberPool: ProjectMemberRef[];
   canManage: boolean;
-  space: ProjectFormSpace;
+  /** 项目归属的工作空间。 */
+  workspaceId: string;
   /** 依赖边快照（listProjectDependencies；缺省空 → 仅按 canManage 渲染 + 入口行）。 */
   dependencies?: DependencyRowsProps["dependencies"];
   /** 依赖候选池（+ 弹层数据源；组件内过滤当前项目）。 */
@@ -44,7 +43,7 @@ export function ProjectPropertiesPanel({
   project,
   memberPool,
   canManage,
-  space,
+  workspaceId,
   dependencies = { blocking: [], blockedBy: [] },
   dependencyPool = [],
   spacePath = "",
@@ -70,10 +69,11 @@ export function ProjectPropertiesPanel({
 
   const saveField = async (payload: Record<string, unknown>): Promise<boolean> => {
     try {
-      const result =
-        space.kind === "team"
-          ? await updateTeamProjectAction({ teamId: space.teamId, projectId: project.id, ...payload })
-          : await updatePersonalProjectAction(project.id, payload);
+      const result = await updateWorkspaceProjectAction({
+        workspaceId,
+        projectId: project.id,
+        ...payload,
+      });
       if (!result.ok) {
         toast.error(result.errors.form ?? tErrors("operationFailed"));
         return false;
@@ -164,7 +164,7 @@ export function ProjectPropertiesPanel({
             ))}
           </AttrPillMenu>,
         )}
-        {space.kind === "team" && memberPool.length > 0
+        {memberPool.length > 0
           ? row(
               t("leadLabel"),
               <AttrPillMenu
@@ -217,7 +217,7 @@ export function ProjectPropertiesPanel({
               </AttrPillMenu>,
             )
           : null}
-        {space.kind === "team" && memberPool.length > 0
+        {memberPool.length > 0
           ? row(
               t("membersLabel"),
               <AttrPillMenu
@@ -315,7 +315,7 @@ export function ProjectPropertiesPanel({
         )}
         {projectTagPoolRow()}
         <DependencyRows
-          space={space}
+          workspaceId={workspaceId}
           spacePath={spacePath}
           projectId={project.id}
           dependencies={dependencies}

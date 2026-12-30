@@ -197,7 +197,7 @@ export default async function WorkspaceTasksPage(
           /* 新建任务对 owner/admin/member 开放，guest 只读；service 层再做权限裁决。 */
           canCreateTask(membership.role) ? (
             <TeamTasksNewTaskButton
-              teamId={workspace.id}
+              workspaceId={workspace.id}
               projects={projects.map(({ id, name }) => ({ id, name }))}
               defaultProjectId={activeProject?.id ?? null}
               members={memberList.map(({ user: member }) => ({
@@ -243,12 +243,11 @@ export default async function WorkspaceTasksPage(
           allProjectsProgress={allProjectsProgress}
           board={
             <SpaceKanban
-              variant="team"
               board={board}
               projects={projects}
               today={today}
-              teamId={workspace.id}
-              teamSlug={workspace.slug}
+              workspaceId={workspace.id}
+              workspaceSlug={workspace.slug}
               role={membership.role}
               actorId={user.id}
               taskHrefs={taskHrefs}
@@ -258,12 +257,10 @@ export default async function WorkspaceTasksPage(
           }
           list={
             <SpaceTaskTable
-              variant="team"
               rows={rows}
               today={today}
               taskHrefs={taskHrefs}
-              teamId={workspace.id}
-              teamSlug={workspace.slug}
+              workspaceId={workspace.id}
               role={membership.role}
               actorId={user.id}
               taskOrigin="tasks"
@@ -273,7 +270,6 @@ export default async function WorkspaceTasksPage(
           }
           gantt={
             <SpaceGantt
-              variant="team"
               rows={rows}
               today={today}
               taskHrefs={taskHrefs}

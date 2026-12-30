@@ -15,9 +15,9 @@ import { workspaceProjectHref } from "@open-doing/core/lib/routes";
 
 import { ProjectForm } from "./ProjectForm";
 
-/** 团队项目表单入参：传 `project` 即编辑态，否则新建。 */
+/** 工作空间项目表单入参：传 `project` 即编辑态，否则新建。 */
 export interface TeamProjectFormProps {
-  teamId: string;
+  workspaceId: string;
   project?: {
     id: string;
     name: string;
@@ -34,20 +34,20 @@ export interface TeamProjectFormProps {
   onCancel?: () => void;
   /** 项目类型标签池（RSC 注入；打标入口，空池不渲染）。 */
   projectTagPool?: Tag[];
-  /** 团队成员池（RSC 注入；负责人/成员 pill 数据源）。 */
+  /** 工作空间成员池（RSC 注入；负责人/成员 pill 数据源）。 */
   memberPool?: ProjectMemberRef[];
-  /** 依赖候选池（RSC 注入；同空间全量项目）。 */
+  /** 依赖候选池（RSC 注入；同工作空间全量项目）。 */
   dependencyPool?: ProjectDependencyCandidate[];
   /** Radix exit-hold 幂等闸：弹窗关闭（含退出保持窗口）时为 false。 */
   open?: boolean;
 }
 
 /**
- * 团队项目表单（新建与编辑共用）：共享 `ProjectForm` 的团队空间薄壳。
+ * 工作空间项目表单（新建与编辑共用）：共享 `ProjectForm` 的薄壳。
  * 字段错误按 `field` 回填到表单项，表单级错误在顶部展示；提交中禁用表单。
  */
 export function TeamProjectForm({
-  teamId,
+  workspaceId,
   project,
   onSuccess,
   onCancel,
@@ -58,7 +58,7 @@ export function TeamProjectForm({
 }: TeamProjectFormProps) {
   return (
     <ProjectForm
-      space={{ kind: "team", teamId }}
+      workspaceId={workspaceId}
       project={project}
       projectTagPool={projectTagPool}
       memberPool={memberPool}
@@ -75,19 +75,19 @@ export function TeamProjectForm({
  * 「新建项目」页的 client 包装件：成功后跳到新项目页。
  */
 export function TeamProjectCreatePanel({
-  teamId,
-  teamSlug,
+  workspaceId,
+  workspaceSlug,
   projectTagPool = [],
   memberPool,
   dependencyPool,
 }: {
-  teamId: string;
-  teamSlug: string;
+  workspaceId: string;
+  workspaceSlug: string;
   /** 项目类型标签池（RSC 注入；空池不渲染标签区）。 */
   projectTagPool?: Tag[];
-  /** 团队成员池（RSC 注入）。 */
+  /** 工作空间成员池（RSC 注入）。 */
   memberPool?: ProjectMemberRef[];
-  /** 依赖候选池（RSC 注入；同空间全量项目）。 */
+  /** 依赖候选池（RSC 注入；同工作空间全量项目）。 */
   dependencyPool: ProjectDependencyCandidate[];
 }) {
   const router = useRouter();
@@ -95,13 +95,13 @@ export function TeamProjectCreatePanel({
 
   return (
     <ProjectForm
-      space={{ kind: "team", teamId }}
+      workspaceId={workspaceId}
       projectTagPool={projectTagPool}
       memberPool={memberPool}
       dependencyPool={dependencyPool}
       onSuccess={(project) => {
         toast.success(t("projectCreated"));
-        router.push(workspaceProjectHref(teamSlug, project.slug));
+        router.push(workspaceProjectHref(workspaceSlug, project.slug));
         router.refresh();
       }}
       testIdPrefix="team-project"

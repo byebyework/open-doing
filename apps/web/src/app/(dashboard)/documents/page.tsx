@@ -68,7 +68,6 @@ export default async function DocumentsPage() {
         documents={documents}
         pinnedDocuments={pinned}
         viewerId={user.id}
-        space={{ kind: "personal" }}
         projects={projects.map((project) => ({
           id: project.id,
           name: project.name,

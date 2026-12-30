@@ -19,7 +19,6 @@ import { cn } from "@/lib/utils";
 import { deleteTagAction, deleteTagsAction } from "../actions";
 import { TagFormDialog } from "./TagFormDialog";
 import { tagColorStyle } from "./tag-colors";
-import type { TagSpace } from "./TagFormDialog";
 
 type TabFilter = "all" | TagType;
 
@@ -58,7 +57,8 @@ function TagTypeCell({ tag, label }: { tag: TagWithUsage; label: string }) {
 
 /** TagsModuleView 入参：RSC 注入标签池 + 管理权限。 */
 export interface TagsModuleViewProps {
-  space: TagSpace;
+  /** 标签所属工作空间。 */
+  workspaceId: string;
   initialTags: TagWithUsage[];
   canManage: boolean;
 }
@@ -69,7 +69,7 @@ export interface TagsModuleViewProps {
  * + 表格（标签身份 / 类型文本 / 描述 / 关联数量 / 最近更新 / 操作）。
  * 管理动作仅 canManage 渲染；删除走动态确认（使用数明示）。
  */
-export function TagsModuleView({ space, initialTags, canManage }: TagsModuleViewProps) {
+export function TagsModuleView({ workspaceId, initialTags, canManage }: TagsModuleViewProps) {
   const t = useTranslations("labels");
   const tTags = useTranslations("tags");
   const tCommon = useTranslations("common");
@@ -120,7 +120,7 @@ export function TagsModuleView({ space, initialTags, canManage }: TagsModuleView
     setDeleting(true);
     try {
       const result = await deleteTagAction({
-        ...(space.kind === "team" ? { teamId: space.teamId } : {}),
+        workspaceId,
         tagId: pendingDelete.id,
       });
       if (!result.ok) {
@@ -143,7 +143,7 @@ export function TagsModuleView({ space, initialTags, canManage }: TagsModuleView
     try {
       result = await deleteTagsAction({
         ids,
-        ...(space.kind === "team" ? { teamId: space.teamId } : {}),
+        workspaceId,
       });
     } catch {
       toast.error(tCommon("networkError"));
@@ -378,7 +378,7 @@ export function TagsModuleView({ space, initialTags, canManage }: TagsModuleView
       <TagFormDialog
         open={formOpen}
         onOpenChange={setFormOpen}
-        space={space}
+        workspaceId={workspaceId}
         editing={editing}
         onSaved={(tag, mode) => {
           if (mode === "create") {

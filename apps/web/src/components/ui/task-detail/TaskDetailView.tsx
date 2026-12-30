@@ -56,14 +56,14 @@ import {
 } from "@/components/ui/shadcn/select";
 import type { ActionResult } from "@/features/auth/actions";
 import { TaskAttachmentList } from "@/features/task-attachments/components/TaskAttachmentList";
-import { CommentBox } from "@/features/personal/tasks/components/CommentBox";
-import { SubtaskList } from "@/features/personal/tasks/components/SubtaskList";
+import { CommentBox } from "@/features/tasks/components/CommentBox";
+import { SubtaskList } from "@/features/tasks/components/SubtaskList";
 import {
   TaskFormDialog,
   type TaskFormSubmitValues,
 } from "@/features/tasks/components/TaskFormDialog";
 import { formatTaskDate } from "@/lib/date-display";
-import { spaceDashboardHref } from "@open-doing/core/lib/routes";
+import { moduleHref } from "@open-doing/core/lib/routes";
 import { TASK_DESCRIPTION_MAX_LENGTH, TASK_TITLE_MAX_LENGTH } from "@open-doing/core/lib/task-fields";
 import { todayInShanghai } from "@open-doing/core/lib/today";
 
@@ -191,24 +191,23 @@ function PropertyDateField({
 /**
  * 任务详情共享件（P-4 创建，J-5 原样复用）。
  *
- * 两栏布局对照 `docs/archive/prototypes/task-detail.html`；个人态文案适配：
- * - 隐藏团队语境的 info callout 与「全员可评论」后缀；
- * - 个人态责任人只展示本人，不提供选择器；团队态在可改派时渲染选择器
- *   （J-5 加法扩展，见 `assigneeOptions` / `onAssign`）；
- * - 无子任务时进度按任务状态计算。
+ * 两栏布局对照 `docs/archive/prototypes/task-detail.html`：
+ * - 「你是责任人」info callout 按身份（assigneeId === currentUserId）渲染；
+ * - `permissions.canAssign` 且提供 `assigneeOptions` / `onAssign` 时渲染
+ *   责任人选择器；
+ * - 无子任务时进度按任务状态计算；backHref 缺省回退工作空间任务模块。
  *
  * 所有交互都通过 `onAction` 回调上抛，本组件不直接依赖 Server Actions。
  */
 export function TaskDetailView({
   task,
-  space,
+  workspaceId,
   permissions,
   onAction,
   onSaveTask,
-  teamId,
   tagPool,
   milestoneOptionsByProject,
-  backHref = spaceDashboardHref("personal"),
+  backHref = moduleHref(task.workspaceSlug, "tasks"),
   backLabel,
   breadcrumbItems,
   breadcrumbAriaLabel,
@@ -833,14 +832,12 @@ export function TaskDetailView({
               label={t("assigneeLabel")}
               icon={<UserIcon />}
               interactive={
-                space === "team" &&
                 permissions.canAssign &&
                 Boolean(assigneeOptions) &&
                 Boolean(onAssign)
               }
             >
-              {space === "team" &&
-              permissions.canAssign &&
+              {permissions.canAssign &&
               assigneeOptions &&
               onAssign ? (
                 <div className="flex w-full min-w-0 flex-col items-start gap-0.5">
@@ -985,12 +982,11 @@ export function TaskDetailView({
             ) : null}
           </PropertyList>
 
-          {/* 团队态差异控件：个人态永不渲染原型里的团队语境 callout；
-              文案以责任人视角写成，故按身份（assigneeId === currentUserId）
+          {/* 文案以责任人视角写成，故按身份（assigneeId === currentUserId）
               判断——canAssign 表示「可以改派」，owner/admin 也拥有，用它判断
-              会让非责任人看到「你是此任务的责任人」。责任人选择器留给 J-5。 */}
+              会让非责任人看到「你是此任务的责任人」。责任人选择器由
+              permissions.canAssign 门控。 */}
           {shouldShowAssigneeCallout({
-            space,
             currentUserId,
             assigneeId: task.assigneeId,
             canEdit: permissions.canEdit,
@@ -1025,11 +1021,10 @@ export function TaskDetailView({
         open={editOpen}
         onOpenChange={setEditOpen}
         mode="edit"
-        space={task.spaceType}
-        teamId={teamId}
+        workspaceId={workspaceId ?? task.workspaceId}
         projects={(projectOptions ?? []).map(({ id, name }) => ({ id, name }))}
-        allowNoProject={task.spaceType === "personal"}
-        members={task.spaceType === "team" ? assigneeOptions : undefined}
+        allowNoProject
+        members={assigneeOptions}
         tagPool={tagPool ?? []}
         milestoneOptionsByProject={milestoneOptionsByProject ?? {}}
         attachments={attachments ?? []}

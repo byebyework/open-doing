@@ -36,8 +36,8 @@ export interface LinkDocumentDialogProps {
 }
 
 /**
- * 挂靠选取弹窗：打开时取空间内可挂靠根文档（服务层排除已挂），搜索
- * 过滤 + 多选；团队空间选中含私有文档时先弹升级确认，确认后带
+ * 挂靠选取弹窗：打开时取工作空间内可挂靠根文档（服务层排除已挂），搜索
+ * 过滤 + 多选；选中含私有文档时先弹升级确认，确认后带
  * `allowShareUpgrade` 挂靠（未确认不挂靠不迁移）。
  */
 export function LinkDocumentDialog({
@@ -101,9 +101,8 @@ export function LinkDocumentDialog({
     );
   }
 
-  /** 私有文档只在挂团队对象时升级；个人空间挂靠不改变可见性。 */
+  /** 私有文档挂工作空间对象需要迁移位置（先确认再升级）。 */
   function needsUpgrade(): boolean {
-    if (space.kind !== "team") return false;
     const pickedIds = new Set(picked);
     return linkable.some(
       (doc) => pickedIds.has(doc.id) && doc.locationType === "private",

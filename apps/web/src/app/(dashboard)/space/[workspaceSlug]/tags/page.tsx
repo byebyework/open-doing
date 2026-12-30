@@ -56,7 +56,7 @@ export default async function WorkspaceTagsPage(
       <PageHeader title={t("title")} subtitle={t("subtitle")} />
       <div className="mt-8">
         <TagsModuleView
-          space={{ kind: "team", teamId: workspace.id }}
+          workspaceId={workspace.id}
           initialTags={tags}
           canManage={can(membership.role, "workspace:manage_tags")}
         />

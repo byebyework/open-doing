@@ -54,11 +54,20 @@ describe("shouldShowAssigneeCallout", () => {
     ).toBe(false);
   });
 
-  it("个人态永不显示团队语境 callout", () => {
+  it("非责任人不显示 callout", () => {
     expect(
       shouldShowAssigneeCallout({
-        space: "personal",
         currentUserId: ME,
+        assigneeId: "someone-else",
+        canEdit: true,
+      }),
+    ).toBe(false);
+  });
+
+  it("缺少当前用户时不显示 callout", () => {
+    expect(
+      shouldShowAssigneeCallout({
+        currentUserId: null,
         assigneeId: ME,
         canEdit: true,
       }),

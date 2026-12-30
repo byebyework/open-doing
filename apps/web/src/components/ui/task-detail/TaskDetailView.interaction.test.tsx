@@ -37,7 +37,8 @@ globalThis.ResizeObserver = globalThis.ResizeObserver ?? (ResizeObserverStub as 
 const task: TaskDetailModel = {
   id: "11111111-1111-1111-1111-111111111111",
   projectId: "22222222-2222-2222-2222-222222222222",
-  spaceType: "team",
+  workspaceId: "00000000-0000-0000-0000-00000000000a",
+  workspaceSlug: "team-a",
   title: "整理项目里程碑",
   status: "todo",
   priority: "medium",
@@ -103,12 +104,12 @@ function render(
       <NextIntlClientProvider locale="zh" messages={zh} now={new Date("2026-10-01T00:00:00.000Z")}>
         <TaskDetailView
           task={{ ...task, ...overrides }}
-          space="team"
+          workspaceId={task.workspaceId}
           permissions={permissions}
           breadcrumbAriaLabel="面包屑"
           breadcrumbItems={[
-            { label: "个人空间" },
-            { label: "任务", href: "/space/personal/tasks" },
+            { label: "增长突击队" },
+            { label: "任务", href: "/space/team-a/tasks" },
             { label: task.title },
           ]}
           onAction={{
@@ -487,7 +488,7 @@ describe("TaskDetailView frameless actions", () => {
 
     const breadcrumb = document.body.querySelector("nav[aria-label='面包屑']");
     expect(breadcrumb).toBeTruthy();
-    expect(breadcrumb?.querySelector("a[href='/space/personal/tasks']")?.textContent).toBe("任务");
+    expect(breadcrumb?.querySelector("a[href='/space/team-a/tasks']")?.textContent).toBe("任务");
     expect(breadcrumb?.querySelector("strong[aria-current='page']")?.textContent).toBe(task.title);
     expect(document.body.querySelector("a.mb-6.inline-block")).toBeNull();
   });
