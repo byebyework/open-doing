@@ -90,7 +90,6 @@ describe("ProjectOverviewPanel", () => {
 
   function render(
     project: Project,
-    _variant: "team" | "personal" = "team",
     projectTagPool: Project["tags"] = [],
     milestoneOverrides: { description?: string } = {},
     dependencyProps: {
@@ -183,7 +182,7 @@ describe("ProjectOverviewPanel", () => {
   }
 
   it("展开里程碑描述未修改时失焦不覆盖原描述", async () => {
-    render(projectFixture(), "team", [], { description: "原有描述" });
+    render(projectFixture(), [], { description: "原有描述" });
     click('[data-testid="overview-milestone-toggle-m1"]');
     const area = document.body.querySelector<HTMLTextAreaElement>(
       '[data-testid="overview-milestone-description-m1"]',
@@ -200,7 +199,7 @@ describe("ProjectOverviewPanel", () => {
   });
 
   it("展开里程碑描述修改后失焦保存", async () => {
-    render(projectFixture(), "team", [], { description: "原有描述" });
+    render(projectFixture(), [], { description: "原有描述" });
     click('[data-testid="overview-milestone-toggle-m1"]');
     setTextarea('[data-testid="overview-milestone-description-m1"]', "更新后的描述");
     const area = document.body.querySelector<HTMLTextAreaElement>(
@@ -246,7 +245,6 @@ describe("ProjectOverviewPanel", () => {
           { id: "t1", workspaceId: "ws-1", name: "P1", color: "purple", type: "project", updatedAt: "", createdAt: "" },
         ],
       }),
-      "team",
       [
         { id: "t1", workspaceId: "ws-1", name: "P1", color: "purple", type: "project", updatedAt: "", createdAt: "" },
         { id: "t2", workspaceId: "ws-1", name: "P2", color: "mint", type: "project", updatedAt: "", createdAt: "" },
@@ -342,7 +340,7 @@ describe("ProjectOverviewPanel", () => {
   });
 
   it("blockedBy 依赖渲染被阻塞行：chip 名称与跳转 href（overview 前缀）", () => {
-    render(projectFixture(), "team", [], {}, {
+    render(projectFixture(), [], {}, {
       dependencies: {
         blocking: [],
         blockedBy: [{ id: "d1", name: "设计稿", slug: "design" }],
@@ -364,7 +362,7 @@ describe("ProjectOverviewPanel", () => {
   });
 
   it("canManage：点 × 调 remove，+ 勾选调 add", async () => {
-    render(projectFixture(), "team", [], {}, {
+    render(projectFixture(), [], {}, {
       dependencies: {
         blocking: [],
         blockedBy: [{ id: "d1", name: "设计稿", slug: "design" }],

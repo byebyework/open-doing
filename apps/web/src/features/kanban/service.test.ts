@@ -59,7 +59,6 @@ if (!hasTestDatabase) {
   );
 }
 
-const TODAY = "2026-10-21";
 
 async function createUser(db: DbClient, username: string) {
   const id = crypto.randomUUID();

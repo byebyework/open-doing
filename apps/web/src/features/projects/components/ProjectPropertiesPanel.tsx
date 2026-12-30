@@ -1,7 +1,7 @@
 "use client";
 
 import type { Project, ProjectMemberRef, ProjectStatus, TaskPriority } from "@open-doing/types";
-import { CheckIcon, ChevronRightIcon } from "lucide-react";
+import { ChevronRightIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -54,7 +54,6 @@ export function ProjectPropertiesPanel({
   const tErrors = useTranslations("errors");
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
-  const [tagIds, setTagIds] = useState<string[]>(project.tags?.map((tag) => tag.id) ?? []);
   // 项目负责人/成员本地态（Properties 行可编辑；渲染期同步 RSC 快照）
   const [syncedProject, setSyncedProject] = useState(project);
   const [leadId, setLeadId] = useState<string | null>(project.leadId);

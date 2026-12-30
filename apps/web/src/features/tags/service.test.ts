@@ -1,12 +1,10 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
-import { DomainError } from "@open-doing/core/lib/domain-error";
 import { generateUid } from "@open-doing/core/lib/uid";
 import type { DbClient } from "@open-doing/core/server/db/client";
 import {
   projectTags,
-  projects,
   taskTags,
   users,
   workspaceMemberships,

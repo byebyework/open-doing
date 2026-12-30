@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckIcon, PlusIcon, TagIcon } from "lucide-react";
+import { PlusIcon, TagIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import type { Tag } from "@open-doing/types";

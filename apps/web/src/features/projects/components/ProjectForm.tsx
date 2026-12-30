@@ -15,7 +15,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { CharCounter } from "@/components/ui/CharCounter";
 import { DatePill } from "@/components/ui/date-picker";
 import { UserAvatar } from "@/components/ui/UserAvatar";
-import { TaskTagPicker, TagOptionList } from "@/features/tags/components/TaskTagPicker";
+import { TagOptionList } from "@/features/tags/components/TaskTagPicker";
 import { DropdownMenuCheckboxItem, DropdownMenuItem } from "@/components/ui/shadcn/dropdown-menu";
 
 import { AttrPillMenu } from "./AttrPillMenu";
@@ -45,11 +45,7 @@ import {
   createWorkspaceProjectAction,
   updateWorkspaceProjectAction,
 } from "../actions";
-import {
-  PROJECT_DESCRIPTION_MAX_LENGTH,
-  PROJECT_NAME_MAX_LENGTH,
-  PROJECT_SUMMARY_MAX_LENGTH,
-} from "@open-doing/core/features/projects/constants";
+import { PROJECT_DESCRIPTION_MAX_LENGTH } from "@open-doing/core/features/projects/constants";
 import { MilestoneDatePopover } from "./MilestoneDatePopover";
 import { ProjectMilestoneEditor, type MilestoneDraftInput } from "./ProjectMilestoneEditor";
 import { ProjectStatusPill } from "./ProjectStatusPill";
@@ -190,7 +186,6 @@ export function ProjectForm({
     },
   });
 
-  const nameValue = watch("name");
   const descriptionValue = watch("description");
 
   const addMilestone = (draft: MilestoneDraftInput) => {

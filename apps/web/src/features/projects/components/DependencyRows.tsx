@@ -17,7 +17,6 @@ import {
   removeProjectDependencyAction,
 } from "@/features/projects/actions";
 
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/shadcn/dropdown-menu";
 import { AttrPillMenu } from "./AttrPillMenu";
 
 import { DependencyPickerList } from "./DependencyPickerList";
