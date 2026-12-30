@@ -35,12 +35,12 @@ import {
   type McpToolName,
 } from "@open-doing/core/features/mcp/tool-scope";
 
-import { generateApiKeyAction, listTeamProjectOptionsAction } from "../actions";
+import { generateApiKeyAction, listWorkspaceProjectOptionsAction } from "../actions";
 
 export interface GenerateTokenDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  teams: { id: string; name: string }[];
+  workspaces: { id: string; name: string }[];
   /** WHY: 明文只进面板内存态（刷新/导航即失），回调由面板持有、区块 B 消费。 */
   onGenerated: (sessionKey: { id: string; key: string }) => void;
 }
@@ -48,15 +48,15 @@ export interface GenerateTokenDialogProps {
 type Preset = "readonly" | "collab" | null;
 type ProjectScope = "all" | "selected";
 type ExpiryValue = "30" | "90" | "180" | "permanent";
-type FieldName = "team" | "tools" | "projects";
+type FieldName = "workspace" | "tools" | "projects";
 type FieldError = { field: FieldName; message: string };
 
 // WHY: 校验失败把焦点送到首个无效控件（模态内键盘/读屏用户的通行做法），
 // 而不是留在提交按钮上。
 function focusInvalidField(field: FieldName): void {
   const id =
-    field === "team"
-      ? "generate-team"
+    field === "workspace"
+      ? "generate-workspace"
       : field === "tools"
         ? `generate-tool-${MCP_TOOL_NAMES[0]}`
         : "generate-project-scope-all";
@@ -76,11 +76,11 @@ const EXPIRY_OPTIONS = [
 ] as const satisfies readonly { value: ExpiryValue; labelKey: string }[];
 
 /**
- * 生成 Token 弹窗：手选团队 → 权限预设（只读/任务协作）+ 工具勾选清单 +
+ * 生成 Token 弹窗：手选工作空间 → 权限预设（只读/任务协作）+ 工具勾选清单 +
  * 项目范围多选 + 有效期。
  *
- * 团队由用户显式选择（页面是账号级的，不随侧栏空间上下文变动）；项目选项
- * 在团队切换时经 `listTeamProjectOptionsAction` 按需拉取并清空已选。预设只
+ * 工作空间由用户显式选择（页面是账号级的，不随侧栏空间上下文变动）；项目选项
+ * 在工作空间切换时经 `listWorkspaceProjectOptionsAction` 按需拉取并清空已选。预设只
  * 预填工具勾选，手动增删即视为自定义（radio 回到未选中）。提交走
  * `generateApiKeyAction`（服务端独立重校验），成功后明文交回面板内存态。
  * 幂等约定同 create-code-dialog：`!open || pending` 防退出保持双发。
@@ -88,7 +88,7 @@ const EXPIRY_OPTIONS = [
 export function GenerateTokenDialog({
   open,
   onOpenChange,
-  teams,
+  workspaces,
   onGenerated,
 }: GenerateTokenDialogProps) {
   const t = useTranslations("mcpPage");
@@ -96,8 +96,8 @@ export function GenerateTokenDialog({
   const router = useRouter();
 
   const [name, setName] = useState("");
-  const [teamId, setTeamId] = useState("");
-  const [teamProjects, setTeamProjects] = useState<
+  const [workspaceId, setWorkspaceId] = useState("");
+  const [workspaceProjects, setWorkspaceProjects] = useState<
     { id: string; name: string }[]
   >([]);
   const [preset, setPreset] = useState<Preset>("readonly");
@@ -117,8 +117,8 @@ export function GenerateTokenDialog({
     setSyncedOpen(open);
     if (open) {
       setName("");
-      setTeamId("");
-      setTeamProjects([]);
+      setWorkspaceId("");
+      setWorkspaceProjects([]);
       setPreset("readonly");
       setSelectedTools([...READ_TOOLS]);
       setProjectScope("all");
@@ -133,19 +133,19 @@ export function GenerateTokenDialog({
     onOpenChange(false);
   }
 
-  // WHY: 事件处理器内拉取（仓库约定业务组件禁 useEffect）；切换团队先清空
-  // 旧项目、已选与项目范围——0 项目的新团队下 scope 若停在 "selected" 会让
+  // WHY: 事件处理器内拉取（仓库约定业务组件禁 useEffect）；切换工作空间先清空
+  // 旧项目、已选与项目范围——0 项目的新工作空间下 scope 若停在 "selected" 会让
   // 单选组显示不出选中态。
-  async function handleTeamChange(nextTeamId: string): Promise<void> {
-    setTeamId(nextTeamId);
-    setTeamProjects([]);
+  async function handleWorkspaceChange(nextWorkspaceId: string): Promise<void> {
+    setWorkspaceId(nextWorkspaceId);
+    setWorkspaceProjects([]);
     setSelectedProjectIds([]);
     setProjectScope("all");
     setFieldError(null);
     try {
-      const result = await listTeamProjectOptionsAction(nextTeamId);
+      const result = await listWorkspaceProjectOptionsAction(nextWorkspaceId);
       if (result.ok) {
-        setTeamProjects(result.data);
+        setWorkspaceProjects(result.data);
       } else {
         toast.error(result.errors.form ?? t("createFailed"));
       }
@@ -160,9 +160,9 @@ export function GenerateTokenDialog({
 
   async function onSubmit(): Promise<void> {
     if (!open || pending) return;
-    if (!teamId) {
-      setFieldError({ field: "team", message: t("teamRequired") });
-      focusInvalidField("team");
+    if (!workspaceId) {
+      setFieldError({ field: "workspace", message: t("workspaceRequired") });
+      focusInvalidField("workspace");
       return;
     }
     if (selectedTools.length === 0) {
@@ -181,7 +181,7 @@ export function GenerateTokenDialog({
     try {
       const result = await generateApiKeyAction({
         name: name.trim() || undefined,
-        teamId,
+        workspaceId,
         tools: selectedTools,
         projectIds: projectScope === "all" ? null : selectedProjectIds,
         expiresDays:
@@ -189,10 +189,10 @@ export function GenerateTokenDialog({
       });
       if (!result.ok) {
         setFieldError({
-          field: "team",
+          field: "workspace",
           message: result.errors.form ?? t("createFailed"),
         });
-        focusInvalidField("team");
+        focusInvalidField("workspace");
         return;
       }
       toast.success(t("generated"));
@@ -240,33 +240,35 @@ export function GenerateTokenDialog({
           </div>
 
           <div className="flex flex-col gap-2">
-            <Label htmlFor="generate-team">{t("teamLabel")}</Label>
+            <Label htmlFor="generate-workspace">{t("workspaceLabel")}</Label>
             <Select
-              value={teamId}
-              onValueChange={(value) => void handleTeamChange(value)}
+              value={workspaceId}
+              onValueChange={(value) => void handleWorkspaceChange(value)}
               disabled={pending}
             >
               <SelectTrigger
-                id="generate-team"
+                id="generate-workspace"
                 className="w-full"
                 aria-describedby={
-                  fieldError?.field === "team" ? "generate-error-team" : undefined
+                  fieldError?.field === "workspace"
+                    ? "generate-error-workspace"
+                    : undefined
                 }
-                data-testid="generate-team-select"
+                data-testid="generate-workspace-select"
               >
-                <SelectValue placeholder={t("teamPlaceholder")} />
+                <SelectValue placeholder={t("workspacePlaceholder")} />
               </SelectTrigger>
               <SelectContent>
-                {teams.map((team) => (
-                  <SelectItem key={team.id} value={team.id}>
-                    {team.name}
+                {workspaces.map((workspace) => (
+                  <SelectItem key={workspace.id} value={workspace.id}>
+                    {workspace.name}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
-            {fieldError?.field === "team" ? (
+            {fieldError?.field === "workspace" ? (
               <p
-                id="generate-error-team"
+                id="generate-error-workspace"
                 className="text-[12px] text-[var(--error)]"
                 role="alert"
                 data-testid="generate-error"
@@ -391,13 +393,13 @@ export function GenerateTokenDialog({
                   {t("projectsAll")}
                 </Label>
               </div>
-              {/* WHY: 选项恒在、仅禁用态切换——随团队项目数出没会让弹窗内容
-                  高度跳变（切换团队时抖动）。 */}
+              {/* WHY: 选项恒在、仅禁用态切换——随工作空间项目数出没会让弹窗内容
+                  高度跳变（切换工作空间时抖动）。 */}
               <div className="flex items-center gap-2">
                 <RadioGroupItem
                   id="generate-project-scope-selected"
                   value="selected"
-                  disabled={teamProjects.length === 0}
+                  disabled={workspaceProjects.length === 0}
                   data-testid="generate-project-scope-selected"
                 />
                 <Label
@@ -409,12 +411,12 @@ export function GenerateTokenDialog({
               </div>
             </RadioGroup>
 
-            {projectScope === "selected" && teamProjects.length > 0 ? (
+            {projectScope === "selected" && workspaceProjects.length > 0 ? (
               <div
                 className="max-h-40 space-y-1.5 overflow-y-auto rounded-[var(--radius-8)] border border-[var(--border-default)] p-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                 data-testid="generate-project-list"
               >
-                {teamProjects.map((project) => (
+                {workspaceProjects.map((project) => (
                   <div key={project.id} className="flex items-center gap-2">
                     <Checkbox
                       id={`generate-project-${project.id}`}

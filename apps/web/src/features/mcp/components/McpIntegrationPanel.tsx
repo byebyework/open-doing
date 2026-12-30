@@ -25,7 +25,7 @@ import { KeyRevealDialog } from "./KeyRevealDialog";
 
 export interface McpIntegrationPanelProps {
   keys: ApiKeyView[];
-  teams: { id: string; name: string }[];
+  workspaces: { id: string; name: string }[];
   /** 配置模板 origin——RSC 解析（MCP_PUBLIC_ORIGIN ?? 请求 host），客户端不读 window。 */
   mcpOrigin: string;
   mcpEnabled: boolean;
@@ -70,7 +70,7 @@ function formatDateOnly(value: Date): string {
  */
 export function McpIntegrationPanel({
   keys,
-  teams,
+  workspaces,
   mcpOrigin,
   mcpEnabled,
 }: McpIntegrationPanelProps) {
@@ -178,23 +178,23 @@ export function McpIntegrationPanel({
           <h2 className="flex-1 text-[16px] font-semibold text-[var(--ink-900)]">
             {t("blockATitle")}
           </h2>
-          {teams.length === 0 ? (
+          {workspaces.length === 0 ? (
             <span
               className="text-[12px] text-[color:var(--color-text-muted)]"
-              data-testid="mcp-no-teams-hint"
+              data-testid="mcp-no-workspaces-hint"
             >
-              {t("noTeamsHint")}{" "}
+              {t("noWorkspacesHint")}{" "}
               <Link
                 href="/workspaces/new"
                 className="font-medium text-[var(--purple-600)] underline-offset-2 hover:underline"
               >
-                {t("noTeamsAction")}
+                {t("noWorkspacesAction")}
               </Link>
             </span>
           ) : null}
           <Button
             size="sm"
-            disabled={teams.length === 0}
+            disabled={workspaces.length === 0}
             onClick={() => setGenerateOpen(true)}
             data-testid="mcp-generate-trigger"
           >
@@ -229,7 +229,7 @@ export function McpIntegrationPanel({
                       <span className="font-mono text-[13px] text-[var(--ink-500)]">
                         {key.keyPrefix}****
                       </span>
-                      <Badge variant="outline">{key.teamName}</Badge>
+                      <Badge variant="outline">{key.workspaceName}</Badge>
                       <Badge variant="info">
                         {t("toolsCount", { count: key.tools.length })}
                       </Badge>
@@ -408,7 +408,7 @@ export function McpIntegrationPanel({
       <GenerateTokenDialog
         open={generateOpen}
         onOpenChange={setGenerateOpen}
-        teams={teams}
+        workspaces={workspaces}
         onGenerated={handleGenerated}
       />
 

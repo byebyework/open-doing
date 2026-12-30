@@ -32,12 +32,12 @@ vi.mock("sonner", () => ({
 
 vi.mock("../actions", () => ({
   generateApiKeyAction: generateActionMock,
-  listTeamProjectOptionsAction: listProjectOptionsMock,
+  listWorkspaceProjectOptionsAction: listProjectOptionsMock,
 }));
 
 const { GenerateTokenDialog } = await import("./GenerateTokenDialog");
 
-const TEAMS = [{ id: "team-1", name: "Alpha Crew" }];
+const WORKSPACES = [{ id: "workspace-1", name: "Alpha Crew" }];
 
 const READ_TOOL_NAMES = READ_TOOLS;
 const WRITE_TOOL_NAMES = WRITE_TOOLS;
@@ -88,7 +88,7 @@ describe("GenerateTokenDialog", () => {
           <GenerateTokenDialog
             open
             onOpenChange={() => {}}
-            teams={TEAMS}
+            workspaces={WORKSPACES}
             onGenerated={() => {}}
           />
         </NextIntlClientProvider>,
@@ -130,9 +130,9 @@ describe("GenerateTokenDialog", () => {
 
   // WHY: jsdom 不派发 pointer 事件，Radix Select 的 trigger/item 在
   // pointerType ≠ "mouse" 时回落到 click 路径，click() 即可驱动开合与选中。
-  async function selectTeam(name: string): Promise<void> {
-    const trigger = find<HTMLButtonElement>('[data-testid="generate-team-select"]');
-    if (!trigger) throw new Error("team select missing");
+  async function selectWorkspace(name: string): Promise<void> {
+    const trigger = find<HTMLButtonElement>('[data-testid="generate-workspace-select"]');
+    if (!trigger) throw new Error("workspace select missing");
 
     await act(async () => {
       trigger.click();
@@ -140,12 +140,12 @@ describe("GenerateTokenDialog", () => {
     const item = [...document.body.querySelectorAll<HTMLElement>('[role="option"]')].find(
       (option) => option.textContent === name,
     );
-    if (!item) throw new Error(`team option ${name} missing`);
+    if (!item) throw new Error(`workspace option ${name} missing`);
 
     await act(async () => {
       item.click();
     });
-    // handleTeamChange 是 async（listTeamProjectOptionsAction）——冲刷其 setState。
+    // handleWorkspaceChange 是 async（listWorkspaceProjectOptionsAction）——冲刷其 setState。
     await act(async () => {
       await Promise.resolve();
     });
@@ -211,7 +211,7 @@ describe("GenerateTokenDialog", () => {
   it("手动取消一个勾选后 radio 不再显示选中预设；全部取消后提交聚焦首个 checkbox 并报错", async () => {
     renderDialog();
 
-    await selectTeam("Alpha Crew");
+    await selectWorkspace("Alpha Crew");
     await clickTool("list_my_projects");
     expect(ariaChecked('[data-testid="generate-preset-readonly"]')).toBe(false);
 

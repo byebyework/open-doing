@@ -11,8 +11,8 @@ import {
   MCP_TOOL_NAMES,
   type McpToolName,
 } from "@open-doing/core/features/mcp/tool-scope";
-import { listTeamProjects } from "@open-doing/core/features/projects/service";
-import { listTeamsForUser } from "@open-doing/core/features/teams/service";
+import { listWorkspaceProjects } from "@open-doing/core/features/projects/service";
+import { listWorkspacesForUser } from "@open-doing/core/features/workspaces/service";
 import { toggleMcpEnabled } from "@open-doing/core/features/users/service";
 import { DomainError } from "@open-doing/core/lib/domain-error";
 import { and, eq, inArray } from "drizzle-orm";
@@ -23,7 +23,7 @@ const EXPIRES_DAY_OPTIONS = [30, 90, 180] as const;
 
 export async function generateApiKeyAction(input: {
   name?: string;
-  teamId: string;
+  workspaceId: string;
   tools: McpToolName[];
   projectIds?: string[] | null;
   expiresDays: 30 | 90 | 180 | null;
@@ -40,8 +40,8 @@ export async function generateApiKeyAction(input: {
     if (!input || typeof input !== "object") {
       return failures.custom("mcpPage.createFailed");
     }
-    const { teamId, name, tools, projectIds, expiresDays } = input;
-    if (typeof teamId !== "string" || teamId.length === 0) {
+    const { workspaceId, name, tools, projectIds, expiresDays } = input;
+    if (typeof workspaceId !== "string" || workspaceId.length === 0) {
       return failures.custom("mcpPage.createFailed");
     }
     if (name !== undefined && typeof name !== "string") {
@@ -65,8 +65,8 @@ export async function generateApiKeyAction(input: {
       return failures.custom("mcpPage.createFailed");
     }
 
-    const memberTeams = await listTeamsForUser(user.id);
-    if (!memberTeams.some((team) => team.id === teamId)) {
+    const memberWorkspaces = await listWorkspacesForUser(user.id);
+    if (!memberWorkspaces.some((workspace) => workspace.id === workspaceId)) {
       return failures.custom("mcpPage.createFailed");
     }
 
@@ -75,7 +75,7 @@ export async function generateApiKeyAction(input: {
       const ownedRows = await db
         .select({ id: projects.id })
         .from(projects)
-        .where(and(eq(projects.teamId, teamId), inArray(projects.id, uniqueIds)));
+        .where(and(eq(projects.workspaceId, workspaceId), inArray(projects.id, uniqueIds)));
       if (ownedRows.length !== uniqueIds.length) {
         return failures.custom("mcpPage.createFailed");
       }
@@ -87,7 +87,7 @@ export async function generateApiKeyAction(input: {
         : new Date(Date.now() + expiresDays * 24 * 60 * 60 * 1000);
 
     const created = await createApiKey(user.id, {
-      teamId,
+      workspaceId,
       name: typeof name === "string" ? name.trim() || null : null,
       tools: [...new Set(tools)] as McpToolName[],
       projectIds: projectIds ?? null,
@@ -149,8 +149,8 @@ export async function toggleMcpEnabledAction(): Promise<
   }
 }
 
-export async function listTeamProjectOptionsAction(
-  teamId: string,
+export async function listWorkspaceProjectOptionsAction(
+  workspaceId: string,
 ): Promise<ActionResult<{ id: string; name: string }[]>> {
   const user = await getCurrentUser();
   if (!user) {
@@ -158,19 +158,19 @@ export async function listTeamProjectOptionsAction(
   }
 
   try {
-    // WHY: teamId 来自客户端——归属必须服务端复核，非成员与不存在同拒
+    // WHY: workspaceId 来自客户端——归属必须服务端复核，非成员与不存在同拒
     // （forbidden），不给项目枚举留存在性 oracle。
-    const teams = await listTeamsForUser(user.id);
-    if (!teams.some((team) => team.id === teamId)) {
+    const workspaces = await listWorkspacesForUser(user.id);
+    if (!workspaces.some((workspace) => workspace.id === workspaceId)) {
       return (await standardFailuresForRequest()).forbidden();
     }
-    const rows = await listTeamProjects(teamId);
+    const rows = await listWorkspaceProjects(workspaceId, user.id);
     return {
       ok: true,
       data: rows.map((row) => ({ id: row.id, name: row.name })),
     };
   } catch (error) {
-    console.error("[mcp] listTeamProjectOptionsAction failed", error);
+    console.error("[mcp] listWorkspaceProjectOptionsAction failed", error);
     return (await standardFailuresForRequest()).custom(
       "errors.operationFailed",
     );

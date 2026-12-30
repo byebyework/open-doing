@@ -18,7 +18,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * MCP 集成页（RSC）：账号级 token 列表 + 熔断开关，交互下沉
- * `McpIntegrationPanel`。页面不读空间上下文——绑定团队在生成弹窗内
+ * `McpIntegrationPanel`。页面不读空间上下文——绑定工作空间在生成弹窗内
  * 由用户显式选择。配置模板的 origin 在服务端解析（MCP_PUBLIC_ORIGIN
  * 优先，回退请求 host），客户端组件因此无需触碰 window 即可 SSR。
  */
@@ -45,7 +45,7 @@ export default async function McpIntegrationPage() {
       />
       <McpIntegrationPanel
         keys={keys}
-        teams={workspaces.map((workspace) => ({ id: workspace.id, name: workspace.name }))}
+        workspaces={workspaces.map((workspace) => ({ id: workspace.id, name: workspace.name }))}
         mcpOrigin={mcpOrigin}
         mcpEnabled={mcpEnabled}
       />
