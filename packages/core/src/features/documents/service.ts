@@ -4,6 +4,7 @@ import { recordProjectActivity } from "../projects/activities";
 import { resolveVisibleProject } from "../projects/service";
 import { resolveVisibleTask } from "../tasks/service";
 import {
+  can,
   canAccessProject,
   getGuestProjectIds,
   getMembership,
@@ -425,10 +426,11 @@ export async function migrateLocation(
       .limit(1);
     if (!project) throw notFound();
     if (row.workspaceId !== null && project.workspaceId !== row.workspaceId) throw notFound();
-    if (row.workspaceId === null) {
-      const membership = await getMembership(project.workspaceId, input.actorId, client);
-      if (!membership || !canCreateDocument(membership.role)) throw notFound();
-    }
+    const targetRole =
+      row.workspaceId === null
+        ? ((await getMembership(project.workspaceId, input.actorId, client))?.role ?? null)
+        : found.role;
+    if (!can(targetRole, "workspace:manage_projects")) throw notFound();
     await applyLocationToSubtree(
       row.id,
       {
@@ -536,13 +538,15 @@ export async function linkDocument(
   if (existing) return;
 
   if (found.row.locationType === "private") {
+    if (!targetProjectId) throw notFound();
+    const membership = await getMembership(target.workspaceId, input.actorId, client);
+    if (!membership || !can(membership.role, "workspace:manage_projects")) throw notFound();
     if (!input.allowShareUpgrade) {
       throw new DocumentError(
         "该文档当前为私有，挂靠后将共享到对应工作空间 / 项目",
         "documents.privateLinkUpgradeRequired",
       );
     }
-    if (!targetProjectId) throw notFound();
     await applyLocationToSubtree(
       found.row.id,
       {

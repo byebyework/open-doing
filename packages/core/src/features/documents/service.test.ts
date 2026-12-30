@@ -597,6 +597,66 @@ describe.skipIf(!hasTestDatabase)("文档 service", () => {
       expect(staysPrivate.locationType).toBe("private");
     });
 
+    it("私有文档升级到 project 位置须 workspace:manage_projects：guest 自有私有文档与普通 member 均拒绝", async () => {
+      const guestPrivate = await createDocument({
+        actorId: fx.guest.id,
+        space: { kind: "private", ownerId: fx.guest.id },
+        title: "游客私有文档",
+        client: db,
+      });
+      await expect(
+        linkDocument({
+          documentId: guestPrivate.id,
+          actorId: fx.guest.id,
+          target: { projectId: fx.project.id },
+          allowShareUpgrade: true,
+          client: db,
+        }),
+      ).rejects.toMatchObject({ i18n: { key: "documents.notFound" } });
+      const guestDocAfter = await getDocument(guestPrivate.id, fx.guest.id, db);
+      expect(guestDocAfter.locationType).toBe("private");
+      expect(guestDocAfter.workspaceId).toBeNull();
+      const guestLinks = await db
+        .select({ id: documentLinks.id })
+        .from(documentLinks)
+        .where(eq(documentLinks.documentId, guestPrivate.id));
+      expect(guestLinks).toHaveLength(0);
+
+      const memberPrivate = await createDocument({
+        actorId: fx.chenmo.id,
+        space: { kind: "private", ownerId: fx.chenmo.id },
+        title: "成员私有文档",
+        client: db,
+      });
+      await expect(
+        linkDocument({
+          documentId: memberPrivate.id,
+          actorId: fx.chenmo.id,
+          target: { projectId: fx.project.id },
+          allowShareUpgrade: true,
+          client: db,
+        }),
+      ).rejects.toMatchObject({ i18n: { key: "documents.notFound" } });
+      const memberDocAfter = await getDocument(memberPrivate.id, fx.chenmo.id, db);
+      expect(memberDocAfter.locationType).toBe("private");
+      expect(memberDocAfter.workspaceId).toBeNull();
+      const memberLinks = await db
+        .select({ id: documentLinks.id })
+        .from(documentLinks)
+        .where(eq(documentLinks.documentId, memberPrivate.id));
+      expect(memberLinks).toHaveLength(0);
+      const activities = await db
+        .select({ id: projectActivities.id })
+        .from(projectActivities)
+        .where(
+          and(
+            eq(projectActivities.projectId, fx.project.id),
+            eq(projectActivities.type, "document_linked"),
+          ),
+        );
+      expect(activities).toHaveLength(0);
+    });
+
     it("guest 只读：可见 project 文档也不能挂靠 / 解除挂靠", async () => {
       const doc = await createDocument({
         actorId: fx.linxia.id,
@@ -864,6 +924,47 @@ describe.skipIf(!hasTestDatabase)("文档 service", () => {
       const unchanged = await getDocument(doc.id, fx.linxia.id, db);
       expect(unchanged.locationType).toBe("project");
       expect(unchanged.locationProjectId).toBe(fx.project.id);
+    });
+
+    it("迁入 project 位置须 workspace:manage_projects：普通 member 与私有文档作者均拒绝", async () => {
+      const workspaceDoc = await createDocument({
+        actorId: fx.linxia.id,
+        space: { kind: "workspace", workspaceId: fx.workspace.id },
+        locationType: "workspace",
+        title: "工作空间文档",
+        client: db,
+      });
+      await expect(
+        migrateLocation({
+          documentId: workspaceDoc.id,
+          actorId: fx.chenmo.id,
+          locationType: "project",
+          locationProjectId: fx.project.id,
+          client: db,
+        }),
+      ).rejects.toMatchObject({ i18n: { key: "documents.notFound" } });
+      const workspaceDocAfter = await getDocument(workspaceDoc.id, fx.linxia.id, db);
+      expect(workspaceDocAfter.locationType).toBe("workspace");
+      expect(workspaceDocAfter.locationProjectId).toBeNull();
+
+      const memberPrivate = await createDocument({
+        actorId: fx.chenmo.id,
+        space: { kind: "private", ownerId: fx.chenmo.id },
+        title: "成员私有文档",
+        client: db,
+      });
+      await expect(
+        migrateLocation({
+          documentId: memberPrivate.id,
+          actorId: fx.chenmo.id,
+          locationType: "project",
+          locationProjectId: fx.project.id,
+          client: db,
+        }),
+      ).rejects.toMatchObject({ i18n: { key: "documents.notFound" } });
+      const memberPrivateAfter = await getDocument(memberPrivate.id, fx.chenmo.id, db);
+      expect(memberPrivateAfter.locationType).toBe("private");
+      expect(memberPrivateAfter.workspaceId).toBeNull();
     });
 
     it("迁移后子树 location 冗余字段同步；迁回私有/转 workspace 均成立", async () => {
