@@ -17,7 +17,7 @@ import {
   PROJECT_STATUSES,
   TASK_PRIORITIES,
 } from "@open-doing/types";
-import { and, asc, desc, eq, inArray, notInArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, notInArray, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
 import { DomainError } from "../../lib/domain-error";
@@ -371,20 +371,43 @@ export async function listWorkspaceProjectsByActivity(
 }
 
 /**
- * 批量列出多个工作空间的项目（侧栏 / 文档选择器一次取齐）。
+ * 批量列出多个工作空间内当前用户可见的项目（侧栏 / 文档选择器一次取齐）。
  *
- * 传空数组直接返回空，避免生成无意义的 `IN ()`。
+ * 可见性：每个工作空间按成员关系解析；owner/admin/member 可见全部项目，
+ * guest 仅白名单项目，非成员不返回。传空数组直接返回空，避免无意义的 `IN ()`。
  */
 export async function listProjectsForWorkspaces(
   workspaceIds: string[],
+  viewerId: string,
   client: DbClient = db,
 ): Promise<Project[]> {
   if (workspaceIds.length === 0) return [];
 
+  const memberWorkspaceIds: string[] = [];
+  const guestProjectIds: string[] = [];
+  for (const workspaceId of new Set(workspaceIds)) {
+    const membership = await getMembership(workspaceId, viewerId, client);
+    if (!membership) continue;
+    if (membership.role === "guest") {
+      guestProjectIds.push(...(await getGuestProjectIds(workspaceId, viewerId, client)));
+    } else {
+      memberWorkspaceIds.push(workspaceId);
+    }
+  }
+
+  const predicates = [];
+  if (memberWorkspaceIds.length > 0) {
+    predicates.push(inArray(projects.workspaceId, memberWorkspaceIds));
+  }
+  if (guestProjectIds.length > 0) {
+    predicates.push(inArray(projects.id, guestProjectIds));
+  }
+  if (predicates.length === 0) return [];
+
   const rows = await client
     .select()
     .from(projects)
-    .where(inArray(projects.workspaceId, workspaceIds))
+    .where(or(...predicates))
     .orderBy(asc(projects.createdAt));
 
   return rows.map((row) => toProject(row));

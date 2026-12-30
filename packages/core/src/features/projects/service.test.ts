@@ -402,11 +402,14 @@ describe.skipIf(!hasTestDatabase)("工作空间项目 service", () => {
       .where(eq(projects.id, beta.id));
 
     expect((await listWorkspaceProjects(workspace.id, owner.id, db)).map((p) => p.name)).toEqual(["Alpha"]);
-    expect((await listProjectsForWorkspaces([workspace.id, other.workspace.id], db)).map((p) => p.name)).toEqual([
-      "Alpha",
-      "Beta",
-    ]);
-    expect(await listProjectsForWorkspaces([], db)).toEqual([]);
+    expect(
+      (await listProjectsForWorkspaces([workspace.id, other.workspace.id], owner.id, db)).map((p) => p.name),
+    ).toEqual(["Alpha"]);
+    await addMember(db, other.workspace.id, owner.id, "member");
+    expect(
+      (await listProjectsForWorkspaces([workspace.id, other.workspace.id], owner.id, db)).map((p) => p.name),
+    ).toEqual(["Alpha", "Beta"]);
+    expect(await listProjectsForWorkspaces([], owner.id, db)).toEqual([]);
   });
 
   it("归错团队的操作被拒绝：用 A 团队 id 改 B 团队的项目", async () => {
@@ -1872,6 +1875,30 @@ describe.skipIf(!hasTestDatabase)("工作空间项目（个人场景合并 + gue
     await expect(
       getWorkspaceProjectBySlug(workspace.id, "missing-slug", owner.id, db),
     ).resolves.toBeNull();
+  });
+
+  it("listProjectsForWorkspaces：按工作空间逐个解析可见性（guest 仅白名单，非成员不返回）", async () => {
+    const first = await setupWorkspace(db);
+    const second = await setupWorkspace(db);
+    const visible = await createProject(
+      { workspaceId: first.workspace.id, actorId: first.owner.id, name: "Visible" },
+      db,
+    );
+    await createProject({ workspaceId: first.workspace.id, actorId: first.owner.id, name: "Hidden" }, db);
+    const homeProject = await createProject(
+      { workspaceId: second.workspace.id, actorId: second.owner.id, name: "Home" },
+      db,
+    );
+    const guest = await createUser(db, "batchlist-guest");
+    const outsider = await createUser(db, "batchlist-outsider");
+    await addGuest(db, first.workspace.id, guest.id, [visible.id]);
+    await addMember(db, second.workspace.id, guest.id, "member");
+
+    const ids = [first.workspace.id, second.workspace.id];
+    expect(
+      (await listProjectsForWorkspaces(ids, guest.id, db)).map((project) => project.id).sort(),
+    ).toEqual([visible.id, homeProject.id].sort());
+    expect(await listProjectsForWorkspaces(ids, outsider.id, db)).toEqual([]);
   });
 
   it("getWorkspaceProjectListWithStats：非成员空数组；guest 仅白名单项目", async () => {
