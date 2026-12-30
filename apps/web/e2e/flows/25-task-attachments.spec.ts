@@ -4,14 +4,15 @@ import { expect, test } from "@playwright/test";
 
 import zhMessages from "../../src/i18n/messages/zh.json";
 import {
-  createPersonalProject,
+  createWorkspaceProject,
+  defaultWorkspaceSlug,
   expectReactControlReady,
   expectTasksViewTabsReady,
-  openPersonalProject,
-  personalProjectSlug,
+  openWorkspaceProject,
   registerUser,
   uniqueLabel,
   uniqueUsername,
+  workspaceProjectSlug,
 } from "../utils/flows";
 import { TEST_IDS } from "../utils/testids";
 
@@ -40,12 +41,13 @@ test.describe("flow 25: task attachments lifecycle", () => {
     test.setTimeout(180_000);
 
     const username = uniqueUsername("e2e_attach");
+    const slug = defaultWorkspaceSlug(username);
     const projectName = uniqueLabel("E2E attachment project");
     const taskTitle = uniqueLabel("E2E attachment task");
 
     await registerUser(page, username);
-    await createPersonalProject(page, projectName);
-    await openPersonalProject(page, projectName);
+    await createWorkspaceProject(page, slug, projectName);
+    await openWorkspaceProject(page, slug, projectName);
     await expectReactControlReady(page, TEST_IDS.tasks.newTaskButton);
 
     await page.getByTestId(TEST_IDS.tasks.newTaskButton).click();
@@ -60,8 +62,8 @@ test.describe("flow 25: task attachments lifecycle", () => {
     await createDialog.getByTestId(TEST_IDS.tasks.createSubmitButton).click();
     await expect(createDialog).toBeHidden({ timeout: 60_000 });
 
-    const projectSlug = personalProjectSlug(projectName);
-    await page.goto(`/space/personal/tasks?view=list&project=${projectSlug}`);
+    const projectSlug = workspaceProjectSlug(projectName);
+    await page.goto(`/space/${slug}/tasks?view=list&project=${projectSlug}`);
     await expectTasksViewTabsReady(page);
     await page
       .getByRole("link", { name: taskTitle, exact: true })

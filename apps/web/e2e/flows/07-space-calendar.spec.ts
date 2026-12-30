@@ -3,16 +3,17 @@ import { expect, test, type Page } from "@playwright/test";
 import { TEST_IDS } from "../utils/testids";
 import {
   openDropdownMenu,
-  createPersonalProject,
-  createPersonalTask,
+  createWorkspaceProject,
+  createWorkspaceTask,
+  defaultWorkspaceSlug,
   expectReactControlReady,
-  openPersonalProject,
-  openPersonalTask,
-  personalProjectSlug,
+  openWorkspaceProject,
+  openWorkspaceTask,
   registerUser,
   shanghaiToday,
   uniqueLabel,
   uniqueUsername,
+  workspaceProjectSlug,
 } from "../utils/flows";
 
 /**
@@ -36,18 +37,19 @@ test.describe.configure({ timeout: 120_000 });
 test.describe("flow 7: 空间级 Calendar", () => {
   test("个人日历渲染当月且 chip 落在正确日期格", async ({ page }) => {
     const username = uniqueUsername("e2e_cal1");
+    const slug = defaultWorkspaceSlug(username);
     const projectName = uniqueLabel("E2E cal project");
     const taskTitle = uniqueLabel("E2E cal task");
     const today = shanghaiToday();
 
-    await seedPersonalTask(page, {
+    await seedWorkspaceTask(page, {
       username,
       projectName,
       taskTitle,
       dueDate: today,
     });
 
-    await page.goto("/space/personal/calendar");
+    await page.goto(`/space/${slug}/calendar`);
 
     // 默认渲染当前月，固定 42 格（6 周）网格。
     await expect(
@@ -66,11 +68,12 @@ test.describe("flow 7: 空间级 Calendar", () => {
 
   test("侧栏本周清单含 done 任务并保持划线", async ({ page }) => {
     const username = uniqueUsername("e2e_cal2");
+    const slug = defaultWorkspaceSlug(username);
     const projectName = uniqueLabel("E2E cal done project");
     const taskTitle = uniqueLabel("E2E cal done task");
     const today = shanghaiToday();
 
-    await seedPersonalTask(page, {
+    await seedWorkspaceTask(page, {
       username,
       projectName,
       taskTitle,
@@ -78,7 +81,7 @@ test.describe("flow 7: 空间级 Calendar", () => {
     });
 
     // 详情页把任务标记完成（个人任务恒有编辑权）。
-    await openPersonalTask(page, taskTitle);
+    await openWorkspaceTask(page, slug, taskTitle);
     await page.getByTestId(TEST_IDS.tasks.statusToggle).click();
     // 标记成功后按钮切换为「标记为未完成」（文案是被测行为）。
     await expect(page.getByTestId(TEST_IDS.tasks.statusToggle)).toHaveText(
@@ -88,7 +91,7 @@ test.describe("flow 7: 空间级 Calendar", () => {
     // Server Action 落库完成的信号，否则 goto 日历可能读到未提交的 done=false。
     await expect(page.getByTestId(TEST_IDS.tasks.statusToggle)).toBeEnabled();
 
-    await page.goto("/space/personal/calendar");
+    await page.goto(`/space/${slug}/calendar`);
 
     const weekCard = page.getByTestId(TEST_IDS.calendar.weekCard);
     await expect(
@@ -112,6 +115,7 @@ test.describe("flow 7: 空间级 Calendar", () => {
 
   test("翻月到无任务月、非法月份回退与「今天」按钮", async ({ page }) => {
     const username = uniqueUsername("e2e_cal3");
+    const slug = defaultWorkspaceSlug(username);
     const projectName = uniqueLabel("E2E cal month project");
     const taskTitle = uniqueLabel("E2E cal month task");
     const today = shanghaiToday();
@@ -120,7 +124,7 @@ test.describe("flow 7: 空间级 Calendar", () => {
     const emptyMonth = shiftMonth(currentMonth, 3);
     const taskDate = `${taskMonth}-15`;
 
-    await seedPersonalTask(page, {
+    await seedWorkspaceTask(page, {
       username,
       projectName,
       taskTitle,
@@ -128,7 +132,7 @@ test.describe("flow 7: 空间级 Calendar", () => {
     });
 
     // `?month=` 直接落到指定月份，任务落在 15 日的格子里。
-    await page.goto(`/space/personal/calendar?month=${taskMonth}`);
+    await page.goto(`/space/${slug}/calendar?month=${taskMonth}`);
     await expect(
       page.getByText(monthHeading(taskMonth), { exact: true }),
     ).toBeVisible();
@@ -137,7 +141,7 @@ test.describe("flow 7: 空间级 Calendar", () => {
     ).toBeVisible();
 
     // 无任务月：网格清空；侧栏锚定「今天」（不随翻月），本周 / 本月均无任务。
-    await page.goto(`/space/personal/calendar?month=${emptyMonth}`);
+    await page.goto(`/space/${slug}/calendar?month=${emptyMonth}`);
     await expect(
       page.getByText(monthHeading(emptyMonth), { exact: true }),
     ).toBeVisible();
@@ -148,7 +152,7 @@ test.describe("flow 7: 空间级 Calendar", () => {
     ).toBeVisible();
 
     // 非法 `?month=xx` 静默回退当前月（不 500、不报错）。
-    await page.goto("/space/personal/calendar?month=xx");
+    await page.goto(`/space/${slug}/calendar?month=xx`);
     await expect(
       page.getByText(monthHeading(currentMonth), { exact: true }),
     ).toBeVisible();
@@ -157,7 +161,7 @@ test.describe("flow 7: 空间级 Calendar", () => {
     // 「下个月」按当前月翻到任务月，chip 回来。
     await page.getByTestId(TEST_IDS.calendar.nextMonth).click();
     await expect(page).toHaveURL(
-      new RegExp(`/space/personal/calendar\\?month=${taskMonth}$`),
+      new RegExp(`/space/${slug}/calendar\\?month=${taskMonth}$`),
     );
     await expect(
       page.getByText(monthHeading(taskMonth), { exact: true }),
@@ -168,7 +172,7 @@ test.describe("flow 7: 空间级 Calendar", () => {
 
     // 「今天」按钮回到无参数的本月地址。
     await page.getByTestId(TEST_IDS.calendar.today).click();
-    await expect(page).toHaveURL(/\/space\/personal\/calendar$/);
+    await expect(page).toHaveURL(new RegExp(`/space/${slug}/calendar$`));
     await expect(
       page.getByText(monthHeading(currentMonth), { exact: true }),
     ).toBeVisible();
@@ -176,20 +180,21 @@ test.describe("flow 7: 空间级 Calendar", () => {
 
   test("指定日期跳转:popover 选日期落到所在月", async ({ page }) => {
     const username = uniqueUsername("e2e_cal8");
+    const slug = defaultWorkspaceSlug(username);
     const projectName = uniqueLabel("E2E cal jump project");
     const taskTitle = uniqueLabel("E2E cal jump task");
     const today = shanghaiToday();
     const targetMonth = shiftMonth(today.slice(0, 7), 2);
     const targetDate = `${targetMonth}-15`;
 
-    await seedPersonalTask(page, {
+    await seedWorkspaceTask(page, {
       username,
       projectName,
       taskTitle,
       dueDate: targetDate,
     });
 
-    await page.goto("/space/personal/calendar");
+    await page.goto(`/space/${slug}/calendar`);
     await expectReactControlReady(page, TEST_IDS.calendar.jumpDate);
 
     // 打开「跳转到指定日期」popover:面板内是迷你月历。
@@ -200,7 +205,7 @@ test.describe("flow 7: 空间级 Calendar", () => {
     // Esc 关闭不得产生导航(URL 仍无 ?month=)。
     await page.keyboard.press("Escape");
     await expect(popover).toBeHidden();
-    await expect(page).toHaveURL(/\/space\/personal\/calendar$/);
+    await expect(page).toHaveURL(new RegExp(`/space/${slug}/calendar$`));
 
     // 重新打开:面板内翻两个月后选 15 日。
     await page.getByTestId(TEST_IDS.calendar.jumpDate).click();
@@ -213,7 +218,7 @@ test.describe("flow 7: 空间级 Calendar", () => {
 
     // 三重断言:URL、月标题、15 日格 chip(shiftMonth 跨年自然进位)。
     await expect(page).toHaveURL(
-      new RegExp(`/space/personal/calendar\\?month=${targetMonth}$`),
+      new RegExp(`/space/${slug}/calendar\\?month=${targetMonth}$`),
     );
     // 限定 h2：同文案的 aria-live 月指示 span 会造成 strict violation。
     await expect(
@@ -226,13 +231,14 @@ test.describe("flow 7: 空间级 Calendar", () => {
 
   test("个人无截止日期入口可见并跳 Dashboard", async ({ page }) => {
     const username = uniqueUsername("e2e_cal4");
+    const slug = defaultWorkspaceSlug(username);
     const projectName = uniqueLabel("E2E cal nodue project");
     const taskTitle = uniqueLabel("E2E cal nodue task");
 
     // 新建一条无截止日期的任务：无 due_date 不进日历，只留计数入口。
-    await seedPersonalTask(page, { username, projectName, taskTitle });
+    await seedWorkspaceTask(page, { username, projectName, taskTitle });
 
-    await page.goto("/space/personal/calendar");
+    await page.goto(`/space/${slug}/calendar`);
 
     // 「N 项任务没有截止日期」为计数文案，计数是被测行为。
     const noDueLink = page.getByRole("link", {
@@ -242,7 +248,7 @@ test.describe("flow 7: 空间级 Calendar", () => {
     await expect(page.getByText("(在仪表盘查看)")).toBeVisible();
 
     await noDueLink.click();
-    await expect(page).toHaveURL(/\/space\/personal\/dashboard$/);
+    await expect(page).toHaveURL(new RegExp(`/space/${slug}/dashboard$`));
   });
 
   test("团队日历 chip 带负责人头像与未指派 tag", async ({
@@ -260,8 +266,8 @@ test.describe("flow 7: 空间级 Calendar", () => {
     await registerUser(page, ownerName);
 
     await page.goto("/workspaces/new");
-    await page.getByTestId(TEST_IDS.teams.teamNameInput).fill(teamName);
-    await page.getByTestId(TEST_IDS.teams.createTeamButton).click();
+    await page.getByTestId(TEST_IDS.workspaces.workspaceNameInput).fill(teamName);
+    await page.getByTestId(TEST_IDS.workspaces.createWorkspaceButton).click();
     await expect(page).toHaveURL(/\/space\/[^/]+\/settings$/, {
       timeout: 30_000,
     });
@@ -279,23 +285,23 @@ test.describe("flow 7: 空间级 Calendar", () => {
       await registerUser(guestPage, guestName);
       await guestPage.goto("/invites");
       const uid = (
-        await guestPage.getByTestId(TEST_IDS.teams.accountUid).innerText()
+        await guestPage.getByTestId(TEST_IDS.workspaces.accountUid).innerText()
       ).trim();
 
-      await page.getByTestId(TEST_IDS.teams.inviteUidInput).fill(uid.replace(/^doing_/, ""));
-      await page.getByTestId(TEST_IDS.teams.inviteSendButton).click();
+      await page.getByTestId(TEST_IDS.workspaces.inviteUidInput).fill(uid.replace(/^doing_/, ""));
+      await page.getByTestId(TEST_IDS.workspaces.inviteSendButton).click();
       await expect(
-        page.getByTestId(TEST_IDS.teams.invitePendingHeading),
+        page.getByTestId(TEST_IDS.workspaces.invitePendingHeading),
       ).toContainText("1");
 
       await guestPage.goto("/invites");
-      await guestPage.getByTestId(TEST_IDS.teams.inviteAcceptButton).click();
+      await guestPage.getByTestId(TEST_IDS.workspaces.inviteAcceptButton).click();
       await expect(guestPage.getByText("没有待处理的邀请。")).toBeVisible();
 
       // 新建团队项目，建两张同一天截止的任务：一张归 owner，一张归 guest。
       await page.goto(`/space/${teamSlug}/projects/new`);
-      await page.getByTestId(TEST_IDS.projects.teamProjectNameInput).fill(projectName);
-      await page.getByTestId(TEST_IDS.projects.teamProjectSubmitButton).click();
+      await page.getByTestId(TEST_IDS.projects.workspaceProjectNameInput).fill(projectName);
+      await page.getByTestId(TEST_IDS.projects.workspaceProjectSubmitButton).click();
       await expect(
         page.getByRole("heading", { name: projectName, level: 1 }),
       ).toBeVisible({ timeout: 30_000 });
@@ -318,12 +324,12 @@ test.describe("flow 7: 空间级 Calendar", () => {
       // 移除 guest：其负责的任务按既有语义置空为「未指派」。
       await page.goto(`/space/${teamSlug}/settings`);
       const guestRow = page.getByRole("row", { name: new RegExp(guestName) });
-      await guestRow.getByTestId(TEST_IDS.teams.memberRemoveButton).click();
+      await guestRow.getByTestId(TEST_IDS.workspaces.memberRemoveButton).click();
 
       const confirmDialog = page.getByRole("dialog");
       await expect(confirmDialog).toBeVisible();
       await confirmDialog
-        .getByTestId(TEST_IDS.teams.memberRemoveConfirmButton)
+        .getByTestId(TEST_IDS.workspaces.memberRemoveConfirmButton)
         .click();
       await expect(page.getByText("已移除成员")).toBeVisible();
     } finally {
@@ -359,8 +365,8 @@ test.describe("flow 7: 空间级 Calendar", () => {
 
     await registerUser(page, ownerName);
     await page.goto("/workspaces/new");
-    await page.getByTestId(TEST_IDS.teams.teamNameInput).fill(teamName);
-    await page.getByTestId(TEST_IDS.teams.createTeamButton).click();
+    await page.getByTestId(TEST_IDS.workspaces.workspaceNameInput).fill(teamName);
+    await page.getByTestId(TEST_IDS.workspaces.createWorkspaceButton).click();
     await expect(page).toHaveURL(/\/space\/[^/]+\/settings$/, {
       timeout: 30_000,
     });
@@ -395,19 +401,20 @@ test.describe("flow 7: 空间级 Calendar", () => {
 
   test("无空格超长任务标题不撑宽月格（table-fixed）", async ({ page }) => {
     const username = uniqueUsername("e2e_cal7");
+    const slug = defaultWorkspaceSlug(username);
     const projectName = uniqueLabel("E2E cal long project");
     // 200 字符无空格串（合法上限）：auto table layout 下列宽会被它撑开。
     const taskTitle = "1".repeat(200);
     const today = shanghaiToday();
 
-    await seedPersonalTask(page, {
+    await seedWorkspaceTask(page, {
       username,
       projectName,
       taskTitle,
       dueDate: today,
     });
 
-    await page.goto("/space/personal/calendar");
+    await page.goto(`/space/${slug}/calendar`);
 
     const todayCell = dayCell(page, today);
     await expect(todayCell.getByText(taskTitle, { exact: false })).toBeVisible();
@@ -421,8 +428,8 @@ test.describe("flow 7: 空间级 Calendar", () => {
   });
 });
 
-/** 注册账号 → 建个人项目 → 建任务（可带 `YYYY-MM-DD` 截止日期）。 */
-async function seedPersonalTask(
+/** 注册账号 → 在默认工作空间建项目 → 建任务（可带 `YYYY-MM-DD` 截止日期）。 */
+async function seedWorkspaceTask(
   page: Page,
   input: {
     username: string;
@@ -431,10 +438,13 @@ async function seedPersonalTask(
     dueDate?: string;
   },
 ): Promise<void> {
+  const slug = defaultWorkspaceSlug(input.username);
   await registerUser(page, input.username);
-  await createPersonalProject(page, input.projectName);
-  await openPersonalProject(page, input.projectName);
-  await createPersonalTask(page, {
+  await createWorkspaceProject(page, slug, input.projectName);
+  await openWorkspaceProject(page, slug, input.projectName);
+  await createWorkspaceTask(page, {
+    workspaceSlug: slug,
+    projectSlug: workspaceProjectSlug(input.projectName),
     title: input.taskTitle,
     dueDate: input.dueDate,
   });
@@ -452,7 +462,7 @@ async function createTeamTask(
   input: { title: string; dueDate: string; assignee?: string },
   context: { teamSlug: string; projectName: string },
 ): Promise<void> {
-  const projectSlug = personalProjectSlug(context.projectName);
+  const projectSlug = workspaceProjectSlug(context.projectName);
 
   await page.getByTestId(TEST_IDS.tasks.newTaskButton).click();
 

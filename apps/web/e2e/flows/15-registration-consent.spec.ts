@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import zhMessages from "../../src/i18n/messages/zh.json";
-import { E2E_PASSWORD, E2E_REGISTRATION_CODE, uniqueUsername } from "../utils/flows";
+import { E2E_PASSWORD, E2E_REGISTRATION_CODE, defaultWorkspaceSlug, uniqueUsername } from "../utils/flows";
 import { TEST_IDS } from "../utils/testids";
 
 /**
@@ -10,7 +10,7 @@ import { TEST_IDS } from "../utils/testids";
  * 覆盖：
  * 1. 未勾选《隐私政策》《用户协议》提交 → 前端拦截，仍留在注册页并出现
  *    agreeRequired 错误文案（文案取自消息包，不硬编码）；
- * 2. 勾选后注册成功 → 进入个人空间 Dashboard；
+ * 2. 勾选后注册成功 → 进入默认工作空间 Dashboard；
  * 3. 匿名访问 /legal/privacy 与 /legal/terms 可达（不被重定向到 /login），
  *    版本号与 AGREEMENT_VERSION 一致（"2026-11-v1"）。
  *
@@ -19,6 +19,7 @@ import { TEST_IDS } from "../utils/testids";
 test.describe("flow 15: 注册同意门槛与法律文档页", () => {
   test("未勾选条款提交被拦，勾选后注册成功", async ({ page }) => {
     const username = uniqueUsername("e2e_tos");
+    const slug = defaultWorkspaceSlug(username);
 
     await page.goto("/register");
     await page.getByTestId(TEST_IDS.auth.usernameInput).fill(username);
@@ -35,11 +36,11 @@ test.describe("flow 15: 注册同意门槛与法律文档页", () => {
       zhMessages.auth.agreeRequired,
     );
 
-    // 勾选后提交成功：进入个人空间 Dashboard。
+    // 勾选后提交成功：进入默认工作空间 Dashboard。
     await page.getByTestId(TEST_IDS.auth.agreeCheckbox).click();
     await page.getByTestId(TEST_IDS.auth.submitButton).click();
 
-    await expect(page).toHaveURL(/\/space\/personal\/dashboard$/, { timeout: 30_000 });
+    await expect(page).toHaveURL(new RegExp(`/space/${slug}/dashboard$`), { timeout: 30_000 });
   });
 
   test("法律文档页匿名可达且显示条款版本", async ({ page }) => {

@@ -3,7 +3,7 @@ import postgres from "postgres";
 
 import { E2E_DATABASE_URL, assertE2EDatabaseUrl } from "../utils/env";
 import { TEST_IDS } from "../utils/testids";
-import { registerUser, uniqueUsername } from "../utils/flows";
+import { defaultWorkspaceSlug, registerUser, uniqueUsername } from "../utils/flows";
 
 /**
  * 关键流 12：英文界面冒烟（i18n 验收）。
@@ -25,6 +25,7 @@ test.describe("flow 12: 英文界面冒烟", () => {
     page,
   }) => {
     const username = uniqueUsername("e2e_en");
+    const slug = defaultWorkspaceSlug(username);
 
     // 收集 hydration / 运行时错误：从页面创建起挂监听。
     const consoleErrors: string[] = [];
@@ -48,7 +49,7 @@ test.describe("flow 12: 英文界面冒烟", () => {
     ).toBeVisible();
 
     // ===== Dashboard 英文关键文案 =====
-    await page.goto("/space/personal/dashboard");
+    await page.goto(`/space/${slug}/dashboard`);
     await expect(
       page.getByRole("heading", { name: "Dashboard", level: 1 }),
     ).toBeVisible();
@@ -59,11 +60,11 @@ test.describe("flow 12: 英文界面冒烟", () => {
       page.getByText("Overdue", { exact: true }).first(),
     ).toBeVisible();
     await expect(
-      page.getByText("Personal space", { exact: true }).first(),
+      page.getByText("My tasks", { exact: true }).first(),
     ).toBeVisible();
 
     // ===== 看板英文列头 =====
-    await page.goto("/space/personal/tasks");
+    await page.goto(`/space/${slug}/tasks`);
     await expect(
       page
         .getByTestId(TEST_IDS.kanban.spaceColumnTodo)
@@ -82,7 +83,7 @@ test.describe("flow 12: 英文界面冒烟", () => {
 
     // ===== html lang + 日历表头英文 =====
     await expect(page.locator("html")).toHaveAttribute("lang", "en-US");
-    await page.goto("/space/personal/calendar");
+    await page.goto(`/space/${slug}/calendar`);
     // 月历表头为英文短星期（date.weekdaySun = "Sun"），且不再出现中文星期。
     await expect(
       page.locator("thead th").filter({ hasText: /^Sun$/ }).first(),
@@ -94,7 +95,7 @@ test.describe("flow 12: 英文界面冒烟", () => {
     // ===== 刷新后仍为英文（cookie 持久化） =====
     await page.reload(); // 仍在日历页，硬刷新验证 cookie 生效
     await expect(page.locator("html")).toHaveAttribute("lang", "en-US");
-    await page.goto("/space/personal/tasks");
+    await page.goto(`/space/${slug}/tasks`);
     await expect(
       page
         .getByTestId(TEST_IDS.kanban.spaceColumnTodo)

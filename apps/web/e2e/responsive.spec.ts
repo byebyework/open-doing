@@ -3,15 +3,17 @@ import { expect, test, type Page } from "@playwright/test";
 import { TEST_IDS } from "./utils/testids";
 import {
   E2E_PASSWORD,
-  createPersonalProject,
-  createPersonalTask,
+  createWorkspaceProject,
+  createWorkspaceTask,
+  defaultWorkspaceSlug,
   expectReactControlReady,
   expectTasksViewTabsReady,
-  openPersonalProject,
-  openPersonalTask,
+  openWorkspaceProject,
+  openWorkspaceTask,
   registerUser,
   uniqueLabel,
   uniqueUsername,
+  workspaceProjectSlug,
 } from "./utils/flows";
 
 /**
@@ -30,8 +32,7 @@ import {
  * 项目页已收敛为概览（任务列表 / 看板在任务模块），其 375px 覆盖相应改为
  * 项目概览页本体 + 任务模块的看板 / 列表两个视图。
  *
- * v1.1 的 `/space/personal/dashboard` 改为统计卡 +「今天」任务列表，
- * 不再有表格，因此不再需要豁免。
+ * 统一 Dashboard 改为统计条 + 区块卡片，不再有表格，因此不再需要豁免。
  *
  * 除断言页面不溢出外，豁免路由还断言容器确实存在且可横向滚动——
  * 避免容器被误删后「恰好没有内容溢出」而让豁免悄悄过期。
@@ -198,8 +199,9 @@ const data = {
   teamName: uniqueLabel("E2E responsive team"),
   teamProjectName: uniqueLabel("E2E responsive team project"),
   teamTaskTitle: uniqueLabel("E2E responsive team task"),
-  personalProjectPath: "",
-  personalTaskPath: "",
+  defaultPath: "",
+  defaultProjectPath: "",
+  defaultTaskPath: "",
   teamPath: "",
   teamProjectPath: "",
   teamTaskPath: "",
@@ -211,9 +213,12 @@ async function loginSharedAccount(page: Page): Promise<void> {
   await page.getByTestId(TEST_IDS.auth.usernameInput).fill(ACCOUNT_A.username);
   await page.getByTestId(TEST_IDS.auth.passwordInput).fill(ACCOUNT_A.password);
   await page.getByTestId(TEST_IDS.auth.submitButton).click();
-  await expect(page).toHaveURL(/\/space\/personal\/dashboard$/, {
-    timeout: 30_000,
-  });
+  await expect(
+    page,
+  ).toHaveURL(
+    new RegExp(`/space/${defaultWorkspaceSlug(ACCOUNT_A.username)}/dashboard$`),
+    { timeout: 30_000 },
+  );
 }
 
 /** 从当前地址取路径片段（避免把 origin 带进跳转）。 */
@@ -276,28 +281,34 @@ test.describe("375px 无横向溢出", () => {
       const pageA = await contextA.newPage();
 
       try {
-        // A：注册 → 个人项目 + 个人任务。
+        // A：注册 → 默认工作空间 + 项目 + 任务。
         await registerUser(pageA, ACCOUNT_A.username, ACCOUNT_A.password);
+        const defaultSlug = defaultWorkspaceSlug(ACCOUNT_A.username);
+        data.defaultPath = `/space/${defaultSlug}`;
 
-        await createPersonalProject(pageA, data.personalProjectName);
-        await openPersonalProject(pageA, data.personalProjectName);
-        data.personalProjectPath = pathOf(pageA);
-        expect(data.personalProjectPath).toMatch(
-          /\/space\/personal\/projects\/[^/]+$/,
+        await createWorkspaceProject(pageA, defaultSlug, data.personalProjectName);
+        await openWorkspaceProject(pageA, defaultSlug, data.personalProjectName);
+        data.defaultProjectPath = pathOf(pageA);
+        expect(data.defaultProjectPath).toMatch(
+          new RegExp(`/space/${defaultSlug}/projects/[^/]+$`),
         );
 
-        await createPersonalTask(pageA, { title: data.personalTaskTitle });
-        await openPersonalTask(pageA, data.personalTaskTitle);
-        data.personalTaskPath = pathOf(pageA);
+        await createWorkspaceTask(pageA, {
+          workspaceSlug: defaultSlug,
+          projectSlug: workspaceProjectSlug(data.personalProjectName),
+          title: data.personalTaskTitle,
+        });
+        await openWorkspaceTask(pageA, defaultSlug, data.personalTaskTitle);
+        data.defaultTaskPath = pathOf(pageA);
         // 列表行按 task-origin 契约带 ?from=tasks&view=…（允许尾部查询串）。
-        expect(data.personalTaskPath).toMatch(
-          /\/space\/personal\/tasks\/[0-9a-f-]+(\?.*)?$/,
+        expect(data.defaultTaskPath).toMatch(
+          new RegExp(`/space/${defaultSlug}/tasks/[0-9a-f-]+(\\?.*)?$`),
         );
 
-        // A：团队 → 团队项目 → 团队任务。
+        // A：新建工作空间 → 项目 → 任务。
         await pageA.goto("/workspaces/new");
-        await pageA.getByTestId(TEST_IDS.teams.teamNameInput).fill(data.teamName);
-        await pageA.getByTestId(TEST_IDS.teams.createTeamButton).click();
+        await pageA.getByTestId(TEST_IDS.workspaces.workspaceNameInput).fill(data.teamName);
+        await pageA.getByTestId(TEST_IDS.workspaces.createWorkspaceButton).click();
         await expect(pageA).toHaveURL(/\/space\/[^/]+\/settings$/, {
           timeout: 30_000,
         });
@@ -306,8 +317,8 @@ test.describe("375px 无横向溢出", () => {
         data.teamPath = `/space/${encodeURIComponent(teamSlug)}`;
 
         await pageA.goto(`${data.teamPath}/projects/new`);
-        await pageA.getByTestId(TEST_IDS.projects.teamProjectNameInput).fill(data.teamProjectName);
-        await pageA.getByTestId(TEST_IDS.projects.teamProjectSubmitButton).click();
+        await pageA.getByTestId(TEST_IDS.projects.workspaceProjectNameInput).fill(data.teamProjectName);
+        await pageA.getByTestId(TEST_IDS.projects.workspaceProjectSubmitButton).click();
         // 只等 URL 会误判：点击前地址已经是 `/projects/new`，同样匹配
         // `/projects/[slug]`。必须等新项目页的标题出现，再记录真实路径。
         await expect(
@@ -337,7 +348,7 @@ test.describe("375px 无横向溢出", () => {
           .getByRole("link", { name: data.teamTaskTitle, exact: true })
           .click();
         await expect(pageA).toHaveURL(
-          /\/space\/[^/]+\/projects\/[^/]+\/tasks\/[0-9a-f-]+(\?.*)?$/,
+          /\/space\/[^/]+\/tasks\/[0-9a-f-]+(\?.*)?$/,
         );
         data.teamTaskPath = pathOf(pageA);
       } finally {
@@ -354,7 +365,7 @@ test.describe("375px 无横向溢出", () => {
         await registerUser(pageB, ACCOUNT_B.username, ACCOUNT_B.password);
         await pageB.goto("/invites");
         const uidB = (
-          await pageB.getByTestId(TEST_IDS.teams.accountUid).innerText()
+          await pageB.getByTestId(TEST_IDS.workspaces.accountUid).innerText()
         ).trim();
         expect(uidB).toMatch(/^doing_[a-z0-9]+$/);
 
@@ -367,11 +378,11 @@ test.describe("375px 无横向溢出", () => {
           await loginSharedAccount(pageA2);
           await pageA2.goto(`${data.teamPath}/settings`);
           await pageA2
-            .getByTestId(TEST_IDS.teams.inviteUidInput)
+            .getByTestId(TEST_IDS.workspaces.inviteUidInput)
             .fill(uidB.replace(/^doing_/, ""));
-          await pageA2.getByTestId(TEST_IDS.teams.inviteSendButton).click();
+          await pageA2.getByTestId(TEST_IDS.workspaces.inviteSendButton).click();
           await expect(
-            pageA2.getByTestId(TEST_IDS.teams.invitePendingHeading),
+            pageA2.getByTestId(TEST_IDS.workspaces.invitePendingHeading),
           ).toContainText("1");
         } finally {
           await contextA2.close();
@@ -379,8 +390,8 @@ test.describe("375px 无横向溢出", () => {
 
         // B 建团队并邀请 A：让 A 的 /invites 有待处理卡片。
         await pageB.goto("/workspaces/new");
-        await pageB.getByTestId(TEST_IDS.teams.teamNameInput).fill(uniqueLabel("E2E inviter team"));
-        await pageB.getByTestId(TEST_IDS.teams.createTeamButton).click();
+        await pageB.getByTestId(TEST_IDS.workspaces.workspaceNameInput).fill(uniqueLabel("E2E inviter team"));
+        await pageB.getByTestId(TEST_IDS.workspaces.createWorkspaceButton).click();
         await expect(pageB).toHaveURL(/\/space\/[^/]+\/settings$/, {
           timeout: 30_000,
         });
@@ -395,17 +406,17 @@ test.describe("375px 无横向溢出", () => {
           await loginSharedAccount(pageA3);
           await pageA3.goto("/invites");
           uidA = (
-            await pageA3.getByTestId(TEST_IDS.teams.accountUid).innerText()
+            await pageA3.getByTestId(TEST_IDS.workspaces.accountUid).innerText()
           ).trim();
         } finally {
           await contextA3.close();
         }
         expect(uidA).toMatch(/^doing_[a-z0-9]+$/);
 
-        await pageB.getByTestId(TEST_IDS.teams.inviteUidInput).fill(uidA.replace(/^doing_/, ""));
-        await pageB.getByTestId(TEST_IDS.teams.inviteSendButton).click();
+        await pageB.getByTestId(TEST_IDS.workspaces.inviteUidInput).fill(uidA.replace(/^doing_/, ""));
+        await pageB.getByTestId(TEST_IDS.workspaces.inviteSendButton).click();
         await expect(
-          pageB.getByTestId(TEST_IDS.teams.invitePendingHeading),
+          pageB.getByTestId(TEST_IDS.workspaces.invitePendingHeading),
         ).toContainText("1");
       } finally {
         await contextB.close();
@@ -424,25 +435,25 @@ test.describe("375px 无横向溢出", () => {
       exemptions?: InCardScrollExemption[];
     }[] = [
       {
-        name: "/space/personal/dashboard",
-        path: () => "/space/personal/dashboard",
+        name: "/space/[workspaceSlug]/dashboard（默认工作空间）",
+        path: () => `${data.defaultPath}/dashboard`,
       },
       {
-        name: "/space/personal/projects/[projectSlug]（概览）",
-        path: () => data.personalProjectPath,
+        name: "/space/[workspaceSlug]/projects/[projectSlug]（概览）",
+        path: () => data.defaultProjectPath,
       },
       {
-        name: "/space/personal/tasks?view=list（列表）",
-        path: () => "/space/personal/tasks?view=list",
+        name: "/space/[workspaceSlug]/tasks?view=list（列表）",
+        path: () => `${data.defaultPath}/tasks?view=list`,
         exemptions: [SPACE_TASK_TABLE],
       },
       {
-        name: "/space/personal/tasks（看板）",
-        path: () => "/space/personal/tasks",
+        name: "/space/[workspaceSlug]/tasks（看板）",
+        path: () => `${data.defaultPath}/tasks`,
       },
       {
-        name: "/space/personal/tasks/[taskId]",
-        path: () => data.personalTaskPath,
+        name: "/space/[workspaceSlug]/tasks/[taskId]",
+        path: () => data.defaultTaskPath,
       },
       {
         name: "/invites",
@@ -479,7 +490,7 @@ test.describe("375px 无横向溢出", () => {
         path: () => `${data.teamPath}/tasks`,
       },
       {
-        name: "/space/[teamSlug]/projects/[projectSlug]/tasks/[taskId]",
+        name: "/space/[teamSlug]/tasks/[taskId]",
         path: () => data.teamTaskPath,
       },
     ];
@@ -487,17 +498,19 @@ test.describe("375px 无横向溢出", () => {
     // 每个已登录路由的关键内容：等内容出现再测量，避免测到 RSC 流式渲染
     // 的中间态（骨架还没有内容，宽度自然不溢出，等于白测）。
     const readyByRoute: Record<string, (page: Page) => Promise<void>> = {
-      "/space/personal/dashboard": async (page) => {
+      "/space/[workspaceSlug]/dashboard（默认工作空间）": async (page) => {
         await expect(
           page.getByRole("heading", { name: "仪表盘", level: 1 }),
         ).toBeVisible();
-        // 统计卡与「今天」列表都是 v1.1 新 Dashboard 的骨架。
-        await expect(page.getByText("本周已完成", { exact: true })).toBeVisible();
+        // 统一 Dashboard 的区块标题：项目健康度 + 我的任务。
         await expect(
-          page.getByRole("heading", { name: /^今天 · / }),
+          page.getByRole("heading", { name: "项目健康度", level: 2 }),
+        ).toBeVisible();
+        await expect(
+          page.getByRole("heading", { name: "我的任务", level: 2 }),
         ).toBeVisible();
       },
-      "/space/personal/projects/[projectSlug]（概览）": async (page) => {
+      "/space/[workspaceSlug]/projects/[projectSlug]（概览）": async (page) => {
         await expect(
           page.getByRole("heading", {
             name: data.personalProjectName,
@@ -505,7 +518,7 @@ test.describe("375px 无横向溢出", () => {
           }),
         ).toBeVisible();
       },
-      "/space/personal/tasks?view=list（列表）": async (page) => {
+      "/space/[workspaceSlug]/tasks?view=list（列表）": async (page) => {
         const table = page.getByTestId(TEST_IDS.kanban.taskTable);
         await expect(table).toBeVisible();
         await expect(
@@ -515,7 +528,7 @@ test.describe("375px 无横向溢出", () => {
           }),
         ).toBeVisible();
       },
-      "/space/personal/tasks（看板）": async (page) => {
+      "/space/[workspaceSlug]/tasks（看板）": async (page) => {
         await expect(
           page.getByTestId(TEST_IDS.kanban.spaceColumnTodo),
         ).toBeVisible();
@@ -526,7 +539,7 @@ test.describe("375px 无横向溢出", () => {
             .getByText(data.personalTaskTitle, { exact: true }),
         ).toBeVisible();
       },
-      "/space/personal/tasks/[taskId]": async (page) => {
+      "/space/[workspaceSlug]/tasks/[taskId]": async (page) => {
         await expect(
           page.getByRole("heading", {
             name: data.personalTaskTitle,
@@ -541,12 +554,12 @@ test.describe("375px 无横向溢出", () => {
         // A 收到 B 的邀请：待处理卡片（含接受 / 拒绝按钮）必须真实渲染。
         await expect(page.getByText("待处理（1）")).toBeVisible();
         await expect(
-          page.getByTestId(TEST_IDS.teams.inviteAcceptButton),
+          page.getByTestId(TEST_IDS.workspaces.inviteAcceptButton),
         ).toBeVisible();
       },
       "/workspaces/new": async (page) => {
         await expect(
-          page.getByRole("heading", { name: "创建团队", level: 1 }),
+          page.getByRole("heading", { name: "新建工作空间", level: 1 }),
         ).toBeVisible();
       },
       "/space/[teamSlug]/dashboard（团队 Dashboard）": async (page) => {
@@ -565,7 +578,7 @@ test.describe("375px 无横向溢出", () => {
       },
       "/space/[teamSlug]/settings": async (page) => {
         await expect(
-          page.getByRole("heading", { name: "团队管理", level: 1 }),
+          page.getByRole("heading", { name: "工作空间管理", level: 1 }),
         ).toBeVisible();
         // 成员表 + 已发出邀请行：375px 下最容易溢出的两处长内容。
         await expect(page.getByText(`成员（1）`)).toBeVisible();
@@ -602,7 +615,7 @@ test.describe("375px 无横向溢出", () => {
             .getByText(data.teamTaskTitle, { exact: true }),
         ).toBeVisible();
       },
-      "/space/[teamSlug]/projects/[projectSlug]/tasks/[taskId]": async (
+      "/space/[teamSlug]/tasks/[taskId]": async (
         page,
       ) => {
         await expect(

@@ -4,13 +4,15 @@ import { E2E_BASE_URL } from "../utils/env";
 import { TEST_IDS } from "../utils/testids";
 import {
   E2E_PASSWORD,
-  createPersonalProject,
-  createPersonalTask,
+  createWorkspaceProject,
+  createWorkspaceTask,
+  defaultWorkspaceSlug,
   loginUser,
-  openPersonalProject,
+  openWorkspaceProject,
   registerUser,
   uniqueLabel,
   uniqueUsername,
+  workspaceProjectSlug,
 } from "../utils/flows";
 
 /**
@@ -33,7 +35,7 @@ test.describe.configure({ timeout: 120_000 });
 /** 设置页三个区块标题（顺序即渲染顺序）。 */
 const SECTION_TITLES = ["账户安全", "任务提醒", "项目排序"] as const;
 
-test.describe("flow 9: 个人空间设置", () => {
+test.describe("flow 9: 个人设置", () => {
   test("用户菜单进入设置页，三区块与默认开启的开关", async ({ page }) => {
     await registerUser(page, uniqueUsername("e2e_st1"));
 
@@ -81,6 +83,7 @@ test.describe("flow 9: 个人空间设置", () => {
     page,
   }) => {
     const username = uniqueUsername("e2e_st2");
+    const slug = defaultWorkspaceSlug(username);
     const newPassword = "e2e-new-password-456";
 
     await registerUser(page, username);
@@ -122,8 +125,8 @@ test.describe("flow 9: 个人空间设置", () => {
     // better-auth 的 changePassword(revokeOtherSessions) 会删掉全部旧会话
     // （含当前会话）并签发新会话 cookie；Server Action 的 RSC 重渲染仍带旧
     // cookie，requireUser 先跳 /login，随后 (auth) 布局识别已登录用户再跳
-    // 个人 Dashboard。用户始终处于登录态，只是回到 Dashboard 而非设置页。
-    await expect(page).toHaveURL(/\/space\/personal\/dashboard$/, {
+    // 默认工作空间 Dashboard。用户始终处于登录态，只是回到 Dashboard 而非设置页。
+    await expect(page).toHaveURL(new RegExp(`/space/${slug}/dashboard$`), {
       timeout: 30_000,
     });
     await expect(
@@ -145,13 +148,14 @@ test.describe("flow 9: 个人空间设置", () => {
     // ⑤ 新密码登录成功。
     await page.getByTestId(TEST_IDS.auth.passwordInput).fill(newPassword);
     await page.getByTestId(TEST_IDS.auth.submitButton).click();
-    await expect(page).toHaveURL(/\/space\/personal\/dashboard$/, {
+    await expect(page).toHaveURL(new RegExp(`/space/${slug}/dashboard$`), {
       timeout: 30_000,
     });
   });
 
   test("改密后其它会话失效，当前会话保持登录", async ({ page, browser }) => {
     const username = uniqueUsername("e2e_st2b");
+    const slug = defaultWorkspaceSlug(username);
     const newPassword = "e2e-new-password-789";
 
     await registerUser(page, username);
@@ -172,11 +176,11 @@ test.describe("flow 9: 个人空间设置", () => {
 
     // better-auth changePassword 以 revokeOtherSessions 撤销其它会话：
     // 旧设备再访问受保护页面会被 requireUser 重定向到登录页。
-    await otherPage.goto("/space/personal/dashboard");
+    await otherPage.goto(`/space/${slug}/dashboard`);
     await expect(otherPage).toHaveURL(/\/login$/, { timeout: 30_000 });
 
-    // 当前设备拿到新会话：经 /login 的已登录跳转后仍落在个人 Dashboard。
-    await expect(page).toHaveURL(/\/space\/personal\/dashboard$/, {
+    // 当前设备拿到新会话：经 /login 的已登录跳转后仍落在默认工作空间 Dashboard。
+    await expect(page).toHaveURL(new RegExp(`/space/${slug}/dashboard$`), {
       timeout: 30_000,
     });
     await expect(
@@ -220,24 +224,30 @@ test.describe("flow 9: 个人空间设置", () => {
     const projectB = uniqueLabel("E2E st proj B");
     const taskA = uniqueLabel("E2E st task A");
 
-    await registerUser(page, uniqueUsername("e2e_st4"));
+    const username = uniqueUsername("e2e_st4");
+    const slug = defaultWorkspaceSlug(username);
+    await registerUser(page, username);
 
     // 先建 A、后建 B：两者都没有任务时按 createdAt 降序，B 在前。
-    await createPersonalProject(page, projectA);
+    await createWorkspaceProject(page, slug, projectA);
     // created_at 是秒级 timestamp：两次建项目落在同一秒会让排序键打平、
     // 顺序不确定。隔开 1 秒以上，保证「B 在前」可断言。
     await page.waitForTimeout(1_100);
-    await createPersonalProject(page, projectB);
+    await createWorkspaceProject(page, slug, projectB);
 
-    await page.goto("/space/personal/tasks");
+    await page.goto(`/space/${slug}/tasks`);
     await expectProjectOrder(page, [projectB, projectA]);
 
     // 给先建的 A 产生任务动态 → A 的最近活动晚于 B 的创建时间。
-    await openPersonalProject(page, projectA);
-    await createPersonalTask(page, { title: taskA });
+    await openWorkspaceProject(page, slug, projectA);
+    await createWorkspaceTask(page, {
+      workspaceSlug: slug,
+      projectSlug: workspaceProjectSlug(projectA),
+      title: taskA,
+    });
 
     // 刷新后顺序变化：A 置顶，证明排序消费的是「最近活动」而非创建时间。
-    await page.goto("/space/personal/tasks");
+    await page.goto(`/space/${slug}/tasks`);
     await expectProjectOrder(page, [projectA, projectB]);
   });
 
@@ -315,10 +325,13 @@ async function expectProjectOrder(
 
   const items = page.getByRole("menuitem");
   await expect(items).toHaveCount(names.length + 1); // +「全部」
-  await expect(items.nth(0)).toHaveText("全部");
+  // 统一工作空间后选项文案带聚合进度（`全部 · NN%` / `项目名 · NN%`），按前缀断言。
+  await expect(items.nth(0)).toHaveText(/^全部( · \d+%)?$/);
 
   for (const [index, name] of names.entries()) {
-    await expect(items.nth(index + 1)).toHaveText(name);
+    await expect(items.nth(index + 1)).toHaveText(
+      new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}( · \\d+%)?$`),
+    );
   }
 
   await page.keyboard.press("Escape");

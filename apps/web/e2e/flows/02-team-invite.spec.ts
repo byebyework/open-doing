@@ -26,11 +26,11 @@ test.describe("flow 2: 团队邀请", () => {
     const newTeamResponse = await page.goto("/workspaces/new");
     expect(newTeamResponse?.status()).toBe(200);
     await expect(
-      page.getByTestId(TEST_IDS.teams.createTeamHeading),
+      page.getByTestId(TEST_IDS.workspaces.createWorkspaceHeading),
     ).toBeVisible();
 
-    await page.getByTestId(TEST_IDS.teams.teamNameInput).fill(teamName);
-    await page.getByTestId(TEST_IDS.teams.createTeamButton).click();
+    await page.getByTestId(TEST_IDS.workspaces.workspaceNameInput).fill(teamName);
+    await page.getByTestId(TEST_IDS.workspaces.createWorkspaceButton).click();
     await expect(page).toHaveURL(/\/space\/[^/]+\/settings$/, {
       timeout: 30_000,
     });
@@ -61,23 +61,23 @@ test.describe("flow 2: 团队邀请", () => {
       await guestPage.goto("/invites");
 
       const uid = (
-        await guestPage.getByTestId(TEST_IDS.teams.accountUid).innerText()
+        await guestPage.getByTestId(TEST_IDS.workspaces.accountUid).innerText()
       ).trim();
       expect(uid).toMatch(/^doing_[a-z0-9]+$/);
 
       // A：输入 UID 后缀发起邀请。
-      await page.getByTestId(TEST_IDS.teams.inviteUidInput).fill(uid.replace(/^doing_/, ""));
-      await page.getByTestId(TEST_IDS.teams.inviteSendButton).click();
+      await page.getByTestId(TEST_IDS.workspaces.inviteUidInput).fill(uid.replace(/^doing_/, ""));
+      await page.getByTestId(TEST_IDS.workspaces.inviteSendButton).click();
 
       // 「已发出 · 待处理（1）」为计数断言：标题由 testid 定位，数量是被测行为。
       await expect(
-        page.getByTestId(TEST_IDS.teams.invitePendingHeading),
+        page.getByTestId(TEST_IDS.workspaces.invitePendingHeading),
       ).toContainText("1");
       await expect(page.getByText(guestName, { exact: true })).toBeVisible();
 
       // B：刷新邀请页并接受。
       await guestPage.goto("/invites");
-      await guestPage.getByTestId(TEST_IDS.teams.inviteAcceptButton).click();
+      await guestPage.getByTestId(TEST_IDS.workspaces.inviteAcceptButton).click();
       // 接受后邀请进入「已处理」分区，待处理分区变空：
       // 空态文案是被测行为（接受成功 → 待处理清零）。
       await expect(guestPage.getByText("没有待处理的邀请。")).toBeVisible();

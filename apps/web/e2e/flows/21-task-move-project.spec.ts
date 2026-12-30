@@ -20,9 +20,9 @@ test.describe.configure({ timeout: 120_000 });
 /** 注册后从 /workspaces/new 建团，落在设置页并返回团队 slug。 */
 async function createTeam(page: Page, teamName: string): Promise<string> {
   await page.goto("/workspaces/new");
-  await expect(page.getByTestId(TEST_IDS.teams.createTeamHeading)).toBeVisible();
-  await page.getByTestId(TEST_IDS.teams.teamNameInput).fill(teamName);
-  await page.getByTestId(TEST_IDS.teams.createTeamButton).click();
+  await expect(page.getByTestId(TEST_IDS.workspaces.createWorkspaceHeading)).toBeVisible();
+  await page.getByTestId(TEST_IDS.workspaces.workspaceNameInput).fill(teamName);
+  await page.getByTestId(TEST_IDS.workspaces.createWorkspaceButton).click();
   await expect(page).toHaveURL(/\/space\/[^/]+\/settings$/, {
     timeout: 30_000,
   });
@@ -41,10 +41,10 @@ async function createTeamProject(
 ): Promise<string> {
   await page.goto(`/space/${teamSlug}/projects/new`);
   await page
-    .getByTestId(TEST_IDS.projects.teamProjectNameInput)
+    .getByTestId(TEST_IDS.projects.workspaceProjectNameInput)
     .fill(projectName);
   await page
-    .getByTestId(TEST_IDS.projects.teamProjectSubmitButton)
+    .getByTestId(TEST_IDS.projects.workspaceProjectSubmitButton)
     .click();
   // WHY: 提交是异步跳转，`/projects/new` 本身也能匹配 `projects/[^/]+$`，
   // 必须先等 URL 离开 /new 再取 slug，否则 slug 被提成 "new"。

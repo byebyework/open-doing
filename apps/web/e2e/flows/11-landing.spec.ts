@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
 
 import { TEST_IDS } from "../utils/testids";
-import { registerUser, uniqueUsername } from "../utils/flows";
+import { defaultWorkspaceSlug,
+  registerUser, uniqueUsername } from "../utils/flows";
 import enMessages from "../../src/i18n/messages/en.json";
 import zhMessages from "../../src/i18n/messages/zh.json";
 
@@ -419,14 +420,18 @@ test.describe("flow 11: landing page smoke", () => {
       .toBe(true);
   });
 
-  test("signed-in users are redirected from / to the personal dashboard", async ({
+  test("signed-in users are redirected from / to the default workspace dashboard", async ({
     page,
   }) => {
-    await registerUser(page, uniqueUsername("e2e_landing"));
+    const username = uniqueUsername("e2e_landing");
+    const slug = defaultWorkspaceSlug(username);
+    await registerUser(page, username);
 
     // 重定向发生在服务端（RootPage → redirect），等待最终 URL。
     await page.goto("/");
-    await page.waitForURL(/\/space\/personal\/dashboard$/, { timeout: 30_000 });
+    await page.waitForURL(new RegExp(`/space/${slug}/dashboard$`), {
+      timeout: 30_000,
+    });
 
     // 已登录时不应渲染落地页。
     await expect(page.getByTestId(TEST_IDS.landing.hero)).toHaveCount(0);

@@ -38,7 +38,9 @@ export function TeamTasksNewTaskButton({
 
   return (
     <>
-      <Button onClick={() => setOpen(true)}>{t("newTaskButton")}</Button>
+      <Button data-testid="new-task-button" onClick={() => setOpen(true)}>
+        {t("newTaskButton")}
+      </Button>
 
       <NewTaskModal
         open={open}

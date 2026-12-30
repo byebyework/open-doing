@@ -1,12 +1,14 @@
 import { expect, test } from "@playwright/test";
 
 import {
-  createPersonalProject,
-  createPersonalTask,
-  openPersonalProject,
+  createWorkspaceProject,
+  createWorkspaceTask,
+  defaultWorkspaceSlug,
+  openWorkspaceProject,
   registerUser,
   uniqueLabel,
   uniqueUsername,
+  workspaceProjectSlug,
 } from "../utils/flows";
 
 /**
@@ -19,21 +21,26 @@ import {
 test.describe("flow 12: 列表吸顶表头", () => {
   test("列表视图向下滚动后表头吸顶在顶栏下方", async ({ page }) => {
     const username = uniqueUsername("e2e_sticky");
+    const slug = defaultWorkspaceSlug(username);
     const projectName = uniqueLabel("E2E sticky");
 
     await registerUser(page, username);
-    await createPersonalProject(page, projectName);
+    await createWorkspaceProject(page, slug, projectName);
 
     // 造出超过一页（默认每页 10 条）的任务；建卡助手从项目页取项目上下文。
     for (let i = 0; i < 11; i += 1) {
-      await openPersonalProject(page, projectName);
-      await createPersonalTask(page, { title: uniqueLabel("E2E sticky task") });
+      await openWorkspaceProject(page, slug, projectName);
+      await createWorkspaceTask(page, {
+        workspaceSlug: slug,
+        projectSlug: workspaceProjectSlug(projectName),
+        title: uniqueLabel("E2E sticky task"),
+      });
     }
 
     // 矮视口拉宽「已越过表头自然位置、表格仍远未到底」的滚动窗口：
     // 滚到接近表底时 sticky 会被表格底边钳位上推（正常约束，非吸顶失效）。
     await page.setViewportSize({ width: 1280, height: 400 });
-    await page.goto("/space/personal/tasks?view=list");
+    await page.goto(`/space/${slug}/tasks?view=list`);
     const table = page.getByTestId("space-task-table");
     await expect(table).toBeVisible();
     const firstHeader = table.locator("thead th").first();
@@ -64,17 +71,22 @@ test.describe("flow 12: 列表吸顶表头", () => {
     });
 
     const username = uniqueUsername("e2e_sticky2");
+    const slug = defaultWorkspaceSlug(username);
     const projectName = uniqueLabel("E2E sticky narrow");
 
     await registerUser(page, username);
-    await createPersonalProject(page, projectName);
+    await createWorkspaceProject(page, slug, projectName);
     for (let i = 0; i < 11; i += 1) {
-      await openPersonalProject(page, projectName);
-      await createPersonalTask(page, { title: uniqueLabel("E2E sticky task") });
+      await openWorkspaceProject(page, slug, projectName);
+      await createWorkspaceTask(page, {
+        workspaceSlug: slug,
+        projectSlug: workspaceProjectSlug(projectName),
+        title: uniqueLabel("E2E sticky task"),
+      });
     }
 
     await page.setViewportSize({ width: 1000, height: 400 });
-    await page.goto("/space/personal/tasks?view=list");
+    await page.goto(`/space/${slug}/tasks?view=list`);
     const table = page.getByTestId("space-task-table");
     await expect(table).toBeVisible();
     const firstHeader = table.locator("thead th").first();

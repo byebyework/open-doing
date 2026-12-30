@@ -2,14 +2,15 @@ import { expect, test } from "@playwright/test";
 
 import { TEST_IDS } from "../utils/testids";
 import {
-  createPersonalProject,
-  createPersonalTask,
-  openPersonalProject,
-  openPersonalTask,
-  personalProjectSlug,
+  createWorkspaceProject,
+  createWorkspaceTask,
+  defaultWorkspaceSlug,
+  openWorkspaceProject,
+  openWorkspaceTask,
   registerUser,
   uniqueLabel,
   uniqueUsername,
+  workspaceProjectSlug,
 } from "../utils/flows";
 
 /**
@@ -34,16 +35,22 @@ test.describe("flow 14: 任务优先级", () => {
     page,
   }) => {
     const username = uniqueUsername("e2e_pri");
+    const slug = defaultWorkspaceSlug(username);
     const projectName = uniqueLabel("E2E pri project");
     const taskTitle = uniqueLabel("E2E pri task");
 
     await registerUser(page, username);
-    await createPersonalProject(page, projectName);
-    await openPersonalProject(page, projectName);
+    await createWorkspaceProject(page, slug, projectName);
+    await openWorkspaceProject(page, slug, projectName);
 
     // 新建任务选「高」；助手收尾停在任务模块列表视图，chip 立即显示高档位。
-    await createPersonalTask(page, { title: taskTitle, priority: "high" });
-    const listPath = `/space/personal/tasks?view=list&project=${personalProjectSlug(projectName)}`;
+    await createWorkspaceTask(page, {
+      workspaceSlug: slug,
+      projectSlug: workspaceProjectSlug(projectName),
+      title: taskTitle,
+      priority: "high",
+    });
+    const listPath = `/space/${slug}/tasks?view=list&project=${workspaceProjectSlug(projectName)}`;
     await expect(
       page
         .getByTestId(TEST_IDS.kanban.taskTable)
@@ -53,7 +60,7 @@ test.describe("flow 14: 任务优先级", () => {
     ).toHaveAttribute("data-priority", "high");
 
     // 详情页把优先级改成「低」（MetaRow Select）。
-    await openPersonalTask(page, taskTitle);
+    await openWorkspaceTask(page, slug, taskTitle);
     await page.getByTestId(TEST_IDS.tasks.detailPrioritySelect).click();
     await page.getByRole("option", { name: PRIORITY_LABELS.low }).click();
     await expect(
@@ -72,7 +79,7 @@ test.describe("flow 14: 任务优先级", () => {
     ).toHaveAttribute("data-priority", "low");
 
     // 空间看板：卡面渲染低档色点（新用户仅此一张卡，first() 唯一）。
-    await page.goto("/space/personal/tasks");
+    await page.goto(`/space/${slug}/tasks`);
     await expect(page.getByTestId(TEST_IDS.tasks.priorityDot).first())
       .toBeVisible();
     await expect(
@@ -94,8 +101,8 @@ test.describe("flow 14: 任务优先级", () => {
 
     await registerUser(page, ownerName);
     await page.goto("/workspaces/new");
-    await page.getByTestId(TEST_IDS.teams.teamNameInput).fill(teamName);
-    await page.getByTestId(TEST_IDS.teams.createTeamButton).click();
+    await page.getByTestId(TEST_IDS.workspaces.workspaceNameInput).fill(teamName);
+    await page.getByTestId(TEST_IDS.workspaces.createWorkspaceButton).click();
     await expect(page).toHaveURL(/\/space\/[^/]+\/settings$/, {
       timeout: 30_000,
     });
@@ -107,9 +114,9 @@ test.describe("flow 14: 任务优先级", () => {
     // owner 建项目并新建任务（默认责任人 = owner 自己）。
     await page.goto(`/space/${teamSlug}/projects/new`);
     await page
-      .getByTestId(TEST_IDS.projects.teamProjectNameInput)
+      .getByTestId(TEST_IDS.projects.workspaceProjectNameInput)
       .fill(projectName);
-    await page.getByTestId(TEST_IDS.projects.teamProjectSubmitButton).click();
+    await page.getByTestId(TEST_IDS.projects.workspaceProjectSubmitButton).click();
     await expect(page).toHaveURL(/\/space\/[^/]+\/projects\/[^/]+$/, {
       timeout: 30_000,
     });
@@ -129,23 +136,23 @@ test.describe("flow 14: 任务优先级", () => {
       await registerUser(guestPage, guestName);
       await guestPage.goto("/invites");
       const uid = (
-        await guestPage.getByTestId(TEST_IDS.teams.accountUid).innerText()
+        await guestPage.getByTestId(TEST_IDS.workspaces.accountUid).innerText()
       ).trim();
       await page.goto(`/space/${teamSlug}/settings`);
       await page
-        .getByTestId(TEST_IDS.teams.inviteUidInput)
+        .getByTestId(TEST_IDS.workspaces.inviteUidInput)
         .fill(uid.replace(/^doing_/, ""));
-      await page.getByTestId(TEST_IDS.teams.inviteSendButton).click();
+      await page.getByTestId(TEST_IDS.workspaces.inviteSendButton).click();
       await expect(
-        page.getByTestId(TEST_IDS.teams.invitePendingHeading),
+        page.getByTestId(TEST_IDS.workspaces.invitePendingHeading),
       ).toContainText("1");
 
       await guestPage.goto("/invites");
-      await guestPage.getByTestId(TEST_IDS.teams.inviteAcceptButton).click();
+      await guestPage.getByTestId(TEST_IDS.workspaces.inviteAcceptButton).click();
       await expect(guestPage.getByText("没有待处理的邀请。")).toBeVisible();
 
       // 任务模块列表视图（任务页已收敛，项目页只渲染概览）。
-      const listPath = `/space/${teamSlug}/tasks?view=list&project=${personalProjectSlug(projectName)}`;
+      const listPath = `/space/${teamSlug}/tasks?view=list&project=${workspaceProjectSlug(projectName)}`;
 
       // owner 视角：他人任务 = 自己的任务，状态 pill 可用且能完整切换
       // （点 pill 弹出菜单 → 点菜单项；菜单 portal 到 body，按 role 锚定）。

@@ -37,11 +37,11 @@ test.describe("flow 26: workspace routes", () => {
     const newWorkspace = await page.goto("/workspaces/new");
     expect(newWorkspace?.status()).toBe(200);
     await expect(
-      page.getByTestId(TEST_IDS.teams.createTeamHeading),
+      page.getByTestId(TEST_IDS.workspaces.createWorkspaceHeading),
     ).toBeVisible();
 
     const joinWorkspace = await page.goto("/workspaces/join");
     expect(joinWorkspace?.status()).toBe(200);
-    await expect(page.getByTestId(TEST_IDS.teams.joinCodeInput)).toBeVisible();
+    await expect(page.getByTestId(TEST_IDS.workspaces.joinCodeInput)).toBeVisible();
   });
 });

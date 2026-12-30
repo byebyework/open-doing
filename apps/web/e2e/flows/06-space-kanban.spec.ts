@@ -5,15 +5,16 @@ import { E2E_DATABASE_URL, assertE2EDatabaseUrl } from "../utils/env";
 import { TEST_IDS } from "../utils/testids";
 import {
   openDropdownMenu,
-  createPersonalProject,
-  createPersonalTask,
+  createWorkspaceProject,
+  createWorkspaceTask,
+  defaultWorkspaceSlug,
   expectReactControlReady,
   expectTasksViewTabsReady,
-  openPersonalProject,
-  personalProjectSlug,
+  openWorkspaceProject,
   registerUser,
   uniqueLabel,
   uniqueUsername,
+  workspaceProjectSlug,
 } from "../utils/flows";
 
 /**
@@ -35,6 +36,7 @@ test.describe.configure({ timeout: 120_000 });
 test.describe("flow 6: 空间级 Kanban", () => {
   test("个人看板三列与 ?project 深链接还原", async ({ page }) => {
     const username = uniqueUsername("e2e_kb6");
+    const slug = defaultWorkspaceSlug(username);
     const projectA = uniqueLabel("E2E kb A");
     const projectB = uniqueLabel("E2E kb B");
     const taskA = uniqueLabel("E2E kb task A");
@@ -43,16 +45,16 @@ test.describe("flow 6: 空间级 Kanban", () => {
     await registerUser(page, username);
 
     // 两个项目各一张卡，才能证明 ?project= 是「只留一项」而不是碰巧全空。
-    await createPersonalProject(page, projectA);
-    await openPersonalProject(page, projectA);
-    await createPersonalTask(page, { title: taskA });
+    await createWorkspaceProject(page, slug, projectA);
+    await openWorkspaceProject(page, slug, projectA);
+    await createWorkspaceTask(page, { workspaceSlug: slug, title: taskA });
 
-    await page.goto("/space/personal/dashboard");
-    await createPersonalProject(page, projectB);
-    await openPersonalProject(page, projectB);
-    await createPersonalTask(page, { title: taskB });
+    await page.goto(`/space/${slug}/dashboard`);
+    await createWorkspaceProject(page, slug, projectB);
+    await openWorkspaceProject(page, slug, projectB);
+    await createWorkspaceTask(page, { workspaceSlug: slug, title: taskB });
 
-    await page.goto("/space/personal/tasks");
+    await page.goto(`/space/${slug}/tasks`);
 
     // 三列（待办 / 进行中 / 已完成）都是真实 section。
     for (const column of [
@@ -85,7 +87,7 @@ test.describe("flow 6: 空间级 Kanban", () => {
 
     // 深链接：直接带 ?project= 进入，只保留该项目；刷新后仍是同一视图。
     // 双视图后看板卡片与列表行同屏（非激活面板常驻），标题断言需锚定看板面板。
-    const filteredPath = `/space/personal/tasks?project=${personalProjectSlug(projectA)}`;
+    const filteredPath = `/space/${slug}/tasks?project=${workspaceProjectSlug(projectA)}`;
     const board = page.getByTestId(TEST_IDS.kanban.viewPanelBoard);
     await page.goto(filteredPath);
     await expect(table.locator("tbody tr")).toHaveCount(1);
@@ -98,7 +100,7 @@ test.describe("flow 6: 空间级 Kanban", () => {
     await expect(page.getByText(taskB, { exact: true })).toHaveCount(0);
 
     // 非法 slug 静默回退为全部（不 500、不报错），与页面契约一致。
-    await page.goto("/space/personal/tasks?project=not-a-real-project");
+    await page.goto(`/space/${slug}/tasks?project=not-a-real-project`);
     await expect(table.locator("tbody tr")).toHaveCount(2);
     await expect(board.getByText(taskA, { exact: true })).toBeVisible();
     await expect(board.getByText(taskB, { exact: true })).toBeVisible();
@@ -118,8 +120,8 @@ test.describe("flow 6: 空间级 Kanban", () => {
     await registerUser(page, ownerName);
 
     await page.goto("/workspaces/new");
-    await page.getByTestId(TEST_IDS.teams.teamNameInput).fill(teamName);
-    await page.getByTestId(TEST_IDS.teams.createTeamButton).click();
+    await page.getByTestId(TEST_IDS.workspaces.workspaceNameInput).fill(teamName);
+    await page.getByTestId(TEST_IDS.workspaces.createWorkspaceButton).click();
     await expect(page).toHaveURL(/\/space\/[^/]+\/settings$/, {
       timeout: 30_000,
     });
@@ -158,14 +160,14 @@ test.describe("flow 6: 空间级 Kanban", () => {
       // 项目页已收敛为概览（不渲染任务列表）：到团队任务模块「列表」视图
       // 断言任务行出现，再回项目页继续下一张卡的创建。
       await page.goto(
-        `/space/${teamSlug}/tasks?view=list&project=${personalProjectSlug(projectName)}`,
+        `/space/${teamSlug}/tasks?view=list&project=${workspaceProjectSlug(projectName)}`,
       );
       await expect(
         page
           .getByTestId(TEST_IDS.kanban.taskTable)
           .getByRole("link", { name: title, exact: true }),
       ).toBeVisible();
-      await page.goto(`/space/${teamSlug}/projects/${personalProjectSlug(projectName)}`);
+      await page.goto(`/space/${teamSlug}/projects/${workspaceProjectSlug(projectName)}`);
     }
 
     try {
@@ -173,24 +175,24 @@ test.describe("flow 6: 空间级 Kanban", () => {
       await registerUser(guestPage, guestName);
       await guestPage.goto("/invites");
       const uid = (
-        await guestPage.getByTestId(TEST_IDS.teams.accountUid).innerText()
+        await guestPage.getByTestId(TEST_IDS.workspaces.accountUid).innerText()
       ).trim();
 
-      await page.getByTestId(TEST_IDS.teams.inviteUidInput).fill(uid.replace(/^doing_/, ""));
-      await page.getByTestId(TEST_IDS.teams.inviteSendButton).click();
+      await page.getByTestId(TEST_IDS.workspaces.inviteUidInput).fill(uid.replace(/^doing_/, ""));
+      await page.getByTestId(TEST_IDS.workspaces.inviteSendButton).click();
       await expect(
-        page.getByTestId(TEST_IDS.teams.invitePendingHeading),
+        page.getByTestId(TEST_IDS.workspaces.invitePendingHeading),
       ).toContainText("1");
 
       await guestPage.goto("/invites");
-      await guestPage.getByTestId(TEST_IDS.teams.inviteAcceptButton).click();
+      await guestPage.getByTestId(TEST_IDS.workspaces.inviteAcceptButton).click();
       // 接受成功 → 待处理清零（空态文案是被测行为）。
       await expect(guestPage.getByText("没有待处理的邀请。")).toBeVisible();
 
       // 新建团队项目，并建两张卡：一张归 owner，一张指派给 guest。
       await page.goto(`/space/${teamSlug}/projects/new`);
-      await page.getByTestId(TEST_IDS.projects.teamProjectNameInput).fill(projectName);
-      await page.getByTestId(TEST_IDS.projects.teamProjectSubmitButton).click();
+      await page.getByTestId(TEST_IDS.projects.workspaceProjectNameInput).fill(projectName);
+      await page.getByTestId(TEST_IDS.projects.workspaceProjectSubmitButton).click();
       await expect(
         page.getByRole("heading", { name: projectName, level: 1 }),
       ).toBeVisible({ timeout: 30_000 });
@@ -202,12 +204,12 @@ test.describe("flow 6: 空间级 Kanban", () => {
       // 能产出未指派任务的真实路径（新建弹窗的责任人只能选团队成员）。
       await page.goto(`/space/${teamSlug}/settings`);
       const guestRow = page.getByRole("row", { name: new RegExp(guestName) });
-      await guestRow.getByTestId(TEST_IDS.teams.memberRemoveButton).click();
+      await guestRow.getByTestId(TEST_IDS.workspaces.memberRemoveButton).click();
 
       const confirmDialog = page.getByRole("dialog");
       await expect(confirmDialog).toBeVisible();
       await confirmDialog
-        .getByTestId(TEST_IDS.teams.memberRemoveConfirmButton)
+        .getByTestId(TEST_IDS.workspaces.memberRemoveConfirmButton)
         .click();
       await expect(page.getByText("已移除成员")).toBeVisible();
     } finally {
@@ -258,7 +260,7 @@ test.describe("flow 6: 空间级 Kanban", () => {
     await page
       .getByRole("menuitem", { name: new RegExp(`^${projectName}`) })
       .click();
-    await expect(page).toHaveURL(new RegExp(`project=${personalProjectSlug(projectName)}`));
+    await expect(page).toHaveURL(new RegExp(`project=${workspaceProjectSlug(projectName)}`));
     await filterBar.getByText("未指派", { exact: true }).click();
     await expect(page).toHaveURL(/project=/);
     await expect(page).toHaveURL(/assignee=unassigned/);
@@ -269,17 +271,18 @@ test.describe("flow 6: 空间级 Kanban", () => {
 
   test("移动端状态按钮与 done 查看更早展开可逆", async ({ page }) => {
     const username = uniqueUsername("e2e_kbm");
+    const slug = defaultWorkspaceSlug(username);
     const projectName = uniqueLabel("E2E kb mobile");
     const taskTitle = uniqueLabel("E2E kb mobile task");
 
     await registerUser(page, username);
-    await createPersonalProject(page, projectName);
-    await openPersonalProject(page, projectName);
-    await createPersonalTask(page, { title: taskTitle });
+    await createWorkspaceProject(page, slug, projectName);
+    await openWorkspaceProject(page, slug, projectName);
+    await createWorkspaceTask(page, { workspaceSlug: slug, title: taskTitle });
 
     // 375px：看板单列堆叠，拖拽关闭，卡内状态按钮可达。
     await page.setViewportSize({ width: 375, height: 812 });
-    await page.goto("/space/personal/tasks");
+    await page.goto(`/space/${slug}/tasks`);
 
     const todo = page.getByTestId(TEST_IDS.kanban.spaceColumnTodo);
     const inProgress = page.getByTestId(TEST_IDS.kanban.spaceColumnInProgress);
@@ -370,24 +373,25 @@ test.describe("flow 6: 看板统计带", () => {
     page,
   }) => {
     const username = uniqueUsername("e2e_kstat");
+    const slug = defaultWorkspaceSlug(username);
     const projectName = uniqueLabel("E2E kb stat");
     const overdueTask = uniqueLabel("E2E kb stat overdue");
     const futureTask = uniqueLabel("E2E kb stat future");
 
     await registerUser(page, username);
-    await createPersonalProject(page, projectName);
-    await openPersonalProject(page, projectName);
-    await createPersonalTask(page, { title: overdueTask, dueDate: "2020-01-01" });
-    await createPersonalTask(page, { title: futureTask, dueDate: "2099-01-01" });
+    await createWorkspaceProject(page, slug, projectName);
+    await openWorkspaceProject(page, slug, projectName);
+    await createWorkspaceTask(page, { workspaceSlug: slug, title: overdueTask, dueDate: "2020-01-01" });
+    await createWorkspaceTask(page, { workspaceSlug: slug, title: futureTask, dueDate: "2099-01-01" });
 
-    await page.goto("/space/personal/tasks");
+    await page.goto(`/space/${slug}/tasks`);
 
     const overdueChip = page.locator('[data-filter="overdue"]');
     await expect(overdueChip).toHaveAttribute("aria-pressed", "false");
 
     // 点击即筛选：URL 写入契约参数，激活态翻转。
     await overdueChip.click();
-    await expect(page).toHaveURL(/\/space\/personal\/tasks\?overdue=1$/);
+    await expect(page).toHaveURL(new RegExp(`/space/${slug}/tasks\\?overdue=1$`));
     await expect(overdueChip).toHaveAttribute("aria-pressed", "true");
 
     // 看板只剩逾期卡，未来到期卡被筛掉。
@@ -402,7 +406,7 @@ test.describe("flow 6: 看板统计带", () => {
 
     // 再点取消：参数删除，URL 回到干净地址，两张卡都回来。
     await overdueChip.click();
-    await expect(page).toHaveURL(/\/space\/personal\/tasks$/);
+    await expect(page).toHaveURL(new RegExp(`/space/${slug}/tasks$`));
     await expect(overdueChip).toHaveAttribute("aria-pressed", "false");
     await expect(todo.getByText(overdueTask, { exact: true })).toBeVisible();
     await expect(todo.getByText(futureTask, { exact: true })).toBeVisible();
@@ -410,18 +414,19 @@ test.describe("flow 6: 看板统计带", () => {
 
   test("激活已逾期视角后切换项目，统计参数保留", async ({ page }) => {
     const username = uniqueUsername("e2e_kstat2");
+    const slug = defaultWorkspaceSlug(username);
     const projectName = uniqueLabel("E2E kb stat keep");
     const overdueTask = uniqueLabel("E2E kb stat keep overdue");
 
     await registerUser(page, username);
-    await createPersonalProject(page, projectName);
-    await openPersonalProject(page, projectName);
-    await createPersonalTask(page, { title: overdueTask, dueDate: "2020-01-01" });
+    await createWorkspaceProject(page, slug, projectName);
+    await openWorkspaceProject(page, slug, projectName);
+    await createWorkspaceTask(page, { workspaceSlug: slug, title: overdueTask, dueDate: "2020-01-01" });
 
-    await page.goto("/space/personal/tasks");
+    await page.goto(`/space/${slug}/tasks`);
     const overdueChip = page.locator('[data-filter="overdue"]');
     await overdueChip.click();
-    await expect(page).toHaveURL(/\/space\/personal\/tasks\?overdue=1$/);
+    await expect(page).toHaveURL(new RegExp(`/space/${slug}/tasks\\?overdue=1$`));
 
     // 视角内细化：切到项目 A，已逾期视角必须跟着走（URL 仍带 overdue=1，chip 仍激活）。
     // 项目筛选已由 tab 行右侧的 TaskProjectFilter 接管（DropdownMenu 菜单项）。
@@ -431,7 +436,7 @@ test.describe("flow 6: 看板统计带", () => {
       .click();
 
     await expect(page).toHaveURL(
-      new RegExp(`project=${personalProjectSlug(projectName)}`),
+      new RegExp(`project=${workspaceProjectSlug(projectName)}`),
     );
     await expect(page).toHaveURL(/overdue=1/);
     await expect(overdueChip).toHaveAttribute("aria-pressed", "true");
@@ -456,20 +461,21 @@ test.describe("flow 6: 任务页三视图", () => {
     page,
   }) => {
     const username = uniqueUsername("e2e_kv");
+    const slug = defaultWorkspaceSlug(username);
     const projectName = uniqueLabel("E2E kv project");
     const todoTask = uniqueLabel("E2E kv todo task");
     const doneTask = uniqueLabel("E2E kv done task");
 
     await registerUser(page, username);
-    await createPersonalProject(page, projectName);
-    await openPersonalProject(page, projectName);
-    await createPersonalTask(page, { title: doneTask });
+    await createWorkspaceProject(page, slug, projectName);
+    await openWorkspaceProject(page, slug, projectName);
+    await createWorkspaceTask(page, { workspaceSlug: slug, title: doneTask });
 
     // 预置一张近 7 天完成的卡：卡内状态按钮仅移动端布局渲染
     // （`min-[861px]:hidden`），借 375px 视口走真实按钮路径（todo 列此刻
     // 只有这张卡，无需卡片级定位）。
     await page.setViewportSize({ width: 375, height: 812 });
-    await page.goto("/space/personal/tasks");
+    await page.goto(`/space/${slug}/tasks`);
     await expectTasksViewTabsReady(page);
     await page
       .getByTestId(TEST_IDS.kanban.spaceColumnTodo)
@@ -480,20 +486,20 @@ test.describe("flow 6: 任务页三视图", () => {
 
     // 回到桌面视口，补建第二张卡（后续用例不再点卡内按钮）。
     await page.setViewportSize({ width: 1280, height: 720 });
-    await openPersonalProject(page, projectName);
-    await createPersonalTask(page, { title: todoTask });
+    await openWorkspaceProject(page, slug, projectName);
+    await createWorkspaceTask(page, { workspaceSlug: slug, title: todoTask });
 
     // 1. 默认看板：面板可见，URL 无 view。
-    await page.goto("/space/personal/tasks");
+    await page.goto(`/space/${slug}/tasks`);
     await expect(page.getByTestId(TEST_IDS.kanban.viewPanelBoard)).toBeVisible();
-    await expect(page).toHaveURL(/\/space\/personal\/tasks$/);
+    await expect(page).toHaveURL(new RegExp(`/space/${slug}/tasks$`));
     await expectTasksViewTabsReady(page);
 
     // 2. 切列表：表格可见、?view=list 入 URL；Tab 遍历不落入看板面板。
     await page.getByTestId(TEST_IDS.kanban.viewTabList).click();
     const table = page.getByTestId(TEST_IDS.kanban.taskTable);
     await expect(table).toBeVisible();
-    await expect(page).toHaveURL(/\/space\/personal\/tasks\?view=list$/);
+    await expect(page).toHaveURL(new RegExp(`/space/${slug}/tasks\\?view=list$`));
 
     await page.getByTestId(TEST_IDS.kanban.viewTabList).focus();
     const focusInside = (testid: string) =>
@@ -515,7 +521,7 @@ test.describe("flow 6: 任务页三视图", () => {
     expect(landedInList).toBe(true);
 
     // 3. 深链接：直开 ?view=list，刷新后首屏仍是列表。
-    await page.goto("/space/personal/tasks?view=list");
+    await page.goto(`/space/${slug}/tasks?view=list`);
     await expect(page.getByTestId(TEST_IDS.kanban.taskTable)).toBeVisible();
     await page.reload();
     await expect(page.getByTestId(TEST_IDS.kanban.taskTable)).toBeVisible();
@@ -524,12 +530,12 @@ test.describe("flow 6: 任务页三视图", () => {
     // 4. 统计 chip 导航保留 view：URL 同时含筛选参数与 view=list。
     await page.locator('[data-filter="status:todo"]').click();
     await expect(page).toHaveURL(
-      /\/space\/personal\/tasks\?status=todo&view=list$/,
+      new RegExp(`/space/${slug}/tasks\\?status=todo&view=list$`),
     );
     await expect(page.getByTestId(TEST_IDS.kanban.taskTable)).toBeVisible();
 
     // 5. 窗口外已完成：列表可见，看板 done 列（未展开）不可见。
-    await page.goto("/space/personal/tasks?view=list");
+    await page.goto(`/space/${slug}/tasks?view=list`);
     await ageCompletedTask(doneTask, 10);
     await page.reload();
     await expect(table.getByText(doneTask, { exact: true })).toBeVisible();
@@ -541,21 +547,22 @@ test.describe("flow 6: 任务页三视图", () => {
     page,
   }) => {
     const username = uniqueUsername("e2e_kg");
+    const slug = defaultWorkspaceSlug(username);
     const projectName = uniqueLabel("E2E kg project");
     const taskTitle = uniqueLabel("E2E kg task");
 
     await registerUser(page, username);
-    await createPersonalProject(page, projectName);
-    await openPersonalProject(page, projectName);
+    await createWorkspaceProject(page, slug, projectName);
+    await openWorkspaceProject(page, slug, projectName);
     // WHY: a far-future due date widens the gantt range so the week-scale
     // timeline overflows the scroller — without overflow scrollLeft cannot
     // change and the drag-pan assertion is vacuous.
-    await createPersonalTask(page, { title: taskTitle, dueDate: "2099-01-01" });
+    await createWorkspaceTask(page, { workspaceSlug: slug, title: taskTitle, dueDate: "2099-01-01" });
 
     // 1. 默认看板 → 切甘特 tab：?view=gantt 入 URL，甘特面板 + space-gantt 可见，
     //    任务标题出现在甘特行内（三面板常驻，标题断言锚定甘特面板）。
-    await page.goto("/space/personal/tasks");
-    await expect(page).toHaveURL(/\/space\/personal\/tasks$/);
+    await page.goto(`/space/${slug}/tasks`);
+    await expect(page).toHaveURL(new RegExp(`/space/${slug}/tasks$`));
     await expectTasksViewTabsReady(page);
     const ganttTab = page.getByTestId(TEST_IDS.kanban.viewTabGantt);
     const ganttPanel = page.getByTestId(TEST_IDS.kanban.viewPanelGantt);
@@ -564,14 +571,14 @@ test.describe("flow 6: 任务页三视图", () => {
       page.getByTestId(TEST_IDS.kanban.viewTabBoard),
     ).toHaveAttribute("aria-selected", "true");
     await ganttTab.click();
-    await expect(page).toHaveURL(/\/space\/personal\/tasks\?view=gantt$/);
+    await expect(page).toHaveURL(new RegExp(`/space/${slug}/tasks\\?view=gantt$`));
     await expect(ganttTab).toHaveAttribute("aria-selected", "true");
     await expect(ganttPanel).toBeVisible();
     await expect(gantt).toBeVisible();
     await expect(gantt.getByText(taskTitle, { exact: true })).toBeVisible();
 
     // 2. 深链接：直开 ?view=gantt，刷新后首屏仍是甘特。
-    await page.goto("/space/personal/tasks?view=gantt");
+    await page.goto(`/space/${slug}/tasks?view=gantt`);
     await expect(ganttTab).toHaveAttribute("aria-selected", "true");
     await page.reload();
     await expect(ganttTab).toHaveAttribute("aria-selected", "true");
@@ -580,7 +587,7 @@ test.describe("flow 6: 任务页三视图", () => {
     // 3. 统计 chip 导航保留 view：URL 同时含 status=todo 与 view=gantt。
     await page.locator('[data-filter="status:todo"]').click();
     await expect(page).toHaveURL(
-      /\/space\/personal\/tasks\?status=todo&view=gantt$/,
+      new RegExp(`/space/${slug}/tasks\\?status=todo&view=gantt$`),
     );
     await expect(ganttTab).toHaveAttribute("aria-selected", "true");
 
@@ -618,7 +625,7 @@ test.describe("flow 6: 任务页三视图", () => {
 
     // 7. 行点击导航。
     // WHY: pointerdown 提前 setPointerCapture 会把兼容 mouseup/click 重定向到滚动容器，行 <a> 的 Next-Link onClick 永远不触发。
-    await page.goto("/space/personal/tasks?view=gantt");
+    await page.goto(`/space/${slug}/tasks?view=gantt`);
     await expectTasksViewTabsReady(page);
     const row = gantt.locator('[data-testid="gantt-row"]', { hasText: taskTitle });
     await expect(row).toHaveCount(1);
@@ -641,8 +648,8 @@ test.describe("flow 6: 任务页三视图", () => {
     await registerUser(page, ownerName);
 
     await page.goto("/workspaces/new");
-    await page.getByTestId(TEST_IDS.teams.teamNameInput).fill(teamName);
-    await page.getByTestId(TEST_IDS.teams.createTeamButton).click();
+    await page.getByTestId(TEST_IDS.workspaces.workspaceNameInput).fill(teamName);
+    await page.getByTestId(TEST_IDS.workspaces.createWorkspaceButton).click();
     await expect(page).toHaveURL(/\/space\/[^/]+\/settings$/, {
       timeout: 30_000,
     });
@@ -659,27 +666,27 @@ test.describe("flow 6: 任务页三视图", () => {
       await registerUser(memberPage, memberName);
       await memberPage.goto("/invites");
       const uid = (
-        await memberPage.getByTestId(TEST_IDS.teams.accountUid).innerText()
+        await memberPage.getByTestId(TEST_IDS.workspaces.accountUid).innerText()
       ).trim();
 
       await page
-        .getByTestId(TEST_IDS.teams.inviteUidInput)
+        .getByTestId(TEST_IDS.workspaces.inviteUidInput)
         .fill(uid.replace(/^doing_/, ""));
-      await page.getByTestId(TEST_IDS.teams.inviteSendButton).click();
+      await page.getByTestId(TEST_IDS.workspaces.inviteSendButton).click();
       await expect(
-        page.getByTestId(TEST_IDS.teams.invitePendingHeading),
+        page.getByTestId(TEST_IDS.workspaces.invitePendingHeading),
       ).toContainText("1");
 
       await memberPage.goto("/invites");
-      await memberPage.getByTestId(TEST_IDS.teams.inviteAcceptButton).click();
+      await memberPage.getByTestId(TEST_IDS.workspaces.inviteAcceptButton).click();
       await expect(memberPage.getByText("没有待处理的邀请。")).toBeVisible();
 
       // owner 建一个团队项目，保证弹窗的项目下拉有可选项。
       await page.goto(`/space/${teamSlug}/projects/new`);
       await page
-        .getByTestId(TEST_IDS.projects.teamProjectNameInput)
+        .getByTestId(TEST_IDS.projects.workspaceProjectNameInput)
         .fill(projectName);
-      await page.getByTestId(TEST_IDS.projects.teamProjectSubmitButton).click();
+      await page.getByTestId(TEST_IDS.projects.workspaceProjectSubmitButton).click();
       await expect(
         page.getByRole("heading", { name: projectName, level: 1 }),
       ).toBeVisible({ timeout: 30_000 });
@@ -719,23 +726,24 @@ test.describe("flow 6: 任务页三视图", () => {
     page,
   }) => {
     const username = uniqueUsername("e2e_kpf");
+    const slug = defaultWorkspaceSlug(username);
     const projectName = uniqueLabel("E2E kb pf project");
     const projectTask = uniqueLabel("E2E kb pf in-project");
     const looseTask = uniqueLabel("E2E kb pf loose");
 
     await registerUser(page, username);
-    await createPersonalProject(page, projectName);
-    await openPersonalProject(page, projectName);
-    await createPersonalTask(page, { title: projectTask });
+    await createWorkspaceProject(page, slug, projectName);
+    await openWorkspaceProject(page, slug, projectName);
+    await createWorkspaceTask(page, { workspaceSlug: slug, title: projectTask });
     // 散任务（无项目）作为对照组：项目筛选激活时必须被筛掉。
-    await page.goto("/space/personal/tasks");
-    await createPersonalTask(page, { title: looseTask });
+    await page.goto(`/space/${slug}/tasks`);
+    await createWorkspaceTask(page, { workspaceSlug: slug, title: looseTask });
 
     // 列表视图选项目：URL 写 project= 且 view=list 保留，行只剩项目内任务。
-    await page.goto("/space/personal/tasks?view=list");
+    await page.goto(`/space/${slug}/tasks?view=list`);
     const listTable = page.getByTestId(TEST_IDS.kanban.taskTable);
     await expect(listTable.locator("tbody tr")).toHaveCount(2);
-    const projectSlug = personalProjectSlug(projectName);
+    const projectSlug = workspaceProjectSlug(projectName);
     await page.getByTestId("task-filter-entry").click();
     await page.getByTestId(TEST_IDS.kanban.taskFilterProject).click();
     await page
@@ -782,15 +790,16 @@ test.describe("flow 6: 任务页三视图", () => {
     page,
   }) => {
     const username = uniqueUsername("e2e_pg6");
+    const slug = defaultWorkspaceSlug(username);
     const titles = Array.from({ length: 12 }, (_, index) =>
       uniqueLabel(`E2E pg task ${index + 1}`),
     );
 
     await registerUser(page, username);
     // 12 条用 SQL 预置：逐条走 UI 建任务太慢，分页只关心行数与页码。
-    await seedPersonalTasks(username, titles);
+    await seedWorkspaceTasks(username, titles);
 
-    await page.goto("/space/personal/tasks?view=list");
+    await page.goto(`/space/${slug}/tasks?view=list`);
     const table = page.getByTestId(TEST_IDS.kanban.taskTable);
     await expect(table.locator("tbody tr")).toHaveCount(10);
     await expect(page.getByTestId(TEST_IDS.kanban.taskPageInfo)).toContainText(
@@ -814,7 +823,7 @@ test.describe("flow 6: 任务页三视图", () => {
     await expect(page).toHaveURL(/from=tasks&view=list&page=2$/);
 
     await backToTasks.click();
-    await expect(page).toHaveURL(/\/space\/personal\/tasks\?view=list&page=2$/);
+    await expect(page).toHaveURL(new RegExp(`/space/${slug}/tasks\\?view=list&page=2$`));
     await expect(page.getByTestId(TEST_IDS.kanban.taskTable).locator("tbody tr")).toHaveCount(2);
 
     // 每页 20 条：12 条一页装下，分页行保留（否则无法切回 10 条/页）。
@@ -830,12 +839,12 @@ test.describe("flow 6: 任务页三视图", () => {
 });
 
 /**
- * 给指定账号预置 N 条个人任务（无项目、无截止日期）。
+ * 给指定账号的默认工作空间预置 N 条任务（无项目、无截止日期）。
  *
  * 分页夹具需要 10 条以上数据，逐条走 UI 建任务太慢；仅在 e2e 库上按
  * `created_by_id` 写入（标题唯一，行数保护见 count 断言）。
  */
-async function seedPersonalTasks(
+async function seedWorkspaceTasks(
   username: string,
   titles: string[],
 ): Promise<void> {
@@ -843,14 +852,15 @@ async function seedPersonalTasks(
 
   const client = postgres(E2E_DATABASE_URL, { max: 1, onnotice: () => {} });
   try {
-    const users = await client`SELECT id FROM users WHERE username = ${username}`;
+    const users = await client`SELECT id, default_workspace_id FROM users WHERE username = ${username}`;
     expect(users.length).toBe(1);
     const userId = users[0]!.id as string;
+    const workspaceId = users[0]!.default_workspace_id as string;
 
     for (const title of titles) {
       await client`
-        INSERT INTO tasks (space_type, title, created_by_id, assignee_id)
-        VALUES ('personal', ${title}, ${userId}, ${userId})
+        INSERT INTO tasks (workspace_id, title, created_by_id, assignee_id)
+        VALUES (${workspaceId}, ${title}, ${userId}, ${userId})
       `;
     }
   } finally {

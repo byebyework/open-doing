@@ -2,15 +2,16 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { TEST_IDS } from "../utils/testids";
 import {
-  createPersonalProject,
-  createPersonalTask,
+  createWorkspaceProject,
+  createWorkspaceTask,
+  defaultWorkspaceSlug,
   openDropdownMenu,
-  openPersonalProject,
-  personalProjectSlug,
+  openWorkspaceProject,
   registerUser,
   shanghaiToday,
   uniqueLabel,
   uniqueUsername,
+  workspaceProjectSlug,
 } from "../utils/flows";
 
 /**
@@ -45,31 +46,24 @@ const PERSONAL_STAT_LABELS = [
   "按时率",
 ] as const;
 
-/** 个人空间六个区块标题（顺序即渲染顺序）。 */
-const PERSONAL_SECTION_TITLES = [
-  "完成趋势",
-  "项目概览",
-  "新增 vs 完成",
-  "未来截止分布",
-  "按标签统计",
-  "僵尸任务",
-] as const;
-
-/** 团队空间六个区块标题（顺序即渲染顺序）。 */
-const TEAM_SECTION_TITLES = [
+/** 工作空间七个区块标题（顺序即渲染顺序）。 */
+const SECTION_TITLES = [
   "完成趋势",
   "项目概览",
   "新增 vs 完成",
   "未来截止分布",
   "成员负载分布",
+  "按标签统计",
   "僵尸任务",
 ] as const;
 
 test.describe("flow 8: 空间级 Analysis", () => {
-  test("个人分析页渲染统计行与六个区块，默认近 30 天", async ({ page }) => {
-    await registerUser(page, uniqueUsername("e2e_an1"));
+  test("分析页渲染统计行与七个区块，默认近 30 天", async ({ page }) => {
+    const username = uniqueUsername("e2e_an1");
+    const slug = defaultWorkspaceSlug(username);
+    await registerUser(page, username);
 
-    await page.goto("/space/personal/analysis");
+    await page.goto(`/space/${slug}/analysis`);
 
     await expect(
       page.getByRole("heading", { name: "分析", level: 1 }),
@@ -88,8 +82,8 @@ test.describe("flow 8: 空间级 Analysis", () => {
       "近 30 天 · 暂无有截止日期的已完成",
     );
 
-    // 六个区块标题都是真实 h2。
-    for (const title of PERSONAL_SECTION_TITLES) {
+    // 七个区块标题都是真实 h2。
+    for (const title of SECTION_TITLES) {
       await expect(
         page.getByRole("heading", { name: title, level: 2 }),
       ).toBeVisible();
@@ -122,20 +116,23 @@ test.describe("flow 8: 空间级 Analysis", () => {
 
   test("切换近 7 天写回 URL 且统计行文案不变", async ({ page }) => {
     const username = uniqueUsername("e2e_an2");
+    const slug = defaultWorkspaceSlug(username);
     const projectName = uniqueLabel("E2E an overdue project");
     const taskTitle = uniqueLabel("E2E an overdue task");
 
     await registerUser(page, username);
     // 10 天前到期且未完成：落在近 30 天窗口内、近 7 天窗口外。
     // 若统计行被错误地按 range 过滤，「当前逾期」会从 1 变 0，本用例即失败。
-    await createPersonalProject(page, projectName);
-    await openPersonalProject(page, projectName);
-    await createPersonalTask(page, {
+    await createWorkspaceProject(page, slug, projectName);
+    await openWorkspaceProject(page, slug, projectName);
+    await createWorkspaceTask(page, {
+      workspaceSlug: slug,
+      projectSlug: workspaceProjectSlug(projectName),
       title: taskTitle,
       dueDate: shiftDate(shanghaiToday(), -10),
     });
 
-    await page.goto("/space/personal/analysis");
+    await page.goto(`/space/${slug}/analysis`);
     await expectStatValue(page, "当前逾期", "1");
 
     // 个人项目概览卡片：1 张未完成任务（0 完成）→ 环心 0%、KPI 全部任务 1；
@@ -163,7 +160,7 @@ test.describe("flow 8: 空间级 Analysis", () => {
 
     await page.getByTestId(TEST_IDS.analysis.range(7)).click();
 
-    await expect(page).toHaveURL(/\/space\/personal\/analysis\?range=7$/);
+    await expect(page).toHaveURL(new RegExp(`/space/${slug}/analysis\\?range=7$`));
     await expect(
       page.getByTestId(TEST_IDS.analysis.range(7)),
     ).toHaveAttribute("aria-pressed", "true");
@@ -183,9 +180,11 @@ test.describe("flow 8: 空间级 Analysis", () => {
   });
 
   test("非法 range 宽容回退近 30 天", async ({ page }) => {
-    await registerUser(page, uniqueUsername("e2e_an3"));
+    const username = uniqueUsername("e2e_an3");
+    const slug = defaultWorkspaceSlug(username);
+    await registerUser(page, username);
 
-    await page.goto("/space/personal/analysis?range=abc");
+    await page.goto(`/space/${slug}/analysis?range=abc`);
 
     // 不 500、不报错：静默回退默认范围。
     await expect(
@@ -202,7 +201,7 @@ test.describe("flow 8: 空间级 Analysis", () => {
     ).toBeVisible();
   });
 
-  test("团队成员访问团队分析页，六区块在真实数据上渲染", async ({ page }) => {
+  test("团队成员访问团队分析页，七区块在真实数据上渲染", async ({ page }) => {
     const ownerName = uniqueUsername("e2e_an4");
     const teamName = uniqueLabel("E2E an team");
     const projectName = uniqueLabel("E2E an project");
@@ -230,8 +229,8 @@ test.describe("flow 8: 空间级 Analysis", () => {
     // 团队项目：一张昨天截止的任务稍后置为已完成（计入本周期完成 / 完成
     // 趋势 / 项目概览），一张未来截止的任务置为进行中（计入成员负载）。
     await page.goto(`/space/${teamSlug}/projects/new`);
-    await page.getByTestId(TEST_IDS.projects.teamProjectNameInput).fill(projectName);
-    await page.getByTestId(TEST_IDS.projects.teamProjectSubmitButton).click();
+    await page.getByTestId(TEST_IDS.projects.workspaceProjectNameInput).fill(projectName);
+    await page.getByTestId(TEST_IDS.projects.workspaceProjectSubmitButton).click();
     await expect(
       page.getByRole("heading", { name: projectName, level: 1 }),
     ).toBeVisible({ timeout: 30_000 });
@@ -280,7 +279,7 @@ test.describe("flow 8: 空间级 Analysis", () => {
     await expect(
       page.getByRole("heading", { name: "分析", level: 1 }),
     ).toBeVisible();
-    for (const title of TEAM_SECTION_TITLES) {
+    for (const title of SECTION_TITLES) {
       await expect(
         page.getByRole("heading", { name: title, level: 2 }),
       ).toBeVisible();
@@ -433,7 +432,7 @@ async function createTeamTask(
   input: { title: string; dueDate?: string; tagNames?: string[] },
   context: { teamSlug: string; projectName: string },
 ): Promise<void> {
-  const projectSlug = personalProjectSlug(context.projectName);
+  const projectSlug = workspaceProjectSlug(context.projectName);
 
   await page.getByTestId(TEST_IDS.tasks.newTaskButton).click();
 
@@ -506,8 +505,8 @@ function shiftDate(date: string, days: number): string {
  */
 async function createTeam(page: Page, teamName: string): Promise<string> {
   await page.goto("/workspaces/new");
-  await page.getByTestId(TEST_IDS.teams.teamNameInput).fill(teamName);
-  await page.getByTestId(TEST_IDS.teams.createTeamButton).click();
+  await page.getByTestId(TEST_IDS.workspaces.workspaceNameInput).fill(teamName);
+  await page.getByTestId(TEST_IDS.workspaces.createWorkspaceButton).click();
   await expect(page).toHaveURL(/\/space\/[^/]+\/settings$/, {
     timeout: 30_000,
   });

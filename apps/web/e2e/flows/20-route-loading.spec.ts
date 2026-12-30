@@ -3,7 +3,8 @@ import { expect, test } from "@playwright/test";
 import zhMessages from "../../src/i18n/messages/zh.json";
 import { TEST_IDS } from "../utils/testids";
 import {
-  createPersonalProject,
+  createProjectFromListPage,
+  defaultWorkspaceSlug,
   registerUser,
   uniqueLabel,
   uniqueUsername,
@@ -21,12 +22,13 @@ test.describe.configure({ timeout: 120_000 });
 test.describe("flow 20: route loading skeleton", () => {
   test("module switch shows skeleton before content", async ({ page }) => {
     const username = uniqueUsername("e2e_skel");
+    const slug = defaultWorkspaceSlug(username);
     await registerUser(page, username);
 
     // WHY: 先整页预热目标路由——dev 按需编译，冷编译若落在限速窗口内会让
     // 骨架断言（默认 10s 超时）在字节开始流动前就失败。
-    await page.goto("/space/personal/projects");
-    await page.goto("/space/personal/dashboard");
+    await page.goto(`/space/${slug}/projects`);
+    await page.goto(`/space/${slug}/dashboard`);
 
     const cdp = await page.context().newCDPSession(page);
     await cdp.send("Network.enable");
@@ -52,7 +54,7 @@ test.describe("flow 20: route loading skeleton", () => {
       downloadThroughput: -1,
       uploadThroughput: -1,
     });
-    await expect(page).toHaveURL(/\/space\/personal\/projects$/, {
+    await expect(page).toHaveURL(new RegExp(`/space/${slug}/projects$`), {
       timeout: 30_000,
     });
     await expect(
@@ -62,7 +64,15 @@ test.describe("flow 20: route loading skeleton", () => {
 
   test("refresh after create does not flash skeleton", async ({ page }) => {
     const username = uniqueUsername("e2e_refr");
+    const slug = defaultWorkspaceSlug(username);
     await registerUser(page, username);
+
+    // 项目创建入口在列表页页头：先落到列表页并等流式内容渲染完，
+    // 再装观察器（整页导航会重置 window 标记，初始骨架也会被误判为 refresh 闪烁）。
+    await page.goto(`/space/${slug}/projects`);
+    await expect(
+      page.getByTestId(TEST_IDS.projects.projectsListPage),
+    ).toBeVisible();
 
     await page.evaluate(() => {
       const w = window as unknown as { __skeletonSeen?: boolean };
@@ -74,7 +84,7 @@ test.describe("flow 20: route loading skeleton", () => {
       }).observe(document.body, { childList: true, subtree: true });
     });
 
-    await createPersonalProject(page, uniqueLabel("E2E refresh"));
+    await createProjectFromListPage(page, uniqueLabel("E2E refresh"));
     // WHY: toast 可见时 action 已返回但 router.refresh() 往返可能仍在飞；
     // 2s 覆盖本地 RSC 往返数倍（dashboard 路由已在 registerUser 时编译），
     // 读取观察标记前不留竞态窗口。

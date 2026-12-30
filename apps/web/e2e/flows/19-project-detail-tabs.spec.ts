@@ -2,7 +2,8 @@ import { expect, test } from "@playwright/test";
 
 import { TEST_IDS } from "../utils/testids";
 import {
-  createPersonalProject,
+  createWorkspaceProject,
+  defaultWorkspaceSlug,
   registerUser,
   uniqueLabel,
   uniqueUsername,
@@ -22,18 +23,18 @@ import {
 test.describe.configure({ timeout: 120_000 });
 
 test.describe("flow 19: 项目详情 tabs", () => {
-  test("个人项目：纯列表任务 tab + 筛选 URL 往返、动态评论与状态时间线", async ({
+  test("项目：纯列表任务 tab + 筛选 URL 往返、动态评论与状态时间线", async ({
     page,
   }) => {
     const username = uniqueUsername("e2e_prj19");
+    const slug = defaultWorkspaceSlug(username);
     const projectName = uniqueLabel("E2E prj tabs");
 
     await registerUser(page, username);
-    await page.goto("/space/personal/dashboard");
-    await createPersonalProject(page, projectName);
+    await createWorkspaceProject(page, slug, projectName);
 
     // 列表进详情。
-    await page.goto("/space/personal/projects");
+    await page.goto(`/space/${slug}/projects`);
     await expect(
       page.getByTestId(TEST_IDS.projects.projectsListPage),
     ).toBeVisible();
@@ -41,7 +42,7 @@ test.describe("flow 19: 项目详情 tabs", () => {
       .getByTestId(TEST_IDS.projects.projectsListRow)
       .filter({ hasText: projectName });
     await row.locator("a").first().click();
-    await expect(page).toHaveURL(/\/space\/personal\/projects\/[^/]+$/);
+    await expect(page).toHaveURL(new RegExp(`/space/${slug}/projects/[^/]+$`));
 
     // 三 tab 可见，概览缺省激活。
     const overviewTab = page.locator('[data-testid="project-detail-tab-overview"]');
@@ -118,7 +119,7 @@ test.describe("flow 19: 项目详情 tabs", () => {
     await expect(page.getByText("将状态从")).toBeVisible();
   });
 
-  test("团队项目：任务 tab 建任务，列表详情回跳保 tab 与 page", async ({
+  test("工作空间项目：任务 tab 建任务，列表详情回跳保 tab 与 page", async ({
     page,
   }) => {
     const username = uniqueUsername("e2e_prj19t");
@@ -128,8 +129,8 @@ test.describe("flow 19: 项目详情 tabs", () => {
 
     await registerUser(page, username);
     await page.goto("/workspaces/new");
-    await page.getByTestId(TEST_IDS.teams.teamNameInput).fill(teamName);
-    await page.getByTestId(TEST_IDS.teams.createTeamButton).click();
+    await page.getByTestId(TEST_IDS.workspaces.workspaceNameInput).fill(teamName);
+    await page.getByTestId(TEST_IDS.workspaces.createWorkspaceButton).click();
     await expect(page).toHaveURL(/\/space\/[^/]+\/settings$/, {
       timeout: 30_000,
     });
@@ -139,9 +140,9 @@ test.describe("flow 19: 项目详情 tabs", () => {
     expect(teamSlug).not.toBe("");
 
     await page.goto(`/space/${teamSlug}/projects/new`);
-    await page.getByTestId(TEST_IDS.projects.teamProjectNameInput).fill(projectName);
+    await page.getByTestId(TEST_IDS.projects.workspaceProjectNameInput).fill(projectName);
     await page
-      .getByTestId(TEST_IDS.projects.teamProjectSubmitButton)
+      .getByTestId(TEST_IDS.projects.workspaceProjectSubmitButton)
       .click();
     await expect(page).toHaveURL(/\/space\/[^/]+\/projects\/[^/]+$/, {
       timeout: 30_000,

@@ -15,11 +15,11 @@ import { registerUser, uniqueLabel, uniqueUsername } from "../utils/flows";
 async function createTeam(page: Page, teamName: string): Promise<string> {
   await page.goto("/workspaces/new");
   await expect(
-    page.getByTestId(TEST_IDS.teams.createTeamHeading),
+    page.getByTestId(TEST_IDS.workspaces.createWorkspaceHeading),
   ).toBeVisible();
 
-  await page.getByTestId(TEST_IDS.teams.teamNameInput).fill(teamName);
-  await page.getByTestId(TEST_IDS.teams.createTeamButton).click();
+  await page.getByTestId(TEST_IDS.workspaces.workspaceNameInput).fill(teamName);
+  await page.getByTestId(TEST_IDS.workspaces.createWorkspaceButton).click();
   await expect(page).toHaveURL(/\/space\/[^/]+\/settings$/, {
     timeout: 30_000,
   });
@@ -34,7 +34,7 @@ async function createTeam(page: Page, teamName: string): Promise<string> {
 /** 从「凭码加入」区块读取 8 位加入码（复制按钮不影响文本内容）。 */
 async function readJoinCode(page: Page): Promise<string> {
   const code = (
-    await page.getByTestId(TEST_IDS.teams.joinCodeValue).innerText()
+    await page.getByTestId(TEST_IDS.workspaces.joinCodeValue).innerText()
   ).trim();
   expect(code).toMatch(/^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{8}$/);
   return code;
@@ -52,14 +52,14 @@ async function openJoinPageFromSwitcher(page: Page): Promise<void> {
 
 /** 填写加入码并提交申请。 */
 async function submitJoinCode(page: Page, code: string): Promise<void> {
-  await page.getByTestId(TEST_IDS.teams.joinCodeInput).fill(code);
-  await page.getByTestId(TEST_IDS.teams.joinSubmitButton).click();
+  await page.getByTestId(TEST_IDS.workspaces.joinCodeInput).fill(code);
+  await page.getByTestId(TEST_IDS.workspaces.joinSubmitButton).click();
 }
 
 // 双账号注册 + 邀请/申请双链路，接近单用例 60s 预算——对齐 flow 6/7 的 120s。
 test.describe.configure({ timeout: 120_000 });
 
-test.describe("flow 10: 凭码加入团队", () => {
+test.describe("flow 10: 凭码加入工作空间", () => {
   test("A 建团，B 凭码申请被拒后再次申请并通过", async ({
     page,
     browser,
@@ -74,7 +74,7 @@ test.describe("flow 10: 凭码加入团队", () => {
 
     const code = await readJoinCode(page);
     await expect(
-      page.getByTestId(TEST_IDS.teams.joinCodeSwitch),
+      page.getByTestId(TEST_IDS.workspaces.joinCodeSwitch),
     ).toBeChecked();
     // 开关状态说明文案是被测行为（默认开启凭码加入）。
     await expect(page.getByText("已开启：成员可凭码申请加入")).toBeVisible();
@@ -89,11 +89,11 @@ test.describe("flow 10: 凭码加入团队", () => {
       // B：经 SpaceSwitcher 的「凭码加入」进入申请页，页尾互链文案可见。
       await openJoinPageFromSwitcher(guestPage);
       await expect(
-        guestPage.getByRole("heading", { name: "凭码加入团队", level: 1 }),
+        guestPage.getByRole("heading", { name: "凭码加入工作空间", level: 1 }),
       ).toBeVisible();
       await expect(
         guestPage.getByText(
-          /不知道加入码？向团队管理员索取，或\s*创建自己的团队/,
+          /不知道加入码？向工作空间管理员索取，或\s*创建自己的工作空间/,
         ),
       ).toBeVisible();
 
@@ -161,6 +161,9 @@ test.describe("flow 10: 凭码加入团队", () => {
       await page
         .getByRole("button", { name: `通过 ${guestName} 的加入申请` })
         .click();
+      // 审批弹窗内确认（默认角色 member，无需选游客项目）。
+      await expect(page.getByTestId("join-approve-confirm-button")).toBeVisible();
+      await page.getByTestId("join-approve-confirm-button").click();
       await expect(page.getByText("已通过加入申请")).toBeVisible();
       await expect(
         page.getByText("暂无待处理的加入申请"),
@@ -221,7 +224,7 @@ test.describe("flow 10: 凭码加入团队", () => {
     const code = await readJoinCode(page);
 
     // A：关闭「允许凭码加入」开关。
-    await page.getByTestId(TEST_IDS.teams.joinCodeSwitch).click();
+    await page.getByTestId(TEST_IDS.workspaces.joinCodeSwitch).click();
     await expect(page.getByText("已关闭凭码加入")).toBeVisible();
     await expect(page.getByText("已关闭：成员无法凭码加入")).toBeVisible();
 
@@ -235,7 +238,7 @@ test.describe("flow 10: 凭码加入团队", () => {
       await guestPage.goto("/workspaces/join");
       await submitJoinCode(guestPage, code);
       await expect(
-        guestPage.getByText("该团队已关闭凭码加入"),
+        guestPage.getByText("该工作空间已关闭凭码加入"),
       ).toBeVisible();
       await expect(guestPage).toHaveURL(/\/workspaces\/join$/);
       await expect(

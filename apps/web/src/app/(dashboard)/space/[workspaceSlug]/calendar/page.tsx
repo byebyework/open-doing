@@ -21,6 +21,7 @@ import { canCreateTask } from "@open-doing/core/features/tasks/permissions";
 import { listMembers } from "@open-doing/core/features/workspaces/service";
 import {
   moduleHref,
+  spaceDashboardHref,
   workspaceTaskHref,
 } from "@open-doing/core/lib/routes";
 import { todayInShanghai } from "@open-doing/core/lib/today";
@@ -123,6 +124,7 @@ export default async function WorkspaceCalendarPage(
           data={data}
           taskHrefs={taskHrefs}
           basePath={moduleHref(workspace.slug, "calendar")}
+          noDueHref={spaceDashboardHref(workspace.slug)}
           createTask={
             showCreateTask
               ? {

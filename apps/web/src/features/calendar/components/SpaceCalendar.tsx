@@ -51,6 +51,8 @@ export interface SpaceCalendarProps {
   taskHrefs: Record<string, string>;
   /** 模块根路径，翻月 push `${basePath}?month=YYYY-MM` */
   basePath: string;
+  /** 「N 项任务没有截止日期 →」的跳转 href（通常指回 Dashboard）。 */
+  noDueHref?: string;
   /**
    * 格子「+」新建任务入口（可选；缺省则日历保持只读）。
    * 项目 / 成员选项由页面（服务端）取好传入，本组件只负责弹窗接线。
@@ -571,6 +573,7 @@ export function SpaceCalendar({
   data,
   taskHrefs,
   basePath,
+  noDueHref,
   createTask,
 }: SpaceCalendarProps) {
   const router = useRouter();
@@ -725,6 +728,23 @@ export function SpaceCalendar({
     <div>
       {/* ===== 顶部说明行（原型 filterbar） ===== */}
       <div className="mb-4 flex flex-wrap items-center gap-2">
+        {data.noDueCount > 0 ? (
+          <span className="text-[12px] text-[var(--ink-400)]">
+            {noDueHref ? (
+              <Link
+                href={noDueHref}
+                className="font-medium text-[var(--purple-600)] hover:underline"
+              >
+                {tCalendar("noDueLink", { count: data.noDueCount })}
+              </Link>
+            ) : (
+              <span className="font-medium text-[var(--purple-600)]">
+                {tCalendar("noDueLink", { count: data.noDueCount })}
+              </span>
+            )}
+            {tCalendar("viewInDashboard")}
+          </span>
+        ) : null}
         {/* 未指派任务上日历的说明收敛为 ⓘ 徽章，触发器保留短摘要。 */}
         <HintBadge
           ariaLabel={tCalendar("hintAria")}

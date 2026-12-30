@@ -2,12 +2,13 @@ import { expect, test } from "@playwright/test";
 
 import { TEST_IDS } from "../utils/testids";
 import {
-  createPersonalProject,
+  createWorkspaceProject,
   expectReactControlReady,
   expectReactLocatorReady,
   openDropdownMenu,
-  openPersonalProject,
-  personalProjectSlug,
+  defaultWorkspaceSlug,
+  openWorkspaceProject,
+  workspaceProjectSlug,
   registerUser,
   uniqueLabel,
   uniqueUsername,
@@ -23,15 +24,16 @@ test.describe.configure({ timeout: 180_000 });
 test.describe("flow 18: 标签模块", () => {
   test("双类型建标 → tabs 过滤 → 项目打标 → 卡片 pill", async ({ page }) => {
     const username = uniqueUsername("e2etag18");
+    const slug = defaultWorkspaceSlug(username);
     const projectName = uniqueLabel("E2E t18 project");
     const taskTagName = uniqueLabel("Ttag");
     const projTagName = uniqueLabel("Ptag");
 
     await registerUser(page, username);
-    await createPersonalProject(page, projectName);
+    await createWorkspaceProject(page, slug, projectName);
 
     // 1. 标签模块：建项目标签 + 任务标签
-    await page.goto("/space/personal/tags");
+    await page.goto(`/space/${slug}/tags`);
     await expect(page.getByTestId("tags-module-page")).toBeVisible();
     for (const [name, type] of [
       [projTagName, "project"],
@@ -65,7 +67,7 @@ test.describe("flow 18: 标签模块", () => {
     // 4. 概览标签行打标（内联 Dropdown：勾选即保存，无编辑弹层）。
     // 指针点击在高负载 dev 下可能被 Radix pointerup 补发事件对冲；菜单打开与
     // 选项确认统一走键盘，确保只切换一次。
-    await openPersonalProject(page, projectName);
+    await openWorkspaceProject(page, slug, projectName);
     await expectReactControlReady(page, "overview-labels-add");
     await openDropdownMenu(page, "overview-labels-add");
     const labelsTrigger = page.getByTestId("overview-labels-add");
@@ -76,7 +78,7 @@ test.describe("flow 18: 标签模块", () => {
     const saveResponse = page.waitForResponse(
       (response) =>
         response.request().method() === "POST" &&
-        response.url().includes(`/projects/${personalProjectSlug(projectName)}`) &&
+        response.url().includes(`/projects/${workspaceProjectSlug(projectName)}`) &&
         response.ok(),
     );
     await labelOption.press("Enter");
@@ -87,7 +89,7 @@ test.describe("flow 18: 标签模块", () => {
     await expect(labelOption).toHaveCount(0);
 
     // 5. 项目标签关联保留：重新打开详情页，右侧属性面板显示该项目标签
-    await page.goto("/space/personal/projects");
+    await page.goto(`/space/${slug}/projects`);
     const projectRowLink = page
       .getByTestId(TEST_IDS.projects.projectsListRow)
       .filter({ hasText: projectName })
@@ -95,7 +97,7 @@ test.describe("flow 18: 标签模块", () => {
       .first();
     await expectReactLocatorReady(projectRowLink);
     await projectRowLink.click();
-    await expect(page).toHaveURL(/\/space\/personal\/projects\/[^/]+$/, { timeout: 30_000 });
+    await expect(page).toHaveURL(new RegExp(`/space/${slug}/projects/[^/]+$`), { timeout: 30_000 });
     await expect(
       page
         .getByTestId("project-properties-panel")

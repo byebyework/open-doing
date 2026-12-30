@@ -23,7 +23,7 @@ import {
 import { parseStatFilterParams } from "@/features/kanban/stat-filter";
 import {
   listProjectMilestones,
-  listWorkspaceProjects,
+  listWorkspaceProjectsByActivity,
 } from "@open-doing/core/features/projects/service";
 import { listTags } from "@open-doing/core/features/tags/service";
 import { canCreateTask } from "@open-doing/core/features/tasks/permissions";
@@ -103,7 +103,7 @@ export default async function WorkspaceTasksPage(
   );
 
   const today = todayInShanghai();
-  const projects = await listWorkspaceProjects(workspace.id, user.id);
+  const projects = await listWorkspaceProjectsByActivity(workspace.id, user.id);
   const activeProject = projects.find(
     (project) => project.slug === requestedSlug,
   );

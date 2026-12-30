@@ -4,7 +4,7 @@ import {
   expectReactControlReady,
   expectTasksViewTabsReady,
   openDropdownMenu,
-  personalProjectSlug,
+  workspaceProjectSlug,
   registerUser,
   uniqueLabel,
   uniqueUsername,
@@ -58,8 +58,8 @@ function cardLock(page: Page, documentId: string) {
  */
 async function createTeam(page: Page, teamName: string): Promise<string> {
   await page.goto("/workspaces/new");
-  await page.getByTestId(TEST_IDS.teams.teamNameInput).fill(teamName);
-  await page.getByTestId(TEST_IDS.teams.createTeamButton).click();
+  await page.getByTestId(TEST_IDS.workspaces.workspaceNameInput).fill(teamName);
+  await page.getByTestId(TEST_IDS.workspaces.createWorkspaceButton).click();
   await expect(page).toHaveURL(/\/space\/[^/]+\/settings$/, {
     timeout: 30_000,
   });
@@ -77,8 +77,8 @@ async function createTeamProject(
   projectName: string,
 ): Promise<void> {
   await page.goto(`/space/${teamSlug}/projects/new`);
-  await page.getByTestId(TEST_IDS.projects.teamProjectNameInput).fill(projectName);
-  await page.getByTestId(TEST_IDS.projects.teamProjectSubmitButton).click();
+  await page.getByTestId(TEST_IDS.projects.workspaceProjectNameInput).fill(projectName);
+  await page.getByTestId(TEST_IDS.projects.workspaceProjectSubmitButton).click();
   await expect(
     page.getByRole("heading", { name: projectName, level: 1 }),
   ).toBeVisible({ timeout: 30_000 });
@@ -90,7 +90,7 @@ async function openTeamTaskDetail(
   input: { teamSlug: string; projectName: string; taskTitle: string },
 ): Promise<string> {
   await page.goto(
-    `/space/${input.teamSlug}/projects/${personalProjectSlug(input.projectName)}`,
+    `/space/${input.teamSlug}/projects/${workspaceProjectSlug(input.projectName)}`,
   );
   await expectReactControlReady(page, TEST_IDS.tasks.newTaskButton);
   await page.getByTestId(TEST_IDS.tasks.newTaskButton).click();
@@ -105,7 +105,7 @@ async function openTeamTaskDetail(
   await expect(dialog).toBeHidden();
 
   await page.goto(
-    `/space/${input.teamSlug}/tasks?view=list&project=${personalProjectSlug(input.projectName)}`,
+    `/space/${input.teamSlug}/tasks?view=list&project=${workspaceProjectSlug(input.projectName)}`,
   );
   await expectTasksViewTabsReady(page);
   await page
@@ -191,7 +191,7 @@ test.describe("flow 24: 文档模块", () => {
     // ⑤ 团队 + 团队项目 + 团队任务。
     const teamSlug = await createTeam(page, teamName);
     await createTeamProject(page, teamSlug, projectName);
-    const projectUrl = `/space/${teamSlug}/projects/${personalProjectSlug(projectName)}`;
+    const projectUrl = `/space/${teamSlug}/projects/${workspaceProjectSlug(projectName)}`;
     const taskDetailUrl = await openTeamTaskDetail(page, {
       teamSlug,
       projectName,
@@ -371,17 +371,17 @@ test.describe("flow 24: 文档模块", () => {
       await registerUser(guestPage, guestName);
       await guestPage.goto("/invites");
       const uid = (
-        await guestPage.getByTestId(TEST_IDS.teams.accountUid).innerText()
+        await guestPage.getByTestId(TEST_IDS.workspaces.accountUid).innerText()
       ).trim();
 
-      await page.getByTestId(TEST_IDS.teams.inviteUidInput).fill(uid.replace(/^doing_/, ""));
-      await page.getByTestId(TEST_IDS.teams.inviteSendButton).click();
+      await page.getByTestId(TEST_IDS.workspaces.inviteUidInput).fill(uid.replace(/^doing_/, ""));
+      await page.getByTestId(TEST_IDS.workspaces.inviteSendButton).click();
       await expect(
-        page.getByTestId(TEST_IDS.teams.invitePendingHeading),
+        page.getByTestId(TEST_IDS.workspaces.invitePendingHeading),
       ).toContainText("1");
 
       await guestPage.goto("/invites");
-      await guestPage.getByTestId(TEST_IDS.teams.inviteAcceptButton).click();
+      await guestPage.getByTestId(TEST_IDS.workspaces.inviteAcceptButton).click();
       await expect(guestPage.getByText("没有待处理的邀请。")).toBeVisible();
 
       // 同队队友：索引页仍为空态，看不到 owner 的私有文档；直链 not-found。

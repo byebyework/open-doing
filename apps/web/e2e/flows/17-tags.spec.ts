@@ -18,9 +18,9 @@ test.describe.configure({ timeout: 180_000 });
 
 async function createTeam(page: Page, teamName: string): Promise<string> {
   await page.goto("/workspaces/new");
-  await expect(page.getByTestId(TEST_IDS.teams.createTeamHeading)).toBeVisible();
-  await page.getByTestId(TEST_IDS.teams.teamNameInput).fill(teamName);
-  await page.getByTestId(TEST_IDS.teams.createTeamButton).click();
+  await expect(page.getByTestId(TEST_IDS.workspaces.createWorkspaceHeading)).toBeVisible();
+  await page.getByTestId(TEST_IDS.workspaces.workspaceNameInput).fill(teamName);
+  await page.getByTestId(TEST_IDS.workspaces.createWorkspaceButton).click();
   await expect(page).toHaveURL(/\/space\/[^/]+\/settings$/, { timeout: 30_000 });
   return decodeURIComponent(new URL(page.url()).pathname.split("/")[2] ?? "");
 }
@@ -31,11 +31,11 @@ async function createTeamProject(
   projectName: string,
 ): Promise<void> {
   await page.goto(`/space/${teamSlug}/projects`);
-  await page.getByTestId(TEST_IDS.projects.projectsNewTeamButton).click();
+  await page.getByTestId(TEST_IDS.projects.projectsNewWorkspaceButton).click();
   const dialog = page.getByTestId(TEST_IDS.projects.projectsCreateDialog);
   await expect(dialog).toBeVisible();
-  await dialog.getByTestId(TEST_IDS.projects.teamProjectNameInput).fill(projectName);
-  await dialog.getByTestId(TEST_IDS.projects.teamProjectSubmitButton).click();
+  await dialog.getByTestId(TEST_IDS.projects.workspaceProjectNameInput).fill(projectName);
+  await dialog.getByTestId(TEST_IDS.projects.workspaceProjectSubmitButton).click();
   await expect(
     page.getByTestId(TEST_IDS.projects.projectsListRow).filter({ hasText: projectName }),
   ).toBeVisible({ timeout: 30_000 });

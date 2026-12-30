@@ -20,8 +20,8 @@ test.describe("flow 22: MCP 集成", () => {
     await registerUser(page, username);
 
     await page.goto("/workspaces/new");
-    await page.getByTestId(TEST_IDS.teams.teamNameInput).fill(teamName);
-    await page.getByTestId(TEST_IDS.teams.createTeamButton).click();
+    await page.getByTestId(TEST_IDS.workspaces.workspaceNameInput).fill(teamName);
+    await page.getByTestId(TEST_IDS.workspaces.createWorkspaceButton).click();
     await expect(page).toHaveURL(/\/space\/[^/]+\/settings$/, {
       timeout: 30_000,
     });
@@ -44,7 +44,7 @@ test.describe("flow 22: MCP 集成", () => {
     await expect(generateDialog).toBeVisible();
     await expect(generateDialog).toContainText("90 天");
     await generateDialog.getByTestId("generate-token-name-input").fill(tokenName);
-    await openDropdownMenu(generateDialog, "generate-team-select");
+    await openDropdownMenu(generateDialog, "generate-workspace-select");
     await page.getByRole("option", { name: teamName, exact: true }).click();
     await expect(
       generateDialog.getByTestId("generate-tool-get_task"),

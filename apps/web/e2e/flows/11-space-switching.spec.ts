@@ -1,25 +1,22 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { registerUser, uniqueLabel, uniqueUsername } from "../utils/flows";
+import { TEST_IDS } from "../utils/testids";
+import { defaultWorkspaceSlug, registerUser, uniqueLabel, uniqueUsername } from "../utils/flows";
 
 /**
- * 关键流 11：空间切换器 + 移动端 Drawer 导航（v1.1 S4）。
+ * 关键流 11：工作空间切换器 + 移动端 Drawer 导航。
  *
  * 覆盖：
- * 1. 桌面：无团队时切换器显示「个人空间」且个人项选中；建团后经切换器
- *    进入团队 Dashboard（团队名 + 团队项选中），再切回个人空间；
- * 2. 保留字：团队名为 "Personal" 时 slug 不占用 `personal`，
- *    `/space/personal/dashboard` 仍是个人 Dashboard（Task 2 行为）；
- * 3. 移动端（375px）：汉堡按钮打开 Sheet 抽屉（与桌面同源导航树），
- *    个人空间 6 模块（仪表盘 / 项目 / 任务 / 日历 / 分析 / 标签）、
- *    团队空间额外第 7 项为「团队管理」；「时刻」为顶级模块入口，
- *    个人与团队侧栏均固定显示（不随空间切换），
+ * 1. 桌面：注册后切换器显示默认工作空间（「{昵称}的工作空间」）且选中；
+ *    新建工作空间后经切换器进入其 Dashboard（名称 + 选中态），再切回默认工作空间；
+ * 2. 移动端（375px）：汉堡按钮打开 Sheet 抽屉（与桌面同源导航树），
+ *    统一 7 模块（仪表盘 / 项目 / 任务 / 日历 / 分析 / 标签 / 工作空间管理）；
+ *    「时刻」为顶级模块入口，侧栏固定显示（不随空间切换），
  *    经抽屉内任务项跳转并断言页面渲染，随后可关闭抽屉。
  *
- * 切换器选择器对照 `SpaceSwitcher.tsx`：按 `space-switcher-trigger` testid 定位
- * （侧栏底部新增账户与通知按钮后，aside 内不再只有切换器一个 button）；
+ * 切换器选择器对照 `SpaceSwitcher.tsx`：按 `space-switcher-trigger` testid 定位；
  * Radix DropdownMenu 菜单渲染在 body portal 中，按 menuitem 文本定位；
- * 选中态是自定义的 `data-selected=""` 属性（shadcn 无 antd 的选中类）。
+ * 选中态是自定义的 `data-selected=""` 属性。
  */
 
 // 建团 + 多次跨路由导航在冷启动 dev server 上可能超过默认 60s。
@@ -30,15 +27,15 @@ function switcherTrigger(page: Page) {
   return page.locator("aside").getByTestId("space-switcher-trigger");
 }
 
-/** 注册后从 /workspaces/new 建团，落在团队设置页并返回团队 slug。 */
+/** 从 /workspaces/new 新建工作空间，落在其设置页并返回 slug。 */
 async function createTeam(page: Page, teamName: string): Promise<string> {
   await page.goto("/workspaces/new");
   await expect(
-    page.getByRole("heading", { name: "创建团队", level: 1 }),
+    page.getByTestId(TEST_IDS.workspaces.createWorkspaceHeading),
   ).toBeVisible();
 
-  await page.getByLabel("团队名称").fill(teamName);
-  await page.getByRole("button", { name: "创建团队" }).click();
+  await page.getByTestId(TEST_IDS.workspaces.workspaceNameInput).fill(teamName);
+  await page.getByTestId(TEST_IDS.workspaces.createWorkspaceButton).click();
   await expect(page).toHaveURL(/\/space\/[^/]+\/settings$/, {
     timeout: 30_000,
   });
@@ -59,29 +56,30 @@ async function openSwitcherAndGetItem(page: Page, name: string | RegExp) {
 }
 
 test.describe("flow 11: 空间切换", () => {
-  test("桌面：个人 ↔ 团队切换，选中态跟随路由", async ({ page }) => {
+  test("桌面：默认工作空间 ↔ 新建工作空间切换，选中态跟随路由", async ({ page }) => {
     const username = uniqueUsername("e2e_spc");
     const teamName = uniqueLabel("E2E space team");
+    const defaultName = `${username}的工作空间`;
+    const defaultSlug = defaultWorkspaceSlug(username);
 
-    // 注册后无团队：切换器显示「个人空间」，个人项选中。
+    // 注册后只有默认工作空间：切换器显示其名称，菜单项选中。
     await registerUser(page, username);
-    await expect(switcherTrigger(page)).toHaveText(/个人空间/);
+    await expect(switcherTrigger(page)).toHaveText(defaultName);
 
-    const personalItem = await openSwitcherAndGetItem(page, "个人空间");
-    await expect(personalItem).toHaveAttribute("data-selected", "");
-    // 无团队时不渲染「我的团队」分组。
-    await expect(page.getByText("我的团队", { exact: true })).toHaveCount(0);
+    const defaultItem = await openSwitcherAndGetItem(page, defaultName);
+    await expect(defaultItem).toHaveAttribute("data-selected", "");
+    await expect(page.getByText("我的工作空间", { exact: true })).toBeVisible();
 
-    // 经 /workspaces/new 建团（落团队设置页）：当前空间即新团队。
+    // 经 /workspaces/new 新建工作空间（落其设置页）：当前空间即新工作空间。
     const teamSlug = await createTeam(page, teamName);
     await expect(switcherTrigger(page)).toHaveText(teamName);
 
-    // 切换器菜单「我的团队」分组下出现该团队，且为选中态。
+    // 切换器菜单「我的工作空间」分组下出现该项，且为选中态。
     const teamItem = await openSwitcherAndGetItem(page, teamName);
-    await expect(page.getByText("我的团队", { exact: true })).toBeVisible();
+    await expect(page.getByText("我的工作空间", { exact: true })).toBeVisible();
     await expect(teamItem).toHaveAttribute("data-selected", "");
 
-    // 点击团队项 → 团队 Dashboard，切换器与选中态同步。
+    // 点击该项 → 其 Dashboard，切换器与选中态同步。
     await teamItem.click();
     await expect(page).toHaveURL(
       new RegExp(`/space/${teamSlug}/dashboard$`),
@@ -91,7 +89,7 @@ test.describe("flow 11: 空间切换", () => {
       page.getByRole("heading", { name: "仪表盘", level: 1 }),
     ).toBeVisible();
     await expect(switcherTrigger(page)).toHaveText(teamName);
-    // 「时刻」是顶级模块：团队侧栏仍显示固定入口（不随空间切换）。
+    // 「时刻」是顶级模块：侧栏仍显示固定入口（不随空间切换）。
     const teamMomentsLink = page.locator("aside").getByRole("link", {
       name: "时刻",
       exact: true,
@@ -99,17 +97,18 @@ test.describe("flow 11: 空间切换", () => {
     await expect(teamMomentsLink).toBeVisible();
     await expect(teamMomentsLink).toHaveAttribute("href", "/moments");
 
-    // 再经切换器回个人空间 → URL 与选中态回到 personal。
-    const backToPersonal = await openSwitcherAndGetItem(page, "个人空间");
-    await backToPersonal.click();
-    await expect(page).toHaveURL(/\/space\/personal\/dashboard$/, {
-      timeout: 30_000,
-    });
+    // 再经切换器回默认工作空间 → URL 与选中态回到默认工作空间。
+    const backToDefault = await openSwitcherAndGetItem(page, defaultName);
+    await backToDefault.click();
+    await expect(page).toHaveURL(
+      new RegExp(`/space/${defaultSlug}/dashboard$`),
+      { timeout: 30_000 },
+    );
     await expect(
       page.getByRole("heading", { name: "仪表盘", level: 1 }),
     ).toBeVisible();
-    await expect(switcherTrigger(page)).toHaveText(/个人空间/);
-    // 回到个人空间后侧栏仍是同一顶级「时刻」入口。
+    await expect(switcherTrigger(page)).toHaveText(defaultName);
+    // 回到默认工作空间后侧栏仍是同一顶级「时刻」入口。
     const personalMomentsLink = page.locator("aside").getByRole("link", {
       name: "时刻",
       exact: true,
@@ -117,33 +116,8 @@ test.describe("flow 11: 空间切换", () => {
     await expect(personalMomentsLink).toBeVisible();
     await expect(personalMomentsLink).toHaveAttribute("href", "/moments");
 
-    const personalSelected = await openSwitcherAndGetItem(page, "个人空间");
-    await expect(personalSelected).toHaveAttribute("data-selected", "");
-  });
-
-  test("保留字：名为 Personal 的团队不占用 /space/personal", async ({
-    page,
-  }) => {
-    const username = uniqueUsername("e2e_rsv");
-
-    await registerUser(page, username);
-
-    // 经 UI 建一个名为 “Personal” 的团队；Task 2 的保留字规则应跳过
-    // 根 slug `personal` 并落到计数后缀（干净 e2e 库中为 `personal-2`）。
-    const teamSlug = await createTeam(page, "Personal");
-    expect(teamSlug).toMatch(/^personal(-\d+)?$/);
-    expect(teamSlug).not.toBe("personal");
-
-    // `/space/personal/dashboard` 仍是个人 Dashboard（200 + 标题，非 404）。
-    const response = await page.goto("/space/personal/dashboard");
-    expect(response?.status()).toBe(200);
-    await expect(
-      page.getByRole("heading", { name: "仪表盘", level: 1 }),
-    ).toBeVisible();
-    await expect(switcherTrigger(page)).toHaveText(/个人空间/);
-
-    // 团队本身仍存在：切换器里能看到名为 Personal 的团队项。
-    await openSwitcherAndGetItem(page, "Personal");
+    const defaultSelected = await openSwitcherAndGetItem(page, defaultName);
+    await expect(defaultSelected).toHaveAttribute("data-selected", "");
   });
 
   test("系统页保持空间上下文：/documents、/about 与 /invites 不丢团队", async ({
@@ -151,6 +125,7 @@ test.describe("flow 11: 空间切换", () => {
   }) => {
     const username = uniqueUsername("e2e_ctx");
     const teamName = uniqueLabel("E2E context team");
+    const defaultName = `${username}的工作空间`;
 
     await registerUser(page, username);
     const teamSlug = await createTeam(page, teamName);
@@ -193,9 +168,9 @@ test.describe("flow 11: 空间切换", () => {
     );
     await expect(switcherTrigger(page)).toHaveText(teamName);
 
-    // 直达不带参数的系统页：回退个人空间现状（不高亮任何团队）。
+    // 直达不带参数的系统页：回退默认工作空间（不高亮任何团队）。
     await page.goto("/about");
-    await expect(switcherTrigger(page)).toHaveText(/个人空间/);
+    await expect(switcherTrigger(page)).toHaveText(defaultName);
   });
 });
 
@@ -212,6 +187,9 @@ test.describe("flow 11: 移动端 Drawer 导航", () => {
       includeHidden: true,
     });
 
+    const defaultName = `${username}的工作空间`;
+    const slug = defaultWorkspaceSlug(username);
+
     await registerUser(page, username);
 
     // 桌面侧栏在 375px 下隐藏，汉堡按钮出现。
@@ -226,11 +204,10 @@ test.describe("flow 11: 移动端 Drawer 导航", () => {
     const drawer = page.getByRole("dialog");
     await expect(drawer).toBeVisible();
     await expect(
-      drawer.getByRole("button", { name: /个人空间/ }),
+      drawer.getByRole("button", { name: defaultName }),
     ).toBeVisible();
-    // 个人空间 6 个模块（含 v1.2 新增的「项目」与「标签」）；
-    // 个人设置已上移至顶栏用户菜单（/settings）。
-    for (const label of ["仪表盘", "项目", "任务", "日历", "分析", "标签"]) {
+    // 统一 7 个模块（含「标签」与「工作空间管理」）；个人设置已上移至顶栏用户菜单（/settings）。
+    for (const label of ["仪表盘", "项目", "任务", "日历", "分析", "标签", "工作空间管理"]) {
       await expect(
         drawer.getByRole("link", { name: label, exact: true }),
       ).toBeVisible();
@@ -240,15 +217,12 @@ test.describe("flow 11: 移动端 Drawer 导航", () => {
       drawer.getByRole("link", { name: "时刻", exact: true }),
     ).toHaveAttribute("href", "/moments");
     await expect(
-      drawer.getByRole("link", { name: "设置", exact: true }),
-    ).toHaveCount(0);
-    await expect(
       drawer.getByRole("link", { name: "待处理邀请" }),
     ).toBeVisible();
 
     // 经 Drawer 内任务模块跳转 → URL 与页面真实渲染；路由变化自动收起 Drawer。
     await drawer.getByRole("link", { name: "任务", exact: true }).click();
-    await expect(page).toHaveURL(/\/space\/personal\/tasks$/, {
+    await expect(page).toHaveURL(new RegExp(`/space/${slug}/tasks$`), {
       timeout: 30_000,
     });
     await expect(
@@ -263,12 +237,11 @@ test.describe("flow 11: 移动端 Drawer 导航", () => {
     await drawer.getByRole("button", { name: "关闭" }).click();
     await expect(drawer).toBeHidden();
 
-    // 团队空间的 Drawer 有「团队管理」（沿用团队 settings 路由）；
-    // 「时刻」为顶级入口，团队侧栏同样固定显示。
-    // 建团后落在团队管理页，页面标题与抽屉末项同步切换。
+    // 新建工作空间后落在其设置页（工作空间管理）；
+    // 「时刻」为顶级入口，侧栏同样固定显示。
     await createTeam(page, uniqueLabel("E2E mobile team"));
     await expect(
-      page.getByRole("heading", { name: "团队管理", level: 1 }),
+      page.getByRole("heading", { name: "工作空间管理", level: 1 }),
     ).toBeVisible({ timeout: 30_000 });
 
     await hamburger.click();
@@ -280,7 +253,7 @@ test.describe("flow 11: 移动端 Drawer 导航", () => {
       "日历",
       "分析",
       "标签",
-      "团队管理",
+      "工作空间管理",
     ]) {
       await expect(
         drawer.getByRole("link", { name: label, exact: true }),
