@@ -1094,7 +1094,7 @@
     "notFound": "文档不存在或无权访问",
     "deleteDenied": "没有权限删除该文档",
     "titleRequired": "标题不能为空",
-    "privateLinkUpgradeRequired": "该文档当前为私有，挂靠后将共享到对应团队 / 项目",
+    "privateLinkUpgradeRequired": "该文档当前为私有，挂靠后将共享到对应工作空间 / 项目",
     "mcpContentTooLarge": "文档内容超出 MCP 读取上限 200KB",
     "indexTitle": "文档",
     "newDocument": "新建文档",

@@ -1094,7 +1094,7 @@
     "notFound": "Document not found or no access",
     "deleteDenied": "You don't have permission to delete this document",
     "titleRequired": "Title cannot be empty",
-    "privateLinkUpgradeRequired": "This document is private. Linking it will share it with the team / project",
+    "privateLinkUpgradeRequired": "This document is private. Linking it will share it with the workspace / project",
     "mcpContentTooLarge": "Document content exceeds the MCP read limit of 200KB",
     "indexTitle": "Documents",
     "newDocument": "New document",

@@ -47,8 +47,8 @@ const { DocumentsCard } = await import("./DocumentsCard");
 function doc(overrides: Partial<Document> & { id: string }): Document {
   return {
     parentId: null,
-    locationType: "team",
-    workspaceId: "team-1",
+    locationType: "workspace",
+    workspaceId: "workspace-1",
     ownerId: null,
     locationProjectId: null,
     title: "Alpha",
@@ -61,7 +61,7 @@ function doc(overrides: Partial<Document> & { id: string }): Document {
   };
 }
 
-const teamDoc = doc({ id: "doc-a", title: "Alpha" });
+const workspaceDoc = doc({ id: "doc-a", title: "Alpha" });
 const privateDoc = doc({
   id: "doc-b",
   title: "Beta",
@@ -71,9 +71,9 @@ const privateDoc = doc({
 });
 
 const baseProps = {
-  documents: [teamDoc, privateDoc],
+  documents: [workspaceDoc, privateDoc],
   target: { kind: "task", taskId: "task-1" } as const,
-  space: { workspaceId: "team-1", workspaceSlug: "eng" },
+  space: { workspaceId: "workspace-1", workspaceSlug: "eng" },
   canLink: true,
   viewerId: "u1",
 };
@@ -200,7 +200,7 @@ describe("DocumentsCard", () => {
     expect(q('[data-testid="documents-row-doc-a"]')).not.toBeNull();
   });
 
-  it("新建并挂靠（个人空间）：先创建后挂靠，随后刷新", async () => {
+  it("新建并挂靠：先创建后挂靠，随后刷新", async () => {
     renderDocumentsCard();
     const created = doc({ id: "doc-new", title: "" });
     createDocumentAction.mockResolvedValue({ ok: true, data: created });
@@ -209,7 +209,8 @@ describe("DocumentsCard", () => {
     await clickAsync(q('[data-testid="documents-create-link"]')!);
 
     expect(createDocumentAction).toHaveBeenCalledWith({
-      space: { workspaceId: "team-1", workspaceSlug: "eng" },
+      space: { workspaceId: "workspace-1" },
+      locationType: "workspace",
     });
     expect(linkDocumentAction).toHaveBeenCalledWith({
       documentId: "doc-new",
@@ -219,9 +220,9 @@ describe("DocumentsCard", () => {
     expect(toastSuccess).toHaveBeenCalled();
   });
 
-  it("新建并挂靠（团队空间）：以团队位置创建，无需升级挂靠", async () => {
+  it("新建并挂靠（工作空间）：以工作空间位置创建，无需升级挂靠", async () => {
     renderDocumentsCard({
-      space: { workspaceId: "team-1", workspaceSlug: "eng" },
+      space: { workspaceId: "workspace-1", workspaceSlug: "eng" },
     });
     const created = doc({ id: "doc-new", title: "" });
     createDocumentAction.mockResolvedValue({ ok: true, data: created });
@@ -230,7 +231,7 @@ describe("DocumentsCard", () => {
     await clickAsync(q('[data-testid="documents-create-link"]')!);
 
     expect(createDocumentAction).toHaveBeenCalledWith({
-      space: { workspaceId: "team-1", workspaceSlug: "eng" },
+      space: { workspaceId: "workspace-1" },
       locationType: "workspace",
     });
     expect(linkDocumentAction).toHaveBeenCalledWith({

@@ -212,7 +212,7 @@ export function DocsIndex({
     if (creating) return;
     setCreating(true);
     try {
-      const result = await createDocumentAction({ space: { kind: "personal" } });
+      const result = await createDocumentAction({});
       if (!result.ok) {
         toast.error(result.errors.form ?? t("createFailed"));
         return;

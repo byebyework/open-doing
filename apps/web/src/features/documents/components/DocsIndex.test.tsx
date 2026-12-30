@@ -69,13 +69,13 @@ function doc(overrides: Partial<Document> & { id: string }): Document {
   };
 }
 
-/** 默认夹具：A 本人私有（今天编辑）、B 他人项目文档、C 他人团队文档、D 为 A 的子文档。 */
+/** 默认夹具：A 本人私有（今天编辑）、B 他人项目文档、C 他人工作空间文档、D 为 A 的子文档。 */
 const docA = doc({ id: "doc-a", title: "Alpha", updatedAt: "2026-12-19T02:00:00.000Z" });
 const docB = doc({
   id: "doc-b",
   title: "Beta",
   locationType: "project",
-  workspaceId: "team-1",
+  workspaceId: "workspace-1",
   ownerId: null,
   locationProjectId: PROJECT_ID,
   createdById: OTHER,
@@ -86,7 +86,7 @@ const docC = doc({
   id: "doc-c",
   title: "Gamma",
   locationType: "workspace",
-  workspaceId: "team-1",
+  workspaceId: "workspace-1",
   ownerId: null,
   createdById: OTHER,
   createdByName: "陈默",
@@ -247,7 +247,7 @@ describe("DocsIndex", () => {
 
     expect(rowIds()).toEqual(["doc-c", "doc-b"]);
     const groups = all('[data-testid="docs-group-row"]').map((row) => row.textContent);
-    expect(groups).toEqual(["团队 1", "项目 官网改版 1"]);
+    expect(groups).toEqual(["工作空间 1", "项目 官网改版 1"]);
     expect(q('[data-testid="docs-col-header-created"]')).not.toBeNull();
   });
 
@@ -329,7 +329,7 @@ describe("DocsIndex", () => {
     expect(card.className).toContain("border-[var(--border-default)]");
     expect(card.className).not.toContain("shadow-[var(--shadow-rest)]");
     expect(card.className).not.toContain("shadow-[var(--shadow-card-hover)]");
-    expect(card.textContent).toContain("团队");
+    expect(card.textContent).toContain("工作空间");
     expect(
       card.querySelector('[data-testid="docs-pin-excerpt-doc-c"]')?.textContent,
     ).toBe("团队规范：统一使用公共 DataTable。");
@@ -397,7 +397,7 @@ describe("DocsIndex", () => {
     await clickPortal('[data-testid="docs-group-location"]');
 
     const groups = all('[data-testid="docs-group-row"]').map((row) => row.textContent);
-    expect(groups).toEqual(["私有 1", "团队 1", "项目 官网改版 1"]);
+    expect(groups).toEqual(["私有 1", "工作空间 1", "项目 官网改版 1"]);
     expect(lastSyncedUrl().searchParams.get("group")).toBe("location");
 
     // 分组回到「无」后行序才反映排序（按位置分组时每组至多一篇，行序恒定）。

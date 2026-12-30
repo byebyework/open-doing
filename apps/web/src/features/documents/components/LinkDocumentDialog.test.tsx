@@ -12,8 +12,8 @@ import zh from "@/i18n/messages/zh.json";
 
 /**
  * LinkDocumentDialog 探针：打开时取数（listLinkableDocumentsAction）、
- * 搜索过滤、多选排除已挂、私有文档在团队空间走升级确认
- * （确认后带 allowShareUpgrade 重调）、个人空间私有文档无需升级。
+ * 搜索过滤、多选排除已挂、私有文档走升级确认
+ * （确认后带 allowShareUpgrade 重调）、工作空间文档无需升级。
  */
 
 const { refresh, listLinkableDocumentsAction, linkDocumentAction, toastSuccess, toastError } =
@@ -43,8 +43,8 @@ const { LinkDocumentDialog } = await import("./LinkDocumentDialog");
 function doc(overrides: Partial<Document> & { id: string }): Document {
   return {
     parentId: null,
-    locationType: "team",
-    teamId: "team-1",
+    locationType: "workspace",
+    workspaceId: "workspace-1",
     ownerId: null,
     locationProjectId: null,
     title: "Alpha",
@@ -57,19 +57,19 @@ function doc(overrides: Partial<Document> & { id: string }): Document {
   };
 }
 
-const teamDocA = doc({ id: "doc-a", title: "Alpha" });
+const workspaceDocA = doc({ id: "doc-a", title: "Alpha" });
 const privateDocB = doc({
   id: "doc-b",
   title: "Beta",
   locationType: "private",
-  teamId: null,
+  workspaceId: null,
   ownerId: "u1",
 });
-const teamDocC = doc({ id: "doc-c", title: "Gamma" });
+const workspaceDocC = doc({ id: "doc-c", title: "Gamma" });
 
 const baseProps = {
   target: { taskId: "task-1" } as const,
-  space: { kind: "personal" } as const,
+  space: { workspaceId: "workspace-1" } as const,
   linkedIds: [],
   trigger: <button type="button" data-testid="link-dialog-trigger">选取文档</button>,
 };
@@ -83,7 +83,7 @@ beforeEach(() => {
   root = createRoot(container);
   listLinkableDocumentsAction.mockResolvedValue({
     ok: true,
-    data: [teamDocA, privateDocB, teamDocC],
+    data: [workspaceDocA, privateDocB, workspaceDocC],
   });
   linkDocumentAction.mockResolvedValue({ ok: true, data: true });
 });
@@ -149,13 +149,13 @@ describe("LinkDocumentDialog", () => {
   it("打开时取数：space 与 excludeTarget 透传，选项排除已挂文档", async () => {
     renderLinkDocumentDialog({
       linkedIds: ["doc-a"],
-      space: { kind: "team", teamId: "team-1" },
+      space: { workspaceId: "workspace-1" },
     });
 
     await clickAsync(q('[data-testid="link-dialog-trigger"]')!);
 
     expect(listLinkableDocumentsAction).toHaveBeenCalledWith({
-      space: { kind: "team", teamId: "team-1" },
+      space: { workspaceId: "workspace-1" },
       excludeTarget: { taskId: "task-1" },
     });
     await waitForPortal('[data-testid="link-doc-option-doc-c"]');
@@ -200,8 +200,8 @@ describe("LinkDocumentDialog", () => {
     expect(toastSuccess).toHaveBeenCalled();
   });
 
-  it("团队空间选中私有文档：先弹升级确认，确认后带 allowShareUpgrade 挂靠", async () => {
-    renderLinkDocumentDialog({ space: { kind: "team", teamId: "team-1" } });
+  it("选中私有文档：先弹升级确认，确认后带 allowShareUpgrade 挂靠", async () => {
+    renderLinkDocumentDialog({ space: { workspaceId: "workspace-1" } });
 
     await clickAsync(q('[data-testid="link-dialog-trigger"]')!);
     await waitForPortal('[data-testid="link-doc-option-doc-b"]');
@@ -226,16 +226,16 @@ describe("LinkDocumentDialog", () => {
     expect(refresh).toHaveBeenCalled();
   });
 
-  it("个人空间私有文档：无需升级，直接挂靠", async () => {
+  it("工作空间文档：无需升级，直接挂靠", async () => {
     renderLinkDocumentDialog();
 
     await clickAsync(q('[data-testid="link-dialog-trigger"]')!);
-    await waitForPortal('[data-testid="link-doc-option-doc-b"]');
-    await clickAsync(q('[data-testid="link-doc-option-doc-b"]')!);
+    await waitForPortal('[data-testid="link-doc-option-doc-a"]');
+    await clickAsync(q('[data-testid="link-doc-option-doc-a"]')!);
     await clickAsync(q('[data-testid="link-doc-confirm"]')!);
 
     expect(linkDocumentAction).toHaveBeenCalledWith({
-      documentId: "doc-b",
+      documentId: "doc-a",
       target: { taskId: "task-1" },
     });
     expect(document.body.querySelector('[data-testid="link-upgrade-confirm"]')).toBeNull();

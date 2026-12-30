@@ -11,7 +11,7 @@ import type { Document } from "@open-doing/core/features/documents/service";
 import zh from "@/i18n/messages/zh.json";
 
 /**
- * ShareDialog 探针：location 三选迁移（private/team/project + 项目下拉）、
+ * ShareDialog 探针：location 三选迁移（private/workspace/project + 项目下拉）、
  * Copy link 容错、迁移调用 migrateLocationAction 后刷新。
  */
 
@@ -44,7 +44,7 @@ function doc(overrides: Partial<Document> & { id: string }): Document {
   return {
     parentId: null,
     locationType: "private",
-    teamId: null,
+    workspaceId: null,
     ownerId: "u1",
     locationProjectId: null,
     title: "Alpha",
@@ -58,7 +58,12 @@ function doc(overrides: Partial<Document> & { id: string }): Document {
 }
 
 const privateDoc = doc({ id: "doc-a" });
-const teamDoc = doc({ id: "doc-b", locationType: "team", teamId: "team-1", ownerId: null });
+const workspaceDoc = doc({
+  id: "doc-b",
+  locationType: "workspace",
+  workspaceId: "workspace-1",
+  ownerId: null,
+});
 
 function renderShareDialog(
   props: Partial<Parameters<typeof ShareDialog>[0]> = {},
@@ -132,23 +137,23 @@ async function waitForPortal(selector: string): Promise<HTMLElement> {
 }
 
 describe("ShareDialog", () => {
-  it("私有文档：无团队选项；迁移按钮在未变更时禁用", async () => {
+  it("私有文档：无工作空间选项；迁移按钮在未变更时禁用", async () => {
     renderShareDialog();
 
     const panel = await waitForPortal('[data-testid="doc-share-panel"]');
     expect(q('[data-testid="share-option-private"]')).not.toBeNull();
     expect(q('[data-testid="share-option-project"]')).not.toBeNull();
-    expect(q('[data-testid="share-option-team"]')).toBeNull();
+    expect(q('[data-testid="share-option-workspace"]')).toBeNull();
     expect(panel.textContent).toContain("私有");
     expect(q('[data-testid="share-option-private"]')?.getAttribute("aria-checked")).toBe("true");
     expect((q('[data-testid="share-migrate"]') as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it("团队文档：出现团队选项且当前高亮", async () => {
-    renderShareDialog({ doc: teamDoc });
+  it("工作空间文档：出现工作空间选项且当前高亮", async () => {
+    renderShareDialog({ doc: workspaceDoc });
 
     await waitForPortal('[data-testid="doc-share-panel"]');
-    expect(q('[data-testid="share-option-team"]')?.getAttribute("aria-checked")).toBe("true");
+    expect(q('[data-testid="share-option-workspace"]')?.getAttribute("aria-checked")).toBe("true");
     expect(q('[data-testid="share-option-private"]')?.getAttribute("aria-checked")).toBe("false");
   });
 

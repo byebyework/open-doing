@@ -72,7 +72,7 @@ function doc(overrides: Partial<Document> & { id: string }): Document {
   return {
     parentId: null,
     locationType: "private",
-    teamId: null,
+    workspaceId: null,
     ownerId: VIEWER,
     locationProjectId: null,
     title: "",
@@ -97,7 +97,6 @@ function renderDocumentEditor(
       <NextIntlClientProvider locale={"zh" as AppLocale} messages={zh}>
         <DocumentEditor
           doc={docA}
-          space={{ kind: "personal" }}
           canEdit={true}
           parentChain={[]}
           childDocuments={[]}
@@ -242,7 +241,7 @@ describe("DocumentEditor", () => {
     expect(q('[data-testid="doc-crumb-current"]')?.textContent).toBe("无标题文档");
   });
 
-  it("子页面区块渲染 props 传入的子文档并直达；添加子页面创建后跳转", async () => {
+  it("子页面区块渲染 props 传入的子文档并直达；私有文档添加子页面创建后跳转", async () => {
     renderDocumentEditor({ childDocuments: [docChild] });
 
     const row = q('[data-testid="doc-child-row-doc-child"]');
@@ -253,13 +252,31 @@ describe("DocumentEditor", () => {
     await clickAsync(q('[data-testid="doc-add-child"]')!);
 
     expect(createDocumentAction).toHaveBeenCalledWith({
-      space: { kind: "personal" },
       parentId: "doc-a",
     });
     expect(push).toHaveBeenCalledWith("/documents/doc-new");
   });
 
-  it("ambient 团队空间：返回索引、子文档与新建子页面链接保留 ?space=", async () => {
+  it("工作空间文档：添加子页面带 workspaceId 声明空间", async () => {
+    const workspaceDoc = doc({
+      id: "doc-ws",
+      title: "Workspace",
+      locationType: "workspace",
+      workspaceId: "workspace-1",
+      ownerId: null,
+    });
+    renderDocumentEditor({ doc: workspaceDoc, childDocuments: [docChild] });
+
+    createDocumentAction.mockResolvedValue({ ok: true, data: doc({ id: "doc-new" }) });
+    await clickAsync(q('[data-testid="doc-add-child"]')!);
+
+    expect(createDocumentAction).toHaveBeenCalledWith({
+      space: { workspaceId: "workspace-1" },
+      parentId: "doc-ws",
+    });
+  });
+
+  it("ambient 工作空间：返回索引、子文档与新建子页面链接保留 ?space=", async () => {
     navigation.space = "growth";
     renderDocumentEditor({ childDocuments: [docChild] });
 
@@ -405,7 +422,6 @@ describe("DocumentEditor", () => {
         <NextIntlClientProvider locale={"zh" as AppLocale} messages={zh}>
           <DocumentEditor
             doc={docChild}
-            space={{ kind: "personal" }}
             canEdit={true}
             parentChain={[docA]}
             childDocuments={[]}
