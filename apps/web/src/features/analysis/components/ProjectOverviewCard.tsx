@@ -397,13 +397,7 @@ function TagLegend({
 }
 
 /** 项目概览 Bento 卡：健康环 + KPI 网格 + 本周期标签色带 + 全时段图例。 */
-export function ProjectOverviewCard({
-  row,
-  showSourceTeam,
-}: {
-  row: ProjectOverviewRow;
-  showSourceTeam: boolean;
-}) {
+export function ProjectOverviewCard({ row }: { row: ProjectOverviewRow }) {
   const t = useTranslations("analysis");
   const tDashboard = useTranslations("dashboard");
   const level = resolveProjectHealthLevel(row.hasOverdue, row.hasDueSoon);
@@ -430,11 +424,6 @@ export function ProjectOverviewCard({
         <span className="min-w-0 flex-none truncate text-[15.5px] font-bold tracking-[-0.01em] text-[var(--ink-900)]">
           {name}
         </span>
-        {showSourceTeam ? (
-          <span className="flex-none whitespace-nowrap rounded-full bg-[var(--surface-subtle)] px-2 py-0.5 text-[11px] text-[var(--ink-500)]">
-            {tDashboard("sourceTeam")}
-          </span>
-        ) : null}
         <span
           className="ml-auto inline-flex flex-none items-center gap-[5px] whitespace-nowrap rounded-full px-2.5 py-[3px] text-[12px] font-semibold"
           style={{ background: rule.background, color: rule.color }}

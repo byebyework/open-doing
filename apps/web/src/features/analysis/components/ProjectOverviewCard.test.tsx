@@ -47,7 +47,6 @@ function makeRow(overrides: Partial<ProjectOverviewRow> = {}): ProjectOverviewRo
   return {
     projectId: "p1",
     projectName: "周报自动化",
-    spaceType: "team",
     progressPercent: 94,
     hasOverdue: false,
     hasDueSoon: false,
@@ -65,18 +64,27 @@ function makeRow(overrides: Partial<ProjectOverviewRow> = {}): ProjectOverviewRo
   };
 }
 
-function renderCard(row: ProjectOverviewRow, showSourceTeam = false): string {
+// WHY: 核心已不再产出无项目行（projectId 恒为真实项目 id），此夹具只为覆盖卡片自身的兜底分支。
+function makeNoProjectRow(): ProjectOverviewRow {
+  return {
+    ...makeRow(),
+    projectId: null,
+    projectName: "",
+  } as unknown as ProjectOverviewRow;
+}
+
+function renderCard(row: ProjectOverviewRow): string {
   return renderToStaticMarkup(
     <NextIntlClientProvider locale="zh" messages={zh}>
-      <ProjectOverviewCard row={row} showSourceTeam={showSourceTeam} />
+      <ProjectOverviewCard row={row} />
     </NextIntlClientProvider>,
   );
 }
 
 /** React SSR 会在相邻文本表达式间插 `<!-- -->`，文本断言统一走 jsdom textContent。 */
-function renderCardText(row: ProjectOverviewRow, showSourceTeam = false): string {
+function renderCardText(row: ProjectOverviewRow): string {
   const holder = document.createElement("div");
-  holder.innerHTML = renderCard(row, showSourceTeam);
+  holder.innerHTML = renderCard(row);
   return holder.textContent ?? "";
 }
 
@@ -110,9 +118,7 @@ describe("ProjectOverviewCard（项目概览 Bento 卡）", () => {
     expect(html).not.toContain("shadow-[var(--shadow-rest)]");
     expect(html).not.toContain("shadow-[var(--shadow-card-hover)]");
 
-    const emptyHtml = renderCard(
-      makeRow({ projectId: null, projectName: "" }),
-    );
+    const emptyHtml = renderCard(makeNoProjectRow());
     expect(emptyHtml).toContain("border-dashed");
     expect(emptyHtml).toContain("bg-[var(--surface-subtle)]");
   });
@@ -259,11 +265,7 @@ describe("ProjectOverviewCard（项目概览 Bento 卡）", () => {
   });
 
   it("无项目卡：虚线边框标记 + 名称显示 noProject 文案", () => {
-    const row = makeRow({
-      projectId: null,
-      projectName: "",
-      spaceType: "personal",
-    });
+    const row = makeNoProjectRow();
     const html = renderCard(row);
 
     expect(html).toContain('data-testid="project-card-none"');

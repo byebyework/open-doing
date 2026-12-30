@@ -18,10 +18,7 @@ import {
   type AnalysisRange,
   type TrendBucket,
 } from "@open-doing/core/features/analysis/buckets";
-import type {
-  PersonalSpaceAnalysis,
-  TeamSpaceAnalysis,
-} from "@open-doing/core/features/analysis/service";
+import type { WorkspaceAnalysis } from "@open-doing/core/features/analysis/service";
 import { AnalysisRangeSelector } from "./AnalysisRangeSelector";
 import { HBarList } from "./charts";
 import { ProjectOverviewCard } from "./ProjectOverviewCard";
@@ -30,15 +27,15 @@ import { TrendChart } from "./trend-chart";
 import { ThroughputHeatmap, ThroughputLegend } from "./throughput-heatmap";
 import { ThroughputTrackBars } from "./throughput-track-bars";
 
-/** 分析页入参：`analysis.variant` 决定差异槽位（成员负载 / 按标签统计）的数据。 */
+/** 分析页入参：工作空间口径的聚合 DTO。 */
 export interface SpaceAnalysisProps {
-  analysis: PersonalSpaceAnalysis | TeamSpaceAnalysis;
+  analysis: WorkspaceAnalysis;
   range: AnalysisRange;
   /** YYYY-MM-DD（Asia/Shanghai），服务端注入 */
   today: string;
   /** 模块根路径（`moduleHref(spaceRef, "analysis")`） */
   basePath: string;
-  /** 空间引用（`personal` 或团队 slug），用于 Kanban 等站内跳转。 */
+  /** 工作空间 slug，用于 Kanban 等站内跳转。 */
   spaceRef: SpaceRef;
 }
 
@@ -53,11 +50,9 @@ const INFO_CALLOUT_STYLE = {
 
 /** 页头：标题 + 口径说明 + 右侧范围切换。 */
 async function AnalysisPageHeader({
-  variant,
   range,
   basePath,
 }: {
-  variant: "personal" | "team";
   range: AnalysisRange;
   basePath: string;
 }) {
@@ -67,7 +62,7 @@ async function AnalysisPageHeader({
   return (
     <PageHeader
       title={tNav("analysis")}
-      subtitle={variant === "personal" ? t("personalSubtitle") : t("teamSubtitle")}
+      subtitle={t("subtitle")}
       actions={<AnalysisRangeSelector basePath={basePath} range={range} />}
     />
   );
@@ -175,12 +170,12 @@ function LegendSwatch({ color }: { color: string }) {
   );
 }
 
-/** 统计卡差异槽位（团队）：成员负载分布 + 未指派 InfoCallout。 */
+/** 成员负载分布 + 未指派 InfoCallout（guest 无成员数据，走空态）。 */
 async function MemberLoadSection({
   analysis,
   spaceRef,
 }: {
-  analysis: TeamSpaceAnalysis;
+  analysis: WorkspaceAnalysis;
   spaceRef: SpaceRef;
 }) {
   const t = await getTranslations("analysis");
@@ -235,12 +230,12 @@ async function MemberLoadSection({
   );
 }
 
-/** 统计卡差异槽位（个人）：按标签统计（个人标签池 × 个人任务）。 */
+/** 按标签统计（工作空间标签池 × 可见任务）。 */
 async function TagStatsSection({
   analysis,
   range,
 }: {
-  analysis: PersonalSpaceAnalysis;
+  analysis: WorkspaceAnalysis;
   range: AnalysisRange;
 }) {
   const t = await getTranslations("analysis");
@@ -249,7 +244,7 @@ async function TagStatsSection({
     <section className={`${PANEL_CLASS} mt-8`}>
       <CardHeader
         title={t("tagStatsTitle")}
-        caption={t("tagStatsCaptionPersonal", { range })}
+        caption={t("tagStatsCaption", { range })}
       />
       <TagStatsBars
         rows={analysis.tagStats}
@@ -261,14 +256,14 @@ async function TagStatsSection({
   );
 }
 
-/** 空间 Analysis 主体：个人 / 团队共用同一骨架，仅差异槽位按 variant 分支。 */
+/** 空间 Analysis 主体：工作空间统一骨架，成员负载与按标签统计两块都渲染。 */
 async function AnalysisBody({
   analysis,
   range,
   today,
   spaceRef,
 }: {
-  analysis: PersonalSpaceAnalysis | TeamSpaceAnalysis;
+  analysis: WorkspaceAnalysis;
   range: AnalysisRange;
   today: string;
   spaceRef: SpaceRef;
@@ -319,9 +314,7 @@ async function AnalysisBody({
         <StatStripCell
           label={t("statInProgress")}
           value={stats.inProgress}
-          hint={
-            analysis.variant === "personal" ? t("statInProgressHint") : ""
-          }
+          hint={t("statInProgressHint")}
           icon={<ListTodo />}
         />
         <StatStripCell
@@ -427,11 +420,7 @@ async function AnalysisBody({
       <section className={`${PANEL_CLASS} mt-8`}>
         <CardHeader
           title={t("projectOverviewTitle")}
-          caption={
-            analysis.variant === "personal"
-              ? t("projectOverviewCaptionPersonal")
-              : t("projectOverviewCaptionTeam")
-          }
+          caption={t("projectOverviewCaption")}
         />
         {analysis.projectOverview.length === 0 ? (
           <p className="mt-3 py-3 text-[13px] text-[var(--ink-500)]">
@@ -443,9 +432,6 @@ async function AnalysisBody({
               <ProjectOverviewCard
                 key={row.projectId ?? "none"}
                 row={row}
-                showSourceTeam={
-                  analysis.variant === "personal" && row.spaceType === "team"
-                }
               />
             ))}
           </div>
@@ -505,9 +491,7 @@ async function AnalysisBody({
                 summary={t("captionFuture", { count: futureDueTotal })}
                 title={t("captionFutureHintTitle")}
                 items={[
-                  analysis.variant === "personal"
-                    ? t("captionFutureHintItem")
-                    : t("captionFutureHintItemTeam"),
+                  t("captionFutureHintItem"),
                   t("captionFutureHintItemRange"),
                 ]}
               />
@@ -526,11 +510,8 @@ async function AnalysisBody({
         </section>
       </div>
 
-      {analysis.variant === "team" ? (
-        <MemberLoadSection analysis={analysis} spaceRef={spaceRef} />
-      ) : (
-        <TagStatsSection analysis={analysis} range={range} />
-      )}
+      <MemberLoadSection analysis={analysis} spaceRef={spaceRef} />
+      <TagStatsSection analysis={analysis} range={range} />
 
       <section className={`${PANEL_CLASS} mt-8`}>
         <CardHeader
@@ -611,10 +592,10 @@ async function AnalysisBody({
 }
 
 /**
- * 空间 Analysis 展示（个人 / 团队共用）。
+ * 空间 Analysis 展示（工作空间统一口径）。
  *
- * 纯服务端组件：只消费已序列化的 DTO，按 `analysis.variant` 分支渲染差异槽位；
- * 唯一交互（时间范围切换）下沉到 `AnalysisRangeSelector`。
+ * 纯服务端组件：只消费已序列化的 DTO；唯一交互（时间范围切换）下沉到
+ * `AnalysisRangeSelector`。
  */
 export async function SpaceAnalysis({
   analysis,
@@ -625,11 +606,7 @@ export async function SpaceAnalysis({
 }: SpaceAnalysisProps) {
   return (
     <PageContainer>
-      <AnalysisPageHeader
-        variant={analysis.variant}
-        range={range}
-        basePath={basePath}
-      />
+      <AnalysisPageHeader range={range} basePath={basePath} />
       <AnalysisBody
         analysis={analysis}
         range={range}
