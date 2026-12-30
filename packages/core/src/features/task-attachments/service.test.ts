@@ -3,12 +3,16 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { generateUid } from "../../lib/uid";
 import type { DbClient } from "../../server/db/client";
-import { taskAttachments, teamMemberships, users } from "../../server/db/schema";
+import {
+  taskAttachments,
+  users,
+  workspaceGuestProjects,
+  workspaceMemberships,
+} from "../../server/db/schema";
 import { closeTestDb, setupTestDb } from "../../server/db/testing";
-import { createPersonalTask } from "../personal/tasks/service";
-import { createTeamProject } from "../projects/service";
-import { createTeamTask } from "../tasks/service";
-import { createTeam } from "../teams/service";
+import { createProject } from "../projects/service";
+import { createTask } from "../tasks/service";
+import { createWorkspace } from "../workspaces/service";
 import {
   MAX_TASK_ATTACHMENT_FILE_SIZE,
   createTaskAttachment,
@@ -48,11 +52,28 @@ function uniqueName(prefix: string): string {
 
 async function addMember(
   db: DbClient,
-  teamId: string,
+  workspaceId: string,
   userId: string,
-  role: "owner" | "admin" | "member",
+  role: "admin" | "member",
 ) {
-  await db.insert(teamMemberships).values({ teamId, userId, role });
+  await db.insert(workspaceMemberships).values({ workspaceId, userId, role });
+}
+
+async function addGuest(
+  db: DbClient,
+  workspaceId: string,
+  userId: string,
+  projectIds: string[],
+) {
+  const [membership] = await db
+    .insert(workspaceMemberships)
+    .values({ workspaceId, userId, role: "guest" })
+    .returning();
+  if (projectIds.length > 0) {
+    await db.insert(workspaceGuestProjects).values(
+      projectIds.map((projectId) => ({ membershipId: membership!.id, projectId })),
+    );
+  }
 }
 
 function memoryStorage(): TaskAttachmentStorage & { store: Map<string, Buffer>; removed: string[] } {
@@ -119,7 +140,11 @@ describe.skipIf(!hasTestDatabase)("task attachment service", () => {
 
   it("validates size and type before touching storage", async () => {
     const owner = await createUser(db, uniqueName("owner"));
-    const task = await createPersonalTask(owner.id, { title: "个人任务" }, db);
+    const workspace = await createWorkspace({ name: uniqueName("Workspace") }, owner.id, db);
+    const task = await createTask(
+      { workspaceId: workspace.id, actorId: owner.id, title: "工作空间任务" },
+      db,
+    );
 
     await expect(
       createTaskAttachment({
@@ -144,10 +169,14 @@ describe.skipIf(!hasTestDatabase)("task attachment service", () => {
     expect(storage.store.size).toBe(0);
   });
 
-  it("uploads, lists and downloads a personal task attachment for its owner", async () => {
+  it("uploads, lists and downloads a workspace task attachment for its owner; outsiders notFound", async () => {
     const owner = await createUser(db, uniqueName("owner"));
     const stranger = await createUser(db, uniqueName("stranger"));
-    const task = await createPersonalTask(owner.id, { title: "个人任务" }, db);
+    const workspace = await createWorkspace({ name: uniqueName("Workspace") }, owner.id, db);
+    const task = await createTask(
+      { workspaceId: workspace.id, actorId: owner.id, title: "工作空间任务" },
+      db,
+    );
 
     const attachment = await createTaskAttachment({
       actorId: owner.id,
@@ -184,19 +213,24 @@ describe.skipIf(!hasTestDatabase)("task attachment service", () => {
     });
   });
 
-  it("allows team members to upload/download but only uploader or managers to delete", async () => {
-    const owner = await createUser(db, uniqueName("team-owner"));
+  it("allows workspace members to upload/download but only uploader or managers to delete", async () => {
+    const owner = await createUser(db, uniqueName("workspace-owner"));
     const uploader = await createUser(db, uniqueName("uploader"));
     const otherMember = await createUser(db, uniqueName("other-member"));
-    const team = await createTeam({ name: uniqueName("Team") }, owner.id, db);
-    const project = await createTeamProject(
-      { teamId: team.id, actorId: owner.id, name: uniqueName("Project") },
+    const workspace = await createWorkspace({ name: uniqueName("Workspace") }, owner.id, db);
+    const project = await createProject(
+      { workspaceId: workspace.id, actorId: owner.id, name: uniqueName("Project") },
       db,
     );
-    await addMember(db, team.id, uploader.id, "member");
-    await addMember(db, team.id, otherMember.id, "member");
-    const task = await createTeamTask(
-      { teamId: team.id, projectId: project.id, actorId: uploader.id, title: "团队任务" },
+    await addMember(db, workspace.id, uploader.id, "member");
+    await addMember(db, workspace.id, otherMember.id, "member");
+    const task = await createTask(
+      {
+        workspaceId: workspace.id,
+        projectId: project.id,
+        actorId: owner.id,
+        title: "项目任务",
+      },
       db,
     );
 
@@ -235,6 +269,94 @@ describe.skipIf(!hasTestDatabase)("task attachment service", () => {
     ).toHaveLength(0);
   });
 
+  it("allows whitelisted guests to list/download project task attachments but rejects upload and delete", async () => {
+    const owner = await createUser(db, uniqueName("workspace-owner"));
+    const guest = await createUser(db, uniqueName("guest"));
+    const workspace = await createWorkspace({ name: uniqueName("Workspace") }, owner.id, db);
+    const project = await createProject(
+      { workspaceId: workspace.id, actorId: owner.id, name: uniqueName("Project") },
+      db,
+    );
+    const restrictedProject = await createProject(
+      { workspaceId: workspace.id, actorId: owner.id, name: uniqueName("Restricted") },
+      db,
+    );
+    await addGuest(db, workspace.id, guest.id, [project.id]);
+
+    const task = await createTask(
+      { workspaceId: workspace.id, projectId: project.id, actorId: owner.id, title: "白名单任务" },
+      db,
+    );
+    const restrictedTask = await createTask(
+      {
+        workspaceId: workspace.id,
+        projectId: restrictedProject.id,
+        actorId: owner.id,
+        title: "非白名单任务",
+      },
+      db,
+    );
+    const looseTask = await createTask(
+      { workspaceId: workspace.id, actorId: owner.id, title: "零散任务" },
+      db,
+    );
+
+    const attachment = await createTaskAttachment({
+      actorId: owner.id,
+      taskId: task.id,
+      storage,
+      client: db,
+      file: testFile(),
+    });
+    const restrictedAttachment = await createTaskAttachment({
+      actorId: owner.id,
+      taskId: restrictedTask.id,
+      storage,
+      client: db,
+      file: testFile(),
+    });
+
+    const listed = await listTaskAttachments(task.id, guest.id, db);
+    expect(listed).toHaveLength(1);
+    expect(listed[0]).toMatchObject({ id: attachment.id, canDelete: false });
+
+    const download = await getTaskAttachmentForDownload(attachment.id, guest.id, db);
+    expect(download.meta.id).toBe(attachment.id);
+    expect(download.objectKey).toBe([...storage.store.keys()][0]);
+
+    const storeSizeBefore = storage.store.size;
+    await expect(
+      createTaskAttachment({
+        actorId: guest.id,
+        taskId: task.id,
+        storage,
+        client: db,
+        file: testFile({ name: "guest.pdf" }),
+      }),
+    ).rejects.toMatchObject({ i18n: { key: "taskAttachments.notFound" } });
+    expect(storage.store.size).toBe(storeSizeBefore);
+
+    await expect(
+      deleteTaskAttachment({
+        actorId: guest.id,
+        attachmentId: attachment.id,
+        storage,
+        client: db,
+      }),
+    ).rejects.toMatchObject({ i18n: { key: "taskAttachments.deleteDenied" } });
+    expect(storage.store.size).toBe(storeSizeBefore);
+
+    await expect(listTaskAttachments(restrictedTask.id, guest.id, db)).rejects.toMatchObject({
+      i18n: { key: "taskAttachments.notFound" },
+    });
+    await expect(
+      getTaskAttachmentForDownload(restrictedAttachment.id, guest.id, db),
+    ).rejects.toMatchObject({ i18n: { key: "taskAttachments.notFound" } });
+    await expect(listTaskAttachments(looseTask.id, guest.id, db)).rejects.toMatchObject({
+      i18n: { key: "taskAttachments.notFound" },
+    });
+  });
+
   it("returns not found for invalid task or attachment ids", async () => {
     const owner = await createUser(db, uniqueName("owner"));
 
@@ -248,7 +370,11 @@ describe.skipIf(!hasTestDatabase)("task attachment service", () => {
 
   it("removes the uploaded object when database insertion fails", async () => {
     const owner = await createUser(db, uniqueName("owner"));
-    const task = await createPersonalTask(owner.id, { title: "个人任务" }, db);
+    const workspace = await createWorkspace({ name: uniqueName("Workspace") }, owner.id, db);
+    const task = await createTask(
+      { workspaceId: workspace.id, actorId: owner.id, title: "工作空间任务" },
+      db,
+    );
     const failingClient = {
       select: db.select.bind(db),
       insert: () => {

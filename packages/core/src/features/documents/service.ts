@@ -1,8 +1,14 @@
-import { and, asc, desc, eq, ilike, inArray, isNull, ne, notInArray, or } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, isNull, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
 
 import { recordProjectActivity } from "../projects/activities";
-import type { TeamRole } from "../teams/permissions";
-import { getMembership } from "../teams/permissions";
+import { resolveVisibleProject } from "../projects/service";
+import { resolveVisibleTask } from "../tasks/service";
+import {
+  canAccessProject,
+  getGuestProjectIds,
+  getMembership,
+  type WorkspaceRole,
+} from "../workspaces/permissions";
 import { DomainError } from "../../lib/domain-error";
 import { isUuid } from "../../lib/task-fields";
 import { db, type DbClient } from "../../server/db/client";
@@ -11,24 +17,31 @@ import {
   documentPins,
   documents,
   projects,
-  tasks,
-  teamMemberships,
   users,
+  workspaceGuestProjects,
+  workspaceMemberships,
   type ProjectActivityPayload,
 } from "../../server/db/schema";
-import { canDeleteDocument, canEditDocument, type DocLocation } from "./permissions";
+import {
+  canCreateDocument,
+  canDeleteDocument,
+  canEditDocument,
+  type DocLocation,
+} from "./permissions";
 
 export type { DocLocation };
 
-/** 文档所在空间：个人空间（owner 本人）或团队空间。 */
-export type DocSpace = { kind: "team"; teamId: string } | { kind: "personal"; ownerId: string };
+/** 文档所在空间：私有（owner 本人）或工作空间。 */
+export type DocSpace =
+  | { kind: "private"; ownerId: string }
+  | { kind: "workspace"; workspaceId: string };
 
 /** 跨边界传递的文档领域模型（展示名由服务层解析好）。 */
 export interface Document {
   id: string;
   parentId: string | null;
   locationType: DocLocation;
-  teamId: string | null;
+  workspaceId: string | null;
   ownerId: string | null;
   locationProjectId: string | null;
   title: string;
@@ -83,7 +96,7 @@ function toDocument(row: DocumentRow, creatorName: string, creatorUsername: stri
     id: row.id,
     parentId: row.parentId,
     locationType: row.locationType,
-    teamId: row.teamId,
+    workspaceId: row.workspaceId,
     ownerId: row.ownerId,
     locationProjectId: row.locationProjectId,
     title: row.title,
@@ -99,14 +112,20 @@ function toDocument(row: DocumentRow, creatorName: string, creatorUsername: stri
  * 读取文档行并判定 viewer 可见性；不可见 / 不存在 / 非法 id 一律返回 null。
  *
  * location 冗余落在每行上（子文档复制父文档，父迁移时同步子树），可见性
- * 直接按自身行判定：private → viewer 是 owner；team / project → 是
- * `team_id` 团队的成员。不可见一律按不存在处理，不泄露存在性。
+ * 直接按自身行判定：private → viewer 是 owner；workspace → owner / admin /
+ * member；project → 成员，或 guest 且项目在白名单内。不可见一律按不存在
+ * 处理，不泄露存在性。
  */
 async function findVisibleDocument(
   documentId: string,
   viewerId: string,
   client: DbClient,
-): Promise<{ row: DocumentRow; creatorName: string; creatorUsername: string | null; role: TeamRole | null } | null> {
+): Promise<{
+  row: DocumentRow;
+  creatorName: string;
+  creatorUsername: string | null;
+  role: WorkspaceRole | null;
+} | null> {
   if (!isUuid(documentId)) return null;
 
   const [found] = await client
@@ -117,11 +136,22 @@ async function findVisibleDocument(
     .limit(1);
   if (!found) return null;
 
-  const role = found.row.teamId
-    ? ((await getMembership(found.row.teamId, viewerId, client))?.role ?? null)
+  const role = found.row.workspaceId
+    ? ((await getMembership(found.row.workspaceId, viewerId, client))?.role ?? null)
     : null;
-  const visible =
-    found.row.locationType === "private" ? found.row.ownerId === viewerId : role !== null;
+  let visible: boolean;
+  if (found.row.locationType === "private") {
+    visible = found.row.ownerId === viewerId;
+  } else if (found.row.locationType === "workspace") {
+    visible = role === "owner" || role === "admin" || role === "member";
+  } else if (found.row.locationProjectId === null || found.row.workspaceId === null) {
+    visible = false;
+  } else if (role !== "guest") {
+    visible = role !== null;
+  } else {
+    const guestProjectIds = await getGuestProjectIds(found.row.workspaceId, viewerId, client);
+    visible = canAccessProject(role, guestProjectIds, found.row.locationProjectId);
+  }
   if (!visible) return null;
 
   return {
@@ -158,7 +188,7 @@ async function collectSubtreeIds(rootId: string, client: DbClient): Promise<stri
 /** 把整棵子树的 location 冗余字段刷成给定值（父迁移时保持子树一致）。 */
 async function applyLocationToSubtree(
   rootId: string,
-  location: { locationType: DocLocation; teamId: string | null; ownerId: string | null; locationProjectId: string | null },
+  location: { locationType: DocLocation; workspaceId: string | null; ownerId: string | null; locationProjectId: string | null },
   client: DbClient,
 ): Promise<void> {
   const ids = await collectSubtreeIds(rootId, client);
@@ -170,9 +200,10 @@ async function applyLocationToSubtree(
 
 /**
  * 创建文档。默认 private 空标题（「无标题文档」立即创建流）；
- * team / project location 须在团队空间且 actor 是成员；project location
- * 须属于该团队。带 parentId 时按子文档创建：父须与 space 同空间且对
- * actor 可见，location 字段冗余复制父文档。
+ * workspace / project location 须在工作空间且 actor 是 owner / admin /
+ * member（guest 只读）；project location 须属于该工作空间。带 parentId 时
+ * 按子文档创建：父须与 space 同空间且对 actor 可见，location 字段冗余
+ * 复制父文档。
  */
 export async function createDocument(
   input: {
@@ -193,23 +224,26 @@ export async function createDocument(
     if (!isUuid(input.parentId)) throw notFound();
     const parent = await findVisibleDocument(input.parentId, input.actorId, client);
     if (!parent) throw notFound();
+    if (parent.row.locationType !== "private" && !canCreateDocument(parent.role)) {
+      throw notFound();
+    }
 
-    // 父文档必须与本调用声明的空间一致：private 父只属于其 owner 的个人空间。
+    // 父文档必须与本调用声明的空间一致：private 父只属于其 owner 的私有空间。
     const parentSpace: DocSpace =
       parent.row.locationType === "private"
-        ? { kind: "personal", ownerId: parent.row.ownerId! }
-        : { kind: "team", teamId: parent.row.teamId! };
+        ? { kind: "private", ownerId: parent.row.ownerId! }
+        : { kind: "workspace", workspaceId: parent.row.workspaceId! };
     const sameSpace =
-      input.space.kind === "personal"
-        ? parentSpace.kind === "personal" && parentSpace.ownerId === input.space.ownerId
-        : parentSpace.kind === "team" && parentSpace.teamId === input.space.teamId;
+      input.space.kind === "private"
+        ? parentSpace.kind === "private" && parentSpace.ownerId === input.space.ownerId
+        : parentSpace.kind === "workspace" && parentSpace.workspaceId === input.space.workspaceId;
     if (!sameSpace) throw notFound();
 
-    // 私有父文档只有作者本人可见，子文档归属沿用作者；团队父文档归属团队。
+    // 私有父文档只有作者本人可见，子文档归属沿用作者；工作空间父文档归属工作空间。
     const [row] = await client
       .insert(documents)
       .values({
-        teamId: parent.row.teamId,
+        workspaceId: parent.row.workspaceId,
         ownerId: parent.row.locationType === "private" ? input.actorId : null,
         locationType: parent.row.locationType,
         locationProjectId: parent.row.locationProjectId,
@@ -225,13 +259,16 @@ export async function createDocument(
 
   const locationType = input.locationType ?? "private";
   if (locationType === "private") {
-    if (input.space.kind === "personal" && input.actorId !== input.space.ownerId) {
-      throw notFound();
+    if (input.space.kind === "private") {
+      if (input.actorId !== input.space.ownerId) throw notFound();
+    } else {
+      const membership = await getMembership(input.space.workspaceId, input.actorId, client);
+      if (!membership || !canCreateDocument(membership.role)) throw notFound();
     }
     const [row] = await client
       .insert(documents)
       .values({
-        teamId: null,
+        workspaceId: null,
         ownerId: input.actorId,
         locationType,
         locationProjectId: null,
@@ -244,26 +281,26 @@ export async function createDocument(
     return toDocument(row!, actor.name, actor.username);
   }
 
-  if (input.space.kind !== "team") throw notFound();
-  const membership = await getMembership(input.space.teamId, input.actorId, client);
-  if (!membership) throw notFound();
+  if (input.space.kind !== "workspace") throw notFound();
+  const membership = await getMembership(input.space.workspaceId, input.actorId, client);
+  if (!membership || !canCreateDocument(membership.role)) throw notFound();
 
   let locationProjectId: string | null = null;
   if (locationType === "project") {
     if (!input.locationProjectId || !isUuid(input.locationProjectId)) throw notFound();
     const [project] = await client
-      .select({ teamId: projects.teamId })
+      .select({ workspaceId: projects.workspaceId })
       .from(projects)
       .where(eq(projects.id, input.locationProjectId))
       .limit(1);
-    if (!project || project.teamId !== input.space.teamId) throw notFound();
+    if (!project || project.workspaceId !== input.space.workspaceId) throw notFound();
     locationProjectId = input.locationProjectId;
   }
 
   const [row] = await client
     .insert(documents)
     .values({
-      teamId: input.space.teamId,
+      workspaceId: input.space.workspaceId,
       ownerId: null,
       locationType,
       locationProjectId,
@@ -332,10 +369,10 @@ export async function updateDocument(
  * - private → 归属迁移者本人；仅作者可私有化（WHY: 删除权始终跟着
  *   `createdById`，非作者私有化会造出「可见者删不掉、作者看不见」的
  *   永久孤儿，故非作者的 private 迁移按不存在拒绝）；
- * - team → 文档当前所属团队（private 文档没有团队上下文，无法在签名内
- *   推导目标团队，按不存在拒绝——Share 面板对私有文档只提供 私有 / 项目）；
- * - project → 项目须属于文档当前团队；private 文档迁移时项目须是 actor
- *   所在团队的项目（私有文档从无团队迁出，只能迁往 actor 自己的空间）。
+ * - workspace → 文档当前所属工作空间（guest 不可；private 文档没有工作空间
+ *   上下文，按不存在拒绝——Share 面板对私有文档只提供 私有 / 项目）；
+ * - project → 项目须属于文档当前工作空间；private 文档迁移时须是目标项目
+ *   所在工作空间的非 guest 成员（私有文档从无工作空间迁出）。
  *
  * 迁移不刷 updatedAt、不写 activity（spec：location 迁移不写动态）。
  */
@@ -353,40 +390,50 @@ export async function migrateLocation(
   if (!found) throw notFound();
   // 仅根文档可迁移：子文档的共享即父文档的共享（spec）。
   if (found.row.parentId !== null) throw notFound();
+  if (
+    !canEditDocument({
+      locationType: found.row.locationType,
+      ownerId: found.row.ownerId,
+      actorId: input.actorId,
+      role: found.role,
+    })
+  ) {
+    throw notFound();
+  }
 
   const { row } = found;
   if (input.locationType === "private") {
     if (row.createdById !== input.actorId) throw notFound();
     await applyLocationToSubtree(
       row.id,
-      { locationType: "private", teamId: null, ownerId: input.actorId, locationProjectId: null },
+      { locationType: "private", workspaceId: null, ownerId: input.actorId, locationProjectId: null },
       client,
     );
-  } else if (input.locationType === "team") {
-    if (row.teamId === null) throw notFound();
+  } else if (input.locationType === "workspace") {
+    if (row.workspaceId === null) throw notFound();
     await applyLocationToSubtree(
       row.id,
-      { locationType: "team", teamId: row.teamId, ownerId: null, locationProjectId: null },
+      { locationType: "workspace", workspaceId: row.workspaceId, ownerId: null, locationProjectId: null },
       client,
     );
   } else {
     if (!input.locationProjectId || !isUuid(input.locationProjectId)) throw notFound();
     const [project] = await client
-      .select({ teamId: projects.teamId })
+      .select({ workspaceId: projects.workspaceId })
       .from(projects)
       .where(eq(projects.id, input.locationProjectId))
       .limit(1);
-    if (!project || project.teamId === null) throw notFound();
-    if (row.teamId !== null && project.teamId !== row.teamId) throw notFound();
-    if (row.teamId === null) {
-      const membership = await getMembership(project.teamId, input.actorId, client);
-      if (!membership) throw notFound();
+    if (!project) throw notFound();
+    if (row.workspaceId !== null && project.workspaceId !== row.workspaceId) throw notFound();
+    if (row.workspaceId === null) {
+      const membership = await getMembership(project.workspaceId, input.actorId, client);
+      if (!membership || !canCreateDocument(membership.role)) throw notFound();
     }
     await applyLocationToSubtree(
       row.id,
       {
         locationType: "project",
-        teamId: project.teamId,
+        workspaceId: project.workspaceId,
         ownerId: null,
         locationProjectId: input.locationProjectId,
       },
@@ -397,10 +444,13 @@ export async function migrateLocation(
   return getDocument(input.documentId, input.actorId, client);
 }
 
-/** 挂靠目标（已对 actor 校验存在与可见）：team 目标携带升级所需的落点项目。 */
-type LinkTarget =
-  | { kind: "team"; teamId: string; projectId: string | null; taskProjectId: string | null }
-  | { kind: "personal"; ownerId: string };
+/** 挂靠目标（已对 actor 校验存在与可见）：工作空间目标携带升级所需的落点项目。 */
+type LinkTarget = {
+  kind: "workspace";
+  workspaceId: string;
+  projectId: string | null;
+  taskProjectId: string | null;
+};
 
 /** 解析挂靠目标的存在性与 actor 可见性；不可见 / 不存在返回 null。 */
 async function resolveLinkTarget(
@@ -409,54 +459,35 @@ async function resolveLinkTarget(
   client: DbClient,
 ): Promise<LinkTarget | null> {
   if ("projectId" in target) {
-    if (!isUuid(target.projectId)) return null;
-    const [project] = await client
-      .select({ teamId: projects.teamId, ownerId: projects.ownerId })
-      .from(projects)
-      .where(eq(projects.id, target.projectId))
-      .limit(1);
-    if (!project) return null;
-    if (project.teamId !== null) {
-      const membership = await getMembership(project.teamId, actorId, client);
-      if (!membership) return null;
-      return { kind: "team", teamId: project.teamId, projectId: target.projectId, taskProjectId: null };
-    }
-    if (project.ownerId !== actorId) return null;
-    return { kind: "personal", ownerId: project.ownerId };
+    const context = await resolveVisibleProject(actorId, target.projectId, client);
+    if (!context) return null;
+    return {
+      kind: "workspace",
+      workspaceId: context.workspaceId,
+      projectId: target.projectId,
+      taskProjectId: null,
+    };
   }
 
-  if (!isUuid(target.taskId)) return null;
-  const [task] = await client
-    .select({ spaceType: tasks.spaceType, assigneeId: tasks.assigneeId, projectId: tasks.projectId })
-    .from(tasks)
-    .where(eq(tasks.id, target.taskId))
-    .limit(1);
-  if (!task) return null;
-  if (task.spaceType === "personal") {
-    return task.assigneeId === actorId ? { kind: "personal", ownerId: task.assigneeId } : null;
-  }
-  if (!task.projectId || !isUuid(task.projectId)) return null;
-  const [project] = await client
-    .select({ teamId: projects.teamId })
-    .from(projects)
-    .where(eq(projects.id, task.projectId))
-    .limit(1);
-  if (!project || project.teamId === null) return null;
-  const membership = await getMembership(project.teamId, actorId, client);
-  if (!membership) return null;
-  return { kind: "team", teamId: project.teamId, projectId: null, taskProjectId: task.projectId };
+  const context = await resolveVisibleTask(target.taskId, actorId, client);
+  if (!context) return null;
+  return {
+    kind: "workspace",
+    workspaceId: context.task.workspaceId,
+    projectId: null,
+    taskProjectId: context.task.projectId,
+  };
 }
 
 /**
  * 挂靠文档到项目 / 任务（纯引用，不授予可见性）。
  *
- * 校验：文档对 actor 可见 + 目标对 actor 可见 + 同空间（个人↔个人；
- * 团队↔同团队），否则一律 `documents.notFound`。私有文档挂到团队对象时
- * 走两阶段升级：未传 `allowShareUpgrade` 抛
+ * 校验：文档对 actor 可见且可编辑（guest 只读）+ 目标对 actor 可见 +
+ * 同空间（工作空间文档只能挂同工作空间对象），否则一律 `documents.notFound`。
+ * 私有文档挂到工作空间对象时走两阶段升级：未传 `allowShareUpgrade` 抛
  * `documents.privateLinkUpgradeRequired`（action 层据此弹确认）；确认后
- * location 迁移到目标对应值（项目 / 任务所属项目）并同步子树。私有文档
- * 挂到本人个人对象不改变可见性，无需升级。重复挂靠幂等 no-op。项目侧
- * 挂靠写 `document_linked` activity（任务侧不写）。
+ * location 迁移到目标对应值（项目 / 任务所属项目）并同步子树。重复挂靠
+ * 幂等 no-op。项目侧挂靠写 `document_linked` activity（任务侧不写）。
  */
 export async function linkDocument(
   input: {
@@ -470,17 +501,24 @@ export async function linkDocument(
   const client = input.client ?? db;
   const found = await findVisibleDocument(input.documentId, input.actorId, client);
   if (!found) throw notFound();
+  if (
+    !canEditDocument({
+      locationType: found.row.locationType,
+      ownerId: found.row.ownerId,
+      actorId: input.actorId,
+      role: found.role,
+    })
+  ) {
+    throw notFound();
+  }
   const target = await resolveLinkTarget(input.target, input.actorId, client);
   if (!target) throw notFound();
 
-  const targetProjectId =
-    target.kind === "team" ? (target.projectId ?? target.taskProjectId) : null;
+  const targetProjectId = target.projectId ?? target.taskProjectId;
 
-  // 同空间校验：私有文档属于作者个人空间；升级目标是 actor 所在团队时不按跨空间拒绝。
-  if (found.row.locationType === "private") {
-    if (target.kind === "personal" && found.row.ownerId !== target.ownerId) throw notFound();
-  } else {
-    if (target.kind !== "team" || found.row.teamId !== target.teamId) throw notFound();
+  // 同空间校验：私有文档属于作者私有空间；升级目标是 actor 所在工作空间时不按跨空间拒绝。
+  if (found.row.locationType !== "private" && found.row.workspaceId !== target.workspaceId) {
+    throw notFound();
   }
 
   const [existing] = await client
@@ -497,17 +535,22 @@ export async function linkDocument(
     .limit(1);
   if (existing) return;
 
-  if (found.row.locationType === "private" && target.kind === "team") {
+  if (found.row.locationType === "private") {
     if (!input.allowShareUpgrade) {
       throw new DocumentError(
-        "该文档当前为私有，挂靠后将共享到对应团队 / 项目",
+        "该文档当前为私有，挂靠后将共享到对应工作空间 / 项目",
         "documents.privateLinkUpgradeRequired",
       );
     }
     if (!targetProjectId) throw notFound();
     await applyLocationToSubtree(
       found.row.id,
-      { locationType: "project", teamId: target.teamId, ownerId: null, locationProjectId: targetProjectId },
+      {
+        locationType: "project",
+        workspaceId: target.workspaceId,
+        ownerId: null,
+        locationProjectId: targetProjectId,
+      },
       client,
     );
   }
@@ -578,6 +621,16 @@ export async function unlinkDocument(
   const client = input.client ?? db;
   const found = await findVisibleDocument(input.documentId, input.actorId, client);
   if (!found) throw notFound();
+  if (
+    !canEditDocument({
+      locationType: found.row.locationType,
+      ownerId: found.row.ownerId,
+      actorId: input.actorId,
+      role: found.role,
+    })
+  ) {
+    throw notFound();
+  }
 
   const [link] = await client
     .select({ id: documentLinks.id })
@@ -612,58 +665,13 @@ export async function unlinkDocument(
   }
 }
 
-/** 挂靠目标上下文：personal 已保证 viewer 是 owner；team 携带成员身份。 */
-type LinkHostContext = { kind: "personal" } | { kind: "team" };
-
-/** 解析挂靠宿主（项目 / 任务）对 viewer 的可见性；不可见返回 null。 */
-async function resolveHostContext(
-  host: { kind: "project"; id: string } | { kind: "task"; id: string },
-  viewerId: string,
-  client: DbClient,
-): Promise<LinkHostContext | null> {
-  if (host.kind === "project") {
-    if (!isUuid(host.id)) return null;
-    const [project] = await client
-      .select({ teamId: projects.teamId, ownerId: projects.ownerId })
-      .from(projects)
-      .where(eq(projects.id, host.id))
-      .limit(1);
-    if (!project) return null;
-    if (project.teamId === null) {
-      return project.ownerId === viewerId ? { kind: "personal" } : null;
-    }
-    const membership = await getMembership(project.teamId, viewerId, client);
-    return membership ? { kind: "team" } : null;
-  }
-
-  if (!isUuid(host.id)) return null;
-  const [task] = await client
-    .select({ spaceType: tasks.spaceType, assigneeId: tasks.assigneeId, projectId: tasks.projectId })
-    .from(tasks)
-    .where(eq(tasks.id, host.id))
-    .limit(1);
-  if (!task) return null;
-  if (task.spaceType === "personal") {
-    return task.assigneeId === viewerId ? { kind: "personal" } : null;
-  }
-  if (!task.projectId || !isUuid(task.projectId)) return null;
-  const [project] = await client
-    .select({ teamId: projects.teamId })
-    .from(projects)
-    .where(eq(projects.id, task.projectId))
-    .limit(1);
-  if (!project || project.teamId === null) return null;
-  const membership = await getMembership(project.teamId, viewerId, client);
-  return membership ? { kind: "team" } : null;
-}
-
 /** 列出挂靠在某项目下的文档；宿主不可见按不存在拒绝。 */
 export async function listProjectDocuments(
   projectId: string,
   viewerId: string,
   client: DbClient = db,
 ): Promise<Document[]> {
-  const context = await resolveHostContext({ kind: "project", id: projectId }, viewerId, client);
+  const context = await resolveVisibleProject(viewerId, projectId, client);
   if (!context) throw notFound();
 
   const rows = await client
@@ -684,7 +692,7 @@ export async function listTaskDocuments(
   viewerId: string,
   client: DbClient = db,
 ): Promise<Document[]> {
-  const context = await resolveHostContext({ kind: "task", id: taskId }, viewerId, client);
+  const context = await resolveVisibleTask(taskId, viewerId, client);
   if (!context) throw notFound();
 
   const rows = await client
@@ -697,31 +705,108 @@ export async function listTaskDocuments(
   return rows.map(({ row, creatorName, creatorUsername }) => toDocument(row, creatorName ?? "", creatorUsername));
 }
 
-/** 空间列表的可见范围：团队空间 = 该团队文档 + 本人私人文档（跨空间聚合）；个人空间 = 本人私人文档。 */
+/**
+ * 空间列表的可见范围：
+ * - private 空间 = 该 owner 的私有文档（只可能对本人可见）；
+ * - workspace 空间 = 成员可见工作空间文档（含 project location），guest
+ *   仅见白名单项目的 project location 文档；两者都附带本人私有文档。
+ */
 async function spaceVisibilityCondition(
   space: DocSpace,
   viewerId: string,
   client: DbClient,
-) {
-  const ownPrivate = and(eq(documents.ownerId, viewerId), eq(documents.locationType, "private"));
-  if (space.kind === "personal") return ownPrivate;
-  const membership = await getMembership(space.teamId, viewerId, client);
-  return membership ? or(eq(documents.teamId, space.teamId), ownPrivate) : ownPrivate;
+): Promise<SQL> {
+  const ownPrivate = and(eq(documents.ownerId, viewerId), eq(documents.locationType, "private"))!;
+  if (space.kind === "private") {
+    if (space.ownerId !== viewerId) return sql`false`;
+    return ownPrivate;
+  }
+  const membership = await getMembership(space.workspaceId, viewerId, client);
+  if (!membership) return ownPrivate;
+  if (membership.role !== "guest") {
+    return or(eq(documents.workspaceId, space.workspaceId), ownPrivate)!;
+  }
+  const guestProjectIds = await getGuestProjectIds(space.workspaceId, viewerId, client);
+  if (guestProjectIds.length === 0) return ownPrivate;
+  return or(
+    and(
+      eq(documents.workspaceId, space.workspaceId),
+      eq(documents.locationType, "project"),
+      inArray(documents.locationProjectId, guestProjectIds),
+    ),
+    ownPrivate,
+  )!;
 }
 
 /**
  * 行级可见性谓词（与 `findVisibleDocument` 同口径）：private → 仅本人；
- * team / project → 本人所在团队。列表 SQL 直接用它过滤，防止挂靠行里
- * 混入已迁回私有、他人不可见的文档。
+ * workspace → owner / admin / member；project → 成员，或 guest 且项目在
+ * 白名单内。列表 SQL 直接用它过滤，防止挂靠行里混入已迁回私有、他人
+ * 不可见，或 guest 不该看到的 workspace 文档。
  */
-async function rowVisibilityCondition(viewerId: string, client: DbClient) {
+async function rowVisibilityCondition(viewerId: string, client: DbClient): Promise<SQL> {
   const memberships = await client
-    .select({ teamId: teamMemberships.teamId })
-    .from(teamMemberships)
-    .where(eq(teamMemberships.userId, viewerId));
-  const teamIds = memberships.map((row) => row.teamId);
-  const ownPrivate = and(eq(documents.locationType, "private"), eq(documents.ownerId, viewerId));
-  return teamIds.length ? or(ownPrivate, inArray(documents.teamId, teamIds)) : ownPrivate;
+    .select({
+      workspaceId: workspaceMemberships.workspaceId,
+      membershipId: workspaceMemberships.id,
+      role: workspaceMemberships.role,
+    })
+    .from(workspaceMemberships)
+    .where(eq(workspaceMemberships.userId, viewerId));
+
+  const predicates: SQL[] = [
+    and(eq(documents.locationType, "private"), eq(documents.ownerId, viewerId))!,
+  ];
+
+  const memberWorkspaceIds = memberships
+    .filter((row) => row.role !== "guest")
+    .map((row) => row.workspaceId);
+  if (memberWorkspaceIds.length > 0) {
+    predicates.push(
+      and(eq(documents.locationType, "workspace"), inArray(documents.workspaceId, memberWorkspaceIds))!,
+    );
+    predicates.push(
+      and(eq(documents.locationType, "project"), inArray(documents.workspaceId, memberWorkspaceIds))!,
+    );
+  }
+
+  const guestMemberships = memberships.filter((row) => row.role === "guest");
+  if (guestMemberships.length > 0) {
+    const workspaceByMembership = new Map(
+      guestMemberships.map((row) => [row.membershipId, row.workspaceId]),
+    );
+    const guestProjectRows = await client
+      .select({
+        membershipId: workspaceGuestProjects.membershipId,
+        projectId: workspaceGuestProjects.projectId,
+      })
+      .from(workspaceGuestProjects)
+      .where(
+        inArray(
+          workspaceGuestProjects.membershipId,
+          guestMemberships.map((row) => row.membershipId),
+        ),
+      );
+    const projectsByWorkspace = new Map<string, string[]>();
+    for (const row of guestProjectRows) {
+      const workspaceId = workspaceByMembership.get(row.membershipId);
+      if (!workspaceId) continue;
+      const projectIds = projectsByWorkspace.get(workspaceId) ?? [];
+      projectIds.push(row.projectId);
+      projectsByWorkspace.set(workspaceId, projectIds);
+    }
+    for (const [workspaceId, projectIds] of projectsByWorkspace) {
+      predicates.push(
+        and(
+          eq(documents.locationType, "project"),
+          eq(documents.workspaceId, workspaceId),
+          inArray(documents.locationProjectId, projectIds),
+        )!,
+      );
+    }
+  }
+
+  return predicates.length === 1 ? predicates[0]! : or(...predicates)!;
 }
 
 /**

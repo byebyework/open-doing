@@ -7,8 +7,8 @@ import type { TaskAttachmentItem } from "@open-doing/types";
 import { DomainError } from "../../lib/domain-error";
 import { isUuid } from "../../lib/task-fields";
 import { db, type DbClient } from "../../server/db/client";
-import { projects, taskAttachments, tasks, users } from "../../server/db/schema";
-import { getMembership, type TeamRole } from "../teams/permissions";
+import { taskAttachments, tasks, users } from "../../server/db/schema";
+import { getGuestProjectIds, getMembership } from "../workspaces/permissions";
 import {
   canDeleteTaskAttachment,
   canUploadTaskAttachment,
@@ -77,27 +77,23 @@ async function resolveTaskContext(
   if (!isUuid(taskId) || !isUuid(viewerId)) return null;
 
   const [row] = await client
-    .select({
-      spaceType: tasks.spaceType,
-      assigneeId: tasks.assigneeId,
-      teamId: projects.teamId,
-    })
+    .select({ workspaceId: tasks.workspaceId, projectId: tasks.projectId })
     .from(tasks)
-    .leftJoin(projects, eq(tasks.projectId, projects.id))
     .where(eq(tasks.id, taskId))
     .limit(1);
 
   if (!row) return null;
 
-  if (row.spaceType === "personal") {
-    // 个人任务创建服务保证 assigneeId 为 owner；与 getPersonalTaskDetail 同口径。
-    return row.assigneeId === viewerId ? { kind: "personal" } : null;
+  const membership = await getMembership(row.workspaceId, viewerId, client);
+  if (!membership) return null;
+
+  if (membership.role === "guest") {
+    if (row.projectId === null) return null;
+    const guestProjectIds = await getGuestProjectIds(row.workspaceId, viewerId, client);
+    if (!guestProjectIds.includes(row.projectId)) return null;
   }
 
-  if (row.spaceType !== "team" || !row.teamId) return null;
-  const membership = await getMembership(row.teamId, viewerId, client);
-  if (!membership) return { kind: "team", role: null };
-  return { kind: "team", role: membership.role as TeamRole };
+  return { kind: "workspace", role: membership.role };
 }
 
 async function resolveAttachmentContext(
@@ -149,7 +145,7 @@ export async function listTaskAttachments(
   client: DbClient = db,
 ): Promise<TaskAttachmentItem[]> {
   const context = await resolveTaskContext(taskId, viewerId, client);
-  if (!context || !canUploadTaskAttachment(context)) notFound();
+  if (!context) notFound();
 
   const rows = await client
     .select({ row: taskAttachments, uploaderName: users.name })
@@ -231,7 +227,7 @@ export async function getTaskAttachmentForDownload(
   if (!found) notFound();
 
   const context = await resolveAttachmentContext(found.row, viewerId, client);
-  if (!context || !canUploadTaskAttachment(context)) notFound();
+  if (!context) notFound();
 
   return {
     meta: toAttachmentItem(found.row, found.uploaderName ?? "", context, viewerId),

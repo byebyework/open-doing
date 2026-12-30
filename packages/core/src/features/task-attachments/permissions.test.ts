@@ -7,22 +7,9 @@ import {
 } from "./permissions";
 
 describe("task attachment permissions", () => {
-  it("personal context can upload and delete visible attachments", () => {
-    const context: TaskAttachmentContext = { kind: "personal" };
-
-    expect(canUploadTaskAttachment(context)).toBe(true);
-    expect(
-      canDeleteTaskAttachment({
-        context,
-        actorId: "owner-1",
-        uploaderId: "uploader-1",
-      }),
-    ).toBe(true);
-  });
-
   it("workspace owners and admins can upload and delete other members' attachments", () => {
     for (const role of ["owner", "admin"] as const) {
-      const context: TaskAttachmentContext = { kind: "team", role };
+      const context: TaskAttachmentContext = { kind: "workspace", role };
 
       expect(canUploadTaskAttachment(context)).toBe(true);
       expect(
@@ -36,7 +23,7 @@ describe("task attachment permissions", () => {
   });
 
   it("workspace members can upload but only delete their own attachments", () => {
-    const context: TaskAttachmentContext = { kind: "team", role: "member" };
+    const context: TaskAttachmentContext = { kind: "workspace", role: "member" };
 
     expect(canUploadTaskAttachment(context)).toBe(true);
     expect(
@@ -56,7 +43,7 @@ describe("task attachment permissions", () => {
   });
 
   it("guests are read-only: cannot upload or delete even their own upload", () => {
-    const context: TaskAttachmentContext = { kind: "team", role: "guest" };
+    const context: TaskAttachmentContext = { kind: "workspace", role: "guest" };
 
     expect(canUploadTaskAttachment(context)).toBe(false);
     expect(
@@ -76,7 +63,7 @@ describe("task attachment permissions", () => {
   });
 
   it("missing workspace membership cannot upload or delete", () => {
-    const context: TaskAttachmentContext = { kind: "team", role: null };
+    const context: TaskAttachmentContext = { kind: "workspace", role: null };
 
     expect(canUploadTaskAttachment(context)).toBe(false);
     expect(
