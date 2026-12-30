@@ -45,7 +45,7 @@ const item: NotificationListItem = {
   read: false,
   createdAt: "2026-10-24T08:00:00.000Z",
   actorName: "owner",
-  teamName: "增长突击队",
+  workspaceName: "增长突击队",
   taskTitle: "上线落地页",
   href: "/space/growth-squad/projects/website-revamp/tasks/00000000-0000-0000-0000-000000000003",
 };

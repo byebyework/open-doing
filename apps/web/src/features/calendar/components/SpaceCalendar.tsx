@@ -727,9 +727,9 @@ export function SpaceCalendar({
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {/* 未指派任务上日历的说明收敛为 ⓘ 徽章，触发器保留短摘要。 */}
         <HintBadge
-          ariaLabel={tCalendar("teamHintAria")}
+          ariaLabel={tCalendar("hintAria")}
           summary={tCalendar("teamHintSummary")}
-          title={tCalendar("teamHintTitle")}
+          title={tCalendar("hintTitle")}
           items={[tCalendar("teamHint"), tCalendar("teamHintClick")]}
         />
 

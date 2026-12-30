@@ -71,17 +71,17 @@ export function formatNotificationBody(
   t: TranslateFn,
 ): NotificationBody {
   const taskTitle = item.taskTitle ?? t("unknownTask");
-  const teamName = item.teamName ?? t("unknownTeam");
+  const workspaceName = item.workspaceName ?? t("unknownWorkspace");
 
   switch (item.type) {
     case "team_invite":
-      return withActor(item.actorName, t("invite", { team: teamName }));
+      return withActor(item.actorName, t("invite", { workspace: workspaceName }));
     case "team_join_requested":
-      return withActor(item.actorName, t("joinRequested", { team: teamName }));
+      return withActor(item.actorName, t("joinRequested", { workspace: workspaceName }));
     case "team_join_approved":
-      return withActor(item.actorName, t("joinApproved", { team: teamName }));
+      return withActor(item.actorName, t("joinApproved", { workspace: workspaceName }));
     case "team_join_declined":
-      return withActor(item.actorName, t("joinDeclined", { team: teamName }));
+      return withActor(item.actorName, t("joinDeclined", { workspace: workspaceName }));
     case "task_assigned":
       return withActor(item.actorName, t("assigned", { task: taskTitle }));
     case "task_due_soon":

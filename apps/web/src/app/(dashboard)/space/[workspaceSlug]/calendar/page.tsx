@@ -114,7 +114,7 @@ export default async function WorkspaceCalendarPage(
         ariaLabel={tCommon("breadcrumb")}
         items={[{ label: workspace.name }, { label: tNav("calendar") }]}
       />
-      <PageHeader title={tNav("calendar")} subtitle={t("teamSubtitle")} />
+      <PageHeader title={tNav("calendar")} subtitle={t("subtitle")} />
 
       <div className="mt-5">
         <SpaceCalendar

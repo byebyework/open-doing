@@ -68,14 +68,14 @@ export default async function InvitesPage() {
   const historyRows = [
     ...resolvedInvites.map(({ invite, workspace }) => ({
       key: invite.id,
-      teamName: workspace.name,
+      workspaceName: workspace.name,
       typeKey: "typeInvite" as const,
       result: RESULT_KEYS[invite.status as "accepted" | "declined"],
       time: invite.respondedAt ?? invite.createdAt,
     })),
     ...resolvedJoin.map(({ request, workspace }) => ({
       key: request.id,
-      teamName: workspace.name,
+      workspaceName: workspace.name,
       typeKey: "typeJoin" as const,
       result: JOIN_RESULT_KEYS[request.status as keyof typeof JOIN_RESULT_KEYS],
       time: request.respondedAt ?? request.createdAt,
@@ -186,7 +186,7 @@ export default async function InvitesPage() {
                       })}
                     </div>
                   </div>
-                  <CancelJoinRequestButton requestId={request.id} teamName={workspace.name} />
+                  <CancelJoinRequestButton requestId={request.id} workspaceName={workspace.name} />
                 </div>
               ))}
             </div>
@@ -218,7 +218,7 @@ export default async function InvitesPage() {
               <tbody>
                 {historyRows.map((row) => (
                   <tr key={row.key} className="border-t border-[var(--border-subtle)]">
-                    <td className="py-2.5 font-medium text-[var(--ink-900)]">{row.teamName}</td>
+                    <td className="py-2.5 font-medium text-[var(--ink-900)]">{row.workspaceName}</td>
                     <td className="py-2.5">
                       <Badge variant="neutral">{t(row.typeKey)}</Badge>
                     </td>

@@ -142,7 +142,7 @@ test.describe("flow 13: 项目模块", () => {
       .click();
     // 池内只有 A 一个候选,前缀选择器即命中 A。
     const optionA = page.locator(
-      '[data-testid^="team-project-dependencies-option-blockedBy-"]',
+      '[data-testid^="workspace-project-dependencies-option-blockedBy-"]',
     );
     await expect(optionA).toHaveCount(1);
     await optionA.click();

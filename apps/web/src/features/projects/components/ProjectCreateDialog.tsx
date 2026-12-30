@@ -11,10 +11,11 @@ import { DialogShell } from "@/components/ui/DialogShell";
 import { Button } from "@/components/ui/shadcn/button";
 
 import type { ProjectDependencyCandidate, ProjectMemberRef } from "@open-doing/types";
-import { ProjectForm, type ProjectFormSpace } from "./ProjectForm";
+import { ProjectForm } from "./ProjectForm";
 
 export interface ProjectCreateDialogProps {
-  space: ProjectFormSpace;
+  /** 项目归属的工作空间。 */
+  workspaceId: string;
   /** 项目类型标签池（RSC 注入；空池不渲染标签区）。 */
   projectTagPool: Tag[];
   /** 团队成员池（RSC 注入；负责人/成员 pill 数据源）。 */
@@ -23,7 +24,7 @@ export interface ProjectCreateDialogProps {
   dependencyPool: ProjectDependencyCandidate[];
   /** 触发按钮文案（缺省复用 projects.newProjectButton）。 */
   triggerLabel?: string;
-  /** 表单 testid 前缀（团队页 "team-project"、个人页 "personal-project"）。 */
+  /** 表单 testid 前缀（缺省 "project"）。 */
   testIdPrefix?: string;
   /** 触发按钮 testid 覆写（沿用既有 e2e 选择器时传）。 */
   triggerTestId?: string;
@@ -36,7 +37,7 @@ export interface ProjectCreateDialogProps {
  * 以 `open` 作幂等闸防双提交；成功分支（toast + 关闭 + refresh）只走一次。
  */
 export function ProjectCreateDialog({
-  space,
+  workspaceId,
   projectTagPool,
   memberPool,
   dependencyPool,
@@ -68,7 +69,7 @@ export function ProjectCreateDialog({
         contentProps={{ "data-testid": `${testIdPrefix}-create-dialog` }}
       >
         <ProjectForm
-          space={space}
+          workspaceId={workspaceId}
           projectTagPool={projectTagPool}
           memberPool={memberPool}
           dependencyPool={dependencyPool}

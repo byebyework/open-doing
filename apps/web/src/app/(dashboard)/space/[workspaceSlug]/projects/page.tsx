@@ -142,16 +142,16 @@ export default async function WorkspaceProjectsPage(
             </span>
           </>
         }
-        subtitle={t("listSubtitleTeam")}
+        subtitle={t("listSubtitle")}
         actions={
           canManageProjects ? (
             <ProjectCreateDialog
-              space={{ kind: "team", teamId: workspace.id }}
+              workspaceId={workspace.id}
               projectTagPool={projectTagPool}
               memberPool={memberPool}
               dependencyPool={dependencyPool}
-              testIdPrefix="team-project"
-              triggerTestId="projects-new-team-button"
+              testIdPrefix="workspace-project"
+              triggerTestId="projects-new-workspace-button"
             />
           ) : null
         }

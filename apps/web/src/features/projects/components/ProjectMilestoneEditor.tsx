@@ -22,7 +22,7 @@ export interface ProjectMilestoneEditorProps {
   /** 收起编辑卡（传入才渲染取消按钮；创建表单内不收起故不传）。 */
   onCancel?: () => void;
   submitting?: boolean;
-  /** testid 前缀（如 "team-project" → "team-project-milestone-name-input"）。 */
+  /** testid 前缀（如 "workspace-project" → "workspace-project-milestone-name-input"）。 */
   testIdPrefix?: string;
   /** 编辑态预填数据（行点击编辑 = 新建组件 + 既有数据）。 */
   initial?: { name?: string; description?: string; dueDate?: string };

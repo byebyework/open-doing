@@ -65,7 +65,7 @@ export function TeamProjectForm({
       dependencyPool={dependencyPool}
       onSuccess={onSuccess}
       onCancel={onCancel}
-      testIdPrefix="team-project"
+      testIdPrefix="workspace-project"
       open={open}
     />
   );
@@ -104,7 +104,7 @@ export function TeamProjectCreatePanel({
         router.push(workspaceProjectHref(workspaceSlug, project.slug));
         router.refresh();
       }}
-      testIdPrefix="team-project"
+      testIdPrefix="workspace-project"
     />
   );
 }

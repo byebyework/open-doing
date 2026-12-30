@@ -2,7 +2,7 @@ import { addDays, isDueSoon, isOverdue } from "@open-doing/types";
 import { and, eq, inArray, isNotNull, lt, ne, or } from "drizzle-orm";
 
 import { db, type DbClient } from "@open-doing/core/server/db/client";
-import { notifications, projects, tasks, users } from "@open-doing/core/server/db/schema";
+import { notifications, tasks, users } from "@open-doing/core/server/db/schema";
 
 /** 单次到期扫描的写入统计（按实际插入行数计，去重后的数量）。 */
 export interface DueScanResult {
@@ -32,7 +32,7 @@ export function shanghaiToday(now: Date = new Date()): string {
  * - 只看 `status != 'done'`、有截止日期且已指派的任务；
  * - `due_date < today` → `task_overdue`；
  * - `due_date` 为 today 或明天 → `task_due_soon`；
- * - 接收人 = assignee，`actorId = null`，带任务自身的 team/project/task 关联；
+ * - 接收人 = assignee，`actorId = null`，带任务自身的 workspace/project/task 关联；
  * - 接收人关闭了对应提醒开关时，该类型不投递（另一类型照常）。
  *
  * 幂等：单条批量 `INSERT ... ON CONFLICT DO NOTHING`，由部分唯一索引
@@ -53,12 +53,11 @@ export async function runDueScan(
       dueDate: tasks.dueDate,
       assigneeId: tasks.assigneeId,
       projectId: tasks.projectId,
-      teamId: projects.teamId,
+      workspaceId: tasks.workspaceId,
       dueSoonReminderEnabled: users.dueSoonReminderEnabled,
       overdueReminderEnabled: users.overdueReminderEnabled,
     })
     .from(tasks)
-    .leftJoin(projects, eq(tasks.projectId, projects.id))
     .innerJoin(users, eq(tasks.assigneeId, users.id))
     .where(
       and(
@@ -98,7 +97,7 @@ export async function runDueScan(
     values.push({
       userId: row.assigneeId,
       type,
-      teamId: row.teamId,
+      workspaceId: row.workspaceId,
       projectId: row.projectId,
       taskId: row.id,
       actorId: null,

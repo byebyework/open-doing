@@ -15,7 +15,7 @@ function makeItem(overrides: Partial<NotificationListItem> = {}): NotificationLi
     read: false,
     createdAt: "2026-10-24T00:00:00.000Z",
     actorName: "何川",
-    teamName: "效率工程部",
+    workspaceName: "效率工程部",
     taskTitle: "上线落地页",
     href: null,
     ...overrides,
@@ -58,11 +58,11 @@ describe("parseBoldSegments", () => {
 });
 
 describe("formatNotificationBody（zh，与迁移前逐字一致）", () => {
-  it("team_invite：触发者粗体 + 邀请加入团队", () => {
+  it("team_invite：触发者粗体 + 邀请加入工作空间", () => {
     expect(formatNotificationBody(makeItem({ type: "team_invite" }), tZh)).toEqual({
       parts: [
         { text: "何川", bold: true },
-        { text: " 邀请你加入团队「效率工程部」", bold: false },
+        { text: " 邀请你加入工作空间「效率工程部」", bold: false },
       ],
     });
   });
@@ -125,20 +125,20 @@ describe("formatNotificationBody（zh，与迁移前逐字一致）", () => {
     });
   });
 
-  it("team_join_requested：触发者粗体 + 申请加入团队", () => {
+  it("team_join_requested：触发者粗体 + 申请加入工作空间", () => {
     expect(
       formatNotificationBody(
         makeItem({
           type: "team_join_requested",
           actorName: "周牧",
-          teamName: "增长突击队",
+          workspaceName: "增长突击队",
         }),
         tZh,
       ),
     ).toEqual({
       parts: [
         { text: "周牧", bold: true },
-        { text: " 申请加入团队「增长突击队」", bold: false },
+        { text: " 申请加入工作空间「增长突击队」", bold: false },
       ],
     });
   });
@@ -149,7 +149,7 @@ describe("formatNotificationBody（zh，与迁移前逐字一致）", () => {
         makeItem({
           type: "team_join_approved",
           actorName: "周牧",
-          teamName: "增长突击队",
+          workspaceName: "增长突击队",
         }),
         tZh,
       ),
@@ -167,7 +167,7 @@ describe("formatNotificationBody（zh，与迁移前逐字一致）", () => {
         makeItem({
           type: "team_join_declined",
           actorName: "周牧",
-          teamName: "增长突击队",
+          workspaceName: "增长突击队",
         }),
         tZh,
       ),
@@ -183,7 +183,7 @@ describe("formatNotificationBody（zh，与迁移前逐字一致）", () => {
     expect(
       formatNotificationBody(makeItem({ type: "team_invite", actorName: null }), tZh),
     ).toEqual({
-      parts: [{ text: "邀请你加入团队「效率工程部」", bold: false }],
+      parts: [{ text: "邀请你加入工作空间「效率工程部」", bold: false }],
     });
 
     expect(
@@ -212,12 +212,12 @@ describe("formatNotificationBody（zh，与迁移前逐字一致）", () => {
         makeItem({
           type: "team_join_requested",
           actorName: null,
-          teamName: "增长突击队",
+          workspaceName: "增长突击队",
         }),
         tZh,
       ),
     ).toEqual({
-      parts: [{ text: "申请加入团队「增长突击队」", bold: false }],
+      parts: [{ text: "申请加入工作空间「增长突击队」", bold: false }],
     });
 
     expect(
@@ -225,7 +225,7 @@ describe("formatNotificationBody（zh，与迁移前逐字一致）", () => {
         makeItem({
           type: "team_join_approved",
           actorName: null,
-          teamName: "增长突击队",
+          workspaceName: "增长突击队",
         }),
         tZh,
       ),
@@ -238,7 +238,7 @@ describe("formatNotificationBody（zh，与迁移前逐字一致）", () => {
         makeItem({
           type: "team_join_declined",
           actorName: null,
-          teamName: "增长突击队",
+          workspaceName: "增长突击队",
         }),
         tZh,
       ),
@@ -258,7 +258,7 @@ describe("formatNotificationBody（zh，与迁移前逐字一致）", () => {
     });
   });
 
-  it("taskTitle/teamName 缺失时使用占位文案", () => {
+  it("taskTitle/workspaceName 缺失时使用占位文案", () => {
     expect(
       formatNotificationBody(
         makeItem({ type: "task_assigned", actorName: null, taskTitle: null }),
@@ -268,10 +268,10 @@ describe("formatNotificationBody（zh，与迁移前逐字一致）", () => {
 
     expect(
       formatNotificationBody(
-        makeItem({ type: "team_invite", actorName: null, teamName: null }),
+        makeItem({ type: "team_invite", actorName: null, workspaceName: null }),
         tZh,
       ),
-    ).toEqual({ parts: [{ text: "邀请你加入团队「未知团队」", bold: false }] });
+    ).toEqual({ parts: [{ text: "邀请你加入工作空间「未知工作空间」", bold: false }] });
   });
 });
 
@@ -280,7 +280,7 @@ describe("formatNotificationBody（en）", () => {
     expect(formatNotificationBody(makeItem({ type: "team_invite" }), tEn)).toEqual({
       parts: [
         { text: "何川", bold: true },
-        { text: ' invited you to join team "效率工程部"', bold: false },
+        { text: ' invited you to join workspace "效率工程部"', bold: false },
       ],
     });
   });
@@ -345,14 +345,14 @@ describe("formatNotificationBody（en）", () => {
         makeItem({
           type: "team_join_requested",
           actorName: "周牧",
-          teamName: "增长突击队",
+          workspaceName: "增长突击队",
         }),
         tEn,
       ),
     ).toEqual({
       parts: [
         { text: "周牧", bold: true },
-        { text: ' requested to join team "增长突击队"', bold: false },
+        { text: ' requested to join workspace "增长突击队"', bold: false },
       ],
     });
 
@@ -361,7 +361,7 @@ describe("formatNotificationBody（en）", () => {
         makeItem({
           type: "team_join_approved",
           actorName: "周牧",
-          teamName: "增长突击队",
+          workspaceName: "增长突击队",
         }),
         tEn,
       ),
@@ -377,7 +377,7 @@ describe("formatNotificationBody（en）", () => {
         makeItem({
           type: "team_join_declined",
           actorName: "周牧",
-          teamName: "增长突击队",
+          workspaceName: "增长突击队",
         }),
         tEn,
       ),
@@ -393,7 +393,7 @@ describe("formatNotificationBody（en）", () => {
     expect(
       formatNotificationBody(makeItem({ type: "team_invite", actorName: null }), tEn),
     ).toEqual({
-      parts: [{ text: 'invited you to join team "效率工程部"', bold: false }],
+      parts: [{ text: 'invited you to join workspace "效率工程部"', bold: false }],
     });
   });
 

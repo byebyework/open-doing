@@ -18,10 +18,10 @@ import { cancelJoinRequestAction } from "../actions";
  */
 export function CancelJoinRequestButton({
   requestId,
-  teamName,
+  workspaceName,
 }: {
   requestId: string;
-  teamName: string;
+  workspaceName: string;
 }) {
   const router = useRouter();
   const t = useTranslations("teams");
@@ -64,7 +64,7 @@ export function CancelJoinRequestButton({
       <ConfirmModal
         open={confirming}
         title={t("cancelRequest")}
-        content={t("cancelRequestConfirm", { team: teamName })}
+        content={t("cancelRequestConfirm", { team: workspaceName })}
         confirmText={t("cancelRequest")}
         danger
         loading={submitting}
