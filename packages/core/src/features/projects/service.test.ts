@@ -773,7 +773,7 @@ describe.skipIf(!hasTestDatabase)("工作空间项目依赖", () => {
       db,
     );
 
-    const edges = await listProjectDependencies(created.id, db);
+    const edges = await listProjectDependencies(created.id, owner.id, db);
     expect(edges.blocking.map((ref) => ref.id)).toEqual([other.id]);
     expect(edges.blockedBy).toEqual([]);
 
@@ -831,7 +831,7 @@ describe.skipIf(!hasTestDatabase)("工作空间项目依赖", () => {
       db,
     );
 
-    const edges = await listProjectDependencies(host.id, db);
+    const edges = await listProjectDependencies(host.id, owner.id, db);
     expect(edges.blocking.map((ref) => ref.id)).toEqual([other.id]);
     expect(edges.blockedBy).toEqual([]);
   });
@@ -860,7 +860,7 @@ describe.skipIf(!hasTestDatabase)("工作空间项目依赖", () => {
       db,
     );
 
-    const edges = await listProjectDependencies(host.id, db);
+    const edges = await listProjectDependencies(host.id, owner.id, db);
     expect(new Set(edges.blocking.map((ref) => ref.id))).toEqual(new Set([y.id, z.id]));
     expect(edges.blockedBy).toEqual([]);
 

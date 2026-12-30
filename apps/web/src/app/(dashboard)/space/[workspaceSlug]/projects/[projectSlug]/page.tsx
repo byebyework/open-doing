@@ -29,6 +29,7 @@ import { ProjectPropertiesPanel } from "@/features/projects/components/ProjectPr
 import { TeamProjectHeader } from "@/features/tasks/components/TeamProjectHeader";
 import { listTags } from "@open-doing/core/features/tags/service";
 import { listProjectTasks } from "@open-doing/core/features/tasks/service";
+import { canCreateTask } from "@open-doing/core/features/tasks/permissions";
 import { can } from "@open-doing/core/features/workspaces/permissions";
 import { listMembers } from "@open-doing/core/features/workspaces/service";
 import { SpaceTaskTable } from "@/features/kanban/components/SpaceTaskTable";
@@ -84,6 +85,12 @@ export default async function WorkspaceProjectPage({
   );
   if (!project) notFound();
 
+  const isGuest = membership.role === "guest";
+  const canManageProjects = can(
+    membership.role,
+    "workspace:manage_projects",
+  );
+  const canCreateTasks = canCreateTask(membership.role);
   const [tasks, projectList, memberList, tagPool, dependencies] =
     await Promise.all([
       listProjectTasks({
@@ -92,9 +99,10 @@ export default async function WorkspaceProjectPage({
         actorId: user.id,
       }),
       listWorkspaceProjects(workspace.id, user.id),
-      listMembers(workspace.id),
+      // guest 只读：不加载工作空间成员名册，也不把它带进 client 面板 props。
+      isGuest ? Promise.resolve([]) : listMembers(workspace.id),
       listTags({ workspaceId: workspace.id, viewerId: user.id }),
-      listProjectDependencies(project.id),
+      listProjectDependencies(project.id, user.id),
     ]);
   // 类型分流：任务打标入口只列 task 标签，项目编辑弹层只列 project 标签。
   const [milestoneProgress, projectMembers] = await Promise.all([
@@ -148,10 +156,6 @@ export default async function WorkspaceProjectPage({
   // 面板用项目快照：members 由 listProjectMembers 装载（getWorkspaceProjectBySlug 不带成员），
   // Properties 卡据此回显成员；否则保存刷新后回显未设置。
   const detailProject = { ...project, members: projectMembers };
-  const canManageProjects = can(
-    membership.role,
-    "workspace:manage_projects",
-  );
   const space = { kind: "team" as const, teamId: workspace.id };
   const spacePath = `/space/${workspace.slug}`;
 
@@ -239,26 +243,28 @@ export default async function WorkspaceProjectPage({
       <PageHeader
         title={undefined}
         actions={
-          <TeamProjectHeader
-            teamId={workspace.id}
-            project={{
-              id: project.id,
-              name: project.name,
-              description: project.description,
-              startDate: project.startDate,
-              endDate: project.endDate,
-              priority: project.priority,
-              status: project.status,
-              leadId: project.leadId,
-              memberIds: projectMembers.map((m) => m.id),
-              tags: project.tags,
-            }}
-            projects={projectOptions}
-            members={members}
-            actorId={user.id}
-            tagPool={taskTagPool}
-            milestoneOptionsByProject={milestoneOptionsByProject}
-          />
+          canCreateTasks ? (
+            <TeamProjectHeader
+              teamId={workspace.id}
+              project={{
+                id: project.id,
+                name: project.name,
+                description: project.description,
+                startDate: project.startDate,
+                endDate: project.endDate,
+                priority: project.priority,
+                status: project.status,
+                leadId: project.leadId,
+                memberIds: projectMembers.map((m) => m.id),
+                tags: project.tags,
+              }}
+              projects={projectOptions}
+              members={members}
+              actorId={user.id}
+              tagPool={taskTagPool}
+              milestoneOptionsByProject={milestoneOptionsByProject}
+            />
+          ) : null
         }
       />
 

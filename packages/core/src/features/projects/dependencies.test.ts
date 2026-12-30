@@ -3,7 +3,14 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { generateUid } from "../../lib/uid";
 import type { DbClient } from "../../server/db/client";
-import { projectActivities, projectDependencies, projects, users, workspaceMemberships } from "../../server/db/schema";
+import {
+  projectActivities,
+  projectDependencies,
+  projects,
+  users,
+  workspaceGuestProjects,
+  workspaceMemberships,
+} from "../../server/db/schema";
 import { closeTestDb, setupTestDb } from "../../server/db/testing";
 import { WorkspacePermissionError } from "../workspaces/permissions";
 import { createWorkspace } from "../workspaces/service";
@@ -77,7 +84,7 @@ describe.skipIf(!hasTestDatabase)("项目依赖核心（工作空间）", () => 
       { blockerId: blocker.id, blockedId: host.id },
     ]);
 
-    const result = await listProjectDependencies(host.id, db);
+    const result = await listProjectDependencies(host.id, owner.id, db);
 
     expect(result.blocking).toEqual([
       { id: blockee.id, name: "Blockee", slug: "blockee" },
@@ -85,6 +92,56 @@ describe.skipIf(!hasTestDatabase)("项目依赖核心（工作空间）", () => 
     expect(result.blockedBy).toEqual([
       { id: blocker.id, name: "Blocker", slug: "blocker" },
     ]);
+  });
+
+  it("listProjectDependencies：guest 仅见白名单对方项目；未授权项目 / 非成员返回空", async () => {
+    const { owner, workspace } = await setupWorkspace(db);
+    const guest = await createUser(db, "dep-guest");
+    const outsider = await createUser(db, "dep-outsider");
+    const host = await createProject(
+      { workspaceId: workspace.id, actorId: owner.id, name: "Host" },
+      db,
+    );
+    const visible = await createProject(
+      { workspaceId: workspace.id, actorId: owner.id, name: "Visible" },
+      db,
+    );
+    const hiddenBlocker = await createProject(
+      { workspaceId: workspace.id, actorId: owner.id, name: "Hidden Blocker" },
+      db,
+    );
+    const hiddenBlockee = await createProject(
+      { workspaceId: workspace.id, actorId: owner.id, name: "Hidden Blockee" },
+      db,
+    );
+    await db.insert(projectDependencies).values([
+      { blockerId: host.id, blockedId: visible.id },
+      { blockerId: host.id, blockedId: hiddenBlockee.id },
+      { blockerId: hiddenBlocker.id, blockedId: host.id },
+    ]);
+
+    const [membership] = await db
+      .insert(workspaceMemberships)
+      .values({ workspaceId: workspace.id, userId: guest.id, role: "guest" })
+      .returning({ id: workspaceMemberships.id });
+    await db.insert(workspaceGuestProjects).values([
+      { membershipId: membership!.id, projectId: host.id },
+      { membershipId: membership!.id, projectId: visible.id },
+    ]);
+
+    const guestEdges = await listProjectDependencies(host.id, guest.id, db);
+    expect(guestEdges.blocking).toEqual([
+      { id: visible.id, name: "Visible", slug: "visible" },
+    ]);
+    expect(guestEdges.blockedBy).toEqual([]);
+
+    // guest 对未授权项目（本身不在白名单）也返回空。
+    await expect(
+      listProjectDependencies(hiddenBlocker.id, guest.id, db),
+    ).resolves.toEqual({ blocking: [], blockedBy: [] });
+    await expect(
+      listProjectDependencies(host.id, outsider.id, db),
+    ).resolves.toEqual({ blocking: [], blockedBy: [] });
   });
 
   it("目标必须同空间：指向另一工作空间项目 → dependencyTargetInvalid", async () => {
@@ -288,7 +345,7 @@ describe.skipIf(!hasTestDatabase)("项目依赖核心（工作空间）", () => 
       db,
     );
 
-    const edges = await listProjectDependencies(host.id, db);
+    const edges = await listProjectDependencies(host.id, owner.id, db);
     expect(edges.blocking.map((ref) => ref.id)).toEqual([target.id]);
     expect(edges.blockedBy.map((ref) => ref.id)).toEqual([blocker.id]);
 
@@ -341,7 +398,7 @@ describe.skipIf(!hasTestDatabase)("项目依赖核心（工作空间）", () => 
       db,
     );
 
-    const edges = await listProjectDependencies(host.id, db);
+    const edges = await listProjectDependencies(host.id, owner.id, db);
     expect(edges.blocking).toEqual([]);
 
     const removed = await db

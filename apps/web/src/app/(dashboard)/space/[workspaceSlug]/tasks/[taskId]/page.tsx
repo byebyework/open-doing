@@ -72,12 +72,15 @@ export default async function WorkspaceTaskDetailPage({
     ? projects.find((item) => item.id === task.projectId)
     : undefined;
 
-  const memberList = await listMembers(workspace.id);
-  const assigneeOptions = memberList.map(({ user: member }) => ({
-    id: member.id,
-    name: displayName(member),
-    email: member.email,
-  }));
+  // guest 只读且不可改派：不加载成员名册，也不把成员名/邮箱带进 RSC payload。
+  const assigneeOptions =
+    membership.role === "guest"
+      ? []
+      : (await listMembers(workspace.id)).map(({ user: member }) => ({
+          id: member.id,
+          name: displayName(member),
+          email: member.email,
+        }));
 
   const permissionInput = {
     role: membership.role,

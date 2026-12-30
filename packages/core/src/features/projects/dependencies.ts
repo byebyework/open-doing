@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, or } from "drizzle-orm";
+import { and, asc, eq, inArray, or, type SQL } from "drizzle-orm";
 
 import type { ProjectDependencyDirection, ProjectDependencyRef } from "@open-doing/types";
 
@@ -7,28 +7,67 @@ import type { DbClient } from "../../server/db/client";
 import { db } from "../../server/db/client";
 import { projectDependencies, projects } from "../../server/db/schema";
 
+import { getGuestProjectIds, getMembership } from "../workspaces/permissions";
+
 import { recordProjectActivity } from "./activities";
 
 /** 依赖边校验与环检查的作用域：统一为项目所属工作空间。 */
 export type ProjectDependencyScope = { workspaceId: string };
 
-/** 依赖读路径：按方向分组的对方项目 chip（name 升序，含 slug 供跳转）。 */
+/**
+ * 依赖读路径：按方向分组的对方项目 chip（name 升序，含 slug 供跳转）。
+ *
+ * 可见性随 viewer：非成员返回空；guest 仅看到白名单内对方项目（且本项目
+ * 本身须在白名单内），避免泄露未授权项目名称；owner/admin/member 可见全部。
+ */
 export async function listProjectDependencies(
   projectId: string,
+  viewerId: string,
   client: DbClient = db,
 ): Promise<{ blocking: ProjectDependencyRef[]; blockedBy: ProjectDependencyRef[] }> {
+  const empty = { blocking: [], blockedBy: [] };
+
+  const [project] = await client
+    .select({ workspaceId: projects.workspaceId })
+    .from(projects)
+    .where(eq(projects.id, projectId))
+    .limit(1);
+  if (!project) return empty;
+
+  const membership = await getMembership(project.workspaceId, viewerId, client);
+  if (!membership) return empty;
+
+  let visibility: SQL | undefined;
+  if (membership.role === "guest") {
+    const guestProjectIds = await getGuestProjectIds(
+      project.workspaceId,
+      viewerId,
+      client,
+    );
+    if (!guestProjectIds.includes(projectId)) return empty;
+    visibility = inArray(projects.id, guestProjectIds);
+  }
+
   const blocking = await client
     .select({ id: projects.id, name: projects.name, slug: projects.slug })
     .from(projectDependencies)
     .innerJoin(projects, eq(projectDependencies.blockedId, projects.id))
-    .where(eq(projectDependencies.blockerId, projectId))
+    .where(
+      visibility
+        ? and(eq(projectDependencies.blockerId, projectId), visibility)!
+        : eq(projectDependencies.blockerId, projectId),
+    )
     .orderBy(asc(projects.name));
 
   const blockedBy = await client
     .select({ id: projects.id, name: projects.name, slug: projects.slug })
     .from(projectDependencies)
     .innerJoin(projects, eq(projectDependencies.blockerId, projects.id))
-    .where(eq(projectDependencies.blockedId, projectId))
+    .where(
+      visibility
+        ? and(eq(projectDependencies.blockedId, projectId), visibility)!
+        : eq(projectDependencies.blockedId, projectId),
+    )
     .orderBy(asc(projects.name));
 
   return { blocking, blockedBy };

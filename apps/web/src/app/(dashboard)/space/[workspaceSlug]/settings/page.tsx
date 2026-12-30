@@ -60,6 +60,46 @@ export default async function WorkspaceSettingsPage(
   const canTransfer = can(membership.role, "workspace:transfer");
   const canDissolve = can(membership.role, "workspace:dissolve");
 
+  // guest 仅可看最小视图（工作空间名称 + 退出入口），不加载成员名册与其他管理区块。
+  if (membership.role === "guest") {
+    return (
+      <PageContainer width="medium" className="py-8 min-[861px]:py-10">
+        <TopbarBreadcrumb
+          ariaLabel={tCommon("breadcrumb")}
+          items={[{ label: workspace.name }, { label: tNav("teamManagement") }]}
+        />
+        <PageHeader
+          className="mb-8"
+          title={workspace.name}
+          subtitle={t("settingsSubtitle")}
+        />
+
+        {canLeave ? (
+          <section className={`${SOFT_PANEL_SHELL} p-5`}>
+            <h2 className="mb-2 text-[15px] font-bold text-[var(--status-overdue)]">
+              {t("dangerZoneTitle")}
+            </h2>
+            <div className="flex items-center gap-4 py-3">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2 text-[14px] font-semibold text-[var(--ink-900)]">
+                  {t("leaveTeam")}
+                  <HintBadge
+                    ariaLabel={t("leaveTeamHintAria")}
+                    title={t("leaveTeam")}
+                    items={[t("leaveTeamDesc")]}
+                  />
+                </div>
+              </div>
+              <div className="flex-none">
+                <LeaveTeamButton teamSlug={workspace.slug} />
+              </div>
+            </div>
+          </section>
+        ) : null}
+      </PageContainer>
+    );
+  }
+
   const members = await listMembers(workspace.id);
   const pendingSent = canManage ? await listPendingSentInvites(workspace.id) : [];
   // 凭码加入设置与审批队列仅 owner/admin 可见（member 视角不渲染入口）。
