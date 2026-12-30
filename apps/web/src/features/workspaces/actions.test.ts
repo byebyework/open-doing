@@ -99,7 +99,7 @@ describe("工作空间 actions", () => {
 
     expect(result).toEqual({
       ok: false,
-      errors: { name: "团队名称需为 2–30 个字符" },
+      errors: { name: "工作空间名称需为 2–30 个字符" },
     });
   });
 

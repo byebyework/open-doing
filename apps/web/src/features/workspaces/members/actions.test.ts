@@ -131,20 +131,20 @@ describe("成员移除 / 主动退出 actions", () => {
     expect(mockGetWorkspaceBySlug).not.toHaveBeenCalled();
   });
 
-  it("工作空间不存在或调用者非成员 → 「团队不存在或无权访问」", async () => {
+  it("工作空间不存在或调用者非成员 → 「工作空间不存在或无权访问」", async () => {
     mockGetCurrentUser.mockResolvedValue(currentUser);
     mockGetWorkspaceBySlug.mockResolvedValue(null);
 
     expect(
       await removeMemberAction({ workspaceSlug: "missing", targetUserId: "member-id" }),
-    ).toEqual({ ok: false, errors: { form: "团队不存在或无权访问" } });
+    ).toEqual({ ok: false, errors: { form: "工作空间不存在或无权访问" } });
 
     mockGetWorkspaceBySlug.mockResolvedValue(workspace);
     mockGetMembership.mockResolvedValue(null);
 
     expect(await leaveWorkspaceAction({ workspaceSlug: workspace.slug })).toEqual({
       ok: false,
-      errors: { form: "团队不存在或无权访问" },
+      errors: { form: "工作空间不存在或无权访问" },
     });
   });
 
@@ -198,7 +198,7 @@ describe("成员移除 / 主动退出 actions", () => {
 
     expect(await leaveWorkspaceAction({ workspaceSlug: workspace.slug })).toEqual({
       ok: false,
-      errors: { form: "请先转让团队或解散团队" },
+      errors: { form: "请先转让工作空间或解散工作空间" },
     });
   });
 

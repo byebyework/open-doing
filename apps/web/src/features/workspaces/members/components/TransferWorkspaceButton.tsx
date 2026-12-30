@@ -25,19 +25,19 @@ export interface TransferCandidate {
   uid: string;
 }
 
-export interface TransferTeamButtonProps {
-  teamSlug: string;
+export interface TransferWorkspaceButtonProps {
+  workspaceSlug: string;
   /** 非 owner 成员；为空时按钮禁用。 */
   candidates: TransferCandidate[];
 }
 
 /**
- * 「转让团队」按钮（仅 owner 可见）。
+ * 「转让工作空间」按钮（仅 owner 可见，默认工作空间由页面隐藏）。
  *
  * 在确认弹窗中选择新所有者；成功后原 owner 降为 admin，
- * 团队内容不迁移，设置页刷新后按新角色渲染。
+ * 工作空间内容不迁移，设置页刷新后按新角色渲染。
  */
-export function TransferTeamButton({ teamSlug, candidates }: TransferTeamButtonProps) {
+export function TransferWorkspaceButton({ workspaceSlug, candidates }: TransferWorkspaceButtonProps) {
   const router = useRouter();
   const t = useTranslations("teams");
   const tCommon = useTranslations("common");
@@ -59,7 +59,7 @@ export function TransferTeamButton({ teamSlug, candidates }: TransferTeamButtonP
     setSubmitting(true);
 
     try {
-      const result = await transferWorkspaceAction({ workspaceSlug: teamSlug, targetUserId });
+      const result = await transferWorkspaceAction({ workspaceSlug, targetUserId });
 
       if (!result.ok) {
         toast.error(result.errors.form ?? t("transferFailed"));

@@ -25,6 +25,7 @@ import {
   listGuestProjects,
   listMembers,
   listWorkspacesForUser,
+  listWorkspacesWithRoleForUser,
   renameWorkspace,
   transferWorkspace,
 } from "./service";
@@ -200,6 +201,29 @@ describe.skipIf(!hasTestDatabase)("工作空间 service", () => {
       const mine = await listWorkspacesForUser(member.id, db);
       expect(mine.map((workspace) => workspace.id)).toEqual([first.id, second.id]);
       expect(await listWorkspacesForUser(outsider.id, db)).toEqual([]);
+    });
+
+    it("listWorkspacesWithRoleForUser：返回本人角色，非成员为空", async () => {
+      const owner = await createUser(db, "owner");
+      const admin = await createUser(db, "admin");
+      const outsider = await createUser(db, "outsider");
+
+      const first = await createWorkspace({ name: "First Workspace" }, owner.id, db);
+      const second = await createWorkspace({ name: "Second Workspace" }, owner.id, db);
+      await db
+        .insert(workspaceMemberships)
+        .values({ workspaceId: first.id, userId: admin.id, role: "admin" });
+
+      const owned = await listWorkspacesWithRoleForUser(owner.id, db);
+      expect(owned).toHaveLength(2);
+      expect(owned.map(({ workspace }) => workspace.id)).toEqual([first.id, second.id]);
+      expect(owned.every(({ role }) => role === "owner")).toBe(true);
+
+      const joined = await listWorkspacesWithRoleForUser(admin.id, db);
+      expect(joined).toHaveLength(1);
+      expect(joined[0]).toMatchObject({ role: "admin", workspace: { id: first.id } });
+
+      expect(await listWorkspacesWithRoleForUser(outsider.id, db)).toEqual([]);
     });
   });
 

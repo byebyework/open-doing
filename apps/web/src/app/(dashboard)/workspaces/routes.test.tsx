@@ -21,8 +21,8 @@ vi.mock("@/features/auth/session", () => ({
   requireUser: async () => ({ id: "user-1", username: "tester" }),
 }));
 
-vi.mock("@/features/workspaces/components/CreateTeamForm", () => ({
-  CreateTeamForm: () => null,
+vi.mock("@/features/workspaces/components/CreateWorkspaceForm", () => ({
+  CreateWorkspaceForm: () => null,
 }));
 
 vi.mock("@/features/workspaces/joins/components/JoinByCodeForm", () => ({

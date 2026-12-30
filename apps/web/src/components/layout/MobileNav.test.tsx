@@ -40,6 +40,7 @@ vi.mock("./SpaceNavMenu", () => ({
 import type { AppLocale } from "@open-doing/core/i18n/config";
 import zh from "@/i18n/messages/zh.json";
 import type { User } from "@open-doing/types";
+import type { SpaceNavData } from "./SpaceNavData";
 import { MobileNav } from "./MobileNav";
 
 const user: User = {
@@ -55,8 +56,8 @@ const user: User = {
   createdAt: "2026-01-01T00:00:00.000Z",
 };
 
-const data = {
-  teams: [],
+const data: SpaceNavData = {
+  workspaces: [{ slug: "linxia", name: "林夏的工作空间", role: "owner" }],
   pendingInviteCount: 0,
   loggedIn: true,
   isAdmin: false,

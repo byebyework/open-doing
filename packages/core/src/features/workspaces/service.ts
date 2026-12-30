@@ -1,5 +1,10 @@
 import { and, asc, eq, like } from "drizzle-orm";
-import type { Gender, Workspace, WorkspaceMembership } from "@open-doing/types";
+import type {
+  Gender,
+  Workspace,
+  WorkspaceMembership,
+  WorkspaceRole,
+} from "@open-doing/types";
 
 import { generateJoinCode } from "../../lib/join-code";
 import type { DomainErrorI18n } from "../../lib/domain-error";
@@ -204,6 +209,27 @@ export async function listWorkspacesForUser(
     .orderBy(asc(workspaces.createdAt));
 
   return rows.map((row) => toWorkspace(row.workspace));
+}
+
+/** 用户所在工作空间及本人在其中的角色（侧栏切换器数据源）。 */
+export interface WorkspaceWithRole {
+  workspace: Workspace;
+  role: WorkspaceRole;
+}
+
+/** 用户所在的全部工作空间及本人角色，按创建时间升序。 */
+export async function listWorkspacesWithRoleForUser(
+  userId: string,
+  client: DbClient = db,
+): Promise<WorkspaceWithRole[]> {
+  const rows = await client
+    .select({ workspace: workspaces, role: workspaceMemberships.role })
+    .from(workspaces)
+    .innerJoin(workspaceMemberships, eq(workspaceMemberships.workspaceId, workspaces.id))
+    .where(eq(workspaceMemberships.userId, userId))
+    .orderBy(asc(workspaces.createdAt));
+
+  return rows.map((row) => ({ workspace: toWorkspace(row.workspace), role: row.role }));
 }
 
 /**

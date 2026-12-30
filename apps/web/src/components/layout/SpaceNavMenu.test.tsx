@@ -39,7 +39,11 @@ const { SpaceNavMenu, resolveActiveSpaceModule } = await import("./SpaceNavMenu"
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-function renderSpaceNav() {
+function renderSpaceNav(
+  workspaces: { slug: string; name: string; role: "owner" | "admin" | "member" | "guest" }[] = [
+    { slug: "growth", name: "增长突击队", role: "owner" },
+  ],
+) {
   const container = document.createElement("div");
   document.body.appendChild(container);
   const root = createRoot(container);
@@ -48,7 +52,7 @@ function renderSpaceNav() {
       <NextIntlClientProvider locale={"zh" as AppLocale} messages={zh}>
         <SpaceNavMenu
           data={{
-            teams: [{ slug: "growth", name: "增长突击队" }],
+            workspaces,
             pendingInviteCount: 0,
             loggedIn: true,
             isAdmin: false,
@@ -179,11 +183,76 @@ describe("SpaceNavMenu 时刻顶级入口", () => {
     expect(
       container.querySelector('a[href="/space/growth/moments"]'),
     ).toBeNull();
-    expect(
-      container.querySelector('a[href="/space/personal/moments"]'),
-    ).toBeNull();
 
     act(() => root.unmount());
+    container.remove();
+  });
+});
+
+describe("SpaceNavMenu 统一模块列表", () => {
+  beforeEach(() => {
+    navigation.pathname = "/space/growth/dashboard";
+    navigation.search = "";
+  });
+
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  it("渲染七模块：六业务模块 + 工作空间管理（settings 路由）", () => {
+    const { container, root } = renderSpaceNav();
+
+    for (const moduleName of ["dashboard", "projects", "tasks", "calendar", "analysis", "tags", "settings"]) {
+      expect(
+        container.querySelector<HTMLAnchorElement>(
+          `a[href="/space/growth/${moduleName}"]`,
+        ),
+      ).not.toBeNull();
+    }
+
+    const settingsLink = container.querySelector<HTMLAnchorElement>(
+      'a[href="/space/growth/settings"]',
+    )!;
+    expect(settingsLink.getAttribute("title")).toBe("工作空间管理");
+    expect(settingsLink.textContent).toContain("工作空间管理");
+
+    act(() => root.unmount());
+    container.remove();
+  });
+
+  it("模块列表不随空间变化：非默认工作空间同样是七模块", () => {
+    navigation.pathname = "/space/lab/dashboard";
+    const { container, root } = renderSpaceNav([
+      { slug: "growth", name: "增长突击队", role: "owner" },
+      { slug: "lab", name: "效率工程部", role: "admin" },
+    ]);
+
+    expect(
+      container.querySelector('a[href="/space/lab/settings"]'),
+    ).not.toBeNull();
+    expect(
+      container.querySelector('a[href="/space/lab/dashboard"]'),
+    ).not.toBeNull();
+
+    act(() => root.unmount());
+    navigation.pathname = "/space/growth/dashboard";
+    container.remove();
+  });
+
+  it("当前空间名作为分组标题；未知 slug 回退默认工作空间名", () => {
+    navigation.pathname = "/space/growth/dashboard";
+    const { container, root } = renderSpaceNav();
+
+    expect(container.textContent).toContain("增长突击队");
+
+    act(() => root.unmount());
+
+    navigation.pathname = "/space/ghost/dashboard";
+    const unknown = renderSpaceNav();
+    expect(unknown.container.textContent).toContain("增长突击队");
+
+    act(() => unknown.root.unmount());
+    navigation.pathname = "/space/growth/dashboard";
     container.remove();
   });
 });
@@ -205,13 +274,13 @@ describe("SpaceNavMenu 系统页空间上下文", () => {
     container.remove();
   });
 
-  it("从团队空间进入文档时携带团队 slug", () => {
+  it("从工作空间进入文档时携带工作空间 slug", () => {
     act(() => {
       root.render(
         <NextIntlClientProvider locale={"zh" as AppLocale} messages={zh}>
           <SpaceNavMenu
             data={{
-              teams: [{ slug: "growth", name: "增长突击队" }],
+              workspaces: [{ slug: "growth", name: "增长突击队", role: "owner" }],
               pendingInviteCount: 0,
               loggedIn: true,
               isAdmin: false,
@@ -226,7 +295,7 @@ describe("SpaceNavMenu 系统页空间上下文", () => {
     );
   });
 
-  it("文档编辑页保留 ambient 团队时，空间模块仍指向该团队", () => {
+  it("文档编辑页保留 ambient 工作空间时，空间模块仍指向该工作空间", () => {
     navigation.pathname = "/documents/doc-a";
     navigation.search = "space=growth";
 
@@ -235,7 +304,7 @@ describe("SpaceNavMenu 系统页空间上下文", () => {
         <NextIntlClientProvider locale={"zh" as AppLocale} messages={zh}>
           <SpaceNavMenu
             data={{
-              teams: [{ slug: "growth", name: "增长突击队" }],
+              workspaces: [{ slug: "growth", name: "增长突击队", role: "owner" }],
               pendingInviteCount: 0,
               loggedIn: true,
               isAdmin: false,

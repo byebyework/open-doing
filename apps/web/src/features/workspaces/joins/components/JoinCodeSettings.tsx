@@ -13,8 +13,8 @@ import { Switch } from "@/components/ui/shadcn/switch";
 import { resetJoinCodeAction, setJoinCodeEnabledAction } from "../actions";
 
 export interface JoinCodeSettingsProps {
-  teamId: string;
-  /** 当前团队加入码（RSC 传入，刷新后随服务端数据更新）。 */
+  workspaceId: string;
+  /** 当前工作空间加入码（RSC 传入，刷新后随服务端数据更新）。 */
   joinCode: string;
   /** 凭码加入开关的初始值。 */
   joinCodeEnabled: boolean;
@@ -27,7 +27,7 @@ export interface JoinCodeSettingsProps {
  * 二次确认（旧码立即失效）。成功后 `router.refresh()` 让 RSC 重新取数。
  */
 export function JoinCodeSettings({
-  teamId,
+  workspaceId,
   joinCode,
   joinCodeEnabled,
 }: JoinCodeSettingsProps) {
@@ -54,7 +54,7 @@ export function JoinCodeSettings({
     setToggling(true);
 
     try {
-      const result = await setJoinCodeEnabledAction({ workspaceId: teamId, enabled: nextEnabled });
+      const result = await setJoinCodeEnabledAction({ workspaceId, enabled: nextEnabled });
 
       if (!result.ok) {
         toast.error(result.errors.form ?? t("joinCodeSettingsFailed"));
@@ -86,7 +86,7 @@ export function JoinCodeSettings({
     setResetting(true);
 
     try {
-      const result = await resetJoinCodeAction({ workspaceId: teamId });
+      const result = await resetJoinCodeAction({ workspaceId });
 
       if (!result.ok) {
         toast.error(result.errors.form ?? t("joinCodeResetFailedUi"));

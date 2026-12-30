@@ -7,16 +7,15 @@ import { toast } from "sonner";
 
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { Button } from "@/components/ui/shadcn/button";
-import { spaceDashboardHref } from "@open-doing/core/lib/routes";
 
 import { leaveWorkspaceAction } from "../actions";
 
 /**
- * 「退出团队」按钮（member/admin 可见，owner 由页面隐藏）。
+ * 「退出工作空间」按钮（admin/member/guest 可见，owner 由页面隐藏）。
  *
- * 退出后任务保留、assignee 置空；成功后跳转个人空间首页（原团队页已无权访问）。
+ * 退出后任务保留、assignee 置空；成功后跳转默认工作空间仪表盘（原工作空间页已无权访问）。
  */
-export function LeaveTeamButton({ teamSlug }: { teamSlug: string }) {
+export function LeaveWorkspaceButton({ workspaceSlug }: { workspaceSlug: string }) {
   const router = useRouter();
   const t = useTranslations("teams");
   const tCommon = useTranslations("common");
@@ -27,7 +26,7 @@ export function LeaveTeamButton({ teamSlug }: { teamSlug: string }) {
     setSubmitting(true);
 
     try {
-      const result = await leaveWorkspaceAction({ workspaceSlug: teamSlug });
+      const result = await leaveWorkspaceAction({ workspaceSlug });
 
       if (!result.ok) {
         toast.error(result.errors.form ?? t("leaveFailed"));
@@ -36,7 +35,7 @@ export function LeaveTeamButton({ teamSlug }: { teamSlug: string }) {
 
       toast.success(t("leftTeam"));
       setOpen(false);
-      router.push(spaceDashboardHref("personal"));
+      router.push("/");
       router.refresh();
     } catch {
       toast.error(tCommon("networkError"));

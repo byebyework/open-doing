@@ -1,25 +1,29 @@
-import { displayName } from "@open-doing/types";
+import { displayName, type WorkspaceRole } from "@open-doing/types";
 import { getTranslations } from "next-intl/server";
+
+import { canManageRoleChange } from "@open-doing/core/features/workspaces/permissions";
 
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { formatTaskTimestamp } from "@/lib/date-display";
 import { Badge } from "@/components/ui/shadcn/badge";
 
 import { RemoveMemberButton } from "../members/components/RemoveMemberButton";
+import { MemberRoleControl } from "./MemberRoleControl";
+import type { GuestProjectOption } from "./GuestProjectPicker";
 import type { MemberView } from "@open-doing/core/features/workspaces/service";
 
+/** 可任命角色全集（owner 只能经转让获得，任何角色变更都不产生 owner）。 */
+const ASSIGNABLE_ROLES: Exclude<WorkspaceRole, "owner">[] = ["admin", "member", "guest"];
+
 /** 角色 -> Badge 变体（语言无关，取 tokens.css 状态色组）；文案 key 见 ROLE_KEYS。 */
-const ROLE_VARIANTS: Record<MemberView["membership"]["role"], "info" | "neutral"> = {
+const ROLE_VARIANTS: Record<WorkspaceRole, "info" | "neutral"> = {
   owner: "info",
   admin: "info",
   member: "neutral",
   guest: "neutral",
 };
 
-const ROLE_KEYS: Record<
-  MemberView["membership"]["role"],
-  "roleOwner" | "roleAdmin" | "roleMember" | "roleGuest"
-> = {
+const ROLE_KEYS: Record<WorkspaceRole, "roleOwner" | "roleAdmin" | "roleMember" | "roleGuest"> = {
   owner: "roleOwner",
   admin: "roleAdmin",
   member: "roleMember",
@@ -35,28 +39,42 @@ const GENDER_KEYS: Record<NonNullable<MemberView["user"]["gender"]>, "genderMale
 
 export interface MemberListProps {
   members: MemberView[];
-  /** 传入团队 slug 且 canManage 为真时，渲染移除操作列。 */
-  teamSlug?: string;
-  /** owner/admin 可移除成员；member 只读。 */
-  canManage?: boolean;
+  /** 查看者（actor）在工作空间中的角色：配合行内角色算可任命选项。 */
+  actorRole: WorkspaceRole;
+  /** guest 成员的项目白名单（已解析为项目名，按项目名排序）。 */
+  guestProjectNames: Record<string, string[]>;
+  /** 工作空间全部项目：guest 白名单选择器选项。 */
+  projectOptions: GuestProjectOption[];
+  /** 传入工作空间 slug 且有对应权限时，渲染操作列。 */
+  workspaceSlug?: string;
+  /** owner/admin 可更改角色；member 只读。 */
+  canChangeRole?: boolean;
+  /** owner/admin 可移除成员。 */
+  canRemoveMember?: boolean;
   /** 当前登录用户：自己所在行不显示移除按钮（避免自移除后落到 404）。 */
   currentUserId?: string;
 }
 
 /**
- * 团队成员列表（server 组件）。
+ * 工作空间成员列表（server 组件）。
  *
- * 只读展示；owner/admin 额外看到每行「移除」按钮（owner 行与自己的行除外），
- * 成员行的移除操作在 client 组件内二次确认并调用 server action。
+ * 只读展示角色与游客项目白名单；owner/admin 额外看到行内「更改角色」
+ * （可选项按角色任命边界裁剪）与「移除」按钮，写操作在 client 组件内
+ * 二次确认并调用 server action。
  */
 export async function MemberList({
   members,
-  teamSlug,
-  canManage = false,
+  actorRole,
+  guestProjectNames,
+  projectOptions,
+  workspaceSlug,
+  canChangeRole = false,
+  canRemoveMember = false,
   currentUserId,
 }: MemberListProps) {
   const t = await getTranslations("teams");
-  const actionTeamSlug = canManage ? teamSlug : undefined;
+  const actionWorkspaceSlug = canChangeRole || canRemoveMember ? workspaceSlug : undefined;
+  const showActions = actionWorkspaceSlug !== undefined;
 
   return (
     // 窄屏（375px）沿用仓库既有的「卡内横滚」模式：成员 / UID / 资料 / 加入时间
@@ -67,16 +85,24 @@ export async function MemberList({
           <tr className="text-left text-[var(--ink-400)]">
             <th className="pb-2 font-medium">{t("colMember")}</th>
             <th className="pb-2 font-medium">{t("colRole")}</th>
+            <th className="whitespace-nowrap pb-2 font-medium">{t("guestProjectsLabel")}</th>
             <th className="whitespace-nowrap pb-2 font-medium">{t("memberGender")}</th>
             <th className="whitespace-nowrap pb-2 font-medium">{t("memberEmail")}</th>
             <th className="whitespace-nowrap pb-2 font-medium">{t("memberPhone")}</th>
             <th className="whitespace-nowrap pb-2 font-medium">{t("colJoinedAt")}</th>
-            {actionTeamSlug ? <th className="pb-2 text-right font-medium">{t("colActions")}</th> : null}
+            {showActions ? <th className="pb-2 text-right font-medium">{t("colActions")}</th> : null}
           </tr>
         </thead>
         <tbody>
           {members.map(({ membership, user }) => {
             const roleVariant = ROLE_VARIANTS[membership.role];
+            // 角色任命边界（设计 §2.1）：owner 行不可改；admin 不能动 owner /
+            // 其他 admin，也不能把人提为 admin——不在边界内就不渲染控件。
+            const assignableRoles = ASSIGNABLE_ROLES.filter((role) =>
+              canManageRoleChange(actorRole, membership.role, role),
+            );
+            const guestProjects = guestProjectNames[user.id] ?? [];
+
             return (
               <tr key={membership.id} className="border-t border-[var(--border-subtle)]">
                 <td className="py-2.5">
@@ -94,21 +120,41 @@ export async function MemberList({
                     {t(ROLE_KEYS[membership.role])}
                   </Badge>
                 </td>
+                <td className="py-2.5 text-[var(--ink-500)]">
+                  {membership.role === "guest" && guestProjects.length > 0
+                    ? guestProjects.join("、")
+                    : "—"}
+                </td>
                 <td className="whitespace-nowrap py-2.5 text-[var(--ink-500)]">
                   {user.gender ? t(GENDER_KEYS[user.gender]) : "—"}
                 </td>
                 <td className="whitespace-nowrap py-2.5 text-[var(--ink-500)]">{user.email ?? "—"}</td>
                 <td className="whitespace-nowrap py-2.5 text-[var(--ink-500)]">{user.phone ?? "—"}</td>
                 <td className="whitespace-nowrap py-2.5 text-[var(--ink-500)]">{formatTaskTimestamp(membership.joinedAt)}</td>
-                {actionTeamSlug ? (
+                {showActions ? (
                   <td className="py-2.5 text-right">
-                    {membership.role === "owner" || membership.userId === currentUserId ? null : (
-                      <RemoveMemberButton
-                        teamSlug={actionTeamSlug}
-                        targetUserId={user.id}
-                        targetName={displayName(user)}
-                      />
-                    )}
+                    <span className="flex items-center justify-end gap-1.5">
+                      {actionWorkspaceSlug && assignableRoles.length > 0 ? (
+                        <MemberRoleControl
+                          workspaceSlug={actionWorkspaceSlug}
+                          userId={user.id}
+                          userName={displayName(user)}
+                          currentRole={membership.role}
+                          assignableRoles={assignableRoles}
+                          projectOptions={projectOptions}
+                        />
+                      ) : null}
+                      {canRemoveMember &&
+                      actionWorkspaceSlug &&
+                      membership.role !== "owner" &&
+                      membership.userId !== currentUserId ? (
+                        <RemoveMemberButton
+                          workspaceSlug={actionWorkspaceSlug}
+                          targetUserId={user.id}
+                          targetName={displayName(user)}
+                        />
+                      ) : null}
+                    </span>
                   </td>
                 ) : null}
               </tr>

@@ -16,7 +16,13 @@ import { rescindInviteAction } from "../invites/actions";
  * 失败时以 toast 提示 action 返回的 form 错误（如「邀请不存在或已失效」），
  * 成功后刷新服务端数据更新待处理列表。
  */
-export function RescindInviteButton({ inviteId, teamId }: { inviteId: string; teamId: string }) {
+export function RescindInviteButton({
+  inviteId,
+  workspaceId,
+}: {
+  inviteId: string;
+  workspaceId: string;
+}) {
   const router = useRouter();
   const t = useTranslations("teams");
   const tCommon = useTranslations("common");
@@ -26,7 +32,7 @@ export function RescindInviteButton({ inviteId, teamId }: { inviteId: string; te
     setSubmitting(true);
 
     try {
-      const result = await rescindInviteAction({ inviteId, workspaceId: teamId });
+      const result = await rescindInviteAction({ inviteId, workspaceId });
 
       if (!result.ok) {
         toast.error(result.errors.form ?? t("inviteRescindFailed"));

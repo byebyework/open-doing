@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 import { BrandMark } from "@/components/ui/BrandMark";
 import type { User } from "@open-doing/types";
-import { listWorkspacesForUser } from "@open-doing/core/features/workspaces/service";
+import { listWorkspacesWithRoleForUser } from "@open-doing/core/features/workspaces/service";
 import { resolveHomeHref } from "@/features/workspaces/home";
 
 import { SidebarFooter } from "./SidebarFooter";
@@ -19,10 +19,10 @@ export interface SidebarProps {
 }
 
 /**
- * 应用左侧栏：Logo + 空间切换器 + 当前空间导航 + 底部账户/通知区。
+ * 应用左侧栏：Logo + 工作空间切换器 + 当前空间导航 + 底部账户/通知区。
  *
- * 本组件为 server component：读取当前用户的团队，把可序列化的团队
- * `{ slug, name }` 交给 `SpaceSwitcher` 渲染真实切换菜单。
+ * 本组件为 server component：读取当前用户的工作空间与本人角色，把可序列化的
+ * `{ slug, name, role }` 交给 `SpaceSwitcher` 渲染真实切换菜单。
  * 导航内容（当前空间模块 + 账号分组）由 `SpaceNav` 负责，
  * 本组件只提供顺序与滚动容器。
  * ≤860px 整体隐藏（移动端入口由 `MobileNav` 提供）。
@@ -30,8 +30,8 @@ export interface SidebarProps {
  * aside 元素与收起状态在 client 壳上，本组件只渲染壳内内容。
  */
 export async function Sidebar({ nav, user }: SidebarProps) {
-  const [teams, homeHref] = await Promise.all([
-    user ? listWorkspacesForUser(user.id) : [],
+  const [workspaces, homeHref] = await Promise.all([
+    user ? listWorkspacesWithRoleForUser(user.id) : [],
     user ? resolveHomeHref(user.id) : "/",
   ]);
 
@@ -49,8 +49,14 @@ export async function Sidebar({ nav, user }: SidebarProps) {
           </span>
         </Link>
 
-        {/* 空间切换器：团队列表由服务端取数，交互在 client 组件内 */}
-        <SpaceSwitcher teams={teams.map(({ slug, name }) => ({ slug, name }))} />
+        {/* 空间切换器：工作空间列表由服务端取数，交互在 client 组件内 */}
+        <SpaceSwitcher
+          workspaces={workspaces.map(({ workspace, role }) => ({
+            slug: workspace.slug,
+            name: workspace.name,
+            role,
+          }))}
+        />
 
         {/* 当前空间导航 */}
         <nav className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">

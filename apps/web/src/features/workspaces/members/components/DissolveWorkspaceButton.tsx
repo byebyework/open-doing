@@ -9,17 +9,22 @@ import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/shadcn/alert";
 import { Button } from "@/components/ui/shadcn/button";
 import { Input } from "@/components/ui/shadcn/input";
-import { spaceDashboardHref } from "@open-doing/core/lib/routes";
 
 import { dissolveWorkspaceAction } from "../actions";
 
 /**
- * 「解散团队」按钮（仅 owner 可见）。
+ * 「解散工作空间」按钮（仅 owner 可见，默认工作空间由页面隐藏）。
  *
- * 危险操作：确认弹窗内需输入团队名称二次确认；成功后团队及其关联数据
- * 被级联删除，因此离开已不存在的团队页。
+ * 危险操作：确认弹窗内需输入工作空间名称二次确认；成功后工作空间及其关联
+ * 数据被级联删除，因此跳回默认工作空间仪表盘。
  */
-export function DissolveTeamButton({ teamSlug, teamName }: { teamSlug: string; teamName: string }) {
+export function DissolveWorkspaceButton({
+  workspaceSlug,
+  workspaceName,
+}: {
+  workspaceSlug: string;
+  workspaceName: string;
+}) {
   const router = useRouter();
   const t = useTranslations("teams");
   const tCommon = useTranslations("common");
@@ -33,7 +38,7 @@ export function DissolveTeamButton({ teamSlug, teamName }: { teamSlug: string; t
   }
 
   async function handleConfirm() {
-    if (typedName.trim() !== teamName) {
+    if (typedName.trim() !== workspaceName) {
       toast.error(t("nameMismatch"));
       return;
     }
@@ -41,7 +46,7 @@ export function DissolveTeamButton({ teamSlug, teamName }: { teamSlug: string; t
     setSubmitting(true);
 
     try {
-      const result = await dissolveWorkspaceAction({ workspaceSlug: teamSlug });
+      const result = await dissolveWorkspaceAction({ workspaceSlug });
 
       if (!result.ok) {
         toast.error(result.errors.form ?? t("dissolveFailed"));
@@ -50,7 +55,7 @@ export function DissolveTeamButton({ teamSlug, teamName }: { teamSlug: string; t
 
       toast.success(t("teamDissolved"));
       setOpen(false);
-      router.push(spaceDashboardHref("personal"));
+      router.push("/");
       router.refresh();
     } catch {
       toast.error(tCommon("networkError"));
@@ -64,7 +69,7 @@ export function DissolveTeamButton({ teamSlug, teamName }: { teamSlug: string; t
       <Button
         variant="outline"
         className="border-destructive/40 text-destructive hover:bg-[var(--error-bg)] hover:text-destructive"
-        data-testid="dissolve-team-button"
+        data-testid="dissolve-workspace-button"
         onClick={handleOpen}
       >
         {t("dissolveTeam")}
@@ -77,16 +82,16 @@ export function DissolveTeamButton({ teamSlug, teamName }: { teamSlug: string; t
           <div>
             <Alert variant="destructive" className="mb-4">
               <AlertTitle>{t("irreversible")}</AlertTitle>
-              <AlertDescription>{t("dissolveWarning", { team: teamName })}</AlertDescription>
+              <AlertDescription>{t("dissolveWarning", { team: workspaceName })}</AlertDescription>
             </Alert>
-            <label className="mb-2 block text-[13px] font-medium text-[var(--ink-900)]" htmlFor="dissolve-team-name">
+            <label className="mb-2 block text-[13px] font-medium text-[var(--ink-900)]" htmlFor="dissolve-workspace-name">
               {t("typeTeamName")}
             </label>
             <Input
-              id="dissolve-team-name"
+              id="dissolve-workspace-name"
               data-testid="dissolve-confirm-input"
               value={typedName}
-              placeholder={teamName}
+              placeholder={workspaceName}
               onChange={(event) => setTypedName(event.target.value)}
             />
           </div>

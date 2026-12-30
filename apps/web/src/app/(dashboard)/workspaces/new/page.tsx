@@ -5,13 +5,13 @@ import { getTranslations } from "next-intl/server";
 
 import { PageHeader } from "@/components/ui/PageHeader";
 import { requireUser } from "@/features/auth/session";
-import { CreateTeamForm } from "@/features/workspaces/components/CreateTeamForm";
+import { CreateWorkspaceForm } from "@/features/workspaces/components/CreateWorkspaceForm";
 import { joinWorkspaceHref } from "@open-doing/core/lib/routes";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("meta");
 
-  return { title: t("createTeamTitle") };
+  return { title: t("createWorkspaceTitle") };
 }
 
 /** 创建工作空间页：成功后创建者自动成为 owner 并跳转工作空间设置。 */
@@ -23,12 +23,12 @@ export default async function CreateWorkspacePage() {
     <PageContainer width="xs" className="py-10">
       <PageHeader
         className="mb-8"
-        titleTestId="create-team-heading"
+        titleTestId="create-workspace-heading"
         title={t("createTitle")}
         subtitle={t("createSubtitle")}
       />
 
-      <CreateTeamForm />
+      <CreateWorkspaceForm />
 
       <p className="mt-8 text-center text-[13px] text-[var(--ink-500)]">
         {t("haveJoinCode")}{" "}

@@ -96,7 +96,7 @@ export function MobileNav({ data, user }: MobileNavProps) {
           </SheetTitle>
         </SheetHeader>
         <div className="flex min-h-0 flex-1 flex-col p-3">
-          <SpaceSwitcher teams={data.teams} />
+          <SpaceSwitcher workspaces={data.workspaces} />
           <nav className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
             <SpaceNavMenu data={data} />
           </nav>

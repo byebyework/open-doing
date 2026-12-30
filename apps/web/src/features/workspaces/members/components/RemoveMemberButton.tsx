@@ -12,7 +12,7 @@ import { removeMemberAction } from "../actions";
 
 /** 移除成员按钮入参。 */
 export interface RemoveMemberButtonProps {
-  teamSlug: string;
+  workspaceSlug: string;
   targetUserId: string;
   targetName: string;
 }
@@ -24,7 +24,7 @@ export interface RemoveMemberButtonProps {
  * （如角色已变化），成功后刷新成员列表。
  */
 export function RemoveMemberButton({
-  teamSlug,
+  workspaceSlug,
   targetUserId,
   targetName,
 }: RemoveMemberButtonProps) {
@@ -38,7 +38,7 @@ export function RemoveMemberButton({
     setSubmitting(true);
 
     try {
-      const result = await removeMemberAction({ workspaceSlug: teamSlug, targetUserId });
+      const result = await removeMemberAction({ workspaceSlug, targetUserId });
 
       if (!result.ok) {
         toast.error(result.errors.form ?? t("removeFailed"));

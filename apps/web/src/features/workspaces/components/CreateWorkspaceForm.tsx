@@ -6,7 +6,6 @@ import { NAME_MAX_LENGTH } from "@open-doing/core/features/workspaces/constants"
 import { Loader2Icon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { toast } from "sonner";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -16,15 +15,17 @@ import { Button } from "@/components/ui/shadcn/button";
 import { Input } from "@/components/ui/shadcn/input";
 import { Label } from "@/components/ui/shadcn/label";
 import { applyActionErrors } from "@/lib/action-form";
+import { workspaceSettingsHref } from "@open-doing/core/lib/routes";
 
-import { renameWorkspaceAction } from "../actions";
+import { createWorkspaceAction } from "../actions";
 
 /**
- * 团队改名表单（客户端交互层）。
+ * 创建工作空间表单（客户端交互层）。
  *
- * slug 不随改名变化；校验与权限在 server action 端再校验。
+ * 校验为交互体验兜底，真正的校验与错误文案在 server action；
+ * 成功后导航到工作空间设置页并刷新服务端数据（侧栏即时出现新工作空间）。
  */
-export function RenameTeamForm({ teamId, name }: { teamId: string; name: string }) {
+export function CreateWorkspaceForm() {
   const router = useRouter();
   const t = useTranslations("teams");
   const tCommon = useTranslations("common");
@@ -35,7 +36,7 @@ export function RenameTeamForm({ teamId, name }: { teamId: string; name: string 
   const schema = z.object({
     name: z.string().min(1, t("nameRequired")),
   });
-  type RenameTeamValues = z.infer<typeof schema>;
+  type CreateWorkspaceValues = z.infer<typeof schema>;
 
   const {
     register,
@@ -43,9 +44,9 @@ export function RenameTeamForm({ teamId, name }: { teamId: string; name: string 
     setError,
     formState: { errors },
     watch,
-  } = useForm<RenameTeamValues>({
+  } = useForm<CreateWorkspaceValues>({
     resolver: zodResolver(schema),
-    defaultValues: { name },
+    defaultValues: { name: "" },
   });
 
   const nameValue = watch("name");
@@ -55,18 +56,18 @@ export function RenameTeamForm({ teamId, name }: { teamId: string; name: string 
     setFormError(null);
 
     try {
-      const result = await renameWorkspaceAction({ workspaceId: teamId, name: values.name });
+      const result = await createWorkspaceAction({ name: values.name });
 
       if (!result.ok) {
         applyActionErrors(result.errors, {
-          setFieldError: (fieldName, message) =>
-            setError(fieldName as keyof RenameTeamValues, { message }),
+          setFieldError: (name, message) =>
+            setError(name as keyof CreateWorkspaceValues, { message }),
           onFormError: setFormError,
         });
         return;
       }
 
-      toast.success(t("saved"));
+      router.push(workspaceSettingsHref(result.data.slug));
       router.refresh();
     } catch {
       setFormError(tCommon("networkError"));
@@ -78,35 +79,44 @@ export function RenameTeamForm({ teamId, name }: { teamId: string; name: string 
   return (
     <div>
       {formError ? (
-        <Alert variant="destructive" role="alert" className="mb-4">
+        <Alert variant="destructive" role="alert" className="mb-5">
           {formError}
         </Alert>
       ) : null}
 
       <form onSubmit={onSubmit} noValidate>
         <div className="mb-4 flex flex-col gap-2">
-          <Label htmlFor="rename-team-name">{t("nameLabel")}</Label>
+          <Label htmlFor="create-workspace-name">{t("nameLabel")}</Label>
           <Input
-            id="rename-team-name"
+            id="create-workspace-name"
             type="text"
-            placeholder={t("nameLabel")}
+            className="h-10"
+            placeholder={t("namePlaceholder")}
             maxLength={30}
+            data-testid="workspace-name-input"
+            autoFocus
             aria-invalid={errors.name ? true : undefined}
-            aria-describedby={errors.name ? "rename-team-name-error" : undefined}
+            aria-describedby={errors.name ? "create-workspace-name-error" : undefined}
             disabled={submitting}
             {...register("name")}
           />
           <CharCounter value={nameValue} max={NAME_MAX_LENGTH} />
             {errors.name ? (
-            <p id="rename-team-name-error" className="text-[13px] text-[var(--error)]">
+            <p id="create-workspace-name-error" className="text-[13px] text-[var(--error)]">
               {errors.name.message}
             </p>
           ) : null}
         </div>
 
-        <Button type="submit" size="sm" disabled={submitting}>
+        <Button
+          type="submit"
+          size="lg"
+          className="w-full font-semibold"
+          disabled={submitting}
+          data-testid="create-workspace-button"
+        >
           {submitting ? <Loader2Icon className="animate-spin" aria-hidden="true" /> : null}
-          {t("saveChanges")}
+          {t("createTitle")}
         </Button>
       </form>
     </div>

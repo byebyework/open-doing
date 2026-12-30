@@ -150,9 +150,9 @@ export const TEST_IDS = {
     avatarPreviewImg: "settings-avatar-preview-img",
   },
   teams: {
-    createTeamHeading: "create-team-heading",
-    teamNameInput: "team-name-input",
-    createTeamButton: "create-team-button",
+    createTeamHeading: "create-workspace-heading",
+    teamNameInput: "workspace-name-input",
+    createTeamButton: "create-workspace-button",
     inviteUidInput: "invite-uid-input",
     inviteSendButton: "invite-send-button",
     invitePendingHeading: "invite-pending-heading",
@@ -168,7 +168,7 @@ export const TEST_IDS = {
     joinSubmitButton: "join-submit-button",
   },
   teamDanger: {
-    dissolveTeamButton: "dissolve-team-button",
+    dissolveTeamButton: "dissolve-workspace-button",
     dissolveConfirmInput: "dissolve-confirm-input",
     dissolveConfirmButton: "dissolve-confirm-button",
   },

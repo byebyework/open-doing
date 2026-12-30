@@ -291,7 +291,7 @@ interface SpaceNavModule {
     | "moments"
     | "analysis"
     | "tags"
-    | "teamManagement";
+    | "workspaceManagement";
   Icon: ComponentType;
   /** 顶级模块（不占 SpaceModule）的固定路由；空间模块仍走 moduleHref。 */
   href?: string;
@@ -338,27 +338,19 @@ function TagsIcon() {
   );
 }
 
-const PERSONAL_MODULES: SpaceNavModule[] = [
-  { module: "dashboard", labelKey: "dashboard", Icon: DashboardIcon },
-  { module: "projects", labelKey: "projects", Icon: ProjectsIcon },
-  { module: "tasks", labelKey: "tasks", Icon: TasksIcon },
-  { module: "calendar", labelKey: "calendar", Icon: CalendarIcon },
-  { module: "analysis", labelKey: "analysis", Icon: AnalysisIcon },
-  { module: "tags", labelKey: "tags", Icon: TagsIcon },
-];
-
 /**
- * 团队空间六模块：显式枚举而非展开 `PERSONAL_MODULES`；
- * 末项「团队管理」沿用团队 settings 路由（路径不变）。
+ * 工作空间统一七模块：Dashboard / 项目 / 任务 / Calendar / Analysis / 标签 /
+ * 工作空间管理（settings 路由）。个人与团队空间合并后不再区分模块表，
+ * 末项「工作空间管理」即工作空间 settings 路由。
  */
-const TEAM_MODULES: SpaceNavModule[] = [
+const WORKSPACE_MODULES: SpaceNavModule[] = [
   { module: "dashboard", labelKey: "dashboard", Icon: DashboardIcon },
   { module: "projects", labelKey: "projects", Icon: ProjectsIcon },
   { module: "tasks", labelKey: "tasks", Icon: TasksIcon },
   { module: "calendar", labelKey: "calendar", Icon: CalendarIcon },
   { module: "analysis", labelKey: "analysis", Icon: AnalysisIcon },
   { module: "tags", labelKey: "tags", Icon: TagsIcon },
-  { module: "settings", labelKey: "teamManagement", Icon: SettingsIcon },
+  { module: "settings", labelKey: "workspaceManagement", Icon: SettingsIcon },
 ];
 
 /** SpaceNavMenu 入参。 */
@@ -371,17 +363,17 @@ export interface SpaceNavMenuProps {
  * 当前空间解析结果。
  *
  * `/space/{spaceRef}/{module}` 取第二段为空间、第三段为模块；
- * 非空间路由（如 `/invites`、`/teams/new`）回退 `{ spaceRef: "personal",
- * module: null }`——系统页的上下文由链接携带的 `?space=` 参数在组件内
- * 单独解析（见 SpaceNavMenu），本函数保持纯路径语义。
+ * 非空间路由（如 `/invites`、`/workspaces/new`）返回 `spaceRef: null`——
+ * 系统页的上下文由链接携带的 `?space=` 参数在组件内单独解析
+ * （见 SpaceNavMenu），本函数保持纯路径语义。
  */
 export function resolveSpaceLocation(pathname: string): {
-  spaceRef: string;
+  spaceRef: string | null;
   module: string | null;
 } {
   const segments = pathname.split("/").filter(Boolean);
   if (segments[0] !== "space" || !segments[1]) {
-    return { spaceRef: "personal", module: null };
+    return { spaceRef: null, module: null };
   }
   return { spaceRef: segments[1], module: segments[2] ?? null };
 }
@@ -392,7 +384,7 @@ export function resolveSpaceLocation(pathname: string): {
  *
  * 从任务模块（看板 / 列表）进入时 URL 携带 `from=tasks`，侧栏应高亮
  * 「任务」；从项目任务 tab、项目概览、日历、通知等入口进入时仍按物理
- * 路由高亮「项目」。个人任务详情本身位于 `/space/personal/tasks/{id}`，
+ * 路由高亮「项目」。工作空间任务详情本身位于 `/space/{slug}/tasks/{id}`，
  * 不需要这个覆盖。
  */
 export function resolveActiveSpaceModule(
@@ -419,24 +411,24 @@ export function resolveActiveSpaceModule(
 }
 
 /**
- * 当前空间显示名：团队取团队名；个人空间与未知 slug 返回 null，
- * 由调用方用 `nav.personalSpace` 翻译兜底（本函数保持纯函数、不依赖 hook）。
+ * 当前空间显示名：按 slug 查工作空间名；未知 slug 返回 null，
+ * 由调用方用首个工作空间（默认工作空间）名兜底
+ * （本函数保持纯函数、不依赖 hook）。
  */
 export function resolveSpaceLabel(
   spaceRef: string,
-  teams: SpaceNavData["teams"],
+  workspaces: SpaceNavData["workspaces"],
 ): string | null {
-  if (spaceRef === "personal") return null;
-  return teams.find((team) => team.slug === spaceRef)?.name ?? null;
+  return workspaces.find((workspace) => workspace.slug === spaceRef)?.name ?? null;
 }
 
 /**
- * 统一空间导航菜单（v1.1 M2 新 IA）。
+ * 统一工作空间导航菜单。
  *
  * 结构对照原型 `space-dashboard-*.html` 侧栏：
- * - 当前空间名作为分组标题；个人空间 6 项（Dashboard / 项目 / 任务 /
- *   Calendar / Analysis / 标签），团队空间额外第 6 项「团队管理」
- *   （团队的 settings 路由）；
+ * - 当前工作空间名作为分组标题；七模块（Dashboard / 项目 / 任务 /
+ *   Calendar / Analysis / 标签 / 工作空间管理）对全部工作空间一致，
+ *   不再区分个人/团队模块表；
  * - 「时刻」为顶级模块，入口固定在「账号」分组，不随空间切换；
  * - 「账号」分组待处理邀请入口，pending 数 > 0 时显示红色角标；
  * - 未登录（`data.loggedIn === false`）整体不渲染。
@@ -447,7 +439,8 @@ export function SpaceNavMenu({ data }: SpaceNavMenuProps) {
   const searchParams = useSearchParams();
   const t = useTranslations("nav");
 
-  if (!data.loggedIn) return null;
+  // 登录用户恒有默认工作空间；名册为空只可能是未登录兜底，整体不渲染。
+  if (!data.loggedIn || data.workspaces.length === 0) return null;
 
   const { spaceRef: pathnameSpace } = resolveSpaceLocation(pathname);
   const activeModule = resolveActiveSpaceModule(pathname, searchParams);
@@ -457,15 +450,15 @@ export function SpaceNavMenu({ data }: SpaceNavMenuProps) {
   // 上下文天然按导航隔离。
   const urlSpace = resolveAmbientSpaceRef(
     searchParams.get("space"),
-    data.teams.map((team) => team.slug),
+    data.workspaces.map((workspace) => workspace.slug),
   );
   const spaceRef = isSpacePathname(pathname)
-    ? pathnameSpace
-    : (urlSpace ?? "personal");
-  // 个人空间 6 项、团队空间 6 项；未知 slug 按团队渲染（团队管理路由仍可 404）。
+    ? (pathnameSpace ?? data.workspaces[0].slug)
+    : (urlSpace ?? data.workspaces[0].slug);
   // 「文档」「时刻」已上移为「账号」分组顶级入口（见下方 Link）。
-  const modules = spaceRef === "personal" ? PERSONAL_MODULES : TEAM_MODULES;
-  const spaceLabel = resolveSpaceLabel(spaceRef, data.teams) ?? t("personalSpace");
+  const modules = WORKSPACE_MODULES;
+  const spaceLabel =
+    resolveSpaceLabel(spaceRef, data.workspaces) ?? data.workspaces[0].name;
   const systemLinkSpace = encodeURIComponent(spaceRef);
   const invitesActive =
     pathname === invitesHref() || pathname.startsWith(`${invitesHref()}/`);

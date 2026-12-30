@@ -4,7 +4,12 @@ import { describe, expect, it, vi } from "vitest";
 const {
   requireWorkspaceAccessMock,
   listMembersMock,
-  leaveTeamButtonMock,
+  listGuestProjectsMock,
+  listWorkspaceProjectsMock,
+  getDefaultWorkspaceForUserMock,
+  leaveWorkspaceButtonMock,
+  transferWorkspaceButtonMock,
+  dissolveWorkspaceButtonMock,
   listPendingSentInvitesMock,
   getWorkspaceJoinSettingsMock,
   listWorkspaceJoinRequestsMock,
@@ -13,7 +18,14 @@ const {
 } = vi.hoisted(() => ({
   requireWorkspaceAccessMock: vi.fn(),
   listMembersMock: vi.fn(async () => []),
-  leaveTeamButtonMock: vi.fn(() => null),
+  listGuestProjectsMock: vi.fn(async () => ({})),
+  listWorkspaceProjectsMock: vi.fn<() => Promise<unknown[]>>(async () => []),
+  getDefaultWorkspaceForUserMock: vi.fn<() => Promise<{ id: string } | null>>(
+    async () => null,
+  ),
+  leaveWorkspaceButtonMock: vi.fn(() => null),
+  transferWorkspaceButtonMock: vi.fn(() => null),
+  dissolveWorkspaceButtonMock: vi.fn(() => null),
   listPendingSentInvitesMock: vi.fn(async () => []),
   getWorkspaceJoinSettingsMock: vi.fn(async () => ({
     joinCode: "ABCDEFGH",
@@ -49,7 +61,20 @@ vi.mock("@open-doing/core/features/workspaces/service", async (importOriginal) =
     await importOriginal<
       typeof import("@open-doing/core/features/workspaces/service")
     >();
-  return { ...actual, listMembers: listMembersMock };
+  return {
+    ...actual,
+    listMembers: listMembersMock,
+    listGuestProjects: listGuestProjectsMock,
+    getDefaultWorkspaceForUser: getDefaultWorkspaceForUserMock,
+  };
+});
+
+vi.mock("@open-doing/core/features/projects/service", async (importOriginal) => {
+  const actual =
+    await importOriginal<
+      typeof import("@open-doing/core/features/projects/service")
+    >();
+  return { ...actual, listWorkspaceProjects: listWorkspaceProjectsMock };
 });
 
 vi.mock("@/features/workspaces/invites/service", () => ({
@@ -67,20 +92,20 @@ vi.mock("@/features/workspaces/components/InviteMemberForm", () => ({
 vi.mock("@/features/workspaces/components/MemberList", () => ({
   MemberList: memberListMock,
 }));
-vi.mock("@/features/workspaces/components/RenameTeamForm", () => ({
-  RenameTeamForm: () => null,
+vi.mock("@/features/workspaces/components/RenameWorkspaceForm", () => ({
+  RenameWorkspaceForm: () => null,
 }));
 vi.mock("@/features/workspaces/components/RescindInviteButton", () => ({
   RescindInviteButton: () => null,
 }));
-vi.mock("@/features/workspaces/members/components/DissolveTeamButton", () => ({
-  DissolveTeamButton: () => null,
+vi.mock("@/features/workspaces/members/components/DissolveWorkspaceButton", () => ({
+  DissolveWorkspaceButton: dissolveWorkspaceButtonMock,
 }));
-vi.mock("@/features/workspaces/members/components/LeaveTeamButton", () => ({
-  LeaveTeamButton: leaveTeamButtonMock,
+vi.mock("@/features/workspaces/members/components/LeaveWorkspaceButton", () => ({
+  LeaveWorkspaceButton: leaveWorkspaceButtonMock,
 }));
-vi.mock("@/features/workspaces/members/components/TransferTeamButton", () => ({
-  TransferTeamButton: () => null,
+vi.mock("@/features/workspaces/members/components/TransferWorkspaceButton", () => ({
+  TransferWorkspaceButton: transferWorkspaceButtonMock,
 }));
 vi.mock("@/features/workspaces/joins/components/JoinCodeSettings", () => ({
   JoinCodeSettings: () => null,
@@ -144,6 +169,21 @@ const guest = {
   createdAt: "2026-01-01T00:00:00.000Z",
 };
 
+function ownerAccess() {
+  return {
+    user: guest,
+    workspace,
+    membership: {
+      id: "55555555-5555-5555-5555-555555555555",
+      workspaceId: workspace.id,
+      userId: guest.id,
+      role: "owner",
+      joinedAt: "2026-01-01T00:00:00.000Z",
+    },
+    guestProjectIds: [],
+  };
+}
+
 describe("WorkspaceSettingsPage", () => {
   it("guest 仅渲染工作空间名称与退出入口，不加载成员名册/管理区块", async () => {
     requireWorkspaceAccessMock.mockResolvedValue({
@@ -167,20 +207,117 @@ describe("WorkspaceSettingsPage", () => {
     const elements = collectElements(element);
 
     expect(listMembersMock).not.toHaveBeenCalled();
+    expect(listGuestProjectsMock).not.toHaveBeenCalled();
+    expect(listWorkspaceProjectsMock).not.toHaveBeenCalled();
     expect(listPendingSentInvitesMock).not.toHaveBeenCalled();
     expect(getWorkspaceJoinSettingsMock).not.toHaveBeenCalled();
     expect(listWorkspaceJoinRequestsMock).not.toHaveBeenCalled();
     expect(memberListMock).not.toHaveBeenCalled();
     expect(inviteMemberFormMock).not.toHaveBeenCalled();
 
-    const leaveButton = elements.find((el) => el.type === leaveTeamButtonMock);
+    const leaveButton = elements.find((el) => el.type === leaveWorkspaceButtonMock);
     expect(leaveButton).toBeDefined();
-    expect(leaveButton!.props).toEqual({ teamSlug: workspace.slug });
+    expect(leaveButton!.props).toEqual({ workspaceSlug: workspace.slug });
     expect(texts).toContain(workspace.name);
-    expect(texts).toContain("退出团队");
+    expect(texts).toContain("退出工作空间");
     expect(texts).not.toContain("成员（");
     expect(texts).not.toContain("邀请成员");
     expect(texts).not.toContain("凭码加入");
-    expect(texts).not.toContain("团队信息");
+    expect(texts).not.toContain("工作空间信息");
+  });
+
+  it("owner 视角：成员表带角色/白名单数据，邀请表单带可任命角色与项目选项", async () => {
+    requireWorkspaceAccessMock.mockResolvedValue(ownerAccess());
+    getDefaultWorkspaceForUserMock.mockResolvedValue({ ...workspace, id: workspace.id });
+    listMembersMock.mockResolvedValue([]);
+    listGuestProjectsMock.mockResolvedValue({});
+    listWorkspaceProjectsMock.mockResolvedValue([
+      {
+        id: "66666666-6666-6666-6666-666666666666",
+        name: "官网改版",
+        slug: "website",
+        workspaceId: workspace.id,
+        status: "active",
+        priority: "high",
+        leadId: null,
+        startDate: null,
+        endDate: null,
+        dependencies: [],
+        createdAt: "2026-01-01T00:00:00.000Z",
+        updatedAt: "2026-01-01T00:00:00.000Z",
+      },
+    ]);
+
+    const element = await WorkspaceSettingsPage({
+      params: Promise.resolve({ workspaceSlug: workspace.slug }),
+      searchParams: Promise.resolve({}),
+    });
+    const elements = collectElements(element);
+
+    const inviteForm = elements.find((el) => el.type === inviteMemberFormMock)!;
+    expect(inviteForm.props).toMatchObject({
+      workspaceId: workspace.id,
+      assignableRoles: ["admin", "member", "guest"],
+      projectOptions: [
+        { id: "66666666-6666-6666-6666-666666666666", name: "官网改版" },
+      ],
+    });
+
+    const memberListCall = elements.find((el) => el.type === memberListMock)!;
+    expect(memberListCall.props).toMatchObject({
+      workspaceSlug: workspace.slug,
+      actorRole: "owner",
+      canChangeRole: true,
+      canRemoveMember: true,
+      currentUserId: guest.id,
+    });
+  });
+
+  it("默认工作空间隐藏转让/解散入口；owner 也无退出入口", async () => {
+    requireWorkspaceAccessMock.mockResolvedValue(ownerAccess());
+    getDefaultWorkspaceForUserMock.mockResolvedValue({ ...workspace, id: workspace.id });
+
+    const element = await WorkspaceSettingsPage({
+      params: Promise.resolve({ workspaceSlug: workspace.slug }),
+      searchParams: Promise.resolve({}),
+    });
+    const elements = collectElements(element);
+
+    expect(
+      elements.some((el) => el.type === transferWorkspaceButtonMock),
+    ).toBe(false);
+    expect(
+      elements.some((el) => el.type === dissolveWorkspaceButtonMock),
+    ).toBe(false);
+    expect(
+      elements.some((el) => el.type === leaveWorkspaceButtonMock),
+    ).toBe(false);
+    const text = collectText(element).join(" ");
+    expect(text).not.toContain("转让工作空间");
+    expect(text).not.toContain("解散工作空间");
+  });
+
+  it("非默认工作空间渲染转让/解散入口（owner）", async () => {
+    requireWorkspaceAccessMock.mockResolvedValue(ownerAccess());
+    getDefaultWorkspaceForUserMock.mockResolvedValue({
+      ...workspace,
+      id: "77777777-7777-7777-7777-777777777777",
+    });
+
+    const element = await WorkspaceSettingsPage({
+      params: Promise.resolve({ workspaceSlug: workspace.slug }),
+      searchParams: Promise.resolve({}),
+    });
+    const elements = collectElements(element);
+
+    const transfer = elements.find((el) => el.type === transferWorkspaceButtonMock);
+    const dissolve = elements.find((el) => el.type === dissolveWorkspaceButtonMock);
+    expect(transfer).toBeDefined();
+    expect(transfer!.props).toMatchObject({ workspaceSlug: workspace.slug });
+    expect(dissolve).toBeDefined();
+    expect(dissolve!.props).toMatchObject({
+      workspaceSlug: workspace.slug,
+      workspaceName: workspace.name,
+    });
   });
 });
