@@ -11,8 +11,8 @@ import { MilestoneCarousel } from "./MilestoneCarousel";
 
 /** 重要节点列表入参。 */
 export interface MilestoneListProps {
-  /** 团队 slug，用于拼 Kanban 链接。 */
-  teamSlug: string;
+  /** 工作空间 slug，用于拼 Kanban 链接。 */
+  workspaceSlug: string;
   /** 未完成任务（服务端已按截止日期升序、封顶 10 条）。 */
   tasks: MilestoneTaskItem[];
   /** 今天（Asia/Shanghai，`YYYY-MM-DD`），用于计算逾期天数。 */
@@ -27,7 +27,7 @@ export interface MilestoneListProps {
  * 与同排「项目健康度」等高（grid stretch），见 2026-11-18 视觉反馈。
  */
 export async function MilestoneList({
-  teamSlug,
+  workspaceSlug,
   tasks,
   today,
 }: MilestoneListProps) {
@@ -52,7 +52,7 @@ export async function MilestoneList({
 
       <div className="mt-3">
         <Link
-          href={moduleHref(teamSlug, "tasks")}
+          href={moduleHref(workspaceSlug, "tasks")}
           className="inline-flex min-h-8 items-center rounded-[var(--radius-btn)] px-2 -ml-2 text-[13px] font-medium text-[var(--purple-600)] no-underline transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--purple-700)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--purple-600)]"
         >
           {t("viewAllTasks")}

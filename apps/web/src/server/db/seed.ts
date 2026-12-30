@@ -19,9 +19,10 @@
  *   / `displayUsername`），同时写入 credential 账号行，密码为
  *   `seed-password`（AGENTS.md 记录的开发登录方式）；
  * - 密码哈希使用 better-auth 的 `hashPassword`（与登录校验同一算法）。
- * - 角色映射与原型一致：周牧为团队所有者（owner），林夏为管理员（admin），
- *   其余成员为 member。owner 仅用于转让/解散等重要操作，管理员可重命名、
- *   邀请、移除成员和管理项目。
+ * - 角色映射与原型一致：周牧为「增长突击队」工作空间所有者（owner），林夏为
+ *   管理员（admin），其余成员为 member。owner 仅用于转让/解散等重要操作，
+ *   管理员可重命名、邀请、移除成员和管理项目。
+ * - 每位种子用户另有一个自己的默认工作空间（个人项目与零散任务归属其中）。
  * - 仅读取 `DATABASE_URL`（开发库），绝不触碰测试库 / e2e 库。
  */
 import type { TaskStatus } from "@open-doing/types";
@@ -32,6 +33,7 @@ import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { fileURLToPath } from "node:url";
 import postgres from "postgres";
 
+import { createDefaultWorkspaceForUser } from "@open-doing/core/features/workspaces/service";
 import { generateJoinCode } from "@open-doing/core/lib/join-code";
 import { todayInShanghai } from "@open-doing/core/lib/today";
 import * as schema from "@open-doing/core/server/db/schema";
@@ -41,9 +43,9 @@ import {
   projects,
   subtasks,
   tasks,
-  teamMemberships,
-  teams,
   users,
+  workspaceMemberships,
+  workspaces,
 } from "@open-doing/core/server/db/schema";
 
 /** 迁移目录：packages/core/drizzle（相对本文件定位，不依赖执行 cwd）。 */
@@ -77,7 +79,7 @@ interface SeedProject {
   description: string;
 }
 
-/** 团队「增长突击队」下的 3 个项目。 */
+/** 工作空间「增长突击队」下的 3 个项目。 */
 const TEAM_PROJECTS: readonly SeedProject[] = [
   {
     key: "website",
@@ -99,7 +101,7 @@ const TEAM_PROJECTS: readonly SeedProject[] = [
   },
 ];
 
-/** 林夏的 2 个个人项目（仅本人可见）。 */
+/** 林夏默认工作空间下的 2 个项目（仅本人可见）。 */
 const PERSONAL_PROJECTS: readonly SeedProject[] = [
   {
     key: "learning",
@@ -114,8 +116,6 @@ const PERSONAL_PROJECTS: readonly SeedProject[] = [
     description: "需要定期处理的生活事项。",
   },
 ];
-
-const TEAM_PROJECT_KEYS = new Set<ProjectKey>(TEAM_PROJECTS.map((project) => project.key));
 
 interface SeedSubtask {
   title: string;
@@ -153,7 +153,7 @@ interface SeedTask {
  * 为覆盖「今天临期」状态而新增，截止日期偏移记为 0（即今天）。
  */
 const SEED_TASKS: readonly SeedTask[] = [
-  // ---- 团队项目：官网改版 ----
+  // ---- 工作空间项目：官网改版 ----
   {
     project: "website",
     title: "完成首页新版视觉稿",
@@ -297,7 +297,7 @@ const SEED_TASKS: readonly SeedTask[] = [
     dueOffset: -7,
   },
 
-  // ---- 团队项目：移动端 2.0 ----
+  // ---- 工作空间项目：移动端 2.0 ----
   {
     project: "mobile",
     title: "推送权限引导弹窗交互",
@@ -319,7 +319,7 @@ const SEED_TASKS: readonly SeedTask[] = [
     dueOffset: -5,
   },
 
-  // ---- 团队项目：Q4 用户增长活动 ----
+  // ---- 工作空间项目：Q4 用户增长活动 ----
   {
     project: "growth",
     title: "活动落地页埋点方案",
@@ -342,7 +342,7 @@ const SEED_TASKS: readonly SeedTask[] = [
     dueOffset: 0,
   },
 
-  // ---- 个人项目：学习成长 ----
+  // ---- 个人工作空间项目：学习成长 ----
   {
     project: "learning",
     title: "读书笔记：《项目管理实战》第 4–6 章",
@@ -433,7 +433,7 @@ const SEED_TASKS: readonly SeedTask[] = [
     dueOffset: 10,
   },
 
-  // ---- 个人项目：生活琐事 ----
+  // ---- 个人工作空间项目：生活琐事 ----
   {
     project: "life",
     title: "预约年度体检",
@@ -442,7 +442,7 @@ const SEED_TASKS: readonly SeedTask[] = [
     dueOffset: 4,
   },
 
-  // ---- 零散个人任务（不归属项目） ----
+  // ---- 零散任务（不归属项目，落在负责人默认工作空间） ----
   {
     project: null,
     title: "整理本周工作周报",
@@ -488,12 +488,6 @@ function requireId(map: Map<string, string>, key: string): string {
   const id = map.get(key);
   if (!id) throw new Error(`seed 内部错误：找不到 ${key} 的数据库 ID`);
   return id;
-}
-
-/** 为个人任务推导 spaceType；无项目的零散任务按个人空间处理。 */
-function resolveSpaceType(project: ProjectKey | null): "personal" | "team" {
-  if (project === null) return "personal";
-  return TEAM_PROJECT_KEYS.has(project) ? "team" : "personal";
 }
 
 async function seed(): Promise<void> {
@@ -563,8 +557,22 @@ async function seed(): Promise<void> {
         }),
       );
 
-      const [team] = await tx
-        .insert(teams)
+      // 复用注册流程的同一入口（幂等）：在当前事务内创建，避免嵌套事务。
+      const defaultWorkspaceIdByName = new Map<string, string>();
+      for (const user of SEED_USERS) {
+        const workspace = await createDefaultWorkspaceForUser(
+          {
+            id: requireId(userIdByName, user.username),
+            name: user.username,
+            username: user.username,
+          },
+          tx,
+        );
+        defaultWorkspaceIdByName.set(user.username, workspace.id);
+      }
+
+      const [teamWorkspace] = await tx
+        .insert(workspaces)
         .values({
           name: "增长突击队",
           slug: "growth-squad",
@@ -572,12 +580,12 @@ async function seed(): Promise<void> {
           ownerId: requireId(userIdByName, "周牧"),
           createdAt: timestampFromOffset(today, -21, 10),
         })
-        .returning({ id: teams.id });
-      if (!team) throw new Error("seed 内部错误：团队创建失败");
+        .returning({ id: workspaces.id });
+      if (!teamWorkspace) throw new Error("seed 内部错误：工作空间创建失败");
 
-      await tx.insert(teamMemberships).values(
+      await tx.insert(workspaceMemberships).values(
         SEED_USERS.map((user) => ({
-          teamId: team.id,
+          workspaceId: teamWorkspace.id,
           userId: requireId(userIdByName, user.username),
           role: user.role,
           joinedAt: timestampFromOffset(today, -21, 10),
@@ -588,8 +596,7 @@ async function seed(): Promise<void> {
         .insert(projects)
         .values(
           TEAM_PROJECTS.map((project) => ({
-            teamId: team.id,
-            ownerId: null,
+            workspaceId: teamWorkspace.id,
             name: project.name,
             slug: project.slug,
             description: project.description,
@@ -602,8 +609,7 @@ async function seed(): Promise<void> {
         .insert(projects)
         .values(
           PERSONAL_PROJECTS.map((project) => ({
-            teamId: null,
-            ownerId: requireId(userIdByName, "林夏"),
+            workspaceId: requireId(defaultWorkspaceIdByName, "林夏"),
             name: project.name,
             slug: project.slug,
             description: project.description,
@@ -613,15 +619,21 @@ async function seed(): Promise<void> {
         .returning({ id: projects.id, slug: projects.slug });
 
       const projectIdByKey = new Map<string, string>();
+      const projectWorkspaceIdByKey = new Map<string, string>();
       for (const project of TEAM_PROJECTS) {
         const row = teamProjectRows.find((candidate) => candidate.slug === project.slug);
-        if (!row) throw new Error(`seed 内部错误：团队项目 ${project.slug} 创建失败`);
+        if (!row) throw new Error(`seed 内部错误：工作空间项目 ${project.slug} 创建失败`);
         projectIdByKey.set(project.key, row.id);
+        projectWorkspaceIdByKey.set(project.key, teamWorkspace.id);
       }
       for (const project of PERSONAL_PROJECTS) {
         const row = personalProjectRows.find((candidate) => candidate.slug === project.slug);
-        if (!row) throw new Error(`seed 内部错误：个人项目 ${project.slug} 创建失败`);
+        if (!row) throw new Error(`seed 内部错误：个人工作空间项目 ${project.slug} 创建失败`);
         projectIdByKey.set(project.key, row.id);
+        projectWorkspaceIdByKey.set(
+          project.key,
+          requireId(defaultWorkspaceIdByName, "林夏"),
+        );
       }
 
       let taskCount = 0;
@@ -639,13 +651,16 @@ async function seed(): Promise<void> {
             ? timestampFromOffset(today, seedTask.dueOffset ?? -1, 18)
             : createdAt;
 
+        const ownerName = seedTask.assignee ?? "林夏";
         const [task] = await tx
           .insert(tasks)
           .values({
+            workspaceId: seedTask.project
+              ? requireId(projectWorkspaceIdByKey, seedTask.project)
+              : requireId(defaultWorkspaceIdByName, ownerName),
             projectId: seedTask.project
               ? requireId(projectIdByKey, seedTask.project)
               : null,
-            spaceType: resolveSpaceType(seedTask.project),
             title: seedTask.title,
             description: seedTask.description ?? null,
             status: seedTask.status,
@@ -656,10 +671,7 @@ async function seed(): Promise<void> {
               seedTask.dueOffset === null
                 ? null
                 : dateFromOffset(today, seedTask.dueOffset),
-            createdById: requireId(
-              userIdByName,
-              seedTask.assignee ?? "林夏",
-            ),
+            createdById: requireId(userIdByName, ownerName),
             createdAt,
             updatedAt,
             completedAt: seedTask.status === "done" ? updatedAt : null,
@@ -703,6 +715,7 @@ async function seed(): Promise<void> {
 
       return {
         users: userRows.length,
+        defaultWorkspaces: defaultWorkspaceIdByName.size,
         projects: teamProjectRows.length + personalProjectRows.length,
         tasks: taskCount,
         subtasks: subtaskCount,
@@ -711,8 +724,8 @@ async function seed(): Promise<void> {
     });
 
     console.log(
-      `seed 完成：${summary.users} 位用户、1 个团队、${summary.projects} 个项目、` +
-        `${summary.tasks} 个任务、${summary.subtasks} 个子任务、${summary.comments} 条评论。`,
+      `seed 完成：${summary.users} 位用户、1 个团队工作空间、${summary.defaultWorkspaces} 个默认工作空间、` +
+        `${summary.projects} 个项目、${summary.tasks} 个任务、${summary.subtasks} 个子任务、${summary.comments} 条评论。`,
     );
     console.log("种子用户：林夏（doing_x7k2m9）。");
   } finally {

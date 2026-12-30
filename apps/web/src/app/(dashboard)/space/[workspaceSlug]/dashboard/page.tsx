@@ -242,7 +242,7 @@ export default async function WorkspaceDashboardPage(
         </Panel>
 
         <MilestoneList
-          teamSlug={workspace.slug}
+          workspaceSlug={workspace.slug}
           tasks={overview.milestoneTasks}
           today={today}
         />
