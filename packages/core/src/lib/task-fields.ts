@@ -3,10 +3,7 @@ import type { TaskPriority, TaskStatus } from "@open-doing/types";
 import { DomainError } from "./domain-error";
 
 /**
- * 任务字段校验（团队任务轨道 J 专用）。
- *
- * 与个人任务轨道 `features/personal/tasks/service.ts` 的规则逐字一致；
- * J 轨道不改动个人目录，故在此抽出共享纯函数供团队任务复用。
+ * 任务字段校验（工作空间任务服务共用）。
  */
 
 /** 任务标题长度上限（与表单校验一致）。 */
