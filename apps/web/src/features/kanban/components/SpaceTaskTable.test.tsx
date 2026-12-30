@@ -6,34 +6,33 @@ import { createRoot, type Root } from "react-dom/client";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Tag, TaskPriority, TaskStatus } from "@open-doing/types";
+import type {
+  Tag,
+  TaskPriority,
+  TaskStatus,
+  WorkspaceRole,
+} from "@open-doing/types";
 import type { AppLocale } from "@open-doing/core/i18n/config";
 import zh from "@/i18n/messages/zh.json";
 
 /**
- * 空间级任务表格探针：jsdom + React 官方 act 的最小探针写法
+ * 工作空间任务表格探针：jsdom + React 官方 act 的最小探针写法
  * （仓库 vitest 是 node 环境、无 @testing-library）。
  * Server Actions 与 sonner 走 vi.hoisted mock，断言入参形状与回滚路径。
  */
 
 const {
   refresh,
-  updatePersonalTaskAction,
-  updatePersonalTasksAction,
-  deletePersonalTasksAction,
-  updateTeamTaskAction,
-  updateTeamTasksAction,
-  deleteTeamTasksAction,
+  updateWorkspaceTaskAction,
+  updateWorkspaceTasksAction,
+  deleteWorkspaceTasksAction,
   toastError,
   toastSuccess,
 } = vi.hoisted(() => ({
   refresh: vi.fn(),
-  updatePersonalTaskAction: vi.fn(),
-  updatePersonalTasksAction: vi.fn(),
-  deletePersonalTasksAction: vi.fn(),
-  updateTeamTaskAction: vi.fn(),
-  updateTeamTasksAction: vi.fn(),
-  deleteTeamTasksAction: vi.fn(),
+  updateWorkspaceTaskAction: vi.fn(),
+  updateWorkspaceTasksAction: vi.fn(),
+  deleteWorkspaceTasksAction: vi.fn(),
   toastError: vi.fn(),
   toastSuccess: vi.fn(),
 }));
@@ -41,7 +40,7 @@ const {
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh }),
   // TaskProjectFilter（TasksViewTabs 右侧）读取路径拼 push URL。
-  usePathname: () => "/space/personal/tasks",
+  usePathname: () => "/space/acme/tasks",
   useSearchParams: () => new URLSearchParams(),
 }));
 
@@ -54,29 +53,30 @@ vi.mock("sonner", () => ({
   toast: { error: toastError, success: toastSuccess },
 }));
 
-vi.mock("@/features/personal/tasks/actions", () => ({
-  updatePersonalTaskAction,
-  updatePersonalTasksAction,
-  deletePersonalTasksAction,
-}));
-
 vi.mock("@/features/tasks/actions", () => ({
-  updateTeamTaskAction,
-  updateTeamTasksAction,
-  deleteTeamTasksAction,
+  updateWorkspaceTaskAction,
+  updateWorkspaceTasksAction,
+  deleteWorkspaceTasksAction,
 }));
 
-import type { KanbanCardItem, TeamKanbanCardItem } from "@open-doing/core/features/kanban/service";
+import type { KanbanCardItem } from "@open-doing/core/features/kanban/service";
 
 const { SpaceTaskTable } = await import("./SpaceTaskTable");
 const { TasksViewTabs } = await import("./TasksViewTabs");
 const { sortTaskRows, DEFAULT_LIST_FILTERS } = await import("../sort-task-rows");
 const { ListFiltersProvider } = await import("../list-filters-context");
 
+const WORKSPACE_ID = "ws-1";
+const WORKSPACE_SLUG = "acme";
+
+/** 统一详情路由：`/space/{workspaceSlug}/tasks/{taskId}`。 */
+function taskHref(taskId: string): string {
+  return `/space/${WORKSPACE_SLUG}/tasks/${taskId}`;
+}
+
 const tag: Tag = {
   id: "tag-1",
-  teamId: null,
-  ownerId: null,
+  workspaceId: WORKSPACE_ID,
   name: "设计",
   color: "purple",
   type: "task",
@@ -84,7 +84,7 @@ const tag: Tag = {
   createdAt: "2026-11-01T00:00:00.000Z",
 };
 
-function personalRow(overrides: Partial<KanbanCardItem>): KanbanCardItem {
+function workspaceRow(overrides: Partial<KanbanCardItem>): KanbanCardItem {
   return {
     id: "row-1",
     title: "任务",
@@ -98,12 +98,14 @@ function personalRow(overrides: Partial<KanbanCardItem>): KanbanCardItem {
     subtaskDone: 0,
     completedAt: null,
     tags: [],
+    assigneeId: null,
+    assigneeName: null,
     ...overrides,
   };
 }
 
 /** 排序断言夹具：A(11-20 高) < D(11-20 中) < B(11-25 低) < C(无截止)。 */
-const rowA = personalRow({
+const rowA = workspaceRow({
   id: "row-a",
   title: "任务A",
   priority: "high",
@@ -112,9 +114,9 @@ const rowA = personalRow({
   subtaskDone: 1,
   tags: [tag],
 });
-const rowB = personalRow({ id: "row-b", title: "任务B", priority: "low", dueDate: "2026-11-25" });
-const rowC = personalRow({ id: "row-c", title: "任务C", dueDate: null });
-const rowD = personalRow({ id: "row-d", title: "任务D", dueDate: "2026-11-20" });
+const rowB = workspaceRow({ id: "row-b", title: "任务B", priority: "low", dueDate: "2026-11-25" });
+const rowC = workspaceRow({ id: "row-c", title: "任务C", dueDate: null });
+const rowD = workspaceRow({ id: "row-d", title: "任务D", dueDate: "2026-11-20" });
 
 const TODAY = "2026-11-22";
 
@@ -164,7 +166,7 @@ describe("sortTaskRows（截止升序 + null 最后 + 同日优先级）", () =>
   });
 });
 
-describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
+describe("SpaceTaskTable（工作空间列表视图）", () => {
   let container: HTMLDivElement;
   let root: Root;
 
@@ -192,48 +194,27 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
     });
   }
 
-  function renderPersonal(rows: KanbanCardItem[] = [rowA, rowB, rowC, rowD]): void {
-    renderTable(
-      <SpaceTaskTable
-        variant="personal"
-        rows={rows}
-        today={TODAY}
-        taskHrefs={{
-          [rowA.id]: `/personal/tasks/${rowA.id}`,
-          [rowB.id]: `/personal/tasks/${rowB.id}`,
-          [rowC.id]: `/personal/tasks/${rowC.id}`,
-          [rowD.id]: `/personal/tasks/${rowD.id}`,
-        }}
-      />,
-    );
+  function hrefsFor(rows: KanbanCardItem[]): Record<string, string> {
+    return Object.fromEntries(rows.map((row) => [row.id, taskHref(row.id)]));
   }
 
-  function renderTeam(
-    rows: TeamKanbanCardItem[] = [
-      {
-        ...rowA,
-        assigneeId: "user-1",
-        assigneeName: "王工",
-      },
-      { ...rowB, id: "row-u", title: "任务U", assigneeId: null, assigneeName: null },
-    ],
-    access: { role?: "owner" | "admin" | "member"; actorId?: string } = {},
+  function renderWorkspace(
+    rows: KanbanCardItem[] = [rowA, rowB, rowC, rowD],
+    access: { role?: WorkspaceRole; actorId?: string } = {},
   ): void {
     renderTable(
       <SpaceTaskTable
-        variant="team"
         rows={rows}
         today={TODAY}
-        taskHrefs={{ [rowA.id]: `/team/projects/site/tasks/${rowA.id}` }}
-        teamId="team-1"
-        teamSlug="site"
+        taskHrefs={hrefsFor(rows)}
+        workspaceId={WORKSPACE_ID}
         role={access.role ?? "owner"}
         actorId={access.actorId ?? "user-1"}
       />,
     );
   }
 
-  function renderPersonalWithFilters(
+  function renderWorkspaceWithFilters(
     filters: typeof DEFAULT_LIST_FILTERS,
     rows: KanbanCardItem[] = [rowA, rowB, rowC, rowD],
   ): void {
@@ -242,28 +223,28 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
         value={{ filters, setFilter: () => {}, tagOptions: [], milestoneOptions: [] }}
       >
         <SpaceTaskTable
-          variant="personal"
           rows={rows}
           today={TODAY}
           taskHrefs={{}}
+          workspaceId={WORKSPACE_ID}
+          role="owner"
+          actorId="user-1"
         />
       </ListFiltersProvider>,
     );
   }
 
-  function renderTeamProject(
-    rows: TeamKanbanCardItem[] = [
+  function renderWorkspaceProject(
+    rows: KanbanCardItem[] = [
       { ...rowA, assigneeId: "user-1", assigneeName: "王工" },
     ],
   ): void {
     renderTable(
       <SpaceTaskTable
-        variant="team"
         rows={rows}
         today={TODAY}
-        taskHrefs={{ [rowA.id]: `/team/projects/site/tasks/${rowA.id}` }}
-        teamId="team-1"
-        teamSlug="site"
+        taskHrefs={hrefsFor(rows)}
+        workspaceId={WORKSPACE_ID}
         role="owner"
         actorId="user-1"
         taskOrigin="project"
@@ -311,8 +292,8 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
     );
   }
 
-  it("个人列表：8 列无操作列，行按排序输出", () => {
-    renderPersonal();
+  it("工作空间列表：统一列序（无操作列），行按排序输出", () => {
+    renderWorkspace();
 
     expect(headers()).toEqual([
       "",
@@ -322,6 +303,7 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
       zh.tags.tagNameLabel,
       zh.tasks.priority,
       zh.tasks.statusLabel,
+      zh.tasks.assigneeLabel,
       zh.tasks.colProgress,
       zh.tasks.dueDateLabel,
     ]);
@@ -333,15 +315,15 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
   });
 
   it("标题是 <a href={taskHrefs[id]}>，文本为任务标题", () => {
-    renderPersonal();
+    renderWorkspace();
 
     const link = document.querySelector("tbody tr td:nth-child(2) a");
-    expect(link?.getAttribute("href")).toBe(`/personal/tasks/${rowA.id}`);
+    expect(link?.getAttribute("href")).toBe(taskHref(rowA.id));
     expect(link?.textContent).toBe("任务A");
   });
 
   it("显示项目归属（色点+名称）与标签 pills", () => {
-    renderPersonal();
+    renderWorkspace();
 
     const projectCell = document.querySelector(
       "tbody tr:first-child td:nth-child(3)",
@@ -358,13 +340,13 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
   });
 
   it("子任务进度文案用 tasks.tableSubtasksProgress（1/2 子任务 · 50%）", () => {
-    renderPersonal();
+    renderWorkspace();
 
     expect(document.body.textContent).toContain("1/2 子任务 · 50%");
   });
 
   it("截止列照抄 board 的 DueLabel 口径（逾期红 / 无截止占位，用 today prop）", () => {
-    renderPersonal();
+    renderWorkspace();
 
     const dueCells = Array.from(
       document.querySelectorAll("tbody tr td:last-child"),
@@ -380,27 +362,22 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
     ).not.toBeNull();
   });
 
-  it("团队列表：状态后插入负责人列，未指派显示 tasks.unassigned", () => {
-    renderTeam();
-
-    expect(headers()).toEqual([
-      "",
-      zh.tasks.colTask,
-      zh.tasks.projectLabel,
-      zh.tasks.colMilestone,
-      zh.tags.tagNameLabel,
-      zh.tasks.priority,
-      zh.tasks.statusLabel,
-      zh.tasks.assigneeLabel,
-      zh.tasks.colProgress,
-      zh.tasks.dueDateLabel,
+  it("负责人列紧跟状态列：已指派显示姓名，未指派显示 tasks.unassigned", () => {
+    renderWorkspace([
+      { ...rowA, assigneeId: "user-1", assigneeName: "王工" },
+      { ...rowB, id: "row-u", title: "任务U", assigneeId: null, assigneeName: null },
     ]);
+
+    const heads = headers();
+    expect(heads.indexOf(zh.tasks.assigneeLabel)).toBe(
+      heads.indexOf(zh.tasks.statusLabel) + 1,
+    );
     expect(document.body.textContent).toContain("王工");
     expect(document.body.textContent).toContain(zh.tasks.unassigned);
   });
 
   it("项目上下文（taskOrigin=project）：去掉所属项目列，表头少一列", () => {
-    renderTeamProject();
+    renderWorkspaceProject();
 
     expect(headers()).toEqual([
       "",
@@ -416,7 +393,7 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
   });
 
   it("项目上下文：标题列后紧邻里程碑列（行单元格同步少一列）", () => {
-    renderTeamProject();
+    renderWorkspaceProject();
 
     const secondCell = document.querySelector(
       "tbody tr:first-child td:nth-child(3)",
@@ -425,7 +402,7 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
   });
 
   it("项目上下文：截止列只显示日期，完整文案进 title", () => {
-    renderTeamProject();
+    renderWorkspaceProject();
 
     const lastCells = Array.from(
       document.querySelectorAll("tbody tr td:last-child span[title]"),
@@ -441,8 +418,8 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
     ).toBe(true);
   });
 
-  it("overflow 门控：任务模块（个人/团队）用 861 桌面断点，吸顶全开", () => {
-    renderTeam();
+  it("overflow 门控：任务模块用 861 桌面断点，吸顶全开", () => {
+    renderWorkspace();
 
     const table = document.querySelector('[data-testid="space-task-table"]')!;
     expect(table.parentElement!.className).toContain(
@@ -461,8 +438,8 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
     expect(table.querySelectorAll("th")[1]!.className).not.toContain("sticky top");
   });
 
-  it("overflow 门控：团队项目上下文用 980 阈值，与最小表宽一致", () => {
-    renderTeamProject();
+  it("overflow 门控：项目上下文用 980 阈值，与最小表宽一致", () => {
+    renderWorkspaceProject();
 
     const table = document.querySelector('[data-testid="space-task-table"]')!;
     expect(table.parentElement!.className).toContain(
@@ -477,7 +454,7 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
   });
 
   it("列宽定界：table-fixed + colgroup 定宽，内容不再撑宽表格", () => {
-    renderTeamProject();
+    renderWorkspaceProject();
 
     const table = document.querySelector('[data-testid="space-task-table"]')!;
     expect(table.className).toContain("table-fixed");
@@ -499,31 +476,26 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
     expect((table as HTMLTableElement).style.minWidth).toBe("980px");
   });
 
-  it("个人任务表保留较窄的最小内容宽度", () => {
-    renderPersonal();
+  it("最小内容宽度按入口统一：任务模块 1080、项目上下文 980", () => {
+    renderWorkspace();
 
-    const table = document.querySelector<HTMLTableElement>('[data-testid="space-task-table"]')!;
-    expect(table.style.minWidth).toBe("920px");
-  });
-
-  it("个人项目上下文使用更窄的 880 数据面门控", () => {
-    renderTable(
-      <SpaceTaskTable
-        variant="personal"
-        rows={[rowA]}
-        today={TODAY}
-        taskHrefs={{ [rowA.id]: `/personal/tasks/${rowA.id}` }}
-        taskOrigin="project"
-      />,
+    const moduleTable = document.querySelector<HTMLTableElement>('[data-testid="space-task-table"]')!;
+    expect(moduleTable.style.minWidth).toBe("1080px");
+    expect(moduleTable.parentElement!.className).toContain(
+      "@min-[861px]:overflow-visible",
     );
 
-    const table = document.querySelector<HTMLTableElement>('[data-testid="space-task-table"]')!;
-    expect(table.style.minWidth).toBe("880px");
-    expect(table.parentElement!.className).toContain("@min-[880px]:overflow-visible");
+    renderWorkspaceProject();
+
+    const projectTable = document.querySelector<HTMLTableElement>('[data-testid="space-task-table"]')!;
+    expect(projectTable.style.minWidth).toBe("980px");
+    expect(projectTable.parentElement!.className).toContain(
+      "@min-[980px]:overflow-visible",
+    );
   });
 
   it("任务模块截止列保持全文可见：非紧凑列宽 180（全文 nowrap ~150px + padding）", () => {
-    renderTeam();
+    renderWorkspace();
 
     const table = document.querySelector('[data-testid="space-task-table"]')!;
     const dueTh = table.querySelector("th:last-child")!;
@@ -535,10 +507,10 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
 
   it("里程碑列：关联显示名称，未关联显示 —", () => {
     const rows = [
-      personalRow({ id: "m-1", title: "有里程碑", milestoneName: "上线" }),
-      personalRow({ id: "m-2", title: "无里程碑", milestoneName: null }),
+      workspaceRow({ id: "m-1", title: "有里程碑", milestoneName: "上线" }),
+      workspaceRow({ id: "m-2", title: "无里程碑", milestoneName: null }),
     ];
-    renderPersonal(rows);
+    renderWorkspace(rows);
 
     const heads = headers();
     expect(heads.indexOf(zh.tasks.colMilestone)).toBe(
@@ -550,7 +522,7 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
   });
 
   it("rows 为空：渲染 EmptyState（kanban.listEmptyTitle / listEmptyDescription）", () => {
-    renderPersonal([]);
+    renderWorkspace([]);
 
     expect(
       document.querySelector('[data-testid="space-task-table"]'),
@@ -560,20 +532,20 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
   });
 
   it("状态列：每行单个 pill，文本为当前状态；可编辑行 pill 可点", () => {
-    renderPersonal([
-      personalRow({
+    renderWorkspace([
+      workspaceRow({
         id: "r-todo",
         title: "待办行",
         status: "todo",
         dueDate: "2026-11-20",
       }),
-      personalRow({
+      workspaceRow({
         id: "r-progress",
         title: "进行行",
         status: "in_progress",
         dueDate: "2026-11-21",
       }),
-      personalRow({
+      workspaceRow({
         id: "r-done",
         title: "完成行",
         status: "done",
@@ -598,8 +570,8 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
   });
 
   it("点击 pill 弹出三项状态菜单：当前项禁用并打勾，点击非当前项改状态", async () => {
-    updatePersonalTaskAction.mockResolvedValue({ ok: true, data: {} });
-    renderPersonal([personalRow({ id: "row-single", title: "任务S" })]);
+    updateWorkspaceTaskAction.mockResolvedValue({ ok: true, data: {} });
+    renderWorkspace([workspaceRow({ id: "row-single", title: "任务S" })]);
 
     openStatusMenu();
     const items = Array.from(
@@ -627,33 +599,16 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
       await Promise.resolve();
     });
 
-    expect(updatePersonalTaskAction).toHaveBeenCalledTimes(1);
-    expect(updatePersonalTaskAction).toHaveBeenCalledWith("row-single", {
+    expect(updateWorkspaceTaskAction).toHaveBeenCalledTimes(1);
+    expect(updateWorkspaceTaskAction).toHaveBeenCalledWith("row-single", {
+      workspaceId: WORKSPACE_ID,
       status: "in_progress",
     });
     expect(refresh).toHaveBeenCalled();
   });
 
-  it("团队行状态切换：updateTeamTaskAction 以 { teamId, status } 调用", async () => {
-    updateTeamTaskAction.mockResolvedValue({ ok: true, data: {} });
-    renderTeam([{ ...rowA, assigneeId: "user-1", assigneeName: "王工" }]);
-
-    openStatusMenu();
-    await act(async () => {
-      clickStatusItem("in_progress");
-      await Promise.resolve();
-      await Promise.resolve();
-    });
-
-    expect(updateTeamTaskAction).toHaveBeenCalledTimes(1);
-    expect(updateTeamTaskAction).toHaveBeenCalledWith(rowA.id, {
-      teamId: "team-1",
-      status: "in_progress",
-    });
-  });
-
   it("不可编辑行 pill 纯展示：disabled（member 改他人任务）", () => {
-    renderTeam([{ ...rowA, assigneeId: "user-1", assigneeName: "王工" }], {
+    renderWorkspace([{ ...rowA, assigneeId: "user-1", assigneeName: "王工" }], {
       role: "member",
       actorId: "user-2",
     });
@@ -664,11 +619,11 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
   });
 
   it("状态切换失败：回滚乐观状态并 toast 错误", async () => {
-    updatePersonalTaskAction.mockResolvedValue({
+    updateWorkspaceTaskAction.mockResolvedValue({
       ok: false,
       errors: { form: "没有权限执行该操作" },
     });
-    renderPersonal([personalRow({ id: "row-single", title: "任务S" })]);
+    renderWorkspace([workspaceRow({ id: "row-single", title: "任务S" })]);
 
     openStatusMenu();
     await act(async () => {
@@ -687,14 +642,14 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
 
   it("变更进行中：全表 pill 一并禁用，pending 行 pill 内显示 spinner", async () => {
     let resolveAction: (value: { ok: true; data: object }) => void = () => {};
-    updatePersonalTaskAction.mockReturnValue(
+    updateWorkspaceTaskAction.mockReturnValue(
       new Promise<{ ok: true; data: object }>((resolve) => {
         resolveAction = resolve;
       }),
     );
-    renderPersonal([
-      personalRow({ id: "row-1", title: "任务1" }),
-      personalRow({ id: "row-2", title: "任务2" }),
+    renderWorkspace([
+      workspaceRow({ id: "row-1", title: "任务1" }),
+      workspaceRow({ id: "row-2", title: "任务2" }),
     ]);
 
     openStatusMenu();
@@ -718,7 +673,7 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
   });
 
   it("状态 pill 单行展示：文本 + chevron 不折行", () => {
-    renderPersonalWithFilters(DEFAULT_LIST_FILTERS, [rowA]);
+    renderWorkspaceWithFilters(DEFAULT_LIST_FILTERS, [rowA]);
 
     const pill = document.querySelector('[data-testid="task-status-pill"]');
     expect(pill?.className).toContain("whitespace-nowrap");
@@ -726,7 +681,7 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
 
   it("本地行过滤：status / priority 各自收窄，all 不过滤（项目过滤已交还服务端）", () => {
     const rows = [
-      personalRow({
+      workspaceRow({
         id: "f-1",
         title: "过滤A",
         status: "todo",
@@ -734,7 +689,7 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
         projectId: "p1",
         dueDate: "2026-11-20",
       }),
-      personalRow({
+      workspaceRow({
         id: "f-2",
         title: "过滤B",
         status: "todo",
@@ -742,7 +697,7 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
         projectId: "p1",
         dueDate: "2026-11-21",
       }),
-      personalRow({
+      workspaceRow({
         id: "f-3",
         title: "过滤C",
         status: "done",
@@ -752,16 +707,16 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
       }),
     ];
 
-    renderPersonalWithFilters(DEFAULT_LIST_FILTERS, rows);
+    renderWorkspaceWithFilters(DEFAULT_LIST_FILTERS, rows);
     expect(bodyRows()).toHaveLength(3);
 
-    renderPersonalWithFilters(
+    renderWorkspaceWithFilters(
       { ...DEFAULT_LIST_FILTERS, status: "todo" },
       rows,
     );
     expect(bodyRows()).toHaveLength(2);
 
-    renderPersonalWithFilters(
+    renderWorkspaceWithFilters(
       { ...DEFAULT_LIST_FILTERS, priority: "high" },
       rows,
     );
@@ -770,7 +725,7 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
 
   it("本地行过滤：status + priority 交集组合", () => {
     const rows = [
-      personalRow({
+      workspaceRow({
         id: "c-1",
         title: "交集命中",
         status: "todo",
@@ -778,7 +733,7 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
         projectId: "p1",
         dueDate: "2026-11-20",
       }),
-      personalRow({
+      workspaceRow({
         id: "c-2",
         title: "优先级不符",
         status: "todo",
@@ -786,7 +741,7 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
         projectId: "p1",
         dueDate: "2026-11-21",
       }),
-      personalRow({
+      workspaceRow({
         id: "c-4",
         title: "状态不符",
         status: "in_progress",
@@ -796,7 +751,7 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
       }),
     ];
 
-    renderPersonalWithFilters(
+    renderWorkspaceWithFilters(
       {
         status: "todo",
         priority: "high",
@@ -814,11 +769,11 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
 
   it("标签筛选按 tag id 收窄；无标签行在标签筛选下被排除", () => {
     const rows = [
-      personalRow({ id: "tg-1", title: "带标签", tags: [tag] }),
-      personalRow({ id: "tg-2", title: "无标签", tags: [] }),
+      workspaceRow({ id: "tg-1", title: "带标签", tags: [tag] }),
+      workspaceRow({ id: "tg-2", title: "无标签", tags: [] }),
     ];
 
-    renderPersonalWithFilters(
+    renderWorkspaceWithFilters(
       { ...DEFAULT_LIST_FILTERS, tag: "tag-1" },
       rows,
     );
@@ -827,27 +782,27 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
       "带标签",
     );
 
-    renderPersonalWithFilters({ ...DEFAULT_LIST_FILTERS, tag: "all" }, rows);
+    renderWorkspaceWithFilters({ ...DEFAULT_LIST_FILTERS, tag: "all" }, rows);
     expect(bodyRows()).toHaveLength(2);
   });
 
   it("里程碑筛选按 milestoneId 收窄；all 不过滤；与状态取交集", () => {
     const rows = [
-      personalRow({ id: "ms-a", title: "里程碑A", milestoneId: "ms-1" }),
-      personalRow({ id: "ms-b", title: "里程碑B", milestoneId: "ms-1" }),
-      personalRow({ id: "ms-c", title: "无里程碑", milestoneId: null }),
+      workspaceRow({ id: "ms-a", title: "里程碑A", milestoneId: "ms-1" }),
+      workspaceRow({ id: "ms-b", title: "里程碑B", milestoneId: "ms-1" }),
+      workspaceRow({ id: "ms-c", title: "无里程碑", milestoneId: null }),
     ];
 
-    renderPersonalWithFilters(
+    renderWorkspaceWithFilters(
       { ...DEFAULT_LIST_FILTERS, milestone: "ms-1" },
       rows,
     );
     expect(bodyRows()).toHaveLength(2);
 
-    renderPersonalWithFilters({ ...DEFAULT_LIST_FILTERS, milestone: "all" }, rows);
+    renderWorkspaceWithFilters({ ...DEFAULT_LIST_FILTERS, milestone: "all" }, rows);
     expect(bodyRows()).toHaveLength(3);
 
-    renderPersonalWithFilters(
+    renderWorkspaceWithFilters(
       { ...DEFAULT_LIST_FILTERS, milestone: "ms-1", status: "done" },
       [rows[0], { ...rows[1], status: "done" as const }, rows[2]],
     );
@@ -856,7 +811,7 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
   });
 
   it("过滤后无匹配行：渲染空态（复用 kanban.listEmpty*）", () => {
-    renderPersonalWithFilters(
+    renderWorkspaceWithFilters(
       { ...DEFAULT_LIST_FILTERS, status: "done" },
       [rowA],
     );
@@ -869,19 +824,19 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
 
   it("TasksViewTabs provider 穿透 list slot：点状态筛选后表格只剩匹配行", () => {
     const rows = [
-      personalRow({
+      workspaceRow({
         id: "i-1",
         title: "待办行",
         status: "todo",
         dueDate: "2026-11-20",
       }),
-      personalRow({
+      workspaceRow({
         id: "i-2",
         title: "进行行",
         status: "in_progress",
         dueDate: "2026-11-21",
       }),
-      personalRow({
+      workspaceRow({
         id: "i-3",
         title: "完成行",
         status: "done",
@@ -898,10 +853,12 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
         board={<div data-testid="slot-board" />}
         list={
           <SpaceTaskTable
-            variant="personal"
             rows={rows}
             today={TODAY}
             taskHrefs={{}}
+            workspaceId={WORKSPACE_ID}
+            role="owner"
+            actorId="user-1"
           />
         }
         gantt={<div data-testid="slot-gantt" />}
@@ -984,13 +941,13 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
   /** 两行同状态夹具：供「筛选生效时切换状态」的成功 / 失败两条路径共用。 */
   function twoTodoRows(): KanbanCardItem[] {
     return [
-      personalRow({
+      workspaceRow({
         id: "f-a",
         title: "待办一",
         status: "todo",
         dueDate: "2026-11-20",
       }),
-      personalRow({
+      workspaceRow({
         id: "f-b",
         title: "待办二",
         status: "todo",
@@ -1001,12 +958,12 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
 
   it("状态筛选生效时切换状态：乐观更新把行移出列表，成功后保持移出", async () => {
     let resolveAction: (value: { ok: true; data: object }) => void = () => {};
-    updatePersonalTaskAction.mockReturnValue(
+    updateWorkspaceTaskAction.mockReturnValue(
       new Promise<{ ok: true; data: object }>((resolve) => {
         resolveAction = resolve;
       }),
     );
-    renderPersonalWithFilters(
+    renderWorkspaceWithFilters(
       { ...DEFAULT_LIST_FILTERS, status: "todo" },
       twoTodoRows(),
     );
@@ -1023,7 +980,8 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
     expect(bodyRows()[0].querySelector("td:nth-child(2)")?.textContent).toBe(
       "待办二",
     );
-    expect(updatePersonalTaskAction).toHaveBeenCalledWith("f-a", {
+    expect(updateWorkspaceTaskAction).toHaveBeenCalledWith("f-a", {
+      workspaceId: WORKSPACE_ID,
       status: "in_progress",
     });
 
@@ -1047,12 +1005,12 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
       ok: false;
       errors: Record<string, string>;
     }) => void = () => {};
-    updatePersonalTaskAction.mockReturnValue(
+    updateWorkspaceTaskAction.mockReturnValue(
       new Promise<{ ok: false; errors: Record<string, string> }>((resolve) => {
         resolveAction = resolve;
       }),
     );
-    renderPersonalWithFilters(
+    renderWorkspaceWithFilters(
       { ...DEFAULT_LIST_FILTERS, status: "todo" },
       twoTodoRows(),
     );
@@ -1088,7 +1046,7 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
   /** 12 行夹具：超过默认每页 10 条，足以触发分页行。 */
   function twelveRows(): KanbanCardItem[] {
     return Array.from({ length: 12 }, (_, index) =>
-      personalRow({
+      workspaceRow({
         id: `page-${index}`,
         title: `分页任务 ${index + 1}`,
         // 升序日期保证排序稳定：第 1 页是前 10 行，第 2 页是后 2 行。
@@ -1113,7 +1071,7 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
   }
 
   it("分页：超过 10 条只渲染第 1 页，下一页切到剩余行", () => {
-    renderPersonal(twelveRows());
+    renderWorkspace(twelveRows());
 
     expect(bodyRows()).toHaveLength(10);
     expect(pageInfoText()).toBe("第 1 / 2 页 · 共 12 个任务");
@@ -1135,7 +1093,7 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
   });
 
   it("分页：10 条以内不渲染分页行", () => {
-    renderPersonal([rowA, rowB, rowC, rowD]);
+    renderWorkspace([rowA, rowB, rowC, rowD]);
 
     expect(
       document.querySelector('[data-testid="task-list-page-info"]'),
@@ -1146,10 +1104,12 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
   it("分页：URL 初值生效（page / size），越界页码渲染期收敛到末页", () => {
     renderTable(
       <SpaceTaskTable
-        variant="personal"
         rows={twelveRows()}
         today={TODAY}
         taskHrefs={{}}
+        workspaceId={WORKSPACE_ID}
+        role="owner"
+        actorId="user-1"
         initialPage={5}
         initialPageSize={20}
       />,
@@ -1161,7 +1121,7 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
   });
 
   it("分页：每页条数可在 10 / 20 / 50 间切换", () => {
-    renderPersonal(twelveRows());
+    renderWorkspace(twelveRows());
 
     const trigger = document.querySelector<HTMLButtonElement>(
       '[data-testid="task-list-page-size"]',
@@ -1196,12 +1156,12 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
     const rows = twelveRows();
     renderTable(
       <SpaceTaskTable
-        variant="personal"
         rows={rows}
         today={TODAY}
-        taskHrefs={Object.fromEntries(
-          rows.map((row) => [row.id, `/space/personal/tasks/${row.id}`]),
-        )}
+        taskHrefs={hrefsFor(rows)}
+        workspaceId={WORKSPACE_ID}
+        role="owner"
+        actorId="user-1"
         taskOrigin="tasks"
       />,
     );
@@ -1221,15 +1181,15 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
   });
 
   it("非任务模块来源：行标题链接保持原样（返回项目）", () => {
-    renderPersonal();
+    renderWorkspace();
 
     expect(
       bodyRows()[0]?.querySelector("a")?.getAttribute("href"),
-    ).toBe(`/personal/tasks/${rowA.id}`);
+    ).toBe(taskHref(rowA.id));
   });
 
   it("项目来源：行标题链接携带非 all 的筛选参数，all 不写", () => {
-    const rows = [personalRow({ id: "f-origin", title: "筛选来源" })];
+    const rows = [workspaceRow({ id: "f-origin", title: "筛选来源" })];
     renderTable(
       <ListFiltersProvider
         value={{
@@ -1240,10 +1200,12 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
         }}
       >
         <SpaceTaskTable
-          variant="personal"
           rows={rows}
           today={TODAY}
-          taskHrefs={{ "f-origin": "/space/personal/tasks/f-origin" }}
+          taskHrefs={{ "f-origin": taskHref("f-origin") }}
+          workspaceId={WORKSPACE_ID}
+          role="owner"
+          actorId="user-1"
           taskOrigin="project"
         />
       </ListFiltersProvider>,
@@ -1261,7 +1223,7 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
     window.history.replaceState(
       null,
       "",
-      "/space/personal/projects/p?tab=tasks&view=list",
+      `/space/${WORKSPACE_SLUG}/projects/p?tab=tasks&view=list`,
     );
     const replaceSpy = vi.spyOn(window.history, "replaceState");
 
@@ -1269,12 +1231,12 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
       const rows = twelveRows();
       renderTable(
         <SpaceTaskTable
-          variant="personal"
           rows={rows}
           today={TODAY}
-          taskHrefs={Object.fromEntries(
-            rows.map((row) => [row.id, `/space/personal/tasks/${row.id}`]),
-          )}
+          taskHrefs={hrefsFor(rows)}
+          workspaceId={WORKSPACE_ID}
+          role="owner"
+          actorId="user-1"
           taskOrigin="project"
         />,
       );
@@ -1318,12 +1280,12 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
       window.history.replaceState(null, "", "/");
     }
   });
-  it("批量修改状态：个人任务把选中 id 传给批量 action", async () => {
-    vi.mocked(updatePersonalTasksAction).mockResolvedValue({
+  it("批量修改状态：把选中 id 与 workspaceId 传给批量 action", async () => {
+    vi.mocked(updateWorkspaceTasksAction).mockResolvedValue({
       ok: true,
       data: { count: 1 },
     });
-    renderPersonal([rowA]);
+    renderWorkspace([rowA]);
 
     clickPageControl("task-list-select-all");
     const trigger = document.body.querySelector<HTMLButtonElement>(
@@ -1343,19 +1305,21 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
     await act(async () => {});
     await act(async () => {});
 
-    expect(updatePersonalTasksAction).toHaveBeenCalledWith(["row-a"], {
-      status: "done",
+    expect(updateWorkspaceTasksAction).toHaveBeenCalledWith({
+      workspaceId: WORKSPACE_ID,
+      ids: ["row-a"],
+      patch: { status: "done" },
     });
     expect(toastSuccess).toHaveBeenCalled();
     expect(refresh).toHaveBeenCalled();
   });
 
-  it("批量修改优先级：团队任务携带 teamId 与 patch", async () => {
-    vi.mocked(updateTeamTasksAction).mockResolvedValue({
+  it("批量修改优先级：携带 workspaceId 与 patch", async () => {
+    vi.mocked(updateWorkspaceTasksAction).mockResolvedValue({
       ok: true,
       data: { count: 1 },
     });
-    renderTeam([{ ...rowA, assigneeId: "user-1", assigneeName: "王工" }]);
+    renderWorkspace([{ ...rowA, assigneeId: "user-1", assigneeName: "王工" }]);
 
     clickPageControl("task-list-select-all");
     const trigger = document.body.querySelector<HTMLButtonElement>(
@@ -1375,19 +1339,19 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
     await act(async () => {});
     await act(async () => {});
 
-    expect(updateTeamTasksAction).toHaveBeenCalledWith({
-      teamId: "team-1",
+    expect(updateWorkspaceTasksAction).toHaveBeenCalledWith({
+      workspaceId: WORKSPACE_ID,
       ids: ["row-a"],
       patch: { priority: "high" },
     });
   });
 
-  it("批量删除：确认后调用个人批量删除 action", async () => {
-    vi.mocked(deletePersonalTasksAction).mockResolvedValue({
+  it("批量删除：确认后调用工作空间批量删除 action", async () => {
+    vi.mocked(deleteWorkspaceTasksAction).mockResolvedValue({
       ok: true,
       data: { count: 1 },
     });
-    renderPersonal([rowA]);
+    renderWorkspace([rowA]);
 
     clickPageControl("task-list-select-all");
     clickPageControl("task-list-batch-delete");
@@ -1399,11 +1363,14 @@ describe("SpaceTaskTable（个人 / 团队列表视图）", () => {
     await act(async () => {});
     await act(async () => {});
 
-    expect(deletePersonalTasksAction).toHaveBeenCalledWith(["row-a"]);
+    expect(deleteWorkspaceTasksAction).toHaveBeenCalledWith({
+      workspaceId: WORKSPACE_ID,
+      ids: ["row-a"],
+    });
   });
 
-  it("团队成员只能勾选自己可编辑/删除的任务", () => {
-    renderTeam(
+  it("member 只能勾选自己可编辑/删除的任务", () => {
+    renderWorkspace(
       [{ ...rowA, assigneeId: "user-2", assigneeName: "其他成员" }],
       { role: "member", actorId: "user-1" },
     );
