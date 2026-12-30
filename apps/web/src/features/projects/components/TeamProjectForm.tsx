@@ -11,7 +11,7 @@ import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-import { teamProjectHref } from "@open-doing/core/lib/routes";
+import { workspaceProjectHref } from "@open-doing/core/lib/routes";
 
 import { ProjectForm } from "./ProjectForm";
 
@@ -101,7 +101,7 @@ export function TeamProjectCreatePanel({
       dependencyPool={dependencyPool}
       onSuccess={(project) => {
         toast.success(t("projectCreated"));
-        router.push(teamProjectHref(teamSlug, project.slug));
+        router.push(workspaceProjectHref(teamSlug, project.slug));
         router.refresh();
       }}
       testIdPrefix="team-project"

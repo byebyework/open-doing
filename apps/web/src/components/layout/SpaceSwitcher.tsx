@@ -15,9 +15,9 @@ import {
 } from "@/components/ui/shadcn/dropdown-menu";
 
 import {
-  createTeamHref,
+  createWorkspaceHref,
   isSpacePathname,
-  joinTeamHref,
+  joinWorkspaceHref,
   resolveAmbientSpaceRef,
   spaceDashboardHref,
 } from "@open-doing/core/lib/routes";
@@ -178,14 +178,14 @@ export function SpaceSwitcher({ teams }: SpaceSwitcherProps) {
         <DropdownMenuSeparator />
         <DropdownMenuItem
           onSelect={() =>
-            startSwitchTransition(() => router.push(createTeamHref()))
+            startSwitchTransition(() => router.push(createWorkspaceHref()))
           }
         >
           {t("createTeam")}
         </DropdownMenuItem>
         <DropdownMenuItem
           onSelect={() =>
-            startSwitchTransition(() => router.push(joinTeamHref()))
+            startSwitchTransition(() => router.push(joinWorkspaceHref()))
           }
         >
           {t("joinByCode")}

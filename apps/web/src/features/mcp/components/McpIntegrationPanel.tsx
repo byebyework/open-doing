@@ -185,7 +185,7 @@ export function McpIntegrationPanel({
             >
               {t("noTeamsHint")}{" "}
               <Link
-                href="/teams/new"
+                href="/workspaces/new"
                 className="font-medium text-[var(--purple-600)] underline-offset-2 hover:underline"
               >
                 {t("noTeamsAction")}

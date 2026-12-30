@@ -53,11 +53,11 @@ function cardLock(page: Page, documentId: string) {
 }
 
 /**
- * 建团队（/teams/new）并返回团队 slug（URL 第 2 段）。
+ * 建团队（/workspaces/new）并返回团队 slug（URL 第 2 段）。
  * 与 flow 07 同口径：创建成功后落在团队设置页。
  */
 async function createTeam(page: Page, teamName: string): Promise<string> {
-  await page.goto("/teams/new");
+  await page.goto("/workspaces/new");
   await page.getByTestId(TEST_IDS.teams.teamNameInput).fill(teamName);
   await page.getByTestId(TEST_IDS.teams.createTeamButton).click();
   await expect(page).toHaveURL(/\/space\/[^/]+\/settings$/, {

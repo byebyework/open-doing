@@ -17,7 +17,7 @@ import { listReceivedInvites } from "@/features/workspaces/invites/service";
 import { InviteRespondButtons } from "@/features/workspaces/invites/components/InviteRespondButtons";
 import { CancelJoinRequestButton } from "@/features/workspaces/joins/components/CancelJoinRequestButton";
 import { listMyJoinRequests } from "@/features/workspaces/joins/service";
-import { joinTeamHref } from "@open-doing/core/lib/routes";
+import { joinWorkspaceHref } from "@open-doing/core/lib/routes";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("meta");
@@ -95,7 +95,7 @@ export default async function InvitesPage() {
           description={t("emptyDesc")}
           action={
             <Link
-              href={joinTeamHref()}
+              href={joinWorkspaceHref()}
               className={buttonVariants() + " no-underline"}
             >
               {t("joinPageTitle")}

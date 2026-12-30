@@ -9,8 +9,8 @@ import {
   listPinnedDocuments,
   listSpaceDocuments,
 } from "@open-doing/core/features/documents/service";
-import { listTeamProjectsForTeams } from "@open-doing/core/features/projects/service";
-import { listTeamsForUser } from "@open-doing/core/features/teams/service";
+import { listProjectsForWorkspaces } from "@open-doing/core/features/projects/service";
+import { listWorkspacesForUser } from "@open-doing/core/features/workspaces/service";
 import { todayInShanghai } from "@open-doing/core/lib/today";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -20,35 +20,38 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * 文档索引页（RSC，顶级模块 /documents）：跨空间聚合——个人私人文档 +
- * 各团队成员文档逐空间取数后按 id 去重合并（服务层的可见性过滤按空间
- * 口径，聚合去重后仍是 viewer 可见的同一集合）；置顶卡片走用户级 pin。
+ * 文档索引页（RSC，顶级模块 /documents）：跨工作空间聚合——本人私有文档 +
+ * 各工作空间可见文档逐工作空间取数后按 id 去重合并（服务层的可见性过滤按
+ * 工作空间口径，聚合去重后仍是 viewer 可见的同一集合）；置顶卡片走用户级 pin。
  */
 export default async function DocumentsPage() {
   const t = await getTranslations("documents");
   const tCommon = await getTranslations("common");
   const user = await requireUser();
-  const teams = await listTeamsForUser(user.id);
+  const workspaces = await listWorkspacesForUser(user.id);
   const today = todayInShanghai();
-  const [personal, teamLists, teamProjects, pinned] = await Promise.all([
+  const [privateDocs, workspaceLists, projects, pinned] = await Promise.all([
     listSpaceDocuments({
       viewerId: user.id,
-      space: { kind: "personal", ownerId: user.id },
+      space: { kind: "private", ownerId: user.id },
     }),
     Promise.all(
-      teams.map((team) =>
+      workspaces.map((workspace) =>
         listSpaceDocuments({
           viewerId: user.id,
-          space: { kind: "team", teamId: team.id },
+          space: { kind: "workspace", workspaceId: workspace.id },
         }),
       ),
     ),
-    listTeamProjectsForTeams(teams.map((team) => team.id)),
+    listProjectsForWorkspaces(
+      workspaces.map((workspace) => workspace.id),
+      user.id,
+    ),
     listPinnedDocuments(user.id),
   ]);
 
-  const byId = new Map<string, (typeof personal)[number]>();
-  for (const document of [...personal, ...teamLists.flat()]) {
+  const byId = new Map<string, (typeof privateDocs)[number]>();
+  for (const document of [...privateDocs, ...workspaceLists.flat()]) {
     byId.set(document.id, document);
   }
   const documents = [...byId.values()].sort(
@@ -66,7 +69,7 @@ export default async function DocumentsPage() {
         pinnedDocuments={pinned}
         viewerId={user.id}
         space={{ kind: "personal" }}
-        projects={teamProjects.map((project) => ({
+        projects={projects.map((project) => ({
           id: project.id,
           name: project.name,
         }))}

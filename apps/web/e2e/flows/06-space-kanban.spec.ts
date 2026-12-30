@@ -117,7 +117,7 @@ test.describe("flow 6: 空间级 Kanban", () => {
 
     await registerUser(page, ownerName);
 
-    await page.goto("/teams/new");
+    await page.goto("/workspaces/new");
     await page.getByTestId(TEST_IDS.teams.teamNameInput).fill(teamName);
     await page.getByTestId(TEST_IDS.teams.createTeamButton).click();
     await expect(page).toHaveURL(/\/space\/[^/]+\/settings$/, {
@@ -640,7 +640,7 @@ test.describe("flow 6: 任务页三视图", () => {
 
     await registerUser(page, ownerName);
 
-    await page.goto("/teams/new");
+    await page.goto("/workspaces/new");
     await page.getByTestId(TEST_IDS.teams.teamNameInput).fill(teamName);
     await page.getByTestId(TEST_IDS.teams.createTeamButton).click();
     await expect(page).toHaveURL(/\/space\/[^/]+\/settings$/, {

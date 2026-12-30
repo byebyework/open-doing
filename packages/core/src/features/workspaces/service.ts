@@ -3,7 +3,7 @@ import type { Gender, Workspace, WorkspaceMembership } from "@open-doing/types";
 
 import { generateJoinCode } from "../../lib/join-code";
 import type { DomainErrorI18n } from "../../lib/domain-error";
-import { RESERVED_SPACE_SLUGS, slugWithCounter, slugifyName } from "../../lib/slug";
+import { slugWithCounter, slugifyName } from "../../lib/slug";
 import { db, type DbClient } from "../../server/db/client";
 import { isUniqueViolation } from "../../server/db/errors";
 import { users, workspaceGuestProjects, workspaceMemberships, workspaces } from "../../server/db/schema";
@@ -96,8 +96,7 @@ function validateName(name: unknown): string {
  * 在给定 client 内为 base slug 找一个空闲计数后缀。
  *
  * 先按 `like(base + '%')` 扫描已有 slug 取空闲计数，再由外层
- * 唯一约束 23505 重试兜底并发竞态。`RESERVED_SPACE_SLUGS`
- * （如 `personal`）视同已占用，避免工作空间占用已移除的空间路由保留字。
+ * 唯一约束 23505 重试兜底并发竞态。
  */
 async function nextFreeSlug(base: string, client: DbClient): Promise<string> {
   const rows = await client
@@ -108,7 +107,7 @@ async function nextFreeSlug(base: string, client: DbClient): Promise<string> {
   const taken = new Set(rows.map((row) => row.slug));
   for (let n = 1; n <= MAX_SLUG_SCAN; n += 1) {
     const candidate = slugWithCounter(base, n);
-    if (!taken.has(candidate) && !RESERVED_SPACE_SLUGS.includes(candidate)) {
+    if (!taken.has(candidate)) {
       return candidate;
     }
   }

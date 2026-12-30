@@ -259,7 +259,7 @@ test.describe("flow 7: 空间级 Calendar", () => {
 
     await registerUser(page, ownerName);
 
-    await page.goto("/teams/new");
+    await page.goto("/workspaces/new");
     await page.getByTestId(TEST_IDS.teams.teamNameInput).fill(teamName);
     await page.getByTestId(TEST_IDS.teams.createTeamButton).click();
     await expect(page).toHaveURL(/\/space\/[^/]+\/settings$/, {
@@ -358,7 +358,7 @@ test.describe("flow 7: 空间级 Calendar", () => {
     const teamName = uniqueLabel("E2E cal private team");
 
     await registerUser(page, ownerName);
-    await page.goto("/teams/new");
+    await page.goto("/workspaces/new");
     await page.getByTestId(TEST_IDS.teams.teamNameInput).fill(teamName);
     await page.getByTestId(TEST_IDS.teams.createTeamButton).click();
     await expect(page).toHaveURL(/\/space\/[^/]+\/settings$/, {

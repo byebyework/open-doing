@@ -16,7 +16,7 @@ import type { BreadcrumbItem } from "@/components/ui/Breadcrumb";
 import { TaskDetailView } from "@/components/ui/task-detail/TaskDetailView";
 import type { ActionResult } from "@/features/auth/actions";
 import { TaskTagsCell } from "@/features/tags/components/TaskTagsCell";
-import { teamTaskHref } from "@open-doing/core/lib/routes";
+import { workspaceTaskHref } from "@open-doing/core/lib/routes";
 
 import type { TaskFormSubmitValues } from "./TaskFormDialog";
 import { deleteTaskAttachmentAction } from "@/features/task-attachments/actions";
@@ -163,7 +163,7 @@ export function TeamTaskDetailClient({
           : undefined;
       if (target) {
         router.replace(
-          `${teamTaskHref(teamSlug, target.slug, task.id)}${window.location.search}`,
+          `${workspaceTaskHref(teamSlug, task.id)}${window.location.search}`,
         );
         return;
       }
@@ -227,7 +227,7 @@ export function TeamTaskDetailClient({
           : undefined;
       if (target) {
         router.replace(
-          `${teamTaskHref(teamSlug, target.slug, task.id)}${window.location.search}`,
+          `${workspaceTaskHref(teamSlug, task.id)}${window.location.search}`,
         );
       } else {
         router.refresh();

@@ -64,7 +64,7 @@ test.describe("flow 13: 项目模块", () => {
     const projectName = uniqueLabel("E2E prj site");
 
     await registerUser(page, ownerName);
-    await page.goto("/teams/new");
+    await page.goto("/workspaces/new");
     await page.getByTestId(TEST_IDS.teams.teamNameInput).fill(teamName);
     await page.getByTestId(TEST_IDS.teams.createTeamButton).click();
     await expect(page).toHaveURL(/\/space\/[^/]+\/settings$/, {
@@ -100,7 +100,7 @@ test.describe("flow 13: 项目模块", () => {
     const projectB = uniqueLabel("E2E dep B");
 
     await registerUser(page, ownerName);
-    await page.goto("/teams/new");
+    await page.goto("/workspaces/new");
     await page.getByTestId(TEST_IDS.teams.teamNameInput).fill(teamName);
     await page.getByTestId(TEST_IDS.teams.createTeamButton).click();
     await expect(page).toHaveURL(/\/space\/[^/]+\/settings$/, {
@@ -192,7 +192,7 @@ test.describe("flow 13: 项目模块", () => {
     const projectName = uniqueLabel("E2E prj shared");
 
     await registerUser(page, ownerName);
-    await page.goto("/teams/new");
+    await page.goto("/workspaces/new");
     await page.getByTestId(TEST_IDS.teams.teamNameInput).fill(teamName);
     await page.getByTestId(TEST_IDS.teams.createTeamButton).click();
     await expect(page).toHaveURL(/\/space\/[^/]+\/settings$/, {

@@ -19,7 +19,7 @@ test.describe("flow 22: MCP 集成", () => {
 
     await registerUser(page, username);
 
-    await page.goto("/teams/new");
+    await page.goto("/workspaces/new");
     await page.getByTestId(TEST_IDS.teams.teamNameInput).fill(teamName);
     await page.getByTestId(TEST_IDS.teams.createTeamButton).click();
     await expect(page).toHaveURL(/\/space\/[^/]+\/settings$/, {

@@ -50,13 +50,21 @@ export function uniqueUsername(prefix: string): string {
   return `${prefix}_${randomUUID().replace(/-/g, "").slice(0, 8)}`;
 }
 
+/**
+ * 由 username 推导注册时自动创建的默认工作空间 slug（与服务端
+ * `defaultWorkspaceSlugBase` 同口径：小写 ASCII 字母数字，空则回退 ws）。
+ */
+export function defaultWorkspaceSlug(username: string): string {
+  return username.toLowerCase().replace(/[^a-z0-9]+/g, "") || "ws";
+}
+
 /** 生成不会与其它用例冲突的展示名称（项目 / 团队 / 任务）。 */
 export function uniqueLabel(prefix: string): string {
   return `${prefix} ${randomUUID().slice(0, 6)}`;
 }
 
 /**
- * 通过注册页创建账号，并等待进入个人空间 Dashboard。
+ * 通过注册页创建账号，并等待进入默认工作空间 Dashboard。
  *
  * 所有用例都走真实 UI + Server Action + 数据库，不预置种子数据。
  * 邮箱必填（better-auth user 模型），用用户名派生一个唯一地址。
@@ -78,7 +86,10 @@ export async function registerUser(
   await page.getByTestId(TEST_IDS.auth.agreeCheckbox).click();
   await page.getByTestId(TEST_IDS.auth.submitButton).click();
 
-  await expect(page).toHaveURL(/\/space\/personal\/dashboard$/, {
+  const expected = new RegExp(
+    `/space/${defaultWorkspaceSlug(username)}/dashboard$`,
+  );
+  await expect(page).toHaveURL(expected, {
     timeout: 30_000,
   });
   await expect(
@@ -97,7 +108,10 @@ export async function loginUser(
   await page.getByTestId(TEST_IDS.auth.passwordInput).fill(password);
   await page.getByTestId(TEST_IDS.auth.submitButton).click();
 
-  await expect(page).toHaveURL(/\/space\/personal\/dashboard$/, {
+  const expected = new RegExp(
+    `/space/${defaultWorkspaceSlug(username)}/dashboard$`,
+  );
+  await expect(page).toHaveURL(expected, {
     timeout: 30_000,
   });
 }

@@ -153,13 +153,12 @@ describe.skipIf(!hasTestDatabase)("工作空间 service", () => {
       expect(second.slug).toBe("growth-squad-2");
     });
 
-    it("保留字 personal：名称 Personal 落到 personal-2", async () => {
+    it("personal 不再保留：名称 Personal 直接落到 personal", async () => {
       const owner = await createUser(db, "alice");
 
       const workspace = await createWorkspace({ name: "Personal" }, owner.id, db);
 
-      expect(workspace.slug).not.toBe("personal");
-      expect(workspace.slug).toBe("personal-2");
+      expect(workspace.slug).toBe("personal");
     });
 
     it("纯中文名称：slug 回退为 team 并处理重名", async () => {

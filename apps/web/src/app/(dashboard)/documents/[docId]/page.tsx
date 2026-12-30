@@ -11,9 +11,9 @@ import {
   type Document,
 } from "@open-doing/core/features/documents/service";
 import { canEditDocument } from "@open-doing/core/features/documents/permissions";
-import { getMembership } from "@open-doing/core/features/teams/permissions";
-import { listTeamProjectsForTeams } from "@open-doing/core/features/projects/service";
-import { listTeamsForUser } from "@open-doing/core/features/teams/service";
+import { listProjectsForWorkspaces } from "@open-doing/core/features/projects/service";
+import { getMembership } from "@open-doing/core/features/workspaces/permissions";
+import { listWorkspacesForUser } from "@open-doing/core/features/workspaces/service";
 
 export async function generateMetadata({
   params,
@@ -51,9 +51,9 @@ export default async function DocumentPage({
     notFound();
   }
 
-  const teams = await listTeamsForUser(user.id);
-  const role = doc.teamId
-    ? ((await getMembership(doc.teamId, user.id))?.role ?? null)
+  const workspaces = await listWorkspacesForUser(user.id);
+  const role = doc.workspaceId
+    ? ((await getMembership(doc.workspaceId, user.id))?.role ?? null)
     : null;
   const canEdit = canEditDocument({
     locationType: doc.locationType,
@@ -70,25 +70,31 @@ export default async function DocumentPage({
     cursor = parent;
   }
 
-  // Share 迁移的项目池：团队 / 项目文档 → 本团队项目；私有文档 → 本人
-  // 所在全部团队的项目（迁移服务层只允许迁往 actor 有成员身份的项目）。
-  const projectTeamIds = doc.teamId ? [doc.teamId] : teams.map((team) => team.id);
-  const [childDocuments, teamProjects, pinned] = await Promise.all([
+  // Share 迁移的项目池：工作空间 / 项目文档 → 本工作空间项目；私有文档 →
+  // 本人所在全部工作空间的项目（迁移服务层只允许迁往 actor 有成员身份的项目）。
+  const projectWorkspaceIds = doc.workspaceId
+    ? [doc.workspaceId]
+    : workspaces.map((workspace) => workspace.id);
+  const [childDocuments, projects, pinned] = await Promise.all([
     listChildDocuments(doc.id, user.id),
-    listTeamProjectsForTeams(projectTeamIds),
+    listProjectsForWorkspaces(projectWorkspaceIds, user.id),
     listPinnedDocuments(user.id),
   ]);
 
-  const team = teams.find((entry) => entry.id === doc.teamId);
+  const workspace = workspaces.find((entry) => entry.id === doc.workspaceId);
 
   return (
     <DocumentEditor
       doc={doc}
-      space={team ? { kind: "team", teamSlug: team.slug } : { kind: "personal" }}
+      space={
+        workspace
+          ? { kind: "team", teamSlug: workspace.slug }
+          : { kind: "personal" }
+      }
       canEdit={canEdit}
       parentChain={parentChain}
       childDocuments={childDocuments}
-      projectOptions={teamProjects.map((project) => ({
+      projectOptions={projects.map((project) => ({
         id: project.id,
         name: project.name,
       }))}

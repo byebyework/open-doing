@@ -14,7 +14,7 @@ test.describe("flow 5: 解散团队", () => {
     const teamName = uniqueLabel("E2E dissolve");
 
     await registerUser(page, username);
-    await page.goto("/teams/new");
+    await page.goto("/workspaces/new");
     await page.getByTestId(TEST_IDS.teams.teamNameInput).fill(teamName);
     await page.getByTestId(TEST_IDS.teams.createTeamButton).click();
     await expect(page).toHaveURL(/\/space\/[^/]+\/settings$/, {
@@ -61,7 +61,7 @@ test.describe("flow 5: 解散团队", () => {
     const teamName = uniqueLabel("E2E keep modal");
 
     await registerUser(page, username);
-    await page.goto("/teams/new");
+    await page.goto("/workspaces/new");
     await page.getByTestId(TEST_IDS.teams.teamNameInput).fill(teamName);
     await page.getByTestId(TEST_IDS.teams.createTeamButton).click();
     await expect(page).toHaveURL(/\/space\/[^/]+\/settings$/, {

@@ -295,7 +295,7 @@ test.describe("375px 无横向溢出", () => {
         );
 
         // A：团队 → 团队项目 → 团队任务。
-        await pageA.goto("/teams/new");
+        await pageA.goto("/workspaces/new");
         await pageA.getByTestId(TEST_IDS.teams.teamNameInput).fill(data.teamName);
         await pageA.getByTestId(TEST_IDS.teams.createTeamButton).click();
         await expect(pageA).toHaveURL(/\/space\/[^/]+\/settings$/, {
@@ -378,7 +378,7 @@ test.describe("375px 无横向溢出", () => {
         }
 
         // B 建团队并邀请 A：让 A 的 /invites 有待处理卡片。
-        await pageB.goto("/teams/new");
+        await pageB.goto("/workspaces/new");
         await pageB.getByTestId(TEST_IDS.teams.teamNameInput).fill(uniqueLabel("E2E inviter team"));
         await pageB.getByTestId(TEST_IDS.teams.createTeamButton).click();
         await expect(pageB).toHaveURL(/\/space\/[^/]+\/settings$/, {
@@ -449,8 +449,8 @@ test.describe("375px 无横向溢出", () => {
         path: () => "/invites",
       },
       {
-        name: "/teams/new",
-        path: () => "/teams/new",
+        name: "/workspaces/new",
+        path: () => "/workspaces/new",
       },
       {
         name: "/space/[teamSlug]/dashboard（团队 Dashboard）",
@@ -544,7 +544,7 @@ test.describe("375px 无横向溢出", () => {
           page.getByTestId(TEST_IDS.teams.inviteAcceptButton),
         ).toBeVisible();
       },
-      "/teams/new": async (page) => {
+      "/workspaces/new": async (page) => {
         await expect(
           page.getByRole("heading", { name: "创建团队", level: 1 }),
         ).toBeVisible();

@@ -275,7 +275,7 @@ test.describe("flow 16: 顶级时刻模块", () => {
     await registerUser(page, username);
 
     // 建团后落在团队设置页：侧栏「账号」分组仍固定渲染顶级「时刻」入口。
-    await page.goto("/teams/new");
+    await page.goto("/workspaces/new");
     await page.getByLabel("团队名称").fill(teamName);
     await page.getByRole("button", { name: "创建团队" }).click();
     await expect(page).toHaveURL(/\/space\/[^/]+\/settings$/, {

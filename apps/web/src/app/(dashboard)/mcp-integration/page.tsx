@@ -7,7 +7,7 @@ import { getTranslations } from "next-intl/server";
 import { requireUser } from "@/features/auth/session";
 import { McpIntegrationPanel } from "@/features/mcp/components/McpIntegrationPanel";
 import { listApiKeys } from "@open-doing/core/features/mcp/api-keys";
-import { listTeamsForUser } from "@open-doing/core/features/teams/service";
+import { listWorkspacesForUser } from "@open-doing/core/features/workspaces/service";
 import { getMcpEnabled } from "@open-doing/core/features/users/service";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -26,9 +26,9 @@ export default async function McpIntegrationPage() {
   const user = await requireUser();
   const tNav = await getTranslations("nav");
   const tCommon = await getTranslations("common");
-  const [keys, teams, mcpEnabled, requestHeaders] = await Promise.all([
+  const [keys, workspaces, mcpEnabled, requestHeaders] = await Promise.all([
     listApiKeys(user.id),
-    listTeamsForUser(user.id),
+    listWorkspacesForUser(user.id),
     getMcpEnabled(user.id),
     headers(),
   ]);
@@ -45,7 +45,7 @@ export default async function McpIntegrationPage() {
       />
       <McpIntegrationPanel
         keys={keys}
-        teams={teams.map((team) => ({ id: team.id, name: team.name }))}
+        teams={workspaces.map((workspace) => ({ id: workspace.id, name: workspace.name }))}
         mcpOrigin={mcpOrigin}
         mcpEnabled={mcpEnabled}
       />

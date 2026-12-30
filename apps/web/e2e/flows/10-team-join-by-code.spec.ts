@@ -11,9 +11,9 @@ import { registerUser, uniqueLabel, uniqueUsername } from "../utils/flows";
  * 加入码只从团队设置页「凭码加入」区块读取，不查询数据库。
  */
 
-/** 注册后从 /teams/new 建团，落在设置页并返回团队 slug。 */
+/** 注册后从 /workspaces/new 建团，落在设置页并返回团队 slug。 */
 async function createTeam(page: Page, teamName: string): Promise<string> {
-  await page.goto("/teams/new");
+  await page.goto("/workspaces/new");
   await expect(
     page.getByTestId(TEST_IDS.teams.createTeamHeading),
   ).toBeVisible();
@@ -47,7 +47,7 @@ async function openJoinPageFromSwitcher(page: Page): Promise<void> {
     .getByTestId(TEST_IDS.shell.spaceSwitcherTrigger)
     .click();
   await page.getByRole("menuitem", { name: "凭码加入" }).click();
-  await expect(page).toHaveURL(/\/teams\/join$/, { timeout: 30_000 });
+  await expect(page).toHaveURL(/\/workspaces\/join$/, { timeout: 30_000 });
 }
 
 /** 填写加入码并提交申请。 */
@@ -147,7 +147,7 @@ test.describe("flow 10: 凭码加入团队", () => {
       ).toBeVisible();
 
       // B：被拒后可凭同一加入码再次申请。
-      await guestPage.goto("/teams/join");
+      await guestPage.goto("/workspaces/join");
       await submitJoinCode(guestPage, code);
       await expect(
         guestPage.getByText("申请已提交，等待管理员审批"),
@@ -232,12 +232,12 @@ test.describe("flow 10: 凭码加入团队", () => {
       await registerUser(guestPage, guestName);
 
       // B：即便持有旧码也提交失败，错误落在加入码字段（不是 500）。
-      await guestPage.goto("/teams/join");
+      await guestPage.goto("/workspaces/join");
       await submitJoinCode(guestPage, code);
       await expect(
         guestPage.getByText("该团队已关闭凭码加入"),
       ).toBeVisible();
-      await expect(guestPage).toHaveURL(/\/teams\/join$/);
+      await expect(guestPage).toHaveURL(/\/workspaces\/join$/);
       await expect(
         guestPage.getByText("申请已提交，等待管理员审批"),
       ).toHaveCount(0);

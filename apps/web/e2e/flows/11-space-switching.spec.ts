@@ -30,9 +30,9 @@ function switcherTrigger(page: Page) {
   return page.locator("aside").getByTestId("space-switcher-trigger");
 }
 
-/** 注册后从 /teams/new 建团，落在团队设置页并返回团队 slug。 */
+/** 注册后从 /workspaces/new 建团，落在团队设置页并返回团队 slug。 */
 async function createTeam(page: Page, teamName: string): Promise<string> {
-  await page.goto("/teams/new");
+  await page.goto("/workspaces/new");
   await expect(
     page.getByRole("heading", { name: "创建团队", level: 1 }),
   ).toBeVisible();
@@ -72,7 +72,7 @@ test.describe("flow 11: 空间切换", () => {
     // 无团队时不渲染「我的团队」分组。
     await expect(page.getByText("我的团队", { exact: true })).toHaveCount(0);
 
-    // 经 /teams/new 建团（落团队设置页）：当前空间即新团队。
+    // 经 /workspaces/new 建团（落团队设置页）：当前空间即新团队。
     const teamSlug = await createTeam(page, teamName);
     await expect(switcherTrigger(page)).toHaveText(teamName);
 

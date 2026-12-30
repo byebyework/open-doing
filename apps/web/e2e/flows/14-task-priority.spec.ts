@@ -93,7 +93,7 @@ test.describe("flow 14: 任务优先级", () => {
     const taskTitle = uniqueLabel("E2E pri owner task");
 
     await registerUser(page, ownerName);
-    await page.goto("/teams/new");
+    await page.goto("/workspaces/new");
     await page.getByTestId(TEST_IDS.teams.teamNameInput).fill(teamName);
     await page.getByTestId(TEST_IDS.teams.createTeamButton).click();
     await expect(page).toHaveURL(/\/space\/[^/]+\/settings$/, {

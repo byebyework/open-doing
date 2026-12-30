@@ -127,7 +127,7 @@ test.describe("flow 19: 项目详情 tabs", () => {
     const taskTitle = uniqueLabel("E2E tabs task");
 
     await registerUser(page, username);
-    await page.goto("/teams/new");
+    await page.goto("/workspaces/new");
     await page.getByTestId(TEST_IDS.teams.teamNameInput).fill(teamName);
     await page.getByTestId(TEST_IDS.teams.createTeamButton).click();
     await expect(page).toHaveURL(/\/space\/[^/]+\/settings$/, {

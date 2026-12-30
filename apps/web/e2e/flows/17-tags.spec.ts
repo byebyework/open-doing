@@ -17,7 +17,7 @@ import {
 test.describe.configure({ timeout: 180_000 });
 
 async function createTeam(page: Page, teamName: string): Promise<string> {
-  await page.goto("/teams/new");
+  await page.goto("/workspaces/new");
   await expect(page.getByTestId(TEST_IDS.teams.createTeamHeading)).toBeVisible();
   await page.getByTestId(TEST_IDS.teams.teamNameInput).fill(teamName);
   await page.getByTestId(TEST_IDS.teams.createTeamButton).click();

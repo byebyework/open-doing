@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/shadcn/button";
 import { Input } from "@/components/ui/shadcn/input";
 import { Label } from "@/components/ui/shadcn/label";
 import { applyActionErrors } from "@/lib/action-form";
-import { teamSettingsHref } from "@open-doing/core/lib/routes";
+import { workspaceSettingsHref } from "@open-doing/core/lib/routes";
 
 import { createWorkspaceAction } from "../actions";
 
@@ -67,7 +67,7 @@ export function CreateTeamForm() {
         return;
       }
 
-      router.push(teamSettingsHref(result.data.slug));
+      router.push(workspaceSettingsHref(result.data.slug));
       router.refresh();
     } catch {
       setFormError(tCommon("networkError"));

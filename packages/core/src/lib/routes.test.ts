@@ -1,88 +1,65 @@
 import { describe, expect, it } from "vitest";
 import {
-  createTeamHref,
+  createWorkspaceHref,
   documentHref,
   documentsHref,
   invitesHref,
-  joinTeamHref,
+  joinWorkspaceHref,
   moduleHref,
   momentsHref,
-  personalProjectHref,
-  personalTaskHref,
   resolveAmbientSpaceRef,
   spaceDashboardHref,
   isSpacePathname,
-  teamProjectHref,
-  teamProjectNewHref,
-  teamSettingsHref,
-  teamTaskHref,
+  workspaceProjectHref,
+  workspaceProjectNewHref,
+  workspaceSettingsHref,
   workspaceTaskHref,
   type SpaceModule,
 } from "./routes";
 
 describe("spaceDashboardHref", () => {
-  it("拼接 /space/{spaceRef}/dashboard", () => {
-    expect(spaceDashboardHref("personal")).toBe("/space/personal/dashboard");
+  it("拼接 /space/{workspaceSlug}/dashboard", () => {
+    expect(spaceDashboardHref("alice")).toBe("/space/alice/dashboard");
     expect(spaceDashboardHref("growth")).toBe("/space/growth/dashboard");
   });
 });
 
 describe("moduleHref", () => {
-  it("拼接 /space/{spaceRef}/{module}", () => {
-    expect(moduleHref("personal", "tasks")).toBe("/space/personal/tasks");
+  it("拼接 /space/{workspaceSlug}/{module}", () => {
+    expect(moduleHref("alice", "tasks")).toBe("/space/alice/tasks");
     expect(moduleHref("growth", "analysis")).toBe("/space/growth/analysis");
     expect(moduleHref("growth", "settings")).toBe("/space/growth/settings");
   });
 
   it("支持 projects 模块", () => {
-    expect(moduleHref("personal", "projects")).toBe("/space/personal/projects");
+    expect(moduleHref("alice", "projects")).toBe("/space/alice/projects");
     expect(moduleHref("growth", "projects")).toBe("/space/growth/projects");
   });
 });
 
-describe("personalTaskHref", () => {
-  it("拼接 /space/personal/tasks/{taskId}", () => {
-    expect(personalTaskHref("t1")).toBe("/space/personal/tasks/t1");
-  });
-});
-
-describe("personalProjectHref", () => {
-  it("拼接 /space/personal/projects/{projectSlug}", () => {
-    expect(personalProjectHref("site")).toBe("/space/personal/projects/site");
-  });
-});
-
-describe("teamTaskHref", () => {
-  it("拼接 /space/{teamSlug}/projects/{projectSlug}/tasks/{taskId}", () => {
-    expect(teamTaskHref("growth", "site", "t1")).toBe(
-      "/space/growth/projects/site/tasks/t1",
-    );
-  });
-});
-
 describe("workspaceTaskHref", () => {
-  it("拼接 /space/{workspaceSlug}/tasks/{taskId}", () => {
+  it("统一任务详情路由 /space/{workspaceSlug}/tasks/{taskId}", () => {
     expect(workspaceTaskHref("growth", "t1")).toBe("/space/growth/tasks/t1");
   });
 });
 
-describe("teamProjectHref", () => {
-  it("拼接 /space/{teamSlug}/projects/{projectSlug}", () => {
-    expect(teamProjectHref("growth", "site")).toBe(
+describe("workspaceProjectHref", () => {
+  it("拼接 /space/{workspaceSlug}/projects/{projectSlug}", () => {
+    expect(workspaceProjectHref("growth", "site")).toBe(
       "/space/growth/projects/site",
     );
   });
 });
 
-describe("teamProjectNewHref", () => {
-  it("拼接 /space/{teamSlug}/projects/new", () => {
-    expect(teamProjectNewHref("growth")).toBe("/space/growth/projects/new");
+describe("workspaceProjectNewHref", () => {
+  it("拼接 /space/{workspaceSlug}/projects/new", () => {
+    expect(workspaceProjectNewHref("growth")).toBe("/space/growth/projects/new");
   });
 });
 
-describe("teamSettingsHref", () => {
-  it("拼接 /space/{teamSlug}/settings", () => {
-    expect(teamSettingsHref("growth")).toBe("/space/growth/settings");
+describe("workspaceSettingsHref", () => {
+  it("拼接 /space/{workspaceSlug}/settings", () => {
+    expect(workspaceSettingsHref("growth")).toBe("/space/growth/settings");
   });
 });
 
@@ -120,25 +97,21 @@ describe("invitesHref", () => {
   });
 });
 
-describe("createTeamHref", () => {
-  it("返回 /teams/new", () => {
-    expect(createTeamHref()).toBe("/teams/new");
-  });
-});
-
-describe("joinTeamHref", () => {
-  it("返回 /teams/join", () => {
-    expect(joinTeamHref()).toBe("/teams/join");
+describe("createWorkspaceHref / joinWorkspaceHref", () => {
+  it("返回 /workspaces/new 与 /workspaces/join", () => {
+    expect(createWorkspaceHref()).toBe("/workspaces/new");
+    expect(joinWorkspaceHref()).toBe("/workspaces/join");
   });
 });
 
 describe("resolveAmbientSpaceRef", () => {
   const slugs = ["growthx", "lab"];
-  it("personal 与所属团队 slug 原样通过", () => {
-    expect(resolveAmbientSpaceRef("personal", slugs)).toBe("personal");
+  it("所属工作空间 slug 原样通过", () => {
     expect(resolveAmbientSpaceRef("growthx", slugs)).toBe("growthx");
   });
-  it("伪造 / 未知的 slug 一律拒绝为 null（安全：不渲染未知团队）", () => {
+  it("personal 不再特殊放行；伪造 / 未知 slug 一律拒绝为 null", () => {
+    expect(resolveAmbientSpaceRef("personal", slugs)).toBeNull();
+    expect(resolveAmbientSpaceRef("personal", ["personal"])).toBe("personal");
     expect(resolveAmbientSpaceRef("evil", slugs)).toBeNull();
     expect(resolveAmbientSpaceRef(null, slugs)).toBeNull();
     expect(resolveAmbientSpaceRef(undefined, slugs)).toBeNull();
@@ -148,7 +121,7 @@ describe("resolveAmbientSpaceRef", () => {
 
 describe("isSpacePathname", () => {
   it("空间路由为 true", () => {
-    expect(isSpacePathname("/space/personal/dashboard")).toBe(true);
+    expect(isSpacePathname("/space/alice/dashboard")).toBe(true);
     expect(isSpacePathname("/space/growthx")).toBe(true);
   });
   it("非空间路由为 false", () => {

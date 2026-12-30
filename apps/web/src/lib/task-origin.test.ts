@@ -92,8 +92,8 @@ describe("parseTaskOrigin", () => {
 
 describe("appendTaskOrigin", () => {
   it("默认追加 from=tasks", () => {
-    expect(appendTaskOrigin("/space/t/projects/p/tasks/1")).toBe(
-      "/space/t/projects/p/tasks/1?from=tasks",
+    expect(appendTaskOrigin("/space/growth-squad/tasks/1")).toBe(
+      "/space/growth-squad/tasks/1?from=tasks",
     );
   });
 
@@ -136,7 +136,7 @@ describe("taskModuleBackHref", () => {
 
   it("看板来源回到模块默认看板", () => {
     expect(
-      taskModuleBackHref("personal", {
+      taskModuleBackHref("alice", {
         fromTasks: true,
         fromProject: false,
         status: null,
@@ -146,12 +146,12 @@ describe("taskModuleBackHref", () => {
         page: null,
         pageSize: null,
       }),
-    ).toBe("/space/personal/tasks");
+    ).toBe("/space/alice/tasks");
   });
 
   it("非任务模块来源只回模块根地址", () => {
     expect(
-      taskModuleBackHref("personal", {
+      taskModuleBackHref("alice", {
         fromTasks: false,
         fromProject: false,
         status: null,
@@ -161,7 +161,7 @@ describe("taskModuleBackHref", () => {
         page: null,
         pageSize: null,
       }),
-    ).toBe("/space/personal/tasks");
+    ).toBe("/space/alice/tasks");
   });
 });
 
@@ -183,7 +183,7 @@ describe("from=project origin", () => {
 
   it("appendTaskOrigin fromProject 优先于 fromTasks", () => {
     expect(
-      appendTaskOrigin("/space/personal/projects/p", {
+      appendTaskOrigin("/space/alice/projects/p", {
         fromTasks: true,
         fromProject: true,
         status: null,
@@ -193,12 +193,12 @@ describe("from=project origin", () => {
         page: 2,
         pageSize: 20,
       }),
-    ).toBe("/space/personal/projects/p?from=project&view=list&page=2&size=20");
+    ).toBe("/space/alice/projects/p?from=project&view=list&page=2&size=20");
   });
 
   it("projectTasksBackHref 看板来源 → ?tab=tasks；列表来源带 view/page/size", () => {
     expect(
-      projectTasksBackHref("/space/personal/projects/p", {
+      projectTasksBackHref("/space/alice/projects/p", {
         fromTasks: false,
         fromProject: true,
         status: null,
@@ -208,7 +208,7 @@ describe("from=project origin", () => {
         page: null,
         pageSize: null,
       }),
-    ).toBe("/space/personal/projects/p?tab=tasks");
+    ).toBe("/space/alice/projects/p?tab=tasks");
     expect(
       projectTasksBackHref("/space/growth-squad/projects/p", {
         fromTasks: false,
@@ -225,7 +225,7 @@ describe("from=project origin", () => {
 
   it("fromProject=false 时 projectTasksBackHref 原样返回", () => {
     expect(
-      projectTasksBackHref("/space/personal/projects/p", {
+      projectTasksBackHref("/space/alice/projects/p", {
         fromTasks: false,
         fromProject: false,
         status: null,
@@ -235,7 +235,7 @@ describe("from=project origin", () => {
         page: null,
         pageSize: null,
       }),
-    ).toBe("/space/personal/projects/p");
+    ).toBe("/space/alice/projects/p");
   });
 
   it("parseTaskOrigin 解析筛选参数，缺省为 null", () => {
@@ -261,7 +261,7 @@ describe("from=project origin", () => {
 
   it("projectTasksBackHref 附带筛选参数（缺省 null 不写）", () => {
     expect(
-      projectTasksBackHref("/space/personal/projects/p", {
+      projectTasksBackHref("/space/alice/projects/p", {
         fromTasks: false,
         fromProject: true,
         status: "in_progress",
@@ -272,13 +272,13 @@ describe("from=project origin", () => {
         pageSize: null,
       }),
     ).toBe(
-      "/space/personal/projects/p?tab=tasks&status=in_progress&tag=t1&view=list",
+      "/space/alice/projects/p?tab=tasks&status=in_progress&tag=t1&view=list",
     );
   });
 
   it("taskModuleBackHref 不携带筛选参数（任务模块筛选是本地态，不进 URL）", () => {
     expect(
-      taskModuleBackHref("personal", {
+      taskModuleBackHref("alice", {
         fromTasks: true,
         fromProject: false,
         status: "todo",
@@ -288,6 +288,6 @@ describe("from=project origin", () => {
         page: null,
         pageSize: null,
       }),
-    ).toBe("/space/personal/tasks?view=list");
+    ).toBe("/space/alice/tasks?view=list");
   });
 });

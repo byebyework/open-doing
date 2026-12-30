@@ -500,12 +500,12 @@ function shiftDate(date: string, days: number): string {
 }
 
 /**
- * 通过 `/teams/new` 建团队并返回 slug。
+ * 通过 `/workspaces/new` 建团队并返回 slug。
  *
  * 沿 flow 6 / flow 7 的建队路径；创建成功后应用跳转 `/space/{slug}/settings`。
  */
 async function createTeam(page: Page, teamName: string): Promise<string> {
-  await page.goto("/teams/new");
+  await page.goto("/workspaces/new");
   await page.getByTestId(TEST_IDS.teams.teamNameInput).fill(teamName);
   await page.getByTestId(TEST_IDS.teams.createTeamButton).click();
   await expect(page).toHaveURL(/\/space\/[^/]+\/settings$/, {

@@ -18,14 +18,12 @@ test.describe("flow 2: 团队邀请", () => {
     // A：注册并创建团队，落在团队设置页。
     await registerUser(page, ownerName);
 
-    // 旧 URL 重定向：/my → /space/personal/dashboard（307）。
-    await page.goto("/my");
-    await expect(page).toHaveURL(/\/space\/personal\/dashboard$/, {
-      timeout: 30_000,
-    });
+    // 旧个人空间路由已移除（不做重定向）。
+    const legacyPersonal = await page.goto("/space/personal/dashboard");
+    expect(legacyPersonal?.status()).toBe(404);
 
-    // /teams/new 不是团队 slug，仍由自己的静态页承接（不应被重定向）。
-    const newTeamResponse = await page.goto("/teams/new");
+    // /workspaces/new 由自己的静态页承接（不应被重定向）。
+    const newTeamResponse = await page.goto("/workspaces/new");
     expect(newTeamResponse?.status()).toBe(200);
     await expect(
       page.getByTestId(TEST_IDS.teams.createTeamHeading),
@@ -42,12 +40,11 @@ test.describe("flow 2: 团队邀请", () => {
     );
     expect(teamSlug).not.toBe("");
 
-    // 旧团队 URL 重定向：/teams/{slug} → /space/{slug}/dashboard。
-    await page.goto(`/teams/${teamSlug}`);
-    await expect(page).toHaveURL(
-      new RegExp(`/space/${teamSlug}/dashboard$`),
-      { timeout: 30_000 },
-    );
+    // 旧 /teams/* 路由已移除（不做重定向）。
+    const legacyTeam = await page.goto(`/teams/${teamSlug}`);
+    expect(legacyTeam?.status()).toBe(404);
+
+    await page.goto(`/space/${teamSlug}/dashboard`);
     await expect(
       page.getByRole("heading", { name: "仪表盘", level: 1 }),
     ).toBeVisible();

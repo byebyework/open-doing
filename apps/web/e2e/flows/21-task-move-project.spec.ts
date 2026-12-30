@@ -11,15 +11,15 @@ import {
 /**
  * 关键流 21：任务编辑弹窗更改所属项目（纠错场景）。
  *
- * 覆盖：建任务选项目 A → 编辑改到项目 B → 详情 URL replace 到 B 的
- * 项目段、返回链接指向 B、A 的任务列表不再含该任务、B 的列表出现。
+ * 覆盖：建任务选项目 A → 编辑改到项目 B → 详情保持统一任务路由、
+ * 返回链接指向 B、A 的任务列表不再含该任务、B 的列表出现。
  */
 
 test.describe.configure({ timeout: 120_000 });
 
-/** 注册后从 /teams/new 建团，落在设置页并返回团队 slug。 */
+/** 注册后从 /workspaces/new 建团，落在设置页并返回团队 slug。 */
 async function createTeam(page: Page, teamName: string): Promise<string> {
-  await page.goto("/teams/new");
+  await page.goto("/workspaces/new");
   await expect(page.getByTestId(TEST_IDS.teams.createTeamHeading)).toBeVisible();
   await page.getByTestId(TEST_IDS.teams.teamNameInput).fill(teamName);
   await page.getByTestId(TEST_IDS.teams.createTeamButton).click();
@@ -92,7 +92,7 @@ test.describe("flow 21: 任务换项目", () => {
     await expectReactLocatorReady(taskLink);
     await taskLink.click();
     await expect(page).toHaveURL(
-      new RegExp(`/space/${teamSlug}/projects/${slugA}/tasks/[0-9a-f-]+`),
+      new RegExp(`/space/${teamSlug}/tasks/[0-9a-f-]+`),
     );
     await expect(
       page.getByRole("heading", { name: taskTitle, level: 1 }),
@@ -108,7 +108,7 @@ test.describe("flow 21: 任务换项目", () => {
     await dialog.getByTestId("task-edit-save").click();
 
     await expect(page).toHaveURL(
-      new RegExp(`/projects/${slugB}/tasks/[0-9a-f-]+`),
+      new RegExp(`/space/${teamSlug}/tasks/[0-9a-f-]+`),
       { timeout: 30_000 },
     );
     await expect(
@@ -118,7 +118,7 @@ test.describe("flow 21: 任务换项目", () => {
     const back = breadcrumb.getByRole("link", { name: projectB });
     await expect(back).toHaveAttribute(
       "href",
-      new RegExp(`/projects/${slugB}(\\?|$)`),
+      new RegExp(`/space/${teamSlug}/projects/${slugB}(\\?|$)`),
     );
 
     await page.goto(`/space/${teamSlug}/projects/${slugA}?tab=tasks`);

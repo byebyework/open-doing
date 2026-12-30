@@ -20,37 +20,21 @@ export function moduleHref(spaceRef: SpaceRef, module: SpaceModule): string {
   return `/space/${spaceRef}/${module}`;
 }
 
-export function personalTaskHref(taskId: string): string {
-  return `/space/personal/tasks/${taskId}`;
-}
-
-export function personalProjectHref(projectSlug: string): string {
-  return `/space/personal/projects/${projectSlug}`;
-}
-
-export function teamTaskHref(
-  teamSlug: string,
-  projectSlug: string,
-  taskId: string,
-): string {
-  return `/space/${teamSlug}/projects/${projectSlug}/tasks/${taskId}`;
-}
-
 /** 统一任务详情路由（工作空间内全部任务，含零散任务）。 */
 export function workspaceTaskHref(workspaceSlug: string, taskId: string): string {
   return `/space/${workspaceSlug}/tasks/${taskId}`;
 }
 
-export function teamProjectHref(teamSlug: string, projectSlug: string): string {
-  return `/space/${teamSlug}/projects/${projectSlug}`;
+export function workspaceProjectHref(workspaceSlug: string, projectSlug: string): string {
+  return `/space/${workspaceSlug}/projects/${projectSlug}`;
 }
 
-export function teamProjectNewHref(teamSlug: string): string {
-  return `/space/${teamSlug}/projects/new`;
+export function workspaceProjectNewHref(workspaceSlug: string): string {
+  return `/space/${workspaceSlug}/projects/new`;
 }
 
-export function teamSettingsHref(teamSlug: string): string {
-  return `/space/${teamSlug}/settings`;
+export function workspaceSettingsHref(workspaceSlug: string): string {
+  return `/space/${workspaceSlug}/settings`;
 }
 
 /** 个人设置入口（系统级路由，不隶属于任何空间）。 */
@@ -62,12 +46,12 @@ export function invitesHref(): string {
   return "/invites";
 }
 
-export function createTeamHref(): string {
-  return "/teams/new";
+export function createWorkspaceHref(): string {
+  return "/workspaces/new";
 }
 
-export function joinTeamHref(): string {
-  return "/teams/join";
+export function joinWorkspaceHref(): string {
+  return "/workspaces/join";
 }
 
 /** 时刻模块为顶级模块（不占 SpaceModule）。 */
@@ -95,17 +79,16 @@ function withAmbientSpace(pathname: string, spaceRef?: string | null): string {
 }
 
 /**
- * 校验系统页上下文空间（侧栏链接携带的 `?space=` 参数）：只接受 `personal`
- * 或当前用户所属团队 slug，其余（伪造 / 已解散团队）一律拒绝为 null——
- * 不信任任意 URL 输入，防止侧栏渲染未知团队。
+ * 校验系统页上下文空间（侧栏链接携带的 `?space=` 参数）：只接受当前用户
+ * 所属工作空间 slug，其余（伪造 / 已解散工作空间）一律拒绝为 null——
+ * 不信任任意 URL 输入，防止侧栏渲染未知工作空间。
  */
 export function resolveAmbientSpaceRef(
   raw: string | null | undefined,
-  teamSlugs: readonly string[],
+  workspaceSlugs: readonly string[],
 ): string | null {
   if (!raw) return null;
-  if (raw === "personal") return "personal";
-  return teamSlugs.includes(raw) ? raw : null;
+  return workspaceSlugs.includes(raw) ? raw : null;
 }
 
 /** 是否空间路由（`/space/*`）：client 侧 od_space cookie 只在空间路由上刷新。 */
