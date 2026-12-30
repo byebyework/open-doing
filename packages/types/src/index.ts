@@ -164,18 +164,16 @@ export interface ProjectMemberRef {
   image: string | null;
 }
 
-/** 项目：团队项目归团队，个人项目归用户，二者必居其一 */
+/** 项目：归属唯一工作空间 */
 export interface Project {
   id: string;
-  /** 团队项目所属团队；个人项目为 null */
-  teamId: string | null;
-  /** 个人项目归属用户；团队项目为 null */
-  ownerId: string | null;
+  /** 项目所属工作空间 */
+  workspaceId: string;
   name: string;
   slug: string;
   /** Linear 五态存储状态（2026-11-21 起替换进度推导口径） */
   status: ProjectStatus;
-  /** 团队项目负责人；个人项目恒 null */
+  /** 工作空间项目负责人 */
   leadId: string | null;
   /** 负责人视图（读路径按需组装） */
   lead?: ProjectMemberRef | null;

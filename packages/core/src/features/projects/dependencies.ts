@@ -9,9 +9,8 @@ import { projectDependencies, projects } from "../../server/db/schema";
 
 import { recordProjectActivity } from "./activities";
 
-export type ProjectDependencyScope =
-  | { kind: "team"; teamId: string }
-  | { kind: "personal" };
+/** 依赖边校验与环检查的作用域：统一为项目所属工作空间。 */
+export type ProjectDependencyScope = { workspaceId: string };
 
 /** 依赖读路径：按方向分组的对方项目 chip（name 升序，含 slug 供跳转）。 */
 export async function listProjectDependencies(
@@ -37,18 +36,13 @@ export async function listProjectDependencies(
 
 async function loadScopeEdges(
   scope: ProjectDependencyScope,
-  actorId: string,
   client: DbClient,
 ): Promise<Array<{ blockerId: string; blockedId: string }>> {
-  const base = client
+  return client
     .select({ blockerId: projectDependencies.blockerId, blockedId: projectDependencies.blockedId })
     .from(projectDependencies)
-    .innerJoin(projects, eq(projectDependencies.blockerId, projects.id));
-
-  if (scope.kind === "team") {
-    return base.where(eq(projects.teamId, scope.teamId));
-  }
-  return base.where(eq(projects.ownerId, actorId));
+    .innerJoin(projects, eq(projectDependencies.blockerId, projects.id))
+    .where(eq(projects.workspaceId, scope.workspaceId));
 }
 
 function hasCycle(edges: Array<{ blockerId: string; blockedId: string }>): boolean {
@@ -81,21 +75,20 @@ function hasCycle(edges: Array<{ blockerId: string; blockedId: string }>): boole
 
 async function assertTargetsInScope(
   scope: ProjectDependencyScope,
-  actorId: string,
   targetIds: string[],
   client: DbClient,
 ): Promise<void> {
   if (targetIds.length === 0) return;
 
   const rows = await client
-    .select({ id: projects.id, teamId: projects.teamId, ownerId: projects.ownerId })
+    .select({ id: projects.id, workspaceId: projects.workspaceId })
     .from(projects)
     .where(inArray(projects.id, targetIds));
 
-  const inScope = (row: { teamId: string | null; ownerId: string | null }) =>
-    scope.kind === "team" ? row.teamId === scope.teamId : row.ownerId === actorId;
-
-  if (rows.length !== targetIds.length || rows.some((row) => !inScope(row))) {
+  if (
+    rows.length !== targetIds.length ||
+    rows.some((row) => row.workspaceId !== scope.workspaceId)
+  ) {
     throw new DomainError("依赖项目不存在或不在同一空间", undefined, {
       key: "dependencyTargetInvalid",
     });
@@ -187,9 +180,9 @@ export async function syncProjectDependencies(
   }
 
   const targetIds = [...new Set([...blocking, ...blockedBy])];
-  await assertTargetsInScope(input.scope, input.actorId, targetIds, client);
+  await assertTargetsInScope(input.scope, targetIds, client);
 
-  const scopeEdges = await loadScopeEdges(input.scope, input.actorId, client);
+  const scopeEdges = await loadScopeEdges(input.scope, client);
   const finalEdges = [
     ...scopeEdges.filter(
       (edge) => edge.blockerId !== input.projectId && edge.blockedId !== input.projectId,
@@ -292,7 +285,7 @@ export async function addProjectDependency(
   if (input.targetId === input.projectId) {
     throw new DomainError("项目不能依赖自己", undefined, { key: "dependencySelf" });
   }
-  await assertTargetsInScope(input.scope, input.actorId, [input.targetId], client);
+  await assertTargetsInScope(input.scope, [input.targetId], client);
 
   const edge = dependencyEdge(input.projectId, input.targetId, input.direction);
 
@@ -308,7 +301,7 @@ export async function addProjectDependency(
     .limit(1);
   if (existing) return;
 
-  const scopeEdges = await loadScopeEdges(input.scope, input.actorId, client);
+  const scopeEdges = await loadScopeEdges(input.scope, client);
   if (hasCycle([...scopeEdges, edge])) {
     throw new DomainError("依赖关系不能形成循环", undefined, { key: "dependencyCycle" });
   }

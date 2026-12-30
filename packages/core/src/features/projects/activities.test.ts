@@ -10,12 +10,12 @@ import {
   projectComments,
   projects,
   tags,
-  teamMemberships,
   users,
+  workspaceMemberships,
 } from "../../server/db/schema";
 import { closeTestDb, setupTestDb } from "../../server/db/testing";
 import { createTag } from "../tags/service";
-import { createTeam } from "../teams/service";
+import { createWorkspace } from "../workspaces/service";
 
 import {
   listProjectTimeline,
@@ -23,21 +23,12 @@ import {
   resolveUserRefs,
 } from "./activities";
 import {
-  addPersonalProjectMilestone,
-  createPersonalProject,
-  deletePersonalProjectMilestone,
-  updatePersonalProject,
-  updatePersonalProjectMilestone,
-  updatePersonalProjectStatus,
-} from "../personal/projects/service";
-
-import {
-  addTeamProjectMilestone,
-  createTeamProject,
-  deleteTeamProjectMilestone,
-  updateTeamProject,
-  updateTeamProjectMilestone,
-  updateTeamProjectStatus,
+  addProjectMilestone,
+  createProject,
+  deleteProjectMilestone,
+  updateProject,
+  updateProjectMilestone,
+  updateProjectStatus,
 } from "./service";
 
 const hasTestDatabase = Boolean(process.env.TEST_DATABASE_URL);
@@ -65,35 +56,25 @@ async function createUser(
   return { id };
 }
 
-/** 直插个人项目（活动/评论外键的目标行）。 */
-async function createPersonalProjectRow(
-  db: DbClient,
-  ownerId: string,
-  slug: string,
-): Promise<{ id: string }> {
-  const id = crypto.randomUUID();
-  await db.insert(projects).values({ id, ownerId, name: slug, slug });
-  return { id };
-}
+let sequence = 0;
 
-/** 建团队 + owner（同 service.test 口径）。 */
-async function setupTeam(db: DbClient): Promise<{
+async function setupWorkspace(db: DbClient): Promise<{
   owner: { id: string };
-  team: { id: string; slug: string };
+  workspace: { id: string; slug: string };
 }> {
-  const owner = await createUser(db, `owner-${crypto.randomUUID().slice(0, 8)}`);
-  const team = await createTeam({ name: `Team ${crypto.randomUUID().slice(0, 8)}` }, owner.id, db);
-  return { owner, team };
+  sequence += 1;
+  const owner = await createUser(db, `owner-${sequence}`);
+  const workspace = await createWorkspace({ name: `Team ${sequence}` }, owner.id, db);
+  return { owner, workspace };
 }
 
-/** 直插团队成员关系（owner 由 createTeam 建立）。 */
-async function addTeamMember(
+async function addMember(
   db: DbClient,
-  teamId: string,
+  workspaceId: string,
   userId: string,
   role: "admin" | "member",
 ): Promise<void> {
-  await db.insert(teamMemberships).values({ teamId, userId, role });
+  await db.insert(workspaceMemberships).values({ workspaceId, userId, role });
 }
 
 /** 读取某项目的全部活动行。 */
@@ -117,11 +98,12 @@ describe.skipIf(!hasTestDatabase)("项目活动基础设施", () => {
 
   it("project_activities / project_comments 建表回环", async () => {
     const user = await createUser(db, "act-owner");
-    const project = await createPersonalProjectRow(db, user.id, "act-project");
+    const workspace = await createWorkspace({ name: "Act Space" }, user.id, db);
+    const project = await createProject(
+      { workspaceId: workspace.id, actorId: user.id, name: "act-project" },
+      db,
+    );
 
-    await db
-      .insert(projectActivities)
-      .values({ projectId: project.id, actorId: user.id, type: "created" });
     await db
       .insert(projectComments)
       .values({ projectId: project.id, authorId: user.id, content: "hi" });
@@ -143,15 +125,18 @@ describe.skipIf(!hasTestDatabase)("项目活动基础设施", () => {
 
   it("listProjectTimeline 合并活动与评论按时间倒序，limit 生效", async () => {
     const user = await createUser(db, "tl-owner");
-    const project = await createPersonalProjectRow(db, user.id, "tl-project");
+    const workspace = await createWorkspace({ name: "TL Space" }, user.id, db);
+    const project = await createProject(
+      { workspaceId: workspace.id, actorId: user.id, name: "tl-project" },
+      db,
+    );
+
+    await db
+      .update(projectActivities)
+      .set({ createdAt: new Date("2026-01-01T00:00:00Z") })
+      .where(eq(projectActivities.projectId, project.id));
 
     await db.insert(projectActivities).values([
-      {
-        projectId: project.id,
-        actorId: user.id,
-        type: "created",
-        createdAt: new Date("2026-01-01T00:00:00Z"),
-      },
       {
         projectId: project.id,
         actorId: user.id,
@@ -184,13 +169,12 @@ describe.skipIf(!hasTestDatabase)("项目活动基础设施", () => {
 
   it("actor / author 姓名在读取时解析", async () => {
     const user = await createUser(db, "Act Name");
-    const project = await createPersonalProjectRow(db, user.id, "name-project");
+    const workspace = await createWorkspace({ name: "Name Space" }, user.id, db);
+    const project = await createProject(
+      { workspaceId: workspace.id, actorId: user.id, name: "name-project" },
+      db,
+    );
 
-    await db.insert(projectActivities).values({
-      projectId: project.id,
-      actorId: user.id,
-      type: "created",
-    });
     await db.insert(projectComments).values({
       projectId: project.id,
       authorId: user.id,
@@ -213,14 +197,15 @@ describe.skipIf(!hasTestDatabase)("项目活动基础设施", () => {
   it("resolveUserRefs / resolveTagRefs 返回已知 id 的 name，未知 id 丢弃", async () => {
     const owner = await createUser(db, "ref-owner");
     const other = await createUser(db, "ref-other");
+    const workspace = await createWorkspace({ name: "Ref Space" }, owner.id, db);
     await db.insert(tags).values({
-      ownerId: owner.id,
+      workspaceId: workspace.id,
       name: "Urgent",
       color: TAG_COLORS[0],
       type: "project",
     });
     const tagRow = (
-      await db.select().from(tags).where(eq(tags.ownerId, owner.id))
+      await db.select().from(tags).where(eq(tags.workspaceId, workspace.id))
     )[0];
 
     const usersResolved = await resolveUserRefs(
@@ -233,16 +218,16 @@ describe.skipIf(!hasTestDatabase)("项目活动基础设施", () => {
     ]);
 
     const tagsResolved = await resolveTagRefs(
-      [tagRow.id, crypto.randomUUID()],
+      [tagRow!.id, crypto.randomUUID()],
       db,
     );
-    expect(tagsResolved).toEqual([{ id: tagRow.id, name: "Urgent" }]);
+    expect(tagsResolved).toEqual([{ id: tagRow!.id, name: "Urgent" }]);
   });
 
-  it("createTeamProject 落 created 事件", async () => {
-    const { owner, team } = await setupTeam(db);
-    const project = await createTeamProject(
-      { teamId: team.id, actorId: owner.id, name: "Act Web" },
+  it("createProject 落 created 事件", async () => {
+    const { owner, workspace } = await setupWorkspace(db);
+    const project = await createProject(
+      { workspaceId: workspace.id, actorId: owner.id, name: "Act Web" },
       db,
     );
 
@@ -255,16 +240,16 @@ describe.skipIf(!hasTestDatabase)("项目活动基础设施", () => {
     });
   });
 
-  it("updateTeamProject 多字段一次保存拆多行、无变化不记", async () => {
-    const { owner, team } = await setupTeam(db);
-    const project = await createTeamProject(
-      { teamId: team.id, actorId: owner.id, name: "Old Name" },
+  it("updateProject 多字段一次保存拆多行、无变化不记", async () => {
+    const { owner, workspace } = await setupWorkspace(db);
+    const project = await createProject(
+      { workspaceId: workspace.id, actorId: owner.id, name: "Old Name" },
       db,
     );
 
-    await updateTeamProject(
+    await updateProject(
       {
-        teamId: team.id,
+        workspaceId: workspace.id,
         projectId: project.id,
         actorId: owner.id,
         name: "New Name",
@@ -289,8 +274,8 @@ describe.skipIf(!hasTestDatabase)("项目活动基础设施", () => {
       to: "in_progress",
     });
 
-    await updateTeamProject(
-      { teamId: team.id, projectId: project.id, actorId: owner.id, name: "New Name" },
+    await updateProject(
+      { workspaceId: workspace.id, projectId: project.id, actorId: owner.id, name: "New Name" },
       db,
     );
     const afterNoop = (await listActivityRows(db, project.id)).filter(
@@ -299,15 +284,15 @@ describe.skipIf(!hasTestDatabase)("项目活动基础设施", () => {
     expect(afterNoop).toHaveLength(2);
   });
 
-  it("updateTeamProject 的 lead / members / tags 落快照行", async () => {
-    const { owner, team } = await setupTeam(db);
+  it("updateProject 的 lead / members / tags 落快照行", async () => {
+    const { owner, workspace } = await setupWorkspace(db);
     const memberA = await createUser(db, "member-a");
     const memberB = await createUser(db, "member-b");
-    await addTeamMember(db, team.id, memberA.id, "member");
-    await addTeamMember(db, team.id, memberB.id, "member");
+    await addMember(db, workspace.id, memberA.id, "member");
+    await addMember(db, workspace.id, memberB.id, "member");
     const tag = await createTag(
       {
-        teamId: team.id,
+        workspaceId: workspace.id,
         actorId: owner.id,
         name: "ActTag",
         color: TAG_COLORS[0],
@@ -315,14 +300,14 @@ describe.skipIf(!hasTestDatabase)("项目活动基础设施", () => {
       },
       db,
     );
-    const project = await createTeamProject(
-      { teamId: team.id, actorId: owner.id, name: "Snap Project" },
+    const project = await createProject(
+      { workspaceId: workspace.id, actorId: owner.id, name: "Snap Project" },
       db,
     );
 
-    await updateTeamProject(
+    await updateProject(
       {
-        teamId: team.id,
+        workspaceId: workspace.id,
         projectId: project.id,
         actorId: owner.id,
         leadId: memberA.id,
@@ -347,9 +332,9 @@ describe.skipIf(!hasTestDatabase)("项目活动基础设施", () => {
       ],
     });
 
-    await updateTeamProject(
+    await updateProject(
       {
-        teamId: team.id,
+        workspaceId: workspace.id,
         projectId: project.id,
         actorId: owner.id,
         tagIds: [tag.id],
@@ -365,21 +350,46 @@ describe.skipIf(!hasTestDatabase)("项目活动基础设施", () => {
     });
   });
 
-  it("updateTeamProjectStatus 状态没变不记，变了记一条", async () => {
-    const { owner, team } = await setupTeam(db);
-    const project = await createTeamProject(
-      { teamId: team.id, actorId: owner.id, name: "Status Project" },
+  it("updateProject 仅打标也落 tags 快照行", async () => {
+    const { owner, workspace } = await setupWorkspace(db);
+    const tag = await createTag(
+      { workspaceId: workspace.id, actorId: owner.id, name: "PTag", color: TAG_COLORS[0], type: "project" },
+      db,
+    );
+    const project = await createProject(
+      { workspaceId: workspace.id, actorId: owner.id, name: "Tagged P" },
       db,
     );
 
-    await updateTeamProjectStatus(
-      { teamId: team.id, projectId: project.id, actorId: owner.id, status: "backlog" },
+    await updateProject(
+      { workspaceId: workspace.id, projectId: project.id, actorId: owner.id, tagIds: [tag.id] },
+      db,
+    );
+
+    const rows = await listActivityRows(db, project.id);
+    const tagsRow = rows.find((row) => row.type === "tags");
+    expect(tagsRow?.payload).toEqual({
+      kind: "refs",
+      from: [],
+      to: [{ id: tag.id, name: "PTag" }],
+    });
+  });
+
+  it("updateProjectStatus 状态没变不记，变了记一条", async () => {
+    const { owner, workspace } = await setupWorkspace(db);
+    const project = await createProject(
+      { workspaceId: workspace.id, actorId: owner.id, name: "Status Project" },
+      db,
+    );
+
+    await updateProjectStatus(
+      { workspaceId: workspace.id, projectId: project.id, actorId: owner.id, status: "backlog" },
       db,
     );
     expect(await listActivityRows(db, project.id)).toHaveLength(1);
 
-    await updateTeamProjectStatus(
-      { teamId: team.id, projectId: project.id, actorId: owner.id, status: "planned" },
+    await updateProjectStatus(
+      { workspaceId: workspace.id, projectId: project.id, actorId: owner.id, status: "planned" },
       db,
     );
     const rows = await listActivityRows(db, project.id);
@@ -392,15 +402,15 @@ describe.skipIf(!hasTestDatabase)("项目活动基础设施", () => {
   });
 
   it("里程碑 add / update / delete 各落对应事件", async () => {
-    const { owner, team } = await setupTeam(db);
-    const project = await createTeamProject(
-      { teamId: team.id, actorId: owner.id, name: "Ms Project" },
+    const { owner, workspace } = await setupWorkspace(db);
+    const project = await createProject(
+      { workspaceId: workspace.id, actorId: owner.id, name: "Ms Project" },
       db,
     );
 
-    const milestone = await addTeamProjectMilestone(
+    const milestone = await addProjectMilestone(
       {
-        teamId: team.id,
+        workspaceId: workspace.id,
         projectId: project.id,
         actorId: owner.id,
         name: "MS-1",
@@ -413,9 +423,9 @@ describe.skipIf(!hasTestDatabase)("项目活动基础设施", () => {
       rows.find((row) => row.type === "milestone_added")?.payload,
     ).toEqual({ kind: "milestone_added", name: "MS-1", dueDate: "2026-12-01" });
 
-    await updateTeamProjectMilestone(
+    await updateProjectMilestone(
       {
-        teamId: team.id,
+        workspaceId: workspace.id,
         projectId: project.id,
         actorId: owner.id,
         milestoneId: milestone.id,
@@ -434,9 +444,9 @@ describe.skipIf(!hasTestDatabase)("项目活动基础设施", () => {
       to: "2026-12-15",
     });
 
-    await deleteTeamProjectMilestone(
+    await deleteProjectMilestone(
       {
-        teamId: team.id,
+        workspaceId: workspace.id,
         projectId: project.id,
         actorId: owner.id,
         milestoneId: milestone.id,
@@ -449,157 +459,18 @@ describe.skipIf(!hasTestDatabase)("项目活动基础设施", () => {
     ).toEqual({ kind: "milestone_removed", name: "MS-1" });
   });
 
-  it("createPersonalProject 落 created 事件", async () => {
-    const owner = await createUser(db, "p-act-owner");
-    const project = await createPersonalProject(
-      owner.id,
-      { name: "Personal Act" },
-      db,
-    );
-
-    const rows = await listActivityRows(db, project.id);
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({
-      type: "created",
-      actorId: owner.id,
-      payload: null,
-    });
-  });
-
-  it("updatePersonalProject 多字段一次保存拆多行、无变化不记", async () => {
-    const owner = await createUser(db, "p-act-owner2");
-    const project = await createPersonalProject(
-      owner.id,
-      { name: "Old P Name" },
-      db,
-    );
-
-    await updatePersonalProject(
-      owner.id,
-      project.id,
-      { name: "New P Name", status: "in_progress" },
-      db,
-    );
-    let rows = (await listActivityRows(db, project.id)).filter(
-      (row) => row.type !== "created",
-    );
-    expect(rows).toHaveLength(2);
-    expect(rows.find((row) => row.type === "name")?.payload).toEqual({
-      kind: "scalar",
-      from: "Old P Name",
-      to: "New P Name",
-    });
-    expect(rows.find((row) => row.type === "status")?.payload).toEqual({
-      kind: "scalar",
-      from: "backlog",
-      to: "in_progress",
-    });
-
-    await updatePersonalProject(owner.id, project.id, { name: "New P Name" }, db);
-    rows = (await listActivityRows(db, project.id)).filter(
-      (row) => row.type !== "created",
-    );
-    expect(rows).toHaveLength(2);
-  });
-
-  it("updatePersonalProject 仅打标也落 tags 快照行", async () => {
-    const owner = await createUser(db, "p-act-owner3");
-    const tag = await createTag(
-      { ownerId: owner.id, name: "PTag", color: TAG_COLORS[0], type: "project" },
-      db,
-    );
-    const project = await createPersonalProject(
-      owner.id,
-      { name: "Tagged P" },
-      db,
-    );
-
-    await updatePersonalProject(owner.id, project.id, { tagIds: [tag.id] }, db);
-
-    const rows = await listActivityRows(db, project.id);
-    const tagsRow = rows.find((row) => row.type === "tags");
-    expect(tagsRow?.payload).toEqual({
-      kind: "refs",
-      from: [],
-      to: [{ id: tag.id, name: "PTag" }],
-    });
-  });
-
-  it("updatePersonalProjectStatus 没变不记，变了记一条", async () => {
-    const owner = await createUser(db, "p-act-owner4");
-    const project = await createPersonalProject(
-      owner.id,
-      { name: "Status P" },
-      db,
-    );
-
-    await updatePersonalProjectStatus(owner.id, project.id, "backlog", db);
-    expect(await listActivityRows(db, project.id)).toHaveLength(1);
-
-    await updatePersonalProjectStatus(owner.id, project.id, "planned", db);
-    const rows = await listActivityRows(db, project.id);
-    expect(rows).toHaveLength(2);
-    expect(rows.find((row) => row.type === "status")?.payload).toEqual({
-      kind: "scalar",
-      from: "backlog",
-      to: "planned",
-    });
-  });
-
-  it("个人里程碑 add / update / delete 各落对应事件", async () => {
-    const owner = await createUser(db, "p-act-owner5");
-    const project = await createPersonalProject(
-      owner.id,
-      { name: "Ms P" },
-      db,
-    );
-
-    const milestone = await addPersonalProjectMilestone(
-      owner.id,
-      project.id,
-      { name: "P-MS", dueDate: "2026-12-01" },
-      db,
-    );
-    let rows = await listActivityRows(db, project.id);
-    expect(
-      rows.find((row) => row.type === "milestone_added")?.payload,
-    ).toEqual({ kind: "milestone_added", name: "P-MS", dueDate: "2026-12-01" });
-
-    await updatePersonalProjectMilestone(
-      owner.id,
-      project.id,
-      milestone.id,
-      { dueDate: "2026-12-20" },
-      db,
-    );
-    rows = await listActivityRows(db, project.id);
-    expect(
-      rows.find((row) => row.type === "milestone_updated")?.payload,
-    ).toEqual({
-      kind: "milestone_updated",
-      name: "P-MS",
-      field: "dueDate",
-      from: "2026-12-01",
-      to: "2026-12-20",
-    });
-
-    await deletePersonalProjectMilestone(owner.id, project.id, milestone.id, db);
-    rows = await listActivityRows(db, project.id);
-    expect(
-      rows.find((row) => row.type === "milestone_removed")?.payload,
-    ).toEqual({ kind: "milestone_removed", name: "P-MS" });
-  });
-
   it("listProjectTimeline：根评论带 replies 升序，回复不占顶层，reply-to-reply 归根", async () => {
     const user = await createUser(db, "thread-owner");
-    const project = await createPersonalProjectRow(db, user.id, "thread-project");
+    const workspace = await createWorkspace({ name: "Thread Space" }, user.id, db);
+    const project = await createProject(
+      { workspaceId: workspace.id, actorId: user.id, name: "thread-project" },
+      db,
+    );
 
-    await db.insert(projectActivities).values({
-      projectId: project.id,
-      actorId: user.id,
-      type: "created",
-      createdAt: new Date("2026-01-01T00:00:00Z"),
-    });
+    await db
+      .update(projectActivities)
+      .set({ createdAt: new Date("2026-01-01T00:00:00Z") })
+      .where(eq(projectActivities.projectId, project.id));
     const [root] = await db
       .insert(projectComments)
       .values({
@@ -628,7 +499,6 @@ describe.skipIf(!hasTestDatabase)("项目活动基础设施", () => {
 
     const items = await listProjectTimeline(project.id, {}, db);
 
-    // 顶层只有根评论 + 动态；回复全部挂在根下且按时间升序。
     const topLevelComments = items.filter((item) => item.kind === "comment");
     expect(topLevelComments).toHaveLength(1);
     const rootItem = topLevelComments[0] as Extract<
@@ -640,6 +510,6 @@ describe.skipIf(!hasTestDatabase)("项目活动基础设施", () => {
       "reply-1",
       "reply-2",
     ]);
-    expect(items[0]?.kind).toBe("comment"); // 根评论比动态新，排最前
+    expect(items[0]?.kind).toBe("comment");
   });
 });

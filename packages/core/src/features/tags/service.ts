@@ -1,11 +1,11 @@
 import { isTagColor, isTagType, type Tag, type TagColor, type TagType, type TagWithUsage } from "@open-doing/types";
-import { and, asc, count, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, asc, count, eq, inArray, sql } from "drizzle-orm";
 
 import { DomainError } from "../../lib/domain-error";
 import type { DbClient } from "../../server/db/client";
 import { db } from "../../server/db/client";
 import { projectTags, tags, taskTags } from "../../server/db/schema";
-import { assertCan, getMembership } from "../teams/permissions";
+import { assertCan, getMembership } from "../workspaces/permissions";
 
 import { TAG_DESCRIPTION_MAX_LENGTH, TAG_NAME_MAX_LENGTH, TAGS_PER_SPACE_LIMIT } from "./constants";
 
@@ -17,8 +17,7 @@ type TagRow = typeof tags.$inferSelect;
 function toTag(row: TagRow): Tag {
   return {
     id: row.id,
-    teamId: row.teamId,
-    ownerId: row.ownerId,
+    workspaceId: row.workspaceId,
     name: row.name,
     color: row.color,
     type: row.type,
@@ -80,83 +79,47 @@ function validateTagColor(value: unknown): TagColor {
   return value;
 }
 
-/**
- * 归一化空间入参：`teamId` 与 `ownerId` 恰好传一个。
- *
- * 团队分支要求 `actorId` 且拥有 `team:manage_projects`（owner/admin）；
- * 个人分支要求 `actorId`（若传入）即 `ownerId`——action 层恒取会话用户，
- * 不一致属越界构造，用普通 Error 兜底。
- */
-function resolveSpace(
-  input: { teamId?: string; ownerId?: string; actorId?: string },
-): { teamId: string | null; ownerId: string | null; actorId: string | undefined } {
-  const { teamId, ownerId, actorId } = input;
-
-  if ((teamId == null) === (ownerId == null)) {
-    throw new Error("tag must belong to exactly one of team / owner");
-  }
-  if (teamId != null) {
-    if (!actorId) {
-      throw new Error("team tag management requires actorId");
-    }
-    return { teamId, ownerId: null, actorId };
-  }
-
-  const owner = ownerId!;
-  if (actorId !== undefined && actorId !== owner) {
-    throw new Error("personal tag actor must be the owner");
-  }
-  return { teamId: null, ownerId: owner, actorId };
-}
-
-/** 断言操作者可在该团队管理标签池（owner/admin，与项目管理同能力位）。 */
+/** 断言操作者可在该工作空间管理标签池（owner/admin）。 */
 async function requireManageRole(
-  teamId: string,
+  workspaceId: string,
   actorId: string,
   client: DbClient,
 ): Promise<void> {
-  const membership = await getMembership(teamId, actorId, client);
-  // 非成员与 member 统一抛 TeamPermissionError（assertCan 对 null 角色同型）。
-  assertCan(membership?.role ?? null, "team:manage_projects");
+  const membership = await getMembership(workspaceId, actorId, client);
+  assertCan(membership?.role ?? null, "workspace:manage_tags");
 }
 
-/** 读取空间内标签行；不存在（或空间不匹配）返回 undefined。 */
+/** 读取工作空间内标签行；不存在（或工作空间不匹配）返回 undefined。 */
 async function findTagRow(
-  space: { teamId?: string | null; ownerId?: string | null },
+  workspaceId: string,
   tagId: string,
   client: DbClient,
 ): Promise<TagRow | undefined> {
-  const predicates = [
-    eq(tags.id, tagId),
-    space.teamId != null
-      ? eq(tags.teamId, space.teamId)
-      : eq(tags.ownerId, space.ownerId!),
-  ];
-
   const [row] = await client
     .select()
     .from(tags)
-    .where(and(...predicates))
+    .where(and(eq(tags.id, tagId), eq(tags.workspaceId, workspaceId)))
     .limit(1);
 
   return row;
 }
 
-/** 列出某空间的全部标签（创建时间升序），附使用计数（打标任务数）。 */
+/**
+ * 列出某工作空间的全部标签（创建时间升序），附使用计数（打标任务数）。
+ *
+ * 可见性：非成员与 guest 返回空数组（guest 仅可查看白名单项目及其标签）。
+ */
 export async function listTags(
-  input: { teamId?: string; ownerId?: string },
+  input: { workspaceId: string; viewerId: string },
   client: DbClient = db,
 ): Promise<TagWithUsage[]> {
-  const { teamId, ownerId } = input;
-  if ((teamId == null) === (ownerId == null)) {
-    throw new Error("listTags requires exactly one of teamId / ownerId");
-  }
+  const membership = await getMembership(input.workspaceId, input.viewerId, client);
+  if (!membership || membership.role === "guest") return [];
 
   const rows = await client
     .select({
       id: tags.id,
-      teamId: tags.teamId,
-      ownerId: tags.ownerId,
+      workspaceId: tags.workspaceId,
       name: tags.name,
       color: tags.color,
       type: tags.type,
@@ -169,9 +132,7 @@ export async function listTags(
         else (select count(*)::int from task_tags tt where tt.tag_id = ${tags.id}) end`,
     })
     .from(tags)
-    .where(
-      teamId != null ? eq(tags.teamId, teamId) : eq(tags.ownerId, ownerId!),
-    )
+    .where(eq(tags.workspaceId, input.workspaceId))
     .orderBy(asc(tags.createdAt));
 
   return rows.map((row) => ({
@@ -180,28 +141,23 @@ export async function listTags(
   }));
 }
 
-/** 空间内标签计数（上限前置校验用；单空间 ≤ 50，无并发风险）。 */
-async function countSpaceTags(
-  space: { teamId: string | null; ownerId: string | null },
+/** 工作空间内标签计数（上限前置校验用；单工作空间 ≤ 50，无并发风险）。 */
+async function countWorkspaceTags(
+  workspaceId: string,
   client: DbClient,
 ): Promise<number> {
   const [row] = await client
     .select({ value: count() })
     .from(tags)
-    .where(
-      space.teamId != null
-        ? and(eq(tags.teamId, space.teamId), isNotNull(tags.teamId))
-        : and(eq(tags.ownerId, space.ownerId!), isNull(tags.teamId)),
-    );
+    .where(eq(tags.workspaceId, workspaceId));
   return row?.value ?? 0;
 }
 
-/** 在空间内建标签（团队分支要求 owner/admin）。 */
+/** 在工作空间内建标签（要求 workspace:manage_tags）。 */
 export async function createTag(
   input: {
-    teamId?: string;
-    ownerId?: string;
-    actorId?: string;
+    workspaceId: string;
+    actorId: string;
     name: string;
     color: TagColor;
     /** 标签类型；缺省 'task'（存量语义）。创建时定型，updateTag 不接受。 */
@@ -215,13 +171,10 @@ export async function createTag(
   const color = validateTagColor(input?.color);
   const type = input?.type === undefined ? "task" : validateTagType(input.type);
   const description = validateTagDescription(input?.description);
-  const space = resolveSpace(input);
 
-  if (space.teamId != null) {
-    await requireManageRole(space.teamId, space.actorId!, client);
-  }
+  await requireManageRole(input.workspaceId, input.actorId, client);
 
-  if ((await countSpaceTags(space, client)) >= TAGS_PER_SPACE_LIMIT) {
+  if ((await countWorkspaceTags(input.workspaceId, client)) >= TAGS_PER_SPACE_LIMIT) {
     throw new DomainError(
       `每个空间最多 ${TAGS_PER_SPACE_LIMIT} 个标签`,
       "name",
@@ -232,14 +185,7 @@ export async function createTag(
   const [duplicate] = await client
     .select({ id: tags.id })
     .from(tags)
-    .where(
-      and(
-        eq(tags.name, name),
-        space.teamId != null
-          ? eq(tags.teamId, space.teamId)
-          : eq(tags.ownerId, space.ownerId!),
-      ),
-    )
+    .where(and(eq(tags.name, name), eq(tags.workspaceId, input.workspaceId)))
     .limit(1);
   if (duplicate) {
     throw new DomainError("该名称的标签已存在", "name", { key: "tagNameDuplicate" });
@@ -248,8 +194,7 @@ export async function createTag(
   const [row] = await client
     .insert(tags)
     .values({
-      teamId: space.teamId,
-      ownerId: space.ownerId,
+      workspaceId: input.workspaceId,
       name,
       color,
       type,
@@ -260,12 +205,11 @@ export async function createTag(
   return toTag(row!);
 }
 
-/** 更新空间内标签（改名 / 换色；未传字段保持不变）。 */
+/** 更新工作空间内标签（改名 / 换色 / 改描述；要求 workspace:manage_tags）。 */
 export async function updateTag(
   input: {
-    teamId?: string;
-    ownerId?: string;
-    actorId?: string;
+    workspaceId: string;
+    actorId: string;
     tagId: string;
     name?: string;
     color?: TagColor;
@@ -274,13 +218,9 @@ export async function updateTag(
   },
   client: DbClient = db,
 ): Promise<Tag> {
-  const space = resolveSpace(input);
+  await requireManageRole(input.workspaceId, input.actorId, client);
 
-  if (space.teamId != null) {
-    await requireManageRole(space.teamId, space.actorId!, client);
-  }
-
-  const existing = await findTagRow(space, input.tagId, client);
+  const existing = await findTagRow(input.workspaceId, input.tagId, client);
   if (!existing) {
     throw new DomainError("标签不存在或无权访问", undefined, { key: "tagNotFound" });
   }
@@ -294,14 +234,7 @@ export async function updateTag(
       const [duplicate] = await client
         .select({ id: tags.id })
         .from(tags)
-        .where(
-          and(
-            eq(tags.name, name),
-            space.teamId != null
-              ? eq(tags.teamId, space.teamId)
-              : eq(tags.ownerId, space.ownerId!),
-          ),
-        )
+        .where(and(eq(tags.name, name), eq(tags.workspaceId, input.workspaceId)))
         .limit(1);
       if (duplicate && duplicate.id !== existing.id) {
         throw new DomainError("该名称的标签已存在", "name", { key: "tagNameDuplicate" });
@@ -330,23 +263,18 @@ export async function updateTag(
   return toTag(row!);
 }
 
-/** 删除空间内标签（task_tags 由外键级联清理）。 */
+/** 删除工作空间内标签（要求 workspace:manage_tags；关联由外键级联清理）。 */
 export async function deleteTag(
   input: {
-    teamId?: string;
-    ownerId?: string;
-    actorId?: string;
+    workspaceId: string;
+    actorId: string;
     tagId: string;
   },
   client: DbClient = db,
 ): Promise<void> {
-  const space = resolveSpace(input);
+  await requireManageRole(input.workspaceId, input.actorId, client);
 
-  if (space.teamId != null) {
-    await requireManageRole(space.teamId, space.actorId!, client);
-  }
-
-  const existing = await findTagRow(space, input.tagId, client);
+  const existing = await findTagRow(input.workspaceId, input.tagId, client);
   if (!existing) {
     throw new DomainError("标签不存在或无权访问", undefined, { key: "tagNotFound" });
   }
@@ -366,21 +294,15 @@ export async function getTagsByIds(
 }
 
 /**
- * 断言标签全部属于指定空间（团队 / 个人）；越界抛 DomainError（tags ns）。
- * 纯函数，供任务打标服务复用。
+ * 断言标签全部属于指定工作空间；越界抛 DomainError（tags ns）。
+ * 纯函数，供任务 / 项目打标服务复用。
  */
 export function assertTagsBelongToSpace(
   found: Tag[],
-  space: { teamId?: string; ownerId?: string },
+  space: { workspaceId: string },
 ): void {
   for (const tag of found) {
-    const inSpace =
-      space.teamId != null
-        ? tag.teamId === space.teamId
-        : space.ownerId != null
-          ? tag.ownerId === space.ownerId
-          : false;
-    if (!inSpace) {
+    if (tag.workspaceId !== space.workspaceId) {
       throw new DomainError("标签不属于当前空间", "tags", {
         key: "tagInvalidForSpace",
       });
@@ -388,14 +310,7 @@ export function assertTagsBelongToSpace(
   }
 }
 
-/**
- * 断言标签全部为任务类型（任务打标专用）：混入 project 类型即类型错配。
- * 纯函数，供团队 / 个人任务打标服务复用。
- */
-/**
- * 断言标签全部为项目类型（项目打标专用）：混入 task 类型即类型错配。
- * 纯函数，与 assertTagsAreTaskTags 对偶。
- */
+/** 断言标签全部为项目类型（项目打标专用）：混入 task 类型即类型错配。 */
 export function assertTagsAreProjectTags(found: Tag[]): void {
   for (const tag of found) {
     if (tag.type !== "project") {
@@ -406,6 +321,7 @@ export function assertTagsAreProjectTags(found: Tag[]): void {
   }
 }
 
+/** 断言标签全部为任务类型（任务打标专用）：混入 project 类型即类型错配。 */
 export function assertTagsAreTaskTags(found: Tag[]): void {
   for (const tag of found) {
     if (tag.type !== "task") {
@@ -470,31 +386,21 @@ export async function tagsByProjectId(
   return map;
 }
 
-
-/** 批量删除标签（作用域内 all-or-nothing；被删标签从关联任务上移除）。 */
+/** 批量删除工作空间内标签（all-or-nothing；要求 workspace:manage_tags）。 */
 export async function deleteTags(
   input: {
     ids: string[];
-    teamId?: string;
-    ownerId?: string;
-    actorId?: string;
+    workspaceId: string;
+    actorId: string;
   },
   client: DbClient = db,
 ): Promise<number> {
-  const space = resolveSpace(input);
-  if (space.teamId != null) {
-    await requireManageRole(space.teamId, space.actorId!, client);
-  }
+  await requireManageRole(input.workspaceId, input.actorId, client);
 
   return await client.transaction(async (tx) => {
-    const scopePredicates =
-      space.teamId != null
-        ? eq(tags.teamId, space.teamId)
-        : eq(tags.ownerId, space.ownerId!);
-
     const rows = await tx
       .delete(tags)
-      .where(and(inArray(tags.id, input.ids), scopePredicates))
+      .where(and(inArray(tags.id, input.ids), eq(tags.workspaceId, input.workspaceId)))
       .returning({ id: tags.id });
 
     if (rows.length !== input.ids.length) {

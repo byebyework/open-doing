@@ -3,12 +3,12 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { generateUid } from "../../lib/uid";
 import type { DbClient } from "../../server/db/client";
-import { projectActivities, projectDependencies, projects, teamMemberships, users } from "../../server/db/schema";
+import { projectActivities, projectDependencies, projects, users, workspaceMemberships } from "../../server/db/schema";
 import { closeTestDb, setupTestDb } from "../../server/db/testing";
-import { TeamPermissionError } from "../teams/permissions";
-import { createTeam } from "../teams/service";
+import { WorkspacePermissionError } from "../workspaces/permissions";
+import { createWorkspace } from "../workspaces/service";
 
-import { addTeamProjectDependency, createTeamProject } from "./service";
+import { addProjectDependency as addProjectDependencyForWorkspace, createProject } from "./service";
 import {
   addProjectDependency,
   listProjectDependencies,
@@ -34,20 +34,20 @@ async function createUser(db: DbClient, username: string): Promise<{ id: string 
 }
 
 /** 同一用例内多次建团队时用户名需唯一，用递增序号兜底。 */
-let teamSequence = 0;
+let workspaceSequence = 0;
 
-/** 建团队并返回 owner 与团队。 */
-async function setupTeam(db: DbClient): Promise<{
+/** 建工作空间并返回 owner 与工作空间。 */
+async function setupWorkspace(db: DbClient): Promise<{
   owner: { id: string };
-  team: { id: string; slug: string };
+  workspace: { id: string; slug: string };
 }> {
-  teamSequence += 1;
-  const owner = await createUser(db, `owner-${teamSequence}`);
-  const team = await createTeam({ name: "Growth Squad" }, owner.id, db);
-  return { owner, team };
+  workspaceSequence += 1;
+  const owner = await createUser(db, `owner-${workspaceSequence}`);
+  const workspace = await createWorkspace({ name: `Growth Squad ${workspaceSequence}` }, owner.id, db);
+  return { owner, workspace };
 }
 
-describe.skipIf(!hasTestDatabase)("项目依赖核心", () => {
+describe.skipIf(!hasTestDatabase)("项目依赖核心（工作空间）", () => {
   let db: DbClient;
 
   beforeEach(async () => {
@@ -59,17 +59,17 @@ describe.skipIf(!hasTestDatabase)("项目依赖核心", () => {
   });
 
   it("listProjectDependencies 分方向返回对方项目名与 slug", async () => {
-    const { owner, team } = await setupTeam(db);
-    const host = await createTeamProject(
-      { teamId: team.id, actorId: owner.id, name: "Host" },
+    const { owner, workspace } = await setupWorkspace(db);
+    const host = await createProject(
+      { workspaceId: workspace.id, actorId: owner.id, name: "Host" },
       db,
     );
-    const blockee = await createTeamProject(
-      { teamId: team.id, actorId: owner.id, name: "Blockee" },
+    const blockee = await createProject(
+      { workspaceId: workspace.id, actorId: owner.id, name: "Blockee" },
       db,
     );
-    const blocker = await createTeamProject(
-      { teamId: team.id, actorId: owner.id, name: "Blocker" },
+    const blocker = await createProject(
+      { workspaceId: workspace.id, actorId: owner.id, name: "Blocker" },
       db,
     );
     await db.insert(projectDependencies).values([
@@ -87,22 +87,22 @@ describe.skipIf(!hasTestDatabase)("项目依赖核心", () => {
     ]);
   });
 
-  it("目标必须同空间：指向另一团队项目 → dependencyTargetInvalid", async () => {
-    const { owner, team } = await setupTeam(db);
-    const other = await setupTeam(db);
-    const host = await createTeamProject(
-      { teamId: team.id, actorId: owner.id, name: "Host" },
+  it("目标必须同空间：指向另一工作空间项目 → dependencyTargetInvalid", async () => {
+    const { owner, workspace } = await setupWorkspace(db);
+    const other = await setupWorkspace(db);
+    const host = await createProject(
+      { workspaceId: workspace.id, actorId: owner.id, name: "Host" },
       db,
     );
-    const foreign = await createTeamProject(
-      { teamId: other.team.id, actorId: other.owner.id, name: "Foreign" },
+    const foreign = await createProject(
+      { workspaceId: other.workspace.id, actorId: other.owner.id, name: "Foreign" },
       db,
     );
 
     await expect(
       syncProjectDependencies(
         {
-          scope: { kind: "team", teamId: team.id },
+          scope: { workspaceId: workspace.id },
           projectId: host.id,
           actorId: owner.id,
           blocking: [foreign.id],
@@ -117,16 +117,16 @@ describe.skipIf(!hasTestDatabase)("项目依赖核心", () => {
   });
 
   it("自环：blocking 含自身 → dependencySelf", async () => {
-    const { owner, team } = await setupTeam(db);
-    const host = await createTeamProject(
-      { teamId: team.id, actorId: owner.id, name: "Host" },
+    const { owner, workspace } = await setupWorkspace(db);
+    const host = await createProject(
+      { workspaceId: workspace.id, actorId: owner.id, name: "Host" },
       db,
     );
 
     await expect(
       syncProjectDependencies(
         {
-          scope: { kind: "team", teamId: team.id },
+          scope: { workspaceId: workspace.id },
           projectId: host.id,
           actorId: owner.id,
           blocking: [host.id],
@@ -138,19 +138,19 @@ describe.skipIf(!hasTestDatabase)("项目依赖核心", () => {
   });
 
   it("去重：同一 id 重复出现不抛错且只落一条边", async () => {
-    const { owner, team } = await setupTeam(db);
-    const host = await createTeamProject(
-      { teamId: team.id, actorId: owner.id, name: "Host" },
+    const { owner, workspace } = await setupWorkspace(db);
+    const host = await createProject(
+      { workspaceId: workspace.id, actorId: owner.id, name: "Host" },
       db,
     );
-    const target = await createTeamProject(
-      { teamId: team.id, actorId: owner.id, name: "Target" },
+    const target = await createProject(
+      { workspaceId: workspace.id, actorId: owner.id, name: "Target" },
       db,
     );
 
     await syncProjectDependencies(
       {
-        scope: { kind: "team", teamId: team.id },
+        scope: { workspaceId: workspace.id },
         projectId: host.id,
         actorId: owner.id,
         blocking: [target.id, target.id],
@@ -168,15 +168,15 @@ describe.skipIf(!hasTestDatabase)("项目依赖核心", () => {
   });
 
   it("禁环：A blocks B 已存在，再 sync B blocks A → dependencyCycle", async () => {
-    const { owner, team } = await setupTeam(db);
-    const a = await createTeamProject({ teamId: team.id, actorId: owner.id, name: "A" }, db);
-    const b = await createTeamProject({ teamId: team.id, actorId: owner.id, name: "B" }, db);
+    const { owner, workspace } = await setupWorkspace(db);
+    const a = await createProject({ workspaceId: workspace.id, actorId: owner.id, name: "A" }, db);
+    const b = await createProject({ workspaceId: workspace.id, actorId: owner.id, name: "B" }, db);
     await db.insert(projectDependencies).values({ blockerId: a.id, blockedId: b.id });
 
     await expect(
       syncProjectDependencies(
         {
-          scope: { kind: "team", teamId: team.id },
+          scope: { workspaceId: workspace.id },
           projectId: b.id,
           actorId: owner.id,
           blocking: [a.id],
@@ -195,14 +195,14 @@ describe.skipIf(!hasTestDatabase)("项目依赖核心", () => {
   });
 
   it("全量覆写差集：{X,Y} 改传 {Y,Z} → 边替换且 activity 恰各一条 removed(X)/added(Z)", async () => {
-    const { owner, team } = await setupTeam(db);
-    const host = await createTeamProject(
-      { teamId: team.id, actorId: owner.id, name: "Host" },
+    const { owner, workspace } = await setupWorkspace(db);
+    const host = await createProject(
+      { workspaceId: workspace.id, actorId: owner.id, name: "Host" },
       db,
     );
-    const x = await createTeamProject({ teamId: team.id, actorId: owner.id, name: "Xray" }, db);
-    const y = await createTeamProject({ teamId: team.id, actorId: owner.id, name: "Yankee" }, db);
-    const z = await createTeamProject({ teamId: team.id, actorId: owner.id, name: "Zulu" }, db);
+    const x = await createProject({ workspaceId: workspace.id, actorId: owner.id, name: "Xray" }, db);
+    const y = await createProject({ workspaceId: workspace.id, actorId: owner.id, name: "Yankee" }, db);
+    const z = await createProject({ workspaceId: workspace.id, actorId: owner.id, name: "Zulu" }, db);
     await db.insert(projectDependencies).values([
       { blockerId: host.id, blockedId: x.id },
       { blockerId: host.id, blockedId: y.id },
@@ -210,7 +210,7 @@ describe.skipIf(!hasTestDatabase)("项目依赖核心", () => {
 
     await syncProjectDependencies(
       {
-        scope: { kind: "team", teamId: team.id },
+        scope: { workspaceId: workspace.id },
         projectId: host.id,
         actorId: owner.id,
         blocking: [y.id, z.id],
@@ -249,24 +249,24 @@ describe.skipIf(!hasTestDatabase)("项目依赖核心", () => {
   });
 
   it("addProjectDependency：方向正确反映到 list，重复 add 幂等（仍 1 条边）", async () => {
-    const { owner, team } = await setupTeam(db);
-    const host = await createTeamProject(
-      { teamId: team.id, actorId: owner.id, name: "Host" },
+    const { owner, workspace } = await setupWorkspace(db);
+    const host = await createProject(
+      { workspaceId: workspace.id, actorId: owner.id, name: "Host" },
       db,
     );
-    const target = await createTeamProject(
-      { teamId: team.id, actorId: owner.id, name: "Target" },
+    const target = await createProject(
+      { workspaceId: workspace.id, actorId: owner.id, name: "Target" },
       db,
     );
-    const blocker = await createTeamProject(
-      { teamId: team.id, actorId: owner.id, name: "Blocker" },
+    const blocker = await createProject(
+      { workspaceId: workspace.id, actorId: owner.id, name: "Blocker" },
       db,
     );
 
     const addBlocking = () =>
       addProjectDependency(
         {
-          scope: { kind: "team", teamId: team.id },
+          scope: { workspaceId: workspace.id },
           projectId: host.id,
           actorId: owner.id,
           direction: "blocking",
@@ -279,7 +279,7 @@ describe.skipIf(!hasTestDatabase)("项目依赖核心", () => {
 
     await addProjectDependency(
       {
-        scope: { kind: "team", teamId: team.id },
+        scope: { workspaceId: workspace.id },
         projectId: host.id,
         actorId: owner.id,
         direction: "blockedBy",
@@ -311,19 +311,19 @@ describe.skipIf(!hasTestDatabase)("项目依赖核心", () => {
   });
 
   it("removeProjectDependency：删除既有边；对不存在的边 remove 幂等成功", async () => {
-    const { owner, team } = await setupTeam(db);
-    const host = await createTeamProject(
-      { teamId: team.id, actorId: owner.id, name: "Host" },
+    const { owner, workspace } = await setupWorkspace(db);
+    const host = await createProject(
+      { workspaceId: workspace.id, actorId: owner.id, name: "Host" },
       db,
     );
-    const target = await createTeamProject(
-      { teamId: team.id, actorId: owner.id, name: "Target" },
+    const target = await createProject(
+      { workspaceId: workspace.id, actorId: owner.id, name: "Target" },
       db,
     );
 
     await addProjectDependency(
       {
-        scope: { kind: "team", teamId: team.id },
+        scope: { workspaceId: workspace.id },
         projectId: host.id,
         actorId: owner.id,
         direction: "blocking",
@@ -364,9 +364,9 @@ describe.skipIf(!hasTestDatabase)("项目依赖核心", () => {
   });
 
   it("删除项目行级联清除 project_dependencies 引用边", async () => {
-    const { owner, team } = await setupTeam(db);
-    const a = await createTeamProject({ teamId: team.id, actorId: owner.id, name: "A" }, db);
-    const b = await createTeamProject({ teamId: team.id, actorId: owner.id, name: "B" }, db);
+    const { owner, workspace } = await setupWorkspace(db);
+    const a = await createProject({ workspaceId: workspace.id, actorId: owner.id, name: "A" }, db);
+    const b = await createProject({ workspaceId: workspace.id, actorId: owner.id, name: "B" }, db);
     await db.insert(projectDependencies).values([
       { blockerId: a.id, blockedId: b.id },
       { blockerId: b.id, blockedId: a.id },
@@ -378,14 +378,14 @@ describe.skipIf(!hasTestDatabase)("项目依赖核心", () => {
     expect(rows).toHaveLength(0);
   });
 
-  it("团队成员（非 owner/admin）调 addTeamProjectDependency → TeamPermissionError", async () => {
-    const { owner, team } = await setupTeam(db);
-    const host = await createTeamProject(
-      { teamId: team.id, actorId: owner.id, name: "Host" },
+  it("成员（非 owner/admin）调 addProjectDependency → WorkspacePermissionError", async () => {
+    const { owner, workspace } = await setupWorkspace(db);
+    const host = await createProject(
+      { workspaceId: workspace.id, actorId: owner.id, name: "Host" },
       db,
     );
-    const target = await createTeamProject(
-      { teamId: team.id, actorId: owner.id, name: "Target" },
+    const target = await createProject(
+      { workspaceId: workspace.id, actorId: owner.id, name: "Target" },
       db,
     );
     const memberId = crypto.randomUUID();
@@ -400,13 +400,13 @@ describe.skipIf(!hasTestDatabase)("项目依赖核心", () => {
         displayUsername: "plain-member",
       });
     await db
-      .insert(teamMemberships)
-      .values({ teamId: team.id, userId: memberId, role: "member" });
+      .insert(workspaceMemberships)
+      .values({ workspaceId: workspace.id, userId: memberId, role: "member" });
 
     await expect(
-      addTeamProjectDependency(
+      addProjectDependencyForWorkspace(
         {
-          teamId: team.id,
+          workspaceId: workspace.id,
           projectId: host.id,
           actorId: memberId,
           direction: "blocking",
@@ -414,7 +414,7 @@ describe.skipIf(!hasTestDatabase)("项目依赖核心", () => {
         },
         db,
       ),
-    ).rejects.toBeInstanceOf(TeamPermissionError);
+    ).rejects.toBeInstanceOf(WorkspacePermissionError);
 
     const rows = await db.select().from(projectDependencies);
     expect(rows).toHaveLength(0);

@@ -17,7 +17,7 @@ import {
   PROJECT_STATUSES,
   TASK_PRIORITIES,
 } from "@open-doing/types";
-import { and, asc, eq, inArray, notInArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
 import { DomainError } from "../../lib/domain-error";
@@ -26,8 +26,8 @@ import { isUuid, validateCommentContent } from "../../lib/task-fields";
 import { todayInShanghai } from "../../lib/today";
 import type { DbClient } from "../../server/db/client";
 import { db } from "../../server/db/client";
-import { documents, projectComments, projectMembers, projectMilestones, projectTags, projects, subtasks, tasks, teams, users } from "../../server/db/schema";
-import { assertCan, getMembership } from "../teams/permissions";
+import { documents, projectComments, projectMembers, projectMilestones, projectTags, projects, subtasks, tasks, users, workspaces } from "../../server/db/schema";
+import { assertCan, canAccessProject, getGuestProjectIds, getMembership, WorkspacePermissionError, type WorkspaceRole } from "../workspaces/permissions";
 import { assertTagsAreProjectTags, assertTagsBelongToSpace, getTagsByIds, tagsByProjectId } from "../tags/service";
 
 import {
@@ -37,7 +37,11 @@ import {
   resolveTagRefs,
   resolveUserRefs,
 } from "./activities";
-import { addProjectDependency, removeProjectDependency, syncProjectDependencies } from "./dependencies";
+import {
+  addProjectDependency as addDependencyEdge,
+  removeProjectDependency as removeDependencyEdge,
+  syncProjectDependencies,
+} from "./dependencies";
 
 // 限长常量唯一来源：features/projects/constants.ts（客户端安全）。
 // 服务端校验器仍在本模块（server-only），常量经重导出兼容既有引用。
@@ -66,8 +70,7 @@ type MilestoneRow = typeof projectMilestones.$inferSelect;
 function toProject(row: ProjectRow, tags?: Project["tags"]): Project {
   return {
     id: row.id,
-    teamId: row.teamId,
-    ownerId: row.ownerId,
+    workspaceId: row.workspaceId,
     name: row.name,
     slug: row.slug,
     status: row.status,
@@ -106,25 +109,34 @@ export function normalizeProjectStatus(value?: ProjectStatus): ProjectStatus {
   return value;
 }
 
-/** 批量断言 user 均为团队成员；首个非成员抛 DomainError(field "members")。 */
-async function assertTeamMembers(
-  teamId: string,
+/** 可担任项目成员 / 负责人的角色（guest 只读，不参与项目协作）。 */
+function isAssignableProjectMember(role: WorkspaceRole): boolean {
+  return role === "owner" || role === "admin" || role === "member";
+}
+
+/** 批量断言 user 均为工作空间成员（guest 除外）；首个非法抛 DomainError(field "members")。 */
+async function assertWorkspaceMembers(
+  workspaceId: string,
   userIds: readonly string[],
   client: DbClient,
 ): Promise<void> {
   for (const userId of userIds) {
-    const membership = await getMembership(teamId, userId, client);
-    if (!membership) {
-      throw new DomainError("成员必须是团队成员", "members", { key: "memberNotInTeam" });
+    const membership = await getMembership(workspaceId, userId, client);
+    if (!membership || !isAssignableProjectMember(membership.role)) {
+      throw new DomainError("成员必须是工作空间成员", "members", { key: "memberNotInTeam" });
     }
   }
 }
 
-/** 断言单个负责人为团队成员；非成员抛 DomainError(field "leadId")。 */
-async function assertTeamLead(teamId: string, leadId: string, client: DbClient): Promise<void> {
-  const membership = await getMembership(teamId, leadId, client);
-  if (!membership) {
-    throw new DomainError("负责人必须是团队成员", "leadId", { key: "leadNotMember" });
+/** 断言单个负责人为工作空间成员（guest 除外）；非法抛 DomainError(field "leadId")。 */
+async function assertWorkspaceLead(
+  workspaceId: string,
+  leadId: string,
+  client: DbClient,
+): Promise<void> {
+  const membership = await getMembership(workspaceId, leadId, client);
+  if (!membership || !isAssignableProjectMember(membership.role)) {
+    throw new DomainError("负责人必须是工作空间成员", "leadId", { key: "leadNotMember" });
   }
 }
 
@@ -255,18 +267,40 @@ function validateSummary(value: unknown): string | null {
 }
 
 /**
- * 断言操作者可在该团队管理项目（owner/admin），返回其角色。
+ * 断言操作者可在该工作空间管理项目（owner/admin）。
  *
- * 非成员与 member 统一抛 `TeamPermissionError`（可映射 403），
- * 不向调用方区分「团队不存在」与「无权限」。
+ * 非成员、member 与 guest 统一抛 `WorkspacePermissionError`（可映射 403），
+ * 不向调用方区分「工作空间不存在」与「无权限」。
  */
 async function requireManageRole(
-  teamId: string,
+  workspaceId: string,
   actorId: string,
   client: DbClient,
 ): Promise<void> {
-  const membership = await getMembership(teamId, actorId, client);
-  assertCan(membership?.role ?? null, "team:manage_projects");
+  const membership = await getMembership(workspaceId, actorId, client);
+  assertCan(membership?.role ?? null, "workspace:manage_projects");
+}
+
+interface ViewerAccess {
+  role: WorkspaceRole;
+  guestProjectIds: string[];
+}
+
+/** 查询查看者的工作空间访问上下文；非成员返回 null。 */
+async function getViewerAccess(
+  workspaceId: string,
+  viewerId: string,
+  client: DbClient,
+): Promise<ViewerAccess | null> {
+  const membership = await getMembership(workspaceId, viewerId, client);
+  if (!membership) return null;
+  if (membership.role !== "guest") {
+    return { role: membership.role, guestProjectIds: [] };
+  }
+  return {
+    role: membership.role,
+    guestProjectIds: await getGuestProjectIds(workspaceId, viewerId, client),
+  };
 }
 
 /** 起止日期对校验：都非空时 end >= start；非法抛 DomainError（projects ns）。 */
@@ -281,71 +315,118 @@ function assertProjectDateRange(
   }
 }
 
-/** 列出某团队的全部项目，按创建时间升序。 */
-export async function listTeamProjects(
-  teamId: string,
+/** 项目可见性谓词：owner/admin/member 全量，guest 仅白名单项目。 */
+function visibleProjectPredicate(access: ViewerAccess) {
+  return access.role === "guest"
+    ? inArray(projects.id, access.guestProjectIds)
+    : undefined;
+}
+
+/** 列出某工作空间内当前用户可见的项目，按创建时间升序。 */
+export async function listWorkspaceProjects(
+  workspaceId: string,
+  viewerId: string,
   client: DbClient = db,
 ): Promise<Project[]> {
+  const access = await getViewerAccess(workspaceId, viewerId, client);
+  if (!access) return [];
+  if (access.role === "guest" && access.guestProjectIds.length === 0) return [];
+
   const rows = await client
     .select()
     .from(projects)
-    .where(eq(projects.teamId, teamId))
+    .where(and(eq(projects.workspaceId, workspaceId), visibleProjectPredicate(access)))
     .orderBy(asc(projects.createdAt));
 
   return rows.map((row) => toProject(row));
 }
 
 /**
- * 批量列出多个团队的项目（侧栏一次取齐）。
+ * 列出某工作空间内当前用户可见的项目，按最近活动时间降序。
+ *
+ * 活动时间 = 项目内任务的最大 `updated_at`；没有任务时回落到项目创建时间。
+ * 活动时间相同再按创建时间降序（日历 / 任务表单 / 看板的历史口径）。
+ */
+export async function listWorkspaceProjectsByActivity(
+  workspaceId: string,
+  viewerId: string,
+  client: DbClient = db,
+): Promise<Project[]> {
+  const access = await getViewerAccess(workspaceId, viewerId, client);
+  if (!access) return [];
+  if (access.role === "guest" && access.guestProjectIds.length === 0) return [];
+
+  const lastActivityAt = sql<Date>`COALESCE(
+    (SELECT max(${tasks.updatedAt}) FROM ${tasks} WHERE ${tasks.projectId} = ${projects.id}),
+    ${projects.createdAt}
+  )`;
+
+  const rows = await client
+    .select()
+    .from(projects)
+    .where(and(eq(projects.workspaceId, workspaceId), visibleProjectPredicate(access)))
+    .orderBy(desc(lastActivityAt), desc(projects.createdAt));
+
+  return rows.map((row) => toProject(row));
+}
+
+/**
+ * 批量列出多个工作空间的项目（侧栏 / 文档选择器一次取齐）。
  *
  * 传空数组直接返回空，避免生成无意义的 `IN ()`。
  */
-export async function listTeamProjectsForTeams(
-  teamIds: string[],
+export async function listProjectsForWorkspaces(
+  workspaceIds: string[],
   client: DbClient = db,
 ): Promise<Project[]> {
-  if (teamIds.length === 0) return [];
+  if (workspaceIds.length === 0) return [];
 
   const rows = await client
     .select()
     .from(projects)
-    .where(inArray(projects.teamId, teamIds))
+    .where(inArray(projects.workspaceId, workspaceIds))
     .orderBy(asc(projects.createdAt));
 
   return rows.map((row) => toProject(row));
 }
 
 /**
- * 按 slug 读取某团队的项目。
+ * 按 slug 读取某工作空间内当前用户可见的项目。
  *
- * 团队不匹配或 slug 不存在均返回 null，避免泄露项目是否存在。
+ * 工作空间不匹配、无成员关系、guest 非白名单或 slug 不存在均返回 null，
+ * 避免泄露项目是否存在。
  */
-export async function getTeamProjectBySlug(
-  teamId: string,
+export async function getWorkspaceProjectBySlug(
+  workspaceId: string,
   slug: string,
+  viewerId: string,
   client: DbClient = db,
 ): Promise<Project | null> {
+  const access = await getViewerAccess(workspaceId, viewerId, client);
+  if (!access) return null;
+
   const [row] = await client
     .select()
     .from(projects)
-    .where(and(eq(projects.teamId, teamId), eq(projects.slug, slug)))
+    .where(and(eq(projects.workspaceId, workspaceId), eq(projects.slug, slug)))
     .limit(1);
 
   if (!row) return null;
-  // 详情页属性行依赖 tags；成员由页面层 listTeamProjectMembers 装载。
+  if (!canAccessProject(access.role, access.guestProjectIds, row.id)) return null;
+  // 详情页属性行依赖 tags；成员由页面层 listProjectMembers 装载。
   const tagsMap = await tagsByProjectId([row.id], client);
   return toProject(row, tagsMap.get(row.id) ?? []);
 }
 
 /**
- * 创建团队项目（仅 owner/admin）。
+ * 创建工作空间项目（仅 owner/admin）。
  *
- * slug 由名称 ASCII 化生成，查重范围限定为 `team_id`；
- * 纯中文名回退为 `project`，重名追加 `-2`…（与个人项目口径一致）。
+ * slug 由名称 ASCII 化生成，查重范围限定为 `workspace_id`；
+ * 纯中文名回退为 `project`，重名追加 `-2`…。
  */
-export async function createTeamProject(
+export async function createProject(
   input: {
-    teamId: string;
+    workspaceId: string;
     actorId: string;
     name: string;
     /** 一句话简述（≤100 字符）。 */
@@ -358,9 +439,9 @@ export async function createTeamProject(
     priority?: TaskPriority;
     /** 项目状态；缺省 backlog。 */
     status?: ProjectStatus;
-    /** 负责人（团队成员）；缺省 null。设负责人自动并入成员。 */
+    /** 负责人（工作空间成员）；缺省 null。设负责人自动并入成员。 */
     leadId?: string | null;
-    /** 初始成员（团队成员，全量覆写语义）。 */
+    /** 初始成员（工作空间成员，全量覆写语义）。 */
     memberIds?: string[];
     /** 初始项目标签（全量覆写语义；仅写 project_tags）。 */
     tagIds?: string[];
@@ -381,29 +462,21 @@ export async function createTeamProject(
   const status = normalizeProjectStatus(input?.status);
   const milestones = normalizeMilestoneInputs(input?.milestones);
 
+  await requireManageRole(input.workspaceId, input.actorId, client);
+
   const leadId = input?.leadId ?? null;
-  if (leadId) await assertTeamLead(input.teamId, leadId, client);
+  if (leadId) await assertWorkspaceLead(input.workspaceId, leadId, client);
   // lead 自动并入成员
   const memberIds = leadId
     ? Array.from(new Set([leadId, ...(input?.memberIds ?? [])]))
     : (input?.memberIds ?? []);
-  await assertTeamMembers(input.teamId, memberIds, client);
-
-  // spec decision 7：项目必须且只能归属团队或个人之一。UI / action 层不会
-  // 构造越界入参，故该不变量用普通 Error 兜底，不分配 i18n key。
-  const teamId: string | null = input.teamId;
-  const ownerId: string | null = null;
-  if ((teamId == null) === (ownerId == null)) {
-    throw new Error("project must belong to exactly one of team / owner");
-  }
-
-  await requireManageRole(input.teamId, input.actorId, client);
+  await assertWorkspaceMembers(input.workspaceId, memberIds, client);
 
   const slug = await generateUniqueSlug(name, async (candidate) => {
     const [existing] = await client
       .select({ id: projects.id })
       .from(projects)
-      .where(and(eq(projects.teamId, input.teamId), eq(projects.slug, candidate)))
+      .where(and(eq(projects.workspaceId, input.workspaceId), eq(projects.slug, candidate)))
       .limit(1);
     return Boolean(existing);
   });
@@ -412,7 +485,7 @@ export async function createTeamProject(
   const row = await client.transaction(async (tx) => {
     const [inserted] = await tx
       .insert(projects)
-      .values({ teamId: input.teamId, name, slug, summary, description, startDate, endDate, priority, status, leadId })
+      .values({ workspaceId: input.workspaceId, name, slug, summary, description, startDate, endDate, priority, status, leadId })
       .returning();
 
     if (milestones.length > 0) {
@@ -428,7 +501,7 @@ export async function createTeamProject(
 
     if (input.tagIds?.length) {
       await applyProjectTags(
-        { teamId: input.teamId, projectId: inserted!.id, actorId: input.actorId, tagIds: Array.from(new Set(input.tagIds)) },
+        { workspaceId: input.workspaceId, projectId: inserted!.id, actorId: input.actorId, tagIds: Array.from(new Set(input.tagIds)) },
         tx,
       );
     }
@@ -448,7 +521,7 @@ export async function createTeamProject(
     if (input.dependencies) {
       await syncProjectDependencies(
         {
-          scope: { kind: "team", teamId: input.teamId },
+          scope: { workspaceId: input.workspaceId },
           projectId: inserted!.id,
           actorId: input.actorId,
           blocking: input.dependencies.blocking,
@@ -465,16 +538,16 @@ export async function createTeamProject(
   return toProject(row, tagsMap.get(row.id) ?? []);
 }
 
-/** 读取团队项目行（内部使用）；团队不匹配 / 不存在返回 undefined。 */
-async function findTeamProjectRow(
-  teamId: string,
+/** 读取工作空间项目行（内部使用）；工作空间不匹配 / 不存在返回 undefined。 */
+async function findWorkspaceProjectRow(
+  workspaceId: string,
   projectId: string,
   client: DbClient,
 ): Promise<ProjectRow | undefined> {
   const [row] = await client
     .select()
     .from(projects)
-    .where(and(eq(projects.id, projectId), eq(projects.teamId, teamId)))
+    .where(and(eq(projects.id, projectId), eq(projects.workspaceId, workspaceId)))
     .limit(1);
 
   return row;
@@ -485,9 +558,9 @@ async function findTeamProjectRow(
  *
  * 未传的字段保持不变，**slug 始终不随名称变化**；传入空描述会清空描述。
  */
-export async function updateTeamProject(
+export async function updateProject(
   input: {
-    teamId: string;
+    workspaceId: string;
     projectId: string;
     actorId: string;
     name?: string;
@@ -512,9 +585,9 @@ export async function updateTeamProject(
   },
   client: DbClient = db,
 ): Promise<Project> {
-  await requireManageRole(input.teamId, input.actorId, client);
+  await requireManageRole(input.workspaceId, input.actorId, client);
 
-  const existing = await findTeamProjectRow(input.teamId, input.projectId, client);
+  const existing = await findWorkspaceProjectRow(input.workspaceId, input.projectId, client);
   if (!existing) {
     throw new DomainError("项目不存在或无权访问", undefined, { key: "projectNotFound" });
   }
@@ -579,10 +652,10 @@ export async function updateTeamProject(
 
   // lead / members 校验与计算（Review Focus #1/#2）
   if (input?.leadId !== undefined && input.leadId !== null) {
-    await assertTeamLead(input.teamId, input.leadId, client);
+    await assertWorkspaceLead(input.workspaceId, input.leadId, client);
   }
   if (input?.memberIds !== undefined) {
-    await assertTeamMembers(input.teamId, input.memberIds, client);
+    await assertWorkspaceMembers(input.workspaceId, input.memberIds, client);
   }
   // members 全量覆写（lead 自动并入）；随后覆写不含现 lead → leadId 置 null。
   // 显式 leadId: null 是清空负责人，不得被 memberIds 分支吞掉（此前 effectiveLead
@@ -621,7 +694,7 @@ export async function updateTeamProject(
     // 仅打标 / 仅改成员（无标量字段变更）：只写 project_tags，不触碰 projects 行。
     if (input.tagIds !== undefined) {
       await applyProjectTags(
-        { teamId: input.teamId, projectId: input.projectId, actorId: input.actorId, tagIds: Array.from(new Set(input.tagIds)) },
+        { workspaceId: input.workspaceId, projectId: input.projectId, actorId: input.actorId, tagIds: Array.from(new Set(input.tagIds)) },
         client,
       );
     }
@@ -655,7 +728,7 @@ export async function updateTeamProject(
     if (input.dependencies !== undefined) {
       await syncProjectDependencies(
         {
-          scope: { kind: "team", teamId: input.teamId },
+          scope: { workspaceId: input.workspaceId },
           projectId: input.projectId,
           actorId: input.actorId,
           blocking: input.dependencies.blocking,
@@ -671,7 +744,7 @@ export async function updateTeamProject(
   const [row] = await client
     .update(projects)
     .set(changes)
-    .where(and(eq(projects.id, input.projectId), eq(projects.teamId, input.teamId)))
+    .where(and(eq(projects.id, input.projectId), eq(projects.workspaceId, input.workspaceId)))
     .returning();
 
   if (!row) {
@@ -680,7 +753,7 @@ export async function updateTeamProject(
 
   if (input.tagIds !== undefined) {
     await applyProjectTags(
-      { teamId: input.teamId, projectId: input.projectId, actorId: input.actorId, tagIds: Array.from(new Set(input.tagIds)) },
+      { workspaceId: input.workspaceId, projectId: input.projectId, actorId: input.actorId, tagIds: Array.from(new Set(input.tagIds)) },
       client,
     );
   }
@@ -719,7 +792,7 @@ export async function updateTeamProject(
   if (input.dependencies !== undefined) {
     await syncProjectDependencies(
       {
-        scope: { kind: "team", teamId: input.teamId },
+        scope: { workspaceId: input.workspaceId },
         projectId: row.id,
         actorId: input.actorId,
         blocking: input.dependencies.blocking,
@@ -744,14 +817,14 @@ export interface ProjectComment {
 }
 
 /**
- * 评论可见性断言：团队项目须为团队成员，个人项目须为 owner；
+ * 项目可见性断言：工作空间成员可见；guest 仅白名单项目；
  * 失败一律 projectNotFound（与页面 404 同口径，不泄露存在性）。
  */
 async function requireVisibleProject(
   projectId: string,
   actorId: string,
   client: DbClient,
-): Promise<ProjectRow> {
+): Promise<{ row: ProjectRow; role: WorkspaceRole }> {
   if (!isUuid(projectId)) {
     throw new DomainError("项目不存在或无权访问", undefined, { key: "projectNotFound" });
   }
@@ -763,15 +836,18 @@ async function requireVisibleProject(
   if (!row) {
     throw new DomainError("项目不存在或无权访问", undefined, { key: "projectNotFound" });
   }
-  if (row.teamId !== null) {
-    const membership = await getMembership(row.teamId, actorId, client);
-    if (!membership) {
-      throw new DomainError("项目不存在或无权访问", undefined, { key: "projectNotFound" });
-    }
-  } else if (row.ownerId !== actorId) {
+  const access = await getViewerAccess(row.workspaceId, actorId, client);
+  if (!access || !canAccessProject(access.role, access.guestProjectIds, row.id)) {
     throw new DomainError("项目不存在或无权访问", undefined, { key: "projectNotFound" });
   }
-  return row;
+  return { row, role: access.role };
+}
+
+/** guest 只读：项目评论等互动仅 owner/admin/member 可写。 */
+function assertCanInteractWithProject(role: WorkspaceRole): void {
+  if (role === "guest") {
+    throw new WorkspacePermissionError("workspace:manage_projects");
+  }
 }
 
 /** 新增项目评论：可见即可评（成员 / owner），内容复用任务评论校验器。 */
@@ -785,7 +861,8 @@ export async function addProjectComment(
   },
   client: DbClient = db,
 ): Promise<ProjectComment> {
-  const project = await requireVisibleProject(input.projectId, input.actorId, client);
+  const { row: project, role } = await requireVisibleProject(input.projectId, input.actorId, client);
+  assertCanInteractWithProject(role);
   const content = validateCommentContent(input.content);
 
   let parentId: string | null = null;
@@ -833,7 +910,8 @@ export async function deleteProjectComment(
   input: { projectId: string; actorId: string; commentId: string },
   client: DbClient = db,
 ): Promise<void> {
-  await requireVisibleProject(input.projectId, input.actorId, client);
+  const { role } = await requireVisibleProject(input.projectId, input.actorId, client);
+  assertCanInteractWithProject(role);
 
   if (!isUuid(input.commentId)) {
     throw new DomainError("评论不存在或无权删除", undefined, { key: "commentNotFound" });
@@ -854,12 +932,12 @@ export async function deleteProjectComment(
 }
 
 /**
- * 删除项目前把 project-location 文档降级为 team location。
+ * 删除项目前把 project-location 文档降级为 workspace location。
  *
  * WHY: `documents_location_project_check` 要求 location_type='project'
  * ⟺ location_project_id 非空，而外键 `ON DELETE SET NULL` 会在删除项目
- * 的级联 UPDATE 上触发 CHECK 校验直接让 DELETE 失败；先显式落回 team
- * location（行保留 team_id），项目才能删除且文档保持团队可见。
+ * 的级联 UPDATE 上触发 CHECK 校验直接让 DELETE 失败；先显式落回 workspace
+ * location（行保留 workspace_id），项目才能删除且文档保持工作空间可见。
  */
 async function demoteProjectLocatedDocuments(
   projectIds: string[],
@@ -867,7 +945,7 @@ async function demoteProjectLocatedDocuments(
 ): Promise<void> {
   await client
     .update(documents)
-    .set({ locationType: "team", locationProjectId: null })
+    .set({ locationType: "workspace", locationProjectId: null })
     .where(inArray(documents.locationProjectId, projectIds));
 }
 
@@ -876,17 +954,18 @@ async function demoteProjectLocatedDocuments(
  *
  * 硬删除；任务 / 子任务 / 评论 / 相关通知由数据库外键级联兜底。
  */
-export async function deleteTeamProject(
-  input: { teamId: string; projectId: string; actorId: string },
+export async function deleteProject(
+  input: { workspaceId: string; projectId: string; actorId: string },
   client: DbClient = db,
 ): Promise<void> {
-  await requireManageRole(input.teamId, input.actorId, client);
+  await requireManageRole(input.workspaceId, input.actorId, client);
+  await requireWorkspaceProjectRow(input.workspaceId, input.projectId, client);
 
   await demoteProjectLocatedDocuments([input.projectId], client);
 
   const [row] = await client
     .delete(projects)
-    .where(and(eq(projects.id, input.projectId), eq(projects.teamId, input.teamId)))
+    .where(and(eq(projects.id, input.projectId), eq(projects.workspaceId, input.workspaceId)))
     .returning({ id: projects.id });
 
   if (!row) {
@@ -898,18 +977,18 @@ export async function deleteTeamProject(
  * 更新团队项目状态（仅 owner/admin）：状态专用写路径（就地改），
  * 不经过完整 update，避免字段走私；只写 status 列。
  */
-export async function updateTeamProjectStatus(
-  input: { teamId: string; projectId: string; actorId: string; status: ProjectStatus },
+export async function updateProjectStatus(
+  input: { workspaceId: string; projectId: string; actorId: string; status: ProjectStatus },
   client: DbClient = db,
 ): Promise<Project> {
-  await requireManageRole(input.teamId, input.actorId, client);
-  const project = await requireTeamProjectRow(input.teamId, input.projectId, client);
+  await requireManageRole(input.workspaceId, input.actorId, client);
+  const project = await requireWorkspaceProjectRow(input.workspaceId, input.projectId, client);
   const status = normalizeProjectStatus(input.status);
 
   const [row] = await client
     .update(projects)
     .set({ status })
-    .where(and(eq(projects.id, project.id), eq(projects.teamId, input.teamId)))
+    .where(and(eq(projects.id, project.id), eq(projects.workspaceId, input.workspaceId)))
     .returning();
 
   if (project.status !== status) {
@@ -931,9 +1010,9 @@ export async function updateTeamProjectStatus(
  * 即时新增一条依赖边（owner/admin）：先 `requireManageRole` 与项目归属，
  * 再委托 `dependencies.ts` 核心（权限不进核心，避免与本文件循环依赖）。
  */
-export async function addTeamProjectDependency(
+export async function addProjectDependency(
   input: {
-    teamId: string;
+    workspaceId: string;
     projectId: string;
     actorId: string;
     direction: ProjectDependencyDirection;
@@ -941,12 +1020,12 @@ export async function addTeamProjectDependency(
   },
   client: DbClient = db,
 ): Promise<void> {
-  await requireManageRole(input.teamId, input.actorId, client);
-  await requireTeamProjectRow(input.teamId, input.projectId, client);
+  await requireManageRole(input.workspaceId, input.actorId, client);
+  await requireWorkspaceProjectRow(input.workspaceId, input.projectId, client);
 
-  await addProjectDependency(
+  await addDependencyEdge(
     {
-      scope: { kind: "team", teamId: input.teamId },
+      scope: { workspaceId: input.workspaceId },
       projectId: input.projectId,
       actorId: input.actorId,
       direction: input.direction,
@@ -957,9 +1036,9 @@ export async function addTeamProjectDependency(
 }
 
 /** 即时删除一条依赖边（owner/admin）；边不存在时幂等成功。 */
-export async function removeTeamProjectDependency(
+export async function removeProjectDependency(
   input: {
-    teamId: string;
+    workspaceId: string;
     projectId: string;
     actorId: string;
     direction: ProjectDependencyDirection;
@@ -967,10 +1046,10 @@ export async function removeTeamProjectDependency(
   },
   client: DbClient = db,
 ): Promise<void> {
-  await requireManageRole(input.teamId, input.actorId, client);
-  await requireTeamProjectRow(input.teamId, input.projectId, client);
+  await requireManageRole(input.workspaceId, input.actorId, client);
+  await requireWorkspaceProjectRow(input.workspaceId, input.projectId, client);
 
-  await removeProjectDependency(
+  await removeDependencyEdge(
     {
       projectId: input.projectId,
       actorId: input.actorId,
@@ -989,12 +1068,12 @@ export interface ProjectListItem {
 }
 
 /** 读取团队项目行（供里程碑函数复用）；团队不匹配 / 不存在抛 projectNotFound。 */
-async function requireTeamProjectRow(
-  teamId: string,
+async function requireWorkspaceProjectRow(
+  workspaceId: string,
   projectId: string,
   client: DbClient,
 ): Promise<ProjectRow> {
-  const row = await findTeamProjectRow(teamId, projectId, client);
+  const row = await findWorkspaceProjectRow(workspaceId, projectId, client);
   if (!row) {
     throw new DomainError("项目不存在或无权访问", undefined, { key: "projectNotFound" });
   }
@@ -1005,9 +1084,9 @@ async function requireTeamProjectRow(
  * 新增团队项目里程碑（owner/admin）。名称/描述校验复用共享校验器
  * （field "milestones"）；dueDate 可空（表单侧必填，服务层容错）。
  */
-export async function addTeamProjectMilestone(
+export async function addProjectMilestone(
   input: {
-    teamId: string;
+    workspaceId: string;
     projectId: string;
     actorId: string;
     name: string;
@@ -1016,8 +1095,8 @@ export async function addTeamProjectMilestone(
   },
   client: DbClient = db,
 ): Promise<ProjectMilestone> {
-  await requireManageRole(input.teamId, input.actorId, client);
-  const project = await requireTeamProjectRow(input.teamId, input.projectId, client);
+  await requireManageRole(input.workspaceId, input.actorId, client);
+  const project = await requireWorkspaceProjectRow(input.workspaceId, input.projectId, client);
   const [milestone] = normalizeMilestoneInputs([input]);
 
   const [row] = await client
@@ -1044,12 +1123,12 @@ export async function addTeamProjectMilestone(
 }
 
 /** 删除团队项目里程碑（owner/admin）；milestoneId 不属于该项目 → milestoneNotFound。 */
-export async function deleteTeamProjectMilestone(
-  input: { teamId: string; projectId: string; milestoneId: string; actorId: string },
+export async function deleteProjectMilestone(
+  input: { workspaceId: string; projectId: string; milestoneId: string; actorId: string },
   client: DbClient = db,
 ): Promise<void> {
-  await requireManageRole(input.teamId, input.actorId, client);
-  await requireTeamProjectRow(input.teamId, input.projectId, client);
+  await requireManageRole(input.workspaceId, input.actorId, client);
+  await requireWorkspaceProjectRow(input.workspaceId, input.projectId, client);
 
   const [row] = await client
     .delete(projectMilestones)
@@ -1119,9 +1198,9 @@ export function validateMilestoneFields(input: {
 }
 
 /** 更新团队项目里程碑（owner/admin）；仅写传入字段，空串日期归 null。 */
-export async function updateTeamProjectMilestone(
+export async function updateProjectMilestone(
   input: {
-    teamId: string;
+    workspaceId: string;
     projectId: string;
     milestoneId: string;
     actorId: string;
@@ -1131,8 +1210,8 @@ export async function updateTeamProjectMilestone(
   },
   client: DbClient = db,
 ): Promise<ProjectMilestone> {
-  await requireManageRole(input.teamId, input.actorId, client);
-  await requireTeamProjectRow(input.teamId, input.projectId, client);
+  await requireManageRole(input.workspaceId, input.actorId, client);
+  await requireWorkspaceProjectRow(input.workspaceId, input.projectId, client);
 
   const changes = validateMilestoneFields(input);
 
@@ -1198,13 +1277,29 @@ export async function updateTeamProjectMilestone(
   return toMilestone(row);
 }
 
-/** 列出团队项目的里程碑：dueDate 升序（PG ASC 默认 NULLS LAST），同日按创建序。 */
-export async function listTeamProjectMilestones(
-  teamId: string,
+/** 工作空间内按 id 定位项目并校验查看者可见性（guest 仅白名单）。 */
+async function requireVisibleWorkspaceProjectRow(
+  workspaceId: string,
   projectId: string,
+  viewerId: string,
+  client: DbClient,
+): Promise<ProjectRow> {
+  const row = await requireWorkspaceProjectRow(workspaceId, projectId, client);
+  const access = await getViewerAccess(workspaceId, viewerId, client);
+  if (!access || !canAccessProject(access.role, access.guestProjectIds, row.id)) {
+    throw new DomainError("项目不存在或无权访问", undefined, { key: "projectNotFound" });
+  }
+  return row;
+}
+
+/** 列出工作空间项目的里程碑：dueDate 升序（PG ASC 默认 NULLS LAST），同日按创建序。 */
+export async function listProjectMilestones(
+  workspaceId: string,
+  projectId: string,
+  viewerId: string,
   client: DbClient = db,
 ): Promise<ProjectMilestone[]> {
-  await requireTeamProjectRow(teamId, projectId, client);
+  await requireVisibleWorkspaceProjectRow(workspaceId, projectId, viewerId, client);
 
   const rows = await client
     .select()
@@ -1215,13 +1310,14 @@ export async function listTeamProjectMilestones(
   return rows.map(toMilestone);
 }
 
-/** 列出团队项目成员视图（编辑弹窗池/详情页展示用；owner/admin 校验）。 */
-export async function listTeamProjectMembers(
-  teamId: string,
+/** 列出项目成员视图（编辑弹窗池/详情页展示用；按项目可见性校验）。 */
+export async function listProjectMembers(
+  workspaceId: string,
   projectId: string,
+  viewerId: string,
   client: DbClient = db,
 ): Promise<ProjectMemberRef[]> {
-  await requireTeamProjectRow(teamId, projectId, client);
+  await requireVisibleWorkspaceProjectRow(workspaceId, projectId, viewerId, client);
 
   const rows = await client
     .select({ userId: projectMembers.userId, name: users.name, image: users.image })
@@ -1280,13 +1376,14 @@ function toMilestoneProgress(
   };
 }
 
-/** 团队空间里程碑进度（概览/侧栏展示）。 */
+/** 工作空间里程碑进度（概览/侧栏展示）。 */
 export async function listProjectMilestonesWithProgress(
-  teamId: string,
+  workspaceId: string,
   projectId: string,
+  viewerId: string,
   client: DbClient = db,
 ): Promise<MilestoneProgress[]> {
-  const milestones = await listTeamProjectMilestones(teamId, projectId, client);
+  const milestones = await listProjectMilestones(workspaceId, projectId, viewerId, client);
   const counts = await milestoneProgressRows(projectId, client);
   return milestones.map((milestone) => toMilestoneProgress(milestone, counts.get(milestone.id)));
 }
@@ -1443,17 +1540,21 @@ export async function listProjectTaskStatRows(
 }
 
 /**
- * 团队项目列表(创建时间升序),附每项目聚合统计。
+ * 工作空间项目列表(创建时间升序),附每项目聚合统计。
  *
- * 权限前置条件:调用方(页面 RSC)必须先用 `getTeamBySlug` + `getMembership`
- * 校验团队存在且当前用户是成员;本函数只按 `teamId` 聚合,不做成员校验。
+ * 可见性：非成员返回空数组；guest 仅返回白名单项目。
  * `today` 由调用方注入(Asia/Shanghai 的 `YYYY-MM-DD`)。
  */
-export async function getTeamProjectListWithStats(
-  teamId: string,
+export async function getWorkspaceProjectListWithStats(
+  workspaceId: string,
+  viewerId: string,
   today: string,
   client: DbClient = db,
 ): Promise<ProjectListItem[]> {
+  const access = await getViewerAccess(workspaceId, viewerId, client);
+  if (!access) return [];
+  if (access.role === "guest" && access.guestProjectIds.length === 0) return [];
+
   const leadUser = alias(users, "lead_user");
   const projectRows = await client
     .select({
@@ -1464,7 +1565,7 @@ export async function getTeamProjectListWithStats(
     })
     .from(projects)
     .leftJoin(leadUser, eq(projects.leadId, leadUser.id))
-    .where(eq(projects.teamId, teamId))
+    .where(and(eq(projects.workspaceId, workspaceId), visibleProjectPredicate(access)))
     .orderBy(asc(projects.createdAt));
 
   if (projectRows.length === 0) return [];
@@ -1521,16 +1622,19 @@ export async function getTeamProjectListWithStats(
   });
 }
 
-/** 项目 id 的可见空间上下文：personal 仅 owner，team 需成员关系。 */
-export type ProjectSpaceContext =
-  | { kind: "personal"; projectSlug: string }
-  | { kind: "team"; teamId: string; teamSlug: string; projectSlug: string };
+/** 项目 id 的可见工作空间上下文（slug 供跳转构造）。 */
+export interface ProjectSpaceContext {
+  kind: "workspace";
+  workspaceId: string;
+  workspaceSlug: string;
+  projectSlug: string;
+}
 
 /**
  * 按 id 定位项目并判定可见性。
  *
- * WHY: 不存在、无权限、非法 id 一律返回同一个 null —— 响应不可区分，
- * 否则可用差异探测他人项目是否存在（与 `getTeamProjectBySlug` 同口径）。
+ * WHY: 不存在、无权限、非法 id、guest 非白名单一律返回同一个 null —— 响应
+ * 不可区分，否则可用差异探测项目是否存在（与 `getWorkspaceProjectBySlug` 同口径）。
  */
 export async function resolveVisibleProject(
   actorId: string,
@@ -1541,25 +1645,27 @@ export async function resolveVisibleProject(
 
   const [row] = await client
     .select({
-      teamId: projects.teamId,
-      ownerId: projects.ownerId,
+      workspaceId: projects.workspaceId,
       slug: projects.slug,
-      teamSlug: teams.slug,
+      workspaceSlug: workspaces.slug,
     })
     .from(projects)
-    .leftJoin(teams, eq(projects.teamId, teams.id))
+    .innerJoin(workspaces, eq(projects.workspaceId, workspaces.id))
     .where(eq(projects.id, projectId))
     .limit(1);
 
   if (!row) return null;
-  if (row.teamId === null) {
-    return row.ownerId === actorId ? { kind: "personal", projectSlug: row.slug } : null;
-  }
-  if (!row.teamSlug) return null;
 
-  const membership = await getMembership(row.teamId, actorId, client);
-  if (!membership) return null;
-  return { kind: "team", teamId: row.teamId, teamSlug: row.teamSlug, projectSlug: row.slug };
+  const access = await getViewerAccess(row.workspaceId, actorId, client);
+  if (!access || !canAccessProject(access.role, access.guestProjectIds, projectId)) {
+    return null;
+  }
+  return {
+    kind: "workspace",
+    workspaceId: row.workspaceId,
+    workspaceSlug: row.workspaceSlug,
+    projectSlug: row.slug,
+  };
 }
 
 /**
@@ -1578,26 +1684,28 @@ export async function getProjectProgress(
 }
 
 /**
- * 项目打标：`tagIds` 全量覆写为项目最终标签集（owner/admin，requireManageRole
- * 由调用方保证——本函数不做角色校验以复用 create/update 的事务上下文）。
- * **只写 project_tags，绝不触碰 projects 行**；tagIds 必须全部属于该团队
+ * 项目打标：`tagIds` 全量覆写为项目最终标签集（要求 workspace:manage_projects）。
+ * **只写 project_tags，绝不触碰 projects 行**；tagIds 必须全部属于该工作空间
  * 标签池且为 project 类型，越界/错配抛 DomainError（tags ns）。
  */
 export async function applyProjectTags(
   input: {
-    teamId: string;
+    workspaceId: string;
     projectId: string;
     actorId: string;
     tagIds: string[];
   },
   client: DbClient = db,
 ): Promise<void> {
+  await requireManageRole(input.workspaceId, input.actorId, client);
+  await requireWorkspaceProjectRow(input.workspaceId, input.projectId, client);
+
   const tagIds = Array.from(new Set(input.tagIds));
   const pool = await getTagsByIds(tagIds, client);
   if (pool.length !== tagIds.length) {
     throw new DomainError("标签不存在或无权访问", "tags", { key: "tagInvalidForSpace" });
   }
-  assertTagsBelongToSpace(pool, { teamId: input.teamId });
+  assertTagsBelongToSpace(pool, { workspaceId: input.workspaceId });
   assertTagsAreProjectTags(pool);
 
   await client.transaction(async (tx) => {
@@ -1616,22 +1724,22 @@ export async function applyProjectTags(
 }
 
 
-/** 批量更新团队项目状态（仅 owner/admin；事务内逐项目记 activity）。 */
-export async function updateTeamProjectsStatus(
-  input: { teamId: string; actorId: string; ids: string[]; status: ProjectStatus },
+/** 批量更新工作空间项目状态（仅 owner/admin；事务内逐项目记 activity）。 */
+export async function updateProjectsStatus(
+  input: { workspaceId: string; actorId: string; ids: string[]; status: ProjectStatus },
   client: DbClient = db,
 ): Promise<number> {
-  const { teamId, actorId, ids } = input;
+  const { workspaceId, actorId, ids } = input;
   if (ids.length === 0) return 0;
   const normalized = normalizeProjectStatus(input.status);
 
   return await client.transaction(async (tx) => {
-    await requireManageRole(teamId, actorId, tx);
+    await requireManageRole(workspaceId, actorId, tx);
 
     const rows = await tx
       .select({ id: projects.id, status: projects.status })
       .from(projects)
-      .where(and(inArray(projects.id, ids), eq(projects.teamId, teamId)));
+      .where(and(inArray(projects.id, ids), eq(projects.workspaceId, workspaceId)));
 
     if (rows.length !== ids.length) {
       throw new DomainError("项目不存在或无权访问", undefined, { key: "projectNotFound" });
@@ -1656,28 +1764,30 @@ export async function updateTeamProjectsStatus(
   });
 }
 
-/** 批量删除团队项目（仅 owner/admin；级联由 FK 承担）。 */
-export async function deleteTeamProjects(
-  input: { teamId: string; actorId: string; ids: string[] },
+/** 批量删除工作空间项目（仅 owner/admin；级联由 FK 承担）。 */
+export async function deleteProjects(
+  input: { workspaceId: string; actorId: string; ids: string[] },
   client: DbClient = db,
 ): Promise<number> {
-  const { teamId, actorId, ids } = input;
+  const { workspaceId, actorId, ids } = input;
   if (ids.length === 0) return 0;
 
   return await client.transaction(async (tx) => {
-    await requireManageRole(teamId, actorId, tx);
+    await requireManageRole(workspaceId, actorId, tx);
 
-    await demoteProjectLocatedDocuments(ids, tx);
-
-    const rows = await tx
-      .delete(projects)
-      .where(and(inArray(projects.id, ids), eq(projects.teamId, teamId)))
-      .returning({ id: projects.id });
-
-    if (rows.length !== ids.length) {
+    const scoped = await tx
+      .select({ id: projects.id })
+      .from(projects)
+      .where(and(inArray(projects.id, ids), eq(projects.workspaceId, workspaceId)));
+    if (scoped.length !== ids.length) {
       throw new DomainError("项目不存在或无权访问", undefined, { key: "projectNotFound" });
     }
 
-    return rows.length;
+    await demoteProjectLocatedDocuments(ids, tx);
+    await tx
+      .delete(projects)
+      .where(and(inArray(projects.id, ids), eq(projects.workspaceId, workspaceId)));
+
+    return scoped.length;
   });
 }
