@@ -68,7 +68,7 @@ export async function loadRequestUser(user: User): Promise<LocalizedUser> {
 }
 
 // WHY: per-request assembly — the localized key owner (users.language) and the
-// resolved key's tool/team/project bounds are threaded into tool registration
+// resolved key's tool/workspace/project bounds are threaded into tool registration
 // so every handler translates via translatorForUser and filters via the guard.
 // origin (MCP_PUBLIC_ORIGIN ?? request host) drives document image URL
 // absolutization; absent origin leaves the editor's relative URLs untouched.

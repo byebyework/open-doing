@@ -13,13 +13,12 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { ResolvedApiKey } from "@open-doing/core/features/mcp/api-keys";
 import { MCP_TOOL_NAMES } from "@open-doing/core/features/mcp/tool-scope";
-import { createPersonalTask } from "@open-doing/core/features/personal/tasks/service";
-import { createTeamProject } from "@open-doing/core/features/projects/service";
-import { createTeamTask } from "@open-doing/core/features/tasks/service";
-import { createTeam } from "@open-doing/core/features/teams/service";
+import { createProject } from "@open-doing/core/features/projects/service";
+import { createTask } from "@open-doing/core/features/tasks/service";
+import { createWorkspace } from "@open-doing/core/features/workspaces/service";
 import { generateUid } from "@open-doing/core/lib/uid";
 import type { DbClient } from "@open-doing/core/server/db/client";
-import { teamMemberships, users } from "@open-doing/core/server/db/schema";
+import { users, workspaceMemberships } from "@open-doing/core/server/db/schema";
 import { closeTestDb, setupTestDb } from "@open-doing/core/server/db/testing";
 
 import { translatorForUser, type LocalizedUser } from "./i18n";
@@ -44,10 +43,11 @@ interface ConnectedClient {
   close(): Promise<void>;
 }
 
-function apiKeyFor(teamId: string): ResolvedApiKey {
+function apiKeyFor(workspaceId: string): ResolvedApiKey {
   return {
     id: crypto.randomUUID(),
-    teamId,
+    workspaceId,
+    role: "owner",
     tools: [...MCP_TOOL_NAMES],
     projectIds: null,
   };
@@ -118,13 +118,13 @@ function localizedUser(id: string): LocalizedUser {
 describe.skipIf(!hasTestDatabase)("mcp write tools", () => {
   let db: DbClient;
   let actor: { id: string };
-  let actorTeam: { id: string; slug: string };
+  let actorWorkspace: { id: string; slug: string };
   const opened: ConnectedClient[] = [];
 
   beforeEach(async () => {
     db = await setupTestDb();
     actor = await createUser(db, "mcp19-actor");
-    actorTeam = await createTeam({ name: "MCP19 Fixtures" }, actor.id, db);
+    actorWorkspace = await createWorkspace({ name: "MCP19 Fixtures" }, actor.id, db);
   });
 
   afterAll(async () => {
@@ -132,8 +132,8 @@ describe.skipIf(!hasTestDatabase)("mcp write tools", () => {
     await closeTestDb();
   });
 
-  async function connectActor(teamId: string = actorTeam.id): Promise<ConnectedClient> {
-    const connection = await connect(localizedUser(actor.id), apiKeyFor(teamId));
+  async function connectActor(workspaceId: string = actorWorkspace.id): Promise<ConnectedClient> {
+    const connection = await connect(localizedUser(actor.id), apiKeyFor(workspaceId));
     opened.push(connection);
     return connection;
   }
@@ -158,14 +158,14 @@ describe.skipIf(!hasTestDatabase)("mcp write tools", () => {
     ]);
   });
 
-  it("update_task changes a team task description and get_task reads it back", async () => {
-    const project = await createTeamProject(
-      { teamId: actorTeam.id, actorId: actor.id, name: "Drafts" },
+  it("update_task changes a workspace task description and get_task reads it back", async () => {
+    const project = await createProject(
+      { workspaceId: actorWorkspace.id, actorId: actor.id, name: "Drafts" },
       db,
     );
-    const task = await createTeamTask(
+    const task = await createTask(
       {
-        teamId: actorTeam.id,
+        workspaceId: actorWorkspace.id,
         projectId: project.id,
         actorId: actor.id,
         title: "Draft",
@@ -202,13 +202,18 @@ describe.skipIf(!hasTestDatabase)("mcp write tools", () => {
     expect(payload(rereadCleared).description).toBeUndefined();
   });
 
-  it("add_task_comment returns id, content, and createdAt on my team task", async () => {
-    const project = await createTeamProject(
-      { teamId: actorTeam.id, actorId: actor.id, name: "Discussion" },
+  it("add_task_comment returns id, content, and createdAt on my workspace task", async () => {
+    const project = await createProject(
+      { workspaceId: actorWorkspace.id, actorId: actor.id, name: "Discussion" },
       db,
     );
-    const task = await createTeamTask(
-      { teamId: actorTeam.id, projectId: project.id, actorId: actor.id, title: "Discuss" },
+    const task = await createTask(
+      {
+        workspaceId: actorWorkspace.id,
+        projectId: project.id,
+        actorId: actor.id,
+        title: "Discuss",
+      },
       db,
     );
     const { client } = await connectActor();
@@ -227,18 +232,16 @@ describe.skipIf(!hasTestDatabase)("mcp write tools", () => {
     expect(payload(reread).comments).toHaveLength(1);
   });
 
-  it("update_task and add_task_comment refuse other's tasks with the same taskNotFound code as get_task", async () => {
+  it("update_task and add_task_comment refuse other workspaces' tasks with the same taskNotFound code as get_task", async () => {
     const stranger = await createUser(db, "mcp19-stranger");
-    const strangerTask = await createPersonalTask(stranger.id, { title: "Secret" }, db);
-
-    const otherTeam = await createTeam({ name: "Foreign Squad" }, stranger.id, db);
-    const otherProject = await createTeamProject(
-      { teamId: otherTeam.id, actorId: stranger.id, name: "Foreign Work" },
+    const otherWorkspace = await createWorkspace({ name: "Foreign Squad" }, stranger.id, db);
+    const otherProject = await createProject(
+      { workspaceId: otherWorkspace.id, actorId: stranger.id, name: "Foreign Work" },
       db,
     );
-    const otherTask = await createTeamTask(
+    const otherTask = await createTask(
       {
-        teamId: otherTeam.id,
+        workspaceId: otherWorkspace.id,
         projectId: otherProject.id,
         actorId: stranger.id,
         title: "Foreign task",
@@ -247,7 +250,7 @@ describe.skipIf(!hasTestDatabase)("mcp write tools", () => {
     );
 
     const { client } = await connectActor();
-    const taskIds = [strangerTask.id, otherTask.id, crypto.randomUUID()];
+    const taskIds = [otherTask.id, crypto.randomUUID()];
 
     for (const name of ["update_task", "add_task_comment"] as const) {
       const results = await Promise.all(
@@ -267,22 +270,26 @@ describe.skipIf(!hasTestDatabase)("mcp write tools", () => {
       expect(results.map((result) => result.content[1]!.text)).toEqual([
         TASK_NOT_FOUND_KEY,
         TASK_NOT_FOUND_KEY,
-        TASK_NOT_FOUND_KEY,
       ]);
     }
   });
 
-  it("update_task marks my team task done and completedAt persists into list_my_tasks", async () => {
-    const team = await createTeam({ name: "Ship Crew" }, actor.id, db);
-    const project = await createTeamProject(
-      { teamId: team.id, actorId: actor.id, name: "Launch" },
+  it("update_task marks my workspace task done and completedAt persists into list_my_tasks", async () => {
+    const workspace = await createWorkspace({ name: "Ship Crew" }, actor.id, db);
+    const project = await createProject(
+      { workspaceId: workspace.id, actorId: actor.id, name: "Launch" },
       db,
     );
-    const task = await createTeamTask(
-      { teamId: team.id, projectId: project.id, actorId: actor.id, title: "Deploy" },
+    const task = await createTask(
+      {
+        workspaceId: workspace.id,
+        projectId: project.id,
+        actorId: actor.id,
+        title: "Deploy",
+      },
       db,
     );
-    const { client } = await connectActor(team.id);
+    const { client } = await connectActor(workspace.id);
 
     const result = await callTool(client, "update_task", { task_id: task.id, status: "done" });
 
@@ -300,12 +307,17 @@ describe.skipIf(!hasTestDatabase)("mcp write tools", () => {
   });
 
   it("update_task with only task_id is a no-op returning the current summary", async () => {
-    const project = await createTeamProject(
-      { teamId: actorTeam.id, actorId: actor.id, name: "Untouched" },
+    const project = await createProject(
+      { workspaceId: actorWorkspace.id, actorId: actor.id, name: "Untouched" },
       db,
     );
-    const task = await createTeamTask(
-      { teamId: actorTeam.id, projectId: project.id, actorId: actor.id, title: "Untouched" },
+    const task = await createTask(
+      {
+        workspaceId: actorWorkspace.id,
+        projectId: project.id,
+        actorId: actor.id,
+        title: "Untouched",
+      },
       db,
     );
     const { client } = await connectActor();
@@ -333,21 +345,26 @@ describe.skipIf(!hasTestDatabase)("mcp write tools", () => {
 
   it("update_task maps the service task:edit denial to keyed errors.forbidden", async () => {
     const owner = await createUser(db, "mcp19-owner");
-    const team = await createTeam({ name: "Member Crew" }, owner.id, db);
-    await db.insert(teamMemberships).values({
-      teamId: team.id,
+    const workspace = await createWorkspace({ name: "Member Crew" }, owner.id, db);
+    await db.insert(workspaceMemberships).values({
+      workspaceId: workspace.id,
       userId: actor.id,
       role: "member",
     });
-    const project = await createTeamProject(
-      { teamId: team.id, actorId: owner.id, name: "Owner Work" },
+    const project = await createProject(
+      { workspaceId: workspace.id, actorId: owner.id, name: "Owner Work" },
       db,
     );
-    const task = await createTeamTask(
-      { teamId: team.id, projectId: project.id, actorId: owner.id, title: "Owner's task" },
+    const task = await createTask(
+      {
+        workspaceId: workspace.id,
+        projectId: project.id,
+        actorId: owner.id,
+        title: "Owner's task",
+      },
       db,
     );
-    const { client } = await connectActor(team.id);
+    const { client } = await connectActor(workspace.id);
 
     const result = await callTool(client, "update_task", { task_id: task.id, status: "done" });
 
@@ -359,12 +376,17 @@ describe.skipIf(!hasTestDatabase)("mcp write tools", () => {
   });
 
   it("update_task surfaces service date validation under the tasks namespace", async () => {
-    const project = await createTeamProject(
-      { teamId: actorTeam.id, actorId: actor.id, name: "Dated" },
+    const project = await createProject(
+      { workspaceId: actorWorkspace.id, actorId: actor.id, name: "Dated" },
       db,
     );
-    const task = await createTeamTask(
-      { teamId: actorTeam.id, projectId: project.id, actorId: actor.id, title: "Dated" },
+    const task = await createTask(
+      {
+        workspaceId: actorWorkspace.id,
+        projectId: project.id,
+        actorId: actor.id,
+        title: "Dated",
+      },
       db,
     );
     const { client } = await connectActor();

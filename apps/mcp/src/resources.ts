@@ -14,10 +14,10 @@ import {
   type Document,
 } from "@open-doing/core/features/documents/service";
 import type { ResolvedApiKey } from "@open-doing/core/features/mcp/api-keys";
-import { listTeamsForUser } from "@open-doing/core/features/teams/service";
 import type { TranslateFn } from "@open-doing/core/i18n/translate";
 import { DomainError } from "@open-doing/core/lib/domain-error";
 
+import { resolveKeyScope, type KeyScope } from "./guard";
 import { translatorForUser, type LocalizedUser } from "./i18n";
 import {
   DOCUMENT_URI_TEMPLATE,
@@ -38,29 +38,27 @@ function toVariable(variables: Record<string, string | string[]>, name: string):
   return typeof value === "string" ? value : "";
 }
 
-/** 绑定团队内、且通过 MCP bounds（private / 白名单口径）过滤的根文档列表。 */
+/** 绑定工作空间内、且通过 MCP bounds（private / 白名单口径）过滤的根文档列表。 */
 async function listInBoundsRootDocuments(
   user: LocalizedUser,
   apiKey: ResolvedApiKey,
+  scope: KeyScope,
 ): Promise<Document[]> {
-  const isMember = (await listTeamsForUser(user.id)).some((team) => team.id === apiKey.teamId);
-  if (!isMember) return [];
-
   const roots = await listSpaceDocuments({
     viewerId: user.id,
-    space: { kind: "team", teamId: apiKey.teamId },
+    space: { kind: "workspace", workspaceId: apiKey.workspaceId },
   });
-  return roots.filter((doc) => documentInBounds(apiKey, doc));
+  return roots.filter((doc) => documentInBounds(scope, doc));
 }
 
 async function collectSubtree(
   user: LocalizedUser,
-  apiKey: ResolvedApiKey,
+  scope: KeyScope,
   doc: Document,
 ): Promise<Document[]> {
   const children = await listChildDocuments(doc.id, user.id);
-  const visible = children.filter((child) => documentInBounds(apiKey, child));
-  const nested = await Promise.all(visible.map((child) => collectSubtree(user, apiKey, child)));
+  const visible = children.filter((child) => documentInBounds(scope, child));
+  const nested = await Promise.all(visible.map((child) => collectSubtree(user, scope, child)));
   return [...visible, ...nested.flat()];
 }
 
@@ -74,9 +72,10 @@ async function listDocumentResources(
 ): Promise<ListResourcesResult> {
   if (!apiKey.tools.includes("read_document")) return { resources: [] };
 
+  const scope = await resolveKeyScope(user.id, apiKey);
   const resources: Resource[] = [];
-  for (const root of await listInBoundsRootDocuments(user, apiKey)) {
-    const docs = [root, ...(await collectSubtree(user, apiKey, root))];
+  for (const root of await listInBoundsRootDocuments(user, apiKey, scope)) {
+    const docs = [root, ...(await collectSubtree(user, scope, root))];
     for (const doc of docs) {
       resources.push(toResource(doc, t));
     }
@@ -142,7 +141,7 @@ export function registerDocumentResources(
     }),
     {
       description:
-        "Documents shared within the token's bound team, addressable as od://documents/{documentId}",
+        "Documents shared within the token's bound workspace, addressable as od://documents/{documentId}",
     },
     (uri, variables) => readDocumentResource(uri, variables, { user, apiKey, origin, t }),
   );

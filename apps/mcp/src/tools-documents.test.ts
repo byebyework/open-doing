@@ -16,12 +16,17 @@ import { createDocument, linkDocument } from "@open-doing/core/features/document
 import type { ResolvedApiKey } from "@open-doing/core/features/mcp/api-keys";
 import { resolveApiKey } from "@open-doing/core/features/mcp/api-keys";
 import { MCP_TOOL_NAMES } from "@open-doing/core/features/mcp/tool-scope";
-import { createTeamProject } from "@open-doing/core/features/projects/service";
-import { createTeamTask } from "@open-doing/core/features/tasks/service";
-import { createTeam } from "@open-doing/core/features/teams/service";
+import { createProject } from "@open-doing/core/features/projects/service";
+import { createTask } from "@open-doing/core/features/tasks/service";
+import { createWorkspace } from "@open-doing/core/features/workspaces/service";
 import { generateUid } from "@open-doing/core/lib/uid";
 import type { DbClient } from "@open-doing/core/server/db/client";
-import { apiKeys, teamMemberships, users } from "@open-doing/core/server/db/schema";
+import {
+  apiKeys,
+  users,
+  workspaceGuestProjects,
+  workspaceMemberships,
+} from "@open-doing/core/server/db/schema";
 import { closeTestDb, setupTestDb } from "@open-doing/core/server/db/testing";
 
 import type { LocalizedUser } from "./i18n";
@@ -41,7 +46,7 @@ const PROJECT_NOT_FOUND_KEY = "projects.projectNotFound";
 const DOCUMENT_NOT_FOUND_KEY = "documents.notFound";
 const TOOL_DENIED_KEY = "errors.mcpToolDenied";
 
-/** 存量 key（文件 tools 时代签发）：7 个基础工具 + 已移除的 4 个文件工具名。 */
+/** Legacy key (issued in the file-tools era): 7 base tools + 4 removed file tool names. */
 const LEGACY_TOOLS_WITH_FILES = [
   "list_my_projects",
   "get_project",
@@ -110,10 +115,11 @@ function localizedUser(id: string): LocalizedUser {
   };
 }
 
-function apiKeyFor(teamId: string, overrides?: Partial<ResolvedApiKey>): ResolvedApiKey {
+function apiKeyFor(workspaceId: string, overrides?: Partial<ResolvedApiKey>): ResolvedApiKey {
   return {
     id: crypto.randomUUID(),
-    teamId,
+    workspaceId,
+    role: "owner",
     tools: [...MCP_TOOL_NAMES],
     projectIds: null,
     ...overrides,
@@ -157,7 +163,7 @@ interface DocumentItem {
 describe.skipIf(!hasTestDatabase)("mcp document tools", () => {
   let db: DbClient;
   let actor: { id: string };
-  let actorTeam: { id: string; slug: string };
+  let actorWorkspace: { id: string; slug: string };
   let p1: { id: string };
   let p2: { id: string };
   let taskP1: { id: string };
@@ -167,21 +173,21 @@ describe.skipIf(!hasTestDatabase)("mcp document tools", () => {
   beforeEach(async () => {
     db = await setupTestDb();
     actor = await createUser(db, "mcp23-actor");
-    actorTeam = await createTeam({ name: "MCP23 Fixtures" }, actor.id, db);
-    p1 = await createTeamProject(
-      { teamId: actorTeam.id, actorId: actor.id, name: "Alpha" },
+    actorWorkspace = await createWorkspace({ name: "MCP23 Fixtures" }, actor.id, db);
+    p1 = await createProject(
+      { workspaceId: actorWorkspace.id, actorId: actor.id, name: "Alpha" },
       db,
     );
-    p2 = await createTeamProject(
-      { teamId: actorTeam.id, actorId: actor.id, name: "Beta" },
+    p2 = await createProject(
+      { workspaceId: actorWorkspace.id, actorId: actor.id, name: "Beta" },
       db,
     );
-    taskP1 = await createTeamTask(
-      { teamId: actorTeam.id, projectId: p1.id, actorId: actor.id, title: "Alpha task" },
+    taskP1 = await createTask(
+      { workspaceId: actorWorkspace.id, projectId: p1.id, actorId: actor.id, title: "Alpha task" },
       db,
     );
-    taskP2 = await createTeamTask(
-      { teamId: actorTeam.id, projectId: p2.id, actorId: actor.id, title: "Beta task" },
+    taskP2 = await createTask(
+      { workspaceId: actorWorkspace.id, projectId: p2.id, actorId: actor.id, title: "Beta task" },
       db,
     );
   });
@@ -191,31 +197,56 @@ describe.skipIf(!hasTestDatabase)("mcp document tools", () => {
     await closeTestDb();
   });
 
-  async function connectActor(
+  async function connectAs(
+    userId: string,
     overrides?: Partial<ResolvedApiKey>,
     origin?: string,
   ): Promise<ConnectedClient> {
-    const connection = await connect(localizedUser(actor.id), apiKeyFor(actorTeam.id, overrides), origin);
+    const connection = await connect(
+      localizedUser(userId),
+      apiKeyFor(actorWorkspace.id, overrides),
+      origin,
+    );
     opened.push(connection);
     return connection;
   }
 
-  /** 团队 location 文档。 */
-  async function createTeamDoc(title: string, content = "# team doc"): Promise<{ id: string }> {
+  async function connectActor(
+    overrides?: Partial<ResolvedApiKey>,
+    origin?: string,
+  ): Promise<ConnectedClient> {
+    return connectAs(actor.id, overrides, origin);
+  }
+
+  async function addGuest(userId: string, projectIds: string[]): Promise<void> {
+    const [membership] = await db
+      .insert(workspaceMemberships)
+      .values({ workspaceId: actorWorkspace.id, userId, role: "guest" })
+      .returning();
+    await db.insert(workspaceGuestProjects).values(
+      projectIds.map((projectId) => ({ membershipId: membership!.id, projectId })),
+    );
+  }
+
+  /** Workspace-location document. */
+  async function createWorkspaceDoc(
+    title: string,
+    content = "# workspace doc",
+  ): Promise<{ id: string }> {
     const doc = await createDocument(
       {
         actorId: actor.id,
-        space: { kind: "team", teamId: actorTeam.id },
+        space: { kind: "workspace", workspaceId: actorWorkspace.id },
         title,
         content,
-        locationType: "team",
+        locationType: "workspace",
         client: db,
       },
     );
     return { id: doc.id };
   }
 
-  /** 私有文档挂靠到任务（显式确认升级 → location 迁移为任务所属项目）。 */
+  /** Private document linked to a task (explicit share upgrade migrates its location). */
   async function createProjectDocLinkedToTask(
     title: string,
     taskId: string,
@@ -223,7 +254,7 @@ describe.skipIf(!hasTestDatabase)("mcp document tools", () => {
   ): Promise<{ id: string }> {
     const doc = await createDocument({
       actorId: actor.id,
-      space: { kind: "team", teamId: actorTeam.id },
+      space: { kind: "workspace", workspaceId: actorWorkspace.id },
       title,
       content,
       client: db,
@@ -241,10 +272,10 @@ describe.skipIf(!hasTestDatabase)("mcp document tools", () => {
   }
 
   it("get_task_documents lists linked documents with id, title, location, updated_at, and resource_uri", async () => {
-    const teamDoc = await createTeamDoc("Team notes");
+    const workspaceDoc = await createWorkspaceDoc("Workspace notes");
     const linked = await createProjectDocLinkedToTask("Linked spec", taskP1.id);
     await linkDocument(
-      { documentId: teamDoc.id, actorId: actor.id, target: { taskId: taskP1.id }, client: db },
+      { documentId: workspaceDoc.id, actorId: actor.id, target: { taskId: taskP1.id }, client: db },
     );
 
     const { client } = await connectActor();
@@ -252,15 +283,15 @@ describe.skipIf(!hasTestDatabase)("mcp document tools", () => {
 
     expect(result.isError).toBeFalsy();
     const items = payload(result) as DocumentItem[];
-    expect(items.map((item) => item.id).sort()).toEqual([teamDoc.id, linked.id].sort());
+    expect(items.map((item) => item.id).sort()).toEqual([workspaceDoc.id, linked.id].sort());
     for (const item of items) {
       expect(item.resource_uri).toBe(`od://documents/${item.id}`);
       expect(item.location).not.toBe("private");
       expect(typeof item.updated_at).toBe("string");
     }
-    expect(items.find((item) => item.id === teamDoc.id)).toMatchObject({
-      title: "Team notes",
-      location: "team",
+    expect(items.find((item) => item.id === workspaceDoc.id)).toMatchObject({
+      title: "Workspace notes",
+      location: "workspace",
     });
     expect(items.find((item) => item.id === linked.id)).toMatchObject({
       title: "Linked spec",
@@ -268,10 +299,10 @@ describe.skipIf(!hasTestDatabase)("mcp document tools", () => {
     });
   });
 
-  it("get_project_documents lists linked documents for a bound-team project", async () => {
-    const teamDoc = await createTeamDoc("Project handbook");
+  it("get_project_documents lists linked documents for a bound-workspace project", async () => {
+    const workspaceDoc = await createWorkspaceDoc("Project handbook");
     await linkDocument(
-      { documentId: teamDoc.id, actorId: actor.id, target: { projectId: p1.id }, client: db },
+      { documentId: workspaceDoc.id, actorId: actor.id, target: { projectId: p1.id }, client: db },
     );
 
     const { client } = await connectActor();
@@ -279,8 +310,8 @@ describe.skipIf(!hasTestDatabase)("mcp document tools", () => {
 
     expect(result.isError).toBeFalsy();
     const items = payload(result) as DocumentItem[];
-    expect(items.map((item) => item.id)).toEqual([teamDoc.id]);
-    expect(items[0]).toMatchObject({ title: "Project handbook", location: "team" });
+    expect(items.map((item) => item.id)).toEqual([workspaceDoc.id]);
+    expect(items[0]).toMatchObject({ title: "Project handbook", location: "workspace" });
     expect(items.every((item) => item.resource_uri === `od://documents/${item.id}`)).toBe(true);
   });
 
@@ -309,6 +340,31 @@ describe.skipIf(!hasTestDatabase)("mcp document tools", () => {
     const taskResult = await callTool(full, "get_task_documents", { task_id: taskP2.id });
     expect(taskResult.isError).toBeFalsy();
     expect((payload(taskResult) as DocumentItem[]).map((item) => item.id)).toEqual([]);
+  });
+
+  it("guest key reads only documents of its whitelisted projects", async () => {
+    const guest = await createUser(db, "mcp23-guest");
+    await addGuest(guest.id, [p1.id]);
+    const workspaceDoc = await createWorkspaceDoc("Workspace handbook");
+    const inDoc = await createProjectDocLinkedToTask("In scope", taskP1.id);
+    const outDoc = await createProjectDocLinkedToTask("Out of scope", taskP2.id);
+
+    const { client } = await connectAs(guest.id, { role: "guest" });
+
+    const inside = await callTool(client, "read_document", { document_id: inDoc.id });
+    expect(inside.isError).toBeFalsy();
+    expect(payload(inside)).toMatchObject({ title: "In scope" });
+
+    const results = await Promise.all([
+      callTool(client, "read_document", { document_id: workspaceDoc.id }),
+      callTool(client, "read_document", { document_id: outDoc.id }),
+      callTool(client, "read_document", { document_id: crypto.randomUUID() }),
+    ]);
+    for (const result of results) {
+      expect(result.isError).toBe(true);
+      expect(errorCode(result)).toBe(DOCUMENT_NOT_FOUND_KEY);
+    }
+    expect(results[0]!.content[0]!.text).toBe(results[2]!.content[0]!.text);
   });
 
   it("read_document returns title and content and absolutizes relative image URLs against the origin", async () => {
@@ -353,13 +409,13 @@ describe.skipIf(!hasTestDatabase)("mcp document tools", () => {
     const stranger = await createUser(db, "mcp23-stranger");
     const strangerDoc = await createDocument({
       actorId: stranger.id,
-      space: { kind: "personal", ownerId: stranger.id },
+      space: { kind: "private", ownerId: stranger.id },
       title: "Secret",
       client: db,
     });
     const ownPrivate = await createDocument({
       actorId: actor.id,
-      space: { kind: "personal", ownerId: actor.id },
+      space: { kind: "private", ownerId: actor.id },
       title: "My notes",
       client: db,
     });
@@ -377,13 +433,13 @@ describe.skipIf(!hasTestDatabase)("mcp document tools", () => {
     expect(results[0]!.content[0]!.text).toBe(results[2]!.content[0]!.text);
   });
 
-  it("team-location documents read only while the project whitelist is unset", async () => {
-    const doc = await createTeamDoc("Team handbook");
+  it("workspace-location documents read only while the project whitelist is unset", async () => {
+    const doc = await createWorkspaceDoc("Workspace handbook");
 
     const { client } = await connectActor();
     const open = await callTool(client, "read_document", { document_id: doc.id });
     expect(open.isError).toBeFalsy();
-    expect(payload(open)).toMatchObject({ title: "Team handbook", content: "# team doc" });
+    expect(payload(open)).toMatchObject({ title: "Workspace handbook", content: "# workspace doc" });
 
     const { client: scoped } = await connectActor({ projectIds: [p1.id] });
     const results = await Promise.all([
@@ -415,38 +471,44 @@ describe.skipIf(!hasTestDatabase)("mcp document tools", () => {
     expect(denied.content[0]!.text).toBe(outside.content[0]!.text);
   });
 
-  it("multi-team member holding a key bound to one team cannot read the other team's documents", async () => {
+  it("multi-workspace member holding a key bound to one workspace cannot read the other workspace's documents", async () => {
     const otherOwner = await createUser(db, "mcp23-foreign-owner");
-    const otherTeam = await createTeam({ name: "MCP23 Foreign" }, otherOwner.id, db);
-    await db.insert(teamMemberships).values({
-      teamId: otherTeam.id,
+    const otherWorkspace = await createWorkspace({ name: "MCP23 Foreign" }, otherOwner.id, db);
+    await db.insert(workspaceMemberships).values({
+      workspaceId: otherWorkspace.id,
       userId: actor.id,
       role: "member",
     });
-    const foreignProject = await createTeamProject(
-      { teamId: otherTeam.id, actorId: otherOwner.id, name: "Foreign" },
+    const foreignProject = await createProject(
+      { workspaceId: otherWorkspace.id, actorId: otherOwner.id, name: "Foreign" },
       db,
     );
-    const foreignTask = await createTeamTask(
-      { teamId: otherTeam.id, projectId: foreignProject.id, actorId: otherOwner.id, title: "Foreign task" },
+    const foreignTask = await createTask(
+      {
+        workspaceId: otherWorkspace.id,
+        projectId: foreignProject.id,
+        actorId: otherOwner.id,
+        title: "Foreign task",
+      },
       db,
     );
-    // WHY: 文档由 actor 本人创建（他是 B 团队成员，UI 里可见）——回归目标是
-    // key 无身份外含义，绑定 A 团队的 key 不得借成员可见性读 B 团队文档。
-    const teamDocB = await createDocument(
+    // WHY: the documents are created by the actor himself (as a member of the
+    // other workspace he can see them in the UI) — the regression target is
+    // that a key has no identity beyond its bound workspace.
+    const workspaceDocB = await createDocument(
       {
         actorId: actor.id,
-        space: { kind: "team", teamId: otherTeam.id },
-        title: "B team doc",
-        content: "# B team",
-        locationType: "team",
+        space: { kind: "workspace", workspaceId: otherWorkspace.id },
+        title: "B workspace doc",
+        content: "# B workspace",
+        locationType: "workspace",
         client: db,
       },
     );
     const projDocB = await createDocument(
       {
         actorId: actor.id,
-        space: { kind: "team", teamId: otherTeam.id },
+        space: { kind: "workspace", workspaceId: otherWorkspace.id },
         title: "B project doc",
         locationType: "project",
         locationProjectId: foreignProject.id,
@@ -456,7 +518,7 @@ describe.skipIf(!hasTestDatabase)("mcp document tools", () => {
 
     const { client } = await connectActor();
     const results = await Promise.all([
-      callTool(client, "read_document", { document_id: teamDocB.id }),
+      callTool(client, "read_document", { document_id: workspaceDocB.id }),
       callTool(client, "read_document", { document_id: projDocB.id }),
       callTool(client, "read_document", { document_id: crypto.randomUUID() }),
     ]);
@@ -472,8 +534,8 @@ describe.skipIf(!hasTestDatabase)("mcp document tools", () => {
   });
 
   it("content over 200KB is rejected with documents.mcpContentTooLarge", async () => {
-    const big = await createTeamDoc("Big doc", "a".repeat(MCP_MAX_DOCUMENT_BYTES + 1));
-    const exact = await createTeamDoc("Exact doc", "b".repeat(MCP_MAX_DOCUMENT_BYTES));
+    const big = await createWorkspaceDoc("Big doc", "a".repeat(MCP_MAX_DOCUMENT_BYTES + 1));
+    const exact = await createWorkspaceDoc("Exact doc", "b".repeat(MCP_MAX_DOCUMENT_BYTES));
 
     const { client } = await connectActor();
     const oversized = await callTool(client, "read_document", { document_id: big.id });
@@ -489,7 +551,7 @@ describe.skipIf(!hasTestDatabase)("mcp document tools", () => {
     const hmacSecret = process.env.BETTER_AUTH_SECRET ?? "open-doing-dev-only-session-secret";
     await db.insert(apiKeys).values({
       userId: actor.id,
-      teamId: actorTeam.id,
+      workspaceId: actorWorkspace.id,
       keyPrefix: rawKey.slice(0, 14),
       keyHash: createHmac("sha256", hmacSecret).update(rawKey).digest("hex"),
       tools: [...LEGACY_TOOLS_WITH_FILES],

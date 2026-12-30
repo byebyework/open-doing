@@ -14,16 +14,18 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { addDays } from "@open-doing/types";
 import type { ResolvedApiKey } from "@open-doing/core/features/mcp/api-keys";
 import { MCP_TOOL_NAMES, READ_TOOLS, WRITE_TOOLS } from "@open-doing/core/features/mcp/tool-scope";
-import { createPersonalProject } from "@open-doing/core/features/personal/projects/service";
-import { createPersonalTask } from "@open-doing/core/features/personal/tasks/service";
-import { createTeamProject } from "@open-doing/core/features/projects/service";
-import { createTeamTask } from "@open-doing/core/features/tasks/service";
-import { createTeam } from "@open-doing/core/features/teams/service";
+import { createProject } from "@open-doing/core/features/projects/service";
+import { createTask } from "@open-doing/core/features/tasks/service";
+import { createWorkspace } from "@open-doing/core/features/workspaces/service";
+import { todayInShanghai } from "@open-doing/core/lib/today";
 import { generateUid } from "@open-doing/core/lib/uid";
 import type { DbClient } from "@open-doing/core/server/db/client";
-import { teamMemberships, users } from "@open-doing/core/server/db/schema";
+import {
+  users,
+  workspaceGuestProjects,
+  workspaceMemberships,
+} from "@open-doing/core/server/db/schema";
 import { closeTestDb, setupTestDb } from "@open-doing/core/server/db/testing";
-import { todayInShanghai } from "@open-doing/core/lib/today";
 
 import { translatorForUser, type LocalizedUser } from "./i18n";
 import { createMcpServer } from "./server";
@@ -132,13 +134,12 @@ function errorCode(result: ToolCallResult): string | undefined {
 describe.skipIf(!hasTestDatabase)("mcp token tool grants and data bounds", () => {
   let db: DbClient;
   let actor: { id: string };
-  let boundTeam: { id: string; slug: string };
+  let guest: { id: string };
+  let boundWorkspace: { id: string; slug: string };
   let p1: { id: string };
   let p2: { id: string };
   let taskP1: { id: string };
   let taskP2: { id: string };
-  let personalProject: { id: string };
-  let personalTask: { id: string };
   let otherProject: { id: string };
   let otherTask: { id: string };
   const opened: ConnectedClient[] = [];
@@ -146,36 +147,35 @@ describe.skipIf(!hasTestDatabase)("mcp token tool grants and data bounds", () =>
   function token(overrides?: Partial<ResolvedApiKey>): ResolvedApiKey {
     return {
       id: crypto.randomUUID(),
-      teamId: boundTeam.id,
+      workspaceId: boundWorkspace.id,
+      role: "owner",
       tools: [...MCP_TOOL_NAMES],
       projectIds: null,
       ...overrides,
     };
   }
 
-  async function connectWith(apiKey: ResolvedApiKey): Promise<ConnectedClient> {
-    const connection = await connect(localizedUser(actor.id), apiKey);
+  async function connectAs(userId: string, apiKey: ResolvedApiKey): Promise<ConnectedClient> {
+    const connection = await connect(localizedUser(userId), apiKey);
     opened.push(connection);
     return connection;
+  }
+
+  async function connectWith(apiKey: ResolvedApiKey): Promise<ConnectedClient> {
+    return connectAs(actor.id, apiKey);
   }
 
   beforeEach(async () => {
     db = await setupTestDb();
     actor = await createUser(db, "mcp20-actor");
-    boundTeam = await createTeam({ name: "Bound Crew" }, actor.id, db);
-    p1 = await createTeamProject(
-      { teamId: boundTeam.id, actorId: actor.id, name: "Alpha" },
-      db,
-    );
-    p2 = await createTeamProject(
-      { teamId: boundTeam.id, actorId: actor.id, name: "Beta" },
-      db,
-    );
+    boundWorkspace = await createWorkspace({ name: "Bound Crew" }, actor.id, db);
+    p1 = await createProject({ workspaceId: boundWorkspace.id, actorId: actor.id, name: "Alpha" }, db);
+    p2 = await createProject({ workspaceId: boundWorkspace.id, actorId: actor.id, name: "Beta" }, db);
 
     const yesterday = addDays(todayInShanghai(), -1);
-    taskP1 = await createTeamTask(
+    taskP1 = await createTask(
       {
-        teamId: boundTeam.id,
+        workspaceId: boundWorkspace.id,
         projectId: p1.id,
         actorId: actor.id,
         title: "In Alpha",
@@ -183,9 +183,9 @@ describe.skipIf(!hasTestDatabase)("mcp token tool grants and data bounds", () =>
       },
       db,
     );
-    taskP2 = await createTeamTask(
+    taskP2 = await createTask(
       {
-        teamId: boundTeam.id,
+        workspaceId: boundWorkspace.id,
         projectId: p2.id,
         actorId: actor.id,
         title: "In Beta",
@@ -194,27 +194,30 @@ describe.skipIf(!hasTestDatabase)("mcp token tool grants and data bounds", () =>
       db,
     );
 
-    personalProject = await createPersonalProject(actor.id, { name: "Home" }, db);
-    personalTask = await createPersonalTask(
-      actor.id,
-      { title: "Home task", projectId: personalProject.id, dueDate: yesterday },
-      db,
-    );
+    guest = await createUser(db, "mcp20-guest");
+    const [guestMembership] = await db
+      .insert(workspaceMemberships)
+      .values({ workspaceId: boundWorkspace.id, userId: guest.id, role: "guest" })
+      .returning();
+    await db.insert(workspaceGuestProjects).values({
+      membershipId: guestMembership!.id,
+      projectId: p1.id,
+    });
 
     const otherOwner = await createUser(db, "mcp20-other-owner");
-    const otherTeam = await createTeam({ name: "Foreign Crew" }, otherOwner.id, db);
-    await db.insert(teamMemberships).values({
-      teamId: otherTeam.id,
+    const otherWorkspace = await createWorkspace({ name: "Foreign Crew" }, otherOwner.id, db);
+    await db.insert(workspaceMemberships).values({
+      workspaceId: otherWorkspace.id,
       userId: actor.id,
       role: "member",
     });
-    otherProject = await createTeamProject(
-      { teamId: otherTeam.id, actorId: otherOwner.id, name: "Foreign" },
+    otherProject = await createProject(
+      { workspaceId: otherWorkspace.id, actorId: otherOwner.id, name: "Foreign" },
       db,
     );
-    otherTask = await createTeamTask(
+    otherTask = await createTask(
       {
-        teamId: otherTeam.id,
+        workspaceId: otherWorkspace.id,
         projectId: otherProject.id,
         actorId: otherOwner.id,
         assigneeId: actor.id,
@@ -284,6 +287,72 @@ describe.skipIf(!hasTestDatabase)("mcp token tool grants and data bounds", () =>
       expect(result.isError).toBe(true);
       expect(errorCode(result)).toBe(TOOLS_DENIED_KEY);
     }
+  });
+
+  it("guest key is denied every write tool even when the key grants it", async () => {
+    const { client } = await connectAs(guest.id, token({ role: "guest" }));
+    const t = translatorForUser({ language: "zh" });
+
+    const update = await callTool(client, "update_task", {
+      task_id: taskP1.id,
+      title: "Hijack",
+    });
+    const comment = await callTool(client, "add_task_comment", {
+      task_id: taskP1.id,
+      content: "hi",
+    });
+
+    for (const result of [update, comment]) {
+      expect(result.isError).toBe(true);
+      expect(result.content).toHaveLength(2);
+      expect(errorCode(result)).toBe(TOOLS_DENIED_KEY);
+      expect(result.content[0]!.text).toBe(t(TOOLS_DENIED_KEY));
+    }
+
+    const { client: owner } = await connectWith(token());
+    const reread = await callTool(owner, "get_task", { task_id: taskP1.id });
+    expect(payload(reread)).toMatchObject({ id: taskP1.id, title: "In Alpha" });
+    expect((payload(reread) as { comments: unknown[] }).comments).toHaveLength(0);
+  });
+
+  it("guest key answers not-found for projects and tasks outside the guest whitelist", async () => {
+    const { client } = await connectAs(guest.id, token({ role: "guest" }));
+
+    const inScopeProject = await callTool(client, "get_project", { project_id: p1.id });
+    const inScopeTask = await callTool(client, "get_task", { task_id: taskP1.id });
+    expect(inScopeProject.isError).toBeFalsy();
+    expect(inScopeTask.isError).toBeFalsy();
+
+    const projectResults = await Promise.all([
+      callTool(client, "get_project", { project_id: p2.id }),
+      callTool(client, "get_project", { project_id: crypto.randomUUID() }),
+      callTool(client, "get_project_documents", { project_id: p2.id }),
+    ]);
+    for (const result of projectResults) {
+      expect(result.isError).toBe(true);
+      expect(errorCode(result)).toBe(PROJECT_NOT_FOUND_KEY);
+    }
+
+    const taskResults = await Promise.all([
+      callTool(client, "get_task", { task_id: taskP2.id }),
+      callTool(client, "get_task", { task_id: crypto.randomUUID() }),
+      callTool(client, "get_task_documents", { task_id: taskP2.id }),
+    ]);
+    for (const result of taskResults) {
+      expect(result.isError).toBe(true);
+      expect(errorCode(result)).toBe(TASK_NOT_FOUND_KEY);
+    }
+
+    // WHY: a key whose own whitelist is wider than the guest whitelist must
+    // still be narrowed per call — the process never trusts the stored bounds.
+    const { client: widened } = await connectAs(
+      guest.id,
+      token({ role: "guest", projectIds: [p1.id, p2.id] }),
+    );
+    const widenedProject = await callTool(widened, "get_project", { project_id: p2.id });
+    const widenedTask = await callTool(widened, "get_task", { task_id: taskP2.id });
+    expect(errorCode(widenedProject)).toBe(PROJECT_NOT_FOUND_KEY);
+    expect(errorCode(widenedTask)).toBe(TASK_NOT_FOUND_KEY);
   });
 
   it("whitelist-out project and task answer with the byte-identical not-found codes", async () => {
@@ -376,10 +445,10 @@ describe.skipIf(!hasTestDatabase)("mcp token tool grants and data bounds", () =>
     const { client: fullClient } = await connectWith(token());
     const allProjects = payload(await callTool(fullClient, "list_my_projects", {})) as Array<{
       project: { id: string };
-      spaceKind: string;
+      workspaceSlug: string;
     }>;
     expect(allProjects.map((entry) => entry.project.id).sort()).toEqual([p1.id, p2.id].sort());
-    expect(allProjects.every((entry) => entry.spaceKind === "team")).toBe(true);
+    expect(allProjects.every((entry) => entry.workspaceSlug === boundWorkspace.slug)).toBe(true);
 
     const fullSummary = payload(
       await callTool(fullClient, "get_progress_summary", window),
@@ -389,13 +458,12 @@ describe.skipIf(!hasTestDatabase)("mcp token tool grants and data bounds", () =>
       [taskP1.id, taskP2.id].sort(),
     );
     expect(fullSummary.overdue.map((item) => item.id)).not.toContain(otherTask.id);
-    expect(fullSummary.overdue.map((item) => item.id)).not.toContain(personalTask.id);
   });
 
-  it("other-team and personal data answer with the not-found codes across tools", async () => {
+  it("other-workspace data answers with the not-found codes across tools", async () => {
     const { client } = await connectWith(token());
 
-    const taskTargets = [otherTask.id, personalTask.id, crypto.randomUUID()];
+    const taskTargets = [otherTask.id, crypto.randomUUID()];
     for (const name of ["get_task", "update_task", "add_task_comment"] as const) {
       const results = await Promise.all(
         taskTargets.map((task_id) =>
@@ -416,7 +484,7 @@ describe.skipIf(!hasTestDatabase)("mcp token tool grants and data bounds", () =>
       }
     }
 
-    const projectTargets = [otherProject.id, personalProject.id, crypto.randomUUID()];
+    const projectTargets = [otherProject.id, crypto.randomUUID()];
     const projectResults = await Promise.all(
       projectTargets.map((project_id) => callTool(client, "get_project", { project_id })),
     );

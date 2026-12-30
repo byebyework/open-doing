@@ -14,17 +14,17 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { addDays } from "@open-doing/types";
 import type { ResolvedApiKey } from "@open-doing/core/features/mcp/api-keys";
 import { MCP_TOOL_NAMES } from "@open-doing/core/features/mcp/tool-scope";
-import { createPersonalTask } from "@open-doing/core/features/personal/tasks/service";
-import { createTeamProject } from "@open-doing/core/features/projects/service";
+import { createProject } from "@open-doing/core/features/projects/service";
 import { createTag } from "@open-doing/core/features/tags/service";
 import {
-  addTeamComment,
-  addTeamSubtask,
-  createTeamTask,
-  setTeamTaskTags,
-  updateTeamTask,
+  addComment,
+  addSubtask,
+  createTask,
+  setTaskTags,
+  updateTask,
 } from "@open-doing/core/features/tasks/service";
-import { createTeam } from "@open-doing/core/features/teams/service";
+import { createWorkspace } from "@open-doing/core/features/workspaces/service";
+import { workspaceTaskHref } from "@open-doing/core/lib/routes";
 import { todayInShanghai } from "@open-doing/core/lib/today";
 import { generateUid } from "@open-doing/core/lib/uid";
 import type { DbClient } from "@open-doing/core/server/db/client";
@@ -53,10 +53,11 @@ interface ConnectedClient {
   close(): Promise<void>;
 }
 
-function apiKeyFor(teamId: string): ResolvedApiKey {
+function apiKeyFor(workspaceId: string): ResolvedApiKey {
   return {
     id: crypto.randomUUID(),
-    teamId,
+    workspaceId,
+    role: "owner",
     tools: [...MCP_TOOL_NAMES],
     projectIds: null,
   };
@@ -127,13 +128,13 @@ function localizedUser(id: string): LocalizedUser {
 describe.skipIf(!hasTestDatabase)("mcp task tools", () => {
   let db: DbClient;
   let actor: { id: string };
-  let actorTeam: { id: string; slug: string };
+  let actorWorkspace: { id: string; slug: string };
   const opened: ConnectedClient[] = [];
 
   beforeEach(async () => {
     db = await setupTestDb();
     actor = await createUser(db, "mcp17-actor");
-    actorTeam = await createTeam({ name: "MCP17 Fixtures" }, actor.id, db);
+    actorWorkspace = await createWorkspace({ name: "MCP17 Fixtures" }, actor.id, db);
   });
 
   afterAll(async () => {
@@ -141,8 +142,8 @@ describe.skipIf(!hasTestDatabase)("mcp task tools", () => {
     await closeTestDb();
   });
 
-  async function connectActor(teamId: string = actorTeam.id): Promise<ConnectedClient> {
-    const connection = await connect(localizedUser(actor.id), apiKeyFor(teamId));
+  async function connectActor(workspaceId: string = actorWorkspace.id): Promise<ConnectedClient> {
+    const connection = await connect(localizedUser(actor.id), apiKeyFor(workspaceId));
     opened.push(connection);
     return connection;
   }
@@ -157,21 +158,21 @@ describe.skipIf(!hasTestDatabase)("mcp task tools", () => {
 
     const listTool = tools.find((tool) => tool.name === "list_my_tasks")!;
     expect(listTool.description).toBe(
-      "List the authenticated user's tasks in their bound team; overdue and due_soon filter only when true (false or omitted means no filter)",
+      "List the authenticated user's tasks in their bound workspace; overdue and due_soon filter only when true (false or omitted means no filter)",
     );
     const getTool = tools.find((tool) => tool.name === "get_task")!;
     expect(getTool.description).toBeTruthy();
     expect(getTool.description).toMatch(/^[\x20-\x7e]+$/);
   });
 
-  it("get_task with a valid id returns title, description, subtasks, comments, tags, and spaceRef", async () => {
-    const project = await createTeamProject(
-      { teamId: actorTeam.id, actorId: actor.id, name: "Reading List" },
+  it("get_task with a valid id returns title, description, subtasks, comments, tags, and the workspace link", async () => {
+    const project = await createProject(
+      { workspaceId: actorWorkspace.id, actorId: actor.id, name: "Reading List" },
       db,
     );
-    const task = await createTeamTask(
+    const task = await createTask(
       {
-        teamId: actorTeam.id,
+        workspaceId: actorWorkspace.id,
         projectId: project.id,
         actorId: actor.id,
         title: "Write report",
@@ -179,20 +180,20 @@ describe.skipIf(!hasTestDatabase)("mcp task tools", () => {
       },
       db,
     );
-    await addTeamSubtask(
-      { teamId: actorTeam.id, taskId: task.id, actorId: actor.id, title: "Collect data" },
+    await addSubtask(
+      { workspaceId: actorWorkspace.id, taskId: task.id, actorId: actor.id, title: "Collect data" },
       db,
     );
-    await addTeamComment(
-      { teamId: actorTeam.id, taskId: task.id, actorId: actor.id, content: "Starting now" },
+    await addComment(
+      { workspaceId: actorWorkspace.id, taskId: task.id, actorId: actor.id, content: "Starting now" },
       db,
     );
     const tag = await createTag(
-      { teamId: actorTeam.id, actorId: actor.id, name: "urgent", color: "coral" },
+      { workspaceId: actorWorkspace.id, actorId: actor.id, name: "urgent", color: "coral" },
       db,
     );
-    await setTeamTaskTags(
-      { teamId: actorTeam.id, taskId: task.id, actorId: actor.id, tagIds: [tag.id] },
+    await setTaskTags(
+      { workspaceId: actorWorkspace.id, taskId: task.id, actorId: actor.id, tagIds: [tag.id] },
       db,
     );
 
@@ -205,72 +206,35 @@ describe.skipIf(!hasTestDatabase)("mcp task tools", () => {
     expect(body.title).toBe("Write report");
     expect(body.description).toBe("Quarterly numbers for the board");
     expect(body.status).toBe("todo");
-    expect(body.spaceKind).toBe("team");
-    expect(body.spaceRef).toBe(actorTeam.slug);
+    expect(body.workspaceId).toBe(actorWorkspace.id);
+    expect(body.workspaceSlug).toBe(actorWorkspace.slug);
+    expect(body.href).toBe(workspaceTaskHref(actorWorkspace.slug, task.id));
     expect(body.projectName).toBe("Reading List");
     expect(body.subtasks).toHaveLength(1);
     expect(body.comments).toHaveLength(1);
     expect(body.tags).toHaveLength(1);
   });
 
-  it("get_task team branch returns team spaceRef with subtasks, comments, and tags", async () => {
-    const team = await createTeam({ name: "Squad Alpha" }, actor.id, db);
-    const project = await createTeamProject(
-      { teamId: team.id, actorId: actor.id, name: "Launch" },
-      db,
-    );
-    const task = await createTeamTask(
-      {
-        teamId: team.id,
-        projectId: project.id,
-        actorId: actor.id,
-        title: "Ship the feature",
-        description: "End-to-end delivery",
-      },
-      db,
-    );
-    await addTeamSubtask({ teamId: team.id, taskId: task.id, actorId: actor.id, title: "Code review" }, db);
-    await addTeamComment({ teamId: team.id, taskId: task.id, actorId: actor.id, content: "On it" }, db);
-    const tag = await createTag(
-      { teamId: team.id, actorId: actor.id, name: "backend", color: "mint" },
-      db,
-    );
-    await setTeamTaskTags(
-      { teamId: team.id, taskId: task.id, actorId: actor.id, tagIds: [tag.id] },
-      db,
-    );
-
-    const { client } = await connectActor(team.id);
-    const result = await callTool(client, "get_task", { task_id: task.id });
-
-    expect(result.isError).toBeFalsy();
-    const body = payload(result);
-    expect(body.title).toBe("Ship the feature");
-    expect(body.description).toBe("End-to-end delivery");
-    expect(body.spaceKind).toBe("team");
-    expect(body.spaceRef).toBe(team.slug);
-    expect(body.subtasks).toHaveLength(1);
-    expect(body.comments).toHaveLength(1);
-    expect(body.tags).toHaveLength(1);
-  });
-
-  it("get_task answers other's personal / non-member team / random uuid with the same error code", async () => {
+  it("get_task answers a non-member workspace's task and a random uuid with the same error code", async () => {
     const stranger = await createUser(db, "mcp17-stranger");
-    const strangerTask = await createPersonalTask(stranger.id, { title: "Secret" }, db);
-
-    const otherTeam = await createTeam({ name: "Foreign Squad" }, stranger.id, db);
-    const otherProject = await createTeamProject(
-      { teamId: otherTeam.id, actorId: stranger.id, name: "Foreign Work" },
+    const otherWorkspace = await createWorkspace({ name: "Foreign Squad" }, stranger.id, db);
+    const otherProject = await createProject(
+      { workspaceId: otherWorkspace.id, actorId: stranger.id, name: "Foreign Work" },
       db,
     );
-    const otherTask = await createTeamTask(
-      { teamId: otherTeam.id, projectId: otherProject.id, actorId: stranger.id, title: "Foreign task" },
+    const otherTask = await createTask(
+      {
+        workspaceId: otherWorkspace.id,
+        projectId: otherProject.id,
+        actorId: stranger.id,
+        title: "Foreign task",
+      },
       db,
     );
 
     const { client } = await connectActor();
     const results = await Promise.all(
-      [strangerTask.id, otherTask.id, crypto.randomUUID()].map((taskId) =>
+      [otherTask.id, crypto.randomUUID()].map((taskId) =>
         callTool(client, "get_task", { task_id: taskId }),
       ),
     );
@@ -282,21 +246,28 @@ describe.skipIf(!hasTestDatabase)("mcp task tools", () => {
     const codes = results.map((result) => result.content[1]!.text);
     expect(codes[0]).toBe(TASK_NOT_FOUND_KEY);
     expect(codes[1]).toBe(codes[0]);
-    expect(codes[2]).toBe(codes[0]);
   });
 
-  it("list_my_tasks returns only bound-team tasks with exact MyTaskItem fields", async () => {
-    const personal = await createPersonalTask(actor.id, { title: "Personal chore" }, db);
-    const teamProject = await createTeamProject(
-      { teamId: actorTeam.id, actorId: actor.id, name: "Operations" },
+  it("list_my_tasks returns only bound-workspace tasks with exact item fields", async () => {
+    const workspaceProject = await createProject(
+      { workspaceId: actorWorkspace.id, actorId: actor.id, name: "Operations" },
       db,
     );
-    const teamTask = await createTeamTask(
-      { teamId: actorTeam.id, projectId: teamProject.id, actorId: actor.id, title: "Team chore" },
+    const workspaceTask = await createTask(
+      {
+        workspaceId: actorWorkspace.id,
+        projectId: workspaceProject.id,
+        actorId: actor.id,
+        title: "Workspace chore",
+      },
       db,
     );
     const stranger = await createUser(db, "mcp17-other");
-    const strangerTask = await createPersonalTask(stranger.id, { title: "Not mine" }, db);
+    const otherWorkspace = await createWorkspace({ name: "Not Mine" }, stranger.id, db);
+    const strangerTask = await createTask(
+      { workspaceId: otherWorkspace.id, actorId: stranger.id, title: "Not mine" },
+      db,
+    );
 
     const { client } = await connectActor();
     const result = await callTool(client, "list_my_tasks", {});
@@ -304,8 +275,7 @@ describe.skipIf(!hasTestDatabase)("mcp task tools", () => {
     expect(result.isError).toBeFalsy();
     const items = payload(result) as unknown as Array<Record<string, unknown>>;
     expect(items).toHaveLength(1);
-    expect(items[0]!.id).toBe(teamTask.id);
-    expect(items.map((item) => item.id)).not.toContain(personal.id);
+    expect(items[0]!.id).toBe(workspaceTask.id);
     expect(items.map((item) => item.id)).not.toContain(strangerTask.id);
 
     expect(Object.keys(items[0]!).sort()).toEqual([
@@ -313,22 +283,22 @@ describe.skipIf(!hasTestDatabase)("mcp task tools", () => {
       "completedAt",
       "description",
       "dueDate",
+      "href",
       "id",
       "priority",
       "projectSlug",
-      "spaceKind",
-      "spaceRef",
       "startDate",
       "status",
       "title",
       "updatedAt",
+      "workspaceSlug",
     ]);
 
     expect(items[0]).toMatchObject({
-      spaceKind: "team",
-      spaceRef: actorTeam.slug,
-      projectSlug: teamProject.slug,
+      workspaceSlug: actorWorkspace.slug,
+      projectSlug: workspaceProject.slug,
       assigneeId: actor.id,
+      href: workspaceTaskHref(actorWorkspace.slug, workspaceTask.id),
     });
   });
 
@@ -365,14 +335,14 @@ describe.skipIf(!hasTestDatabase)("mcp task tools", () => {
     const today = todayInShanghai();
     const window = { from: addDays(today, -1), to: today };
 
-    const project = await createTeamProject(
-      { teamId: actorTeam.id, actorId: actor.id, name: "Summary Work" },
+    const project = await createProject(
+      { workspaceId: actorWorkspace.id, actorId: actor.id, name: "Summary Work" },
       db,
     );
     const taskFor = (title: string, extra?: { dueDate?: string }) =>
-      createTeamTask(
+      createTask(
         {
-          teamId: actorTeam.id,
+          workspaceId: actorWorkspace.id,
           projectId: project.id,
           actorId: actor.id,
           title,
@@ -382,13 +352,13 @@ describe.skipIf(!hasTestDatabase)("mcp task tools", () => {
       );
 
     const done = await taskFor("Shipped");
-    await updateTeamTask(
-      { teamId: actorTeam.id, taskId: done.id, actorId: actor.id, status: "done" },
+    await updateTask(
+      { workspaceId: actorWorkspace.id, taskId: done.id, actorId: actor.id, status: "done" },
       db,
     );
     const wip = await taskFor("Writing");
-    await updateTeamTask(
-      { teamId: actorTeam.id, taskId: wip.id, actorId: actor.id, status: "in_progress" },
+    await updateTask(
+      { workspaceId: actorWorkspace.id, taskId: wip.id, actorId: actor.id, status: "in_progress" },
       db,
     );
     const overdue = await taskFor("Late", { dueDate: addDays(today, -3) });
@@ -414,6 +384,9 @@ describe.skipIf(!hasTestDatabase)("mcp task tools", () => {
     expect(body.overdue.map((item) => item.id)).toEqual([overdue.id]);
     expect(body.inProgress.map((item) => item.id)).toEqual([wip.id]);
     expect(body.updated).toHaveLength(3);
-    expect(body.completed[0]).toMatchObject({ spaceKind: "team", spaceRef: actorTeam.slug });
+    expect(body.completed[0]).toMatchObject({
+      workspaceSlug: actorWorkspace.slug,
+      href: workspaceTaskHref(actorWorkspace.slug, done.id),
+    });
   });
 });

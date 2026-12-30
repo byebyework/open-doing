@@ -14,12 +14,12 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { createDocument, linkDocument } from "@open-doing/core/features/documents/service";
 import type { ResolvedApiKey } from "@open-doing/core/features/mcp/api-keys";
 import { MCP_TOOL_NAMES, READ_TOOLS } from "@open-doing/core/features/mcp/tool-scope";
-import { createTeamProject } from "@open-doing/core/features/projects/service";
-import { createTeamTask } from "@open-doing/core/features/tasks/service";
-import { createTeam } from "@open-doing/core/features/teams/service";
+import { createProject } from "@open-doing/core/features/projects/service";
+import { createTask } from "@open-doing/core/features/tasks/service";
+import { createWorkspace } from "@open-doing/core/features/workspaces/service";
 import { generateUid } from "@open-doing/core/lib/uid";
 import type { DbClient } from "@open-doing/core/server/db/client";
-import { teamMemberships, users } from "@open-doing/core/server/db/schema";
+import { users, workspaceMemberships } from "@open-doing/core/server/db/schema";
 import { closeTestDb, setupTestDb } from "@open-doing/core/server/db/testing";
 
 import { translatorForUser, type LocalizedUser } from "./i18n";
@@ -34,7 +34,7 @@ if (!hasTestDatabase) {
   );
 }
 
-/** 存量 key：文件 tools 时代的 7 个基础工具（未含任何文档 tools）。 */
+/** Legacy key: the 7 base tools of the file-tools era (no document tools). */
 const LEGACY_TOOLS = [
   "list_my_projects",
   "get_project",
@@ -79,10 +79,11 @@ function localizedUser(id: string): LocalizedUser {
   };
 }
 
-function apiKeyFor(teamId: string, overrides?: Partial<ResolvedApiKey>): ResolvedApiKey {
+function apiKeyFor(workspaceId: string, overrides?: Partial<ResolvedApiKey>): ResolvedApiKey {
   return {
     id: crypto.randomUUID(),
-    teamId,
+    workspaceId,
+    role: "owner",
     tools: [...MCP_TOOL_NAMES],
     projectIds: null,
     ...overrides,
@@ -137,7 +138,7 @@ function documentUri(documentId: string): string {
 describe.skipIf(!hasTestDatabase)("mcp document resources", () => {
   let db: DbClient;
   let actor: { id: string };
-  let actorTeam: { id: string; slug: string };
+  let actorWorkspace: { id: string; slug: string };
   let p1: { id: string };
   let p2: { id: string };
   let taskP1: { id: string };
@@ -147,21 +148,21 @@ describe.skipIf(!hasTestDatabase)("mcp document resources", () => {
   beforeEach(async () => {
     db = await setupTestDb();
     actor = await createUser(db, "mcp24-actor");
-    actorTeam = await createTeam({ name: "MCP24 Fixtures" }, actor.id, db);
-    p1 = await createTeamProject(
-      { teamId: actorTeam.id, actorId: actor.id, name: "Alpha" },
+    actorWorkspace = await createWorkspace({ name: "MCP24 Fixtures" }, actor.id, db);
+    p1 = await createProject(
+      { workspaceId: actorWorkspace.id, actorId: actor.id, name: "Alpha" },
       db,
     );
-    p2 = await createTeamProject(
-      { teamId: actorTeam.id, actorId: actor.id, name: "Beta" },
+    p2 = await createProject(
+      { workspaceId: actorWorkspace.id, actorId: actor.id, name: "Beta" },
       db,
     );
-    taskP1 = await createTeamTask(
-      { teamId: actorTeam.id, projectId: p1.id, actorId: actor.id, title: "Alpha task" },
+    taskP1 = await createTask(
+      { workspaceId: actorWorkspace.id, projectId: p1.id, actorId: actor.id, title: "Alpha task" },
       db,
     );
-    taskP2 = await createTeamTask(
-      { teamId: actorTeam.id, projectId: p2.id, actorId: actor.id, title: "Beta task" },
+    taskP2 = await createTask(
+      { workspaceId: actorWorkspace.id, projectId: p2.id, actorId: actor.id, title: "Beta task" },
       db,
     );
   });
@@ -171,14 +172,17 @@ describe.skipIf(!hasTestDatabase)("mcp document resources", () => {
     await closeTestDb();
   });
 
-  async function createTeamDoc(title: string, content = "# team doc"): Promise<{ id: string }> {
+  async function createWorkspaceDoc(
+    title: string,
+    content = "# workspace doc",
+  ): Promise<{ id: string }> {
     const doc = await createDocument(
       {
         actorId: actor.id,
-        space: { kind: "team", teamId: actorTeam.id },
+        space: { kind: "workspace", workspaceId: actorWorkspace.id },
         title,
         content,
-        locationType: "team",
+        locationType: "workspace",
         client: db,
       },
     );
@@ -192,7 +196,7 @@ describe.skipIf(!hasTestDatabase)("mcp document resources", () => {
   ): Promise<{ id: string }> {
     const doc = await createDocument({
       actorId: actor.id,
-      space: { kind: "team", teamId: actorTeam.id },
+      space: { kind: "workspace", workspaceId: actorWorkspace.id },
       title,
       content,
       client: db,
@@ -213,18 +217,22 @@ describe.skipIf(!hasTestDatabase)("mcp document resources", () => {
     overrides?: Partial<ResolvedApiKey>,
     origin?: string,
   ): Promise<ConnectedClient> {
-    const connection = await connect(localizedUser(actor.id), apiKeyFor(actorTeam.id, overrides), origin);
+    const connection = await connect(
+      localizedUser(actor.id),
+      apiKeyFor(actorWorkspace.id, overrides),
+      origin,
+    );
     opened.push(connection);
     return connection;
   }
 
   it("resources/list enumerates in-bounds documents and hides private and out-of-whitelist ones", async () => {
-    const teamDoc = await createTeamDoc("Team handbook");
+    const workspaceDoc = await createWorkspaceDoc("Workspace handbook");
     const childDoc = await createDocument(
       {
         actorId: actor.id,
-        space: { kind: "team", teamId: actorTeam.id },
-        parentId: teamDoc.id,
+        space: { kind: "workspace", workspaceId: actorWorkspace.id },
+        parentId: workspaceDoc.id,
         title: "Child page",
         content: "# child",
         client: db,
@@ -234,7 +242,7 @@ describe.skipIf(!hasTestDatabase)("mcp document resources", () => {
     const outDoc = await createProjectDocLinkedToTask("Out of scope", taskP2.id);
     const privateDoc = await createDocument({
       actorId: actor.id,
-      space: { kind: "personal", ownerId: actor.id },
+      space: { kind: "private", ownerId: actor.id },
       title: "My notes",
       client: db,
     });
@@ -243,43 +251,44 @@ describe.skipIf(!hasTestDatabase)("mcp document resources", () => {
     const { resources } = await client.listResources();
     const uris = resources.map((resource) => resource.uri);
 
-    expect(uris).toContain(documentUri(teamDoc.id));
+    expect(uris).toContain(documentUri(workspaceDoc.id));
     expect(uris).toContain(documentUri(childDoc.id));
     expect(uris).toContain(documentUri(projDoc.id));
     expect(uris).toContain(documentUri(outDoc.id));
     expect(uris).not.toContain(documentUri(privateDoc.id));
 
-    const listed = resources.find((resource) => resource.uri === documentUri(teamDoc.id))!;
-    expect(listed.name).toBe("Team handbook");
+    const listed = resources.find((resource) => resource.uri === documentUri(workspaceDoc.id))!;
+    expect(listed.name).toBe("Workspace handbook");
     expect(listed.mimeType).toBe("text/markdown");
 
-    // WHY: 白名单非空时 team location 不属于任何名单项目 → 不可读；project
-    // location 只有白名单内项目可读——list 与 read 同一条 bounds 口径。
+    // WHY: with a non-empty whitelist a workspace-location document belongs to
+    // no whitelisted project, so it is unreadable; project-location documents
+    // read only inside the whitelist — list and read share one bounds rule.
     const scoped = await connectActor({ projectIds: [p1.id] });
     const { resources: scopedResources } = await scoped.client.listResources();
     const scopedUris = scopedResources.map((resource) => resource.uri);
     expect(scopedUris).toContain(documentUri(projDoc.id));
-    expect(scopedUris).not.toContain(documentUri(teamDoc.id));
+    expect(scopedUris).not.toContain(documentUri(workspaceDoc.id));
     expect(scopedUris).not.toContain(documentUri(childDoc.id));
     expect(scopedUris).not.toContain(documentUri(outDoc.id));
     expect(scopedUris).not.toContain(documentUri(privateDoc.id));
   });
 
-  it("resources/list hides documents of another team the actor belongs to", async () => {
+  it("resources/list hides documents of another workspace the actor belongs to", async () => {
     const otherOwner = await createUser(db, "mcp24-foreign-owner");
-    const otherTeam = await createTeam({ name: "MCP24 Foreign" }, otherOwner.id, db);
-    await db.insert(teamMemberships).values({
-      teamId: otherTeam.id,
+    const otherWorkspace = await createWorkspace({ name: "MCP24 Foreign" }, otherOwner.id, db);
+    await db.insert(workspaceMemberships).values({
+      workspaceId: otherWorkspace.id,
       userId: actor.id,
       role: "member",
     });
     const foreignDoc = await createDocument(
       {
         actorId: actor.id,
-        space: { kind: "team", teamId: otherTeam.id },
-        title: "Foreign team doc",
+        space: { kind: "workspace", workspaceId: otherWorkspace.id },
+        title: "Foreign workspace doc",
         content: "# foreign",
-        locationType: "team",
+        locationType: "workspace",
         client: db,
       },
     );
@@ -290,7 +299,7 @@ describe.skipIf(!hasTestDatabase)("mcp document resources", () => {
   });
 
   it("resources/list answers keys without the read_document grant with an empty result, not an error", async () => {
-    const doc = await createTeamDoc("Team handbook");
+    const doc = await createWorkspaceDoc("Workspace handbook");
     const { client } = await connectActor({ tools: [...LEGACY_TOOLS] });
 
     const { resources } = await client.listResources();
@@ -301,7 +310,7 @@ describe.skipIf(!hasTestDatabase)("mcp document resources", () => {
   });
 
   it("resources/read returns markdown text for a granted in-bounds URI", async () => {
-    const doc = await createTeamDoc("Handbook", "# handbook body");
+    const doc = await createWorkspaceDoc("Handbook", "# handbook body");
 
     const { client } = await connectActor();
     const result = await readResource(client, documentUri(doc.id));
@@ -319,11 +328,11 @@ describe.skipIf(!hasTestDatabase)("mcp document resources", () => {
   });
 
   it("unread tokens, private, out-of-whitelist, and unknown URIs share the same not-found error", async () => {
-    const teamDoc = await createTeamDoc("Team handbook");
+    const workspaceDoc = await createWorkspaceDoc("Workspace handbook");
     const outDoc = await createProjectDocLinkedToTask("Out of scope", taskP2.id);
     const privateDoc = await createDocument({
       actorId: actor.id,
-      space: { kind: "personal", ownerId: actor.id },
+      space: { kind: "private", ownerId: actor.id },
       title: "My notes",
       client: db,
     });
@@ -331,7 +340,7 @@ describe.skipIf(!hasTestDatabase)("mcp document resources", () => {
     const denied = await connectActor({ tools: [...READ_TOOLS.filter((t) => t !== "read_document")] });
     const granted = await connectActor({ projectIds: [p1.id] });
 
-    const unreadUri = documentUri(teamDoc.id);
+    const unreadUri = documentUri(workspaceDoc.id);
     const privateUri = documentUri(privateDoc.id);
     const outUri = documentUri(outDoc.id);
     const unknownUri = documentUri(crypto.randomUUID());
@@ -343,9 +352,10 @@ describe.skipIf(!hasTestDatabase)("mcp document resources", () => {
       readResourceError(granted.client, unknownUri),
     ]);
 
-    // WHY: 反预言断言——未授权 / 私有 / 白名单外 / 不存在四类拒绝同码 -32602、
-    // 同形「Resource <uri> not found」（URI 是调用方自带的，回显不算泄露），
-    // message 不带任何权限线索。
+    // WHY: anti-oracle assertion — ungranted / private / out-of-whitelist /
+    // unknown refusals share code -32602 and the same "Resource <uri> not
+    // found" shape (the URI is caller-supplied, echoing it leaks nothing), and
+    // the message carries no permission hint.
     for (const [error, uri] of [
       [deniedRead, unreadUri],
       [privateRead, privateUri],
@@ -360,7 +370,7 @@ describe.skipIf(!hasTestDatabase)("mcp document resources", () => {
   });
 
   it("oversized content read through the resource answers InvalidRequest with the translated message", async () => {
-    const big = await createTeamDoc("Big doc", "a".repeat(200 * 1024 + 1));
+    const big = await createWorkspaceDoc("Big doc", "a".repeat(200 * 1024 + 1));
 
     const { client } = await connectActor();
     const error = await readResourceError(client, documentUri(big.id));

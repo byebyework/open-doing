@@ -11,7 +11,7 @@ import {
 import type { ResolvedApiKey } from "@open-doing/core/features/mcp/api-keys";
 import type { McpToolName } from "@open-doing/core/features/mcp/tool-scope";
 import { resolveVisibleProject } from "@open-doing/core/features/projects/service";
-import { getTeamTaskDetail, resolveVisibleTask } from "@open-doing/core/features/tasks/service";
+import { getTaskDetail, resolveVisibleTask } from "@open-doing/core/features/tasks/service";
 import { DomainError } from "@open-doing/core/lib/domain-error";
 
 import { respond } from "./errors";
@@ -19,7 +19,9 @@ import {
   assertProjectInScope,
   projectNotFound,
   requireTool,
+  resolveKeyScope,
   taskNotFound,
+  type KeyScope,
 } from "./guard";
 import { translatorForUser, type LocalizedUser } from "./i18n";
 
@@ -38,22 +40,27 @@ function documentNotFound(): DomainError {
   return new DomainError("文档不存在或无权访问", undefined, { key: "documents.notFound" });
 }
 
-// WHY: token 强绑单一团队 + 项目白名单（spec D3）——出界与不存在一律同码
-// notFound（任务 taskNotFound、项目 projectNotFound），个人空间任务 / 项目
-// 永远不匹配 apiKey.teamId，同样落 notFound（anti-oracle）。
+// WHY: 密钥强绑单一工作空间 + 项目白名单——出界与不存在一律同码 notFound
+// （任务 taskNotFound、项目 projectNotFound），其他工作空间的任务 / 项目
+// 永远不匹配 apiKey.workspaceId，同样落 notFound（anti-oracle）。
 async function assertVisibleTaskBound(
   user: LocalizedUser,
   apiKey: ResolvedApiKey,
   taskId: string,
 ): Promise<void> {
-  const context = await resolveVisibleTask(user.id, taskId);
-  if (!context || context.kind !== "team" || context.teamId !== apiKey.teamId) {
+  const context = await resolveVisibleTask(taskId, user.id);
+  if (!context || context.workspace.id !== apiKey.workspaceId) {
     throw taskNotFound();
   }
 
-  const detail = await getTeamTaskDetail({ teamId: context.teamId, taskId, actorId: user.id });
+  const detail = await getTaskDetail({
+    workspaceId: context.workspace.id,
+    taskId,
+    actorId: user.id,
+  });
   if (!detail) throw taskNotFound();
-  assertProjectInScope(apiKey, detail.projectId, taskNotFound);
+  const scope = await resolveKeyScope(user.id, apiKey);
+  assertProjectInScope(scope, detail.projectId, taskNotFound);
 }
 
 async function assertVisibleProjectBound(
@@ -62,31 +69,33 @@ async function assertVisibleProjectBound(
   projectId: string,
 ): Promise<void> {
   const context = await resolveVisibleProject(user.id, projectId);
-  if (!context || context.kind !== "team" || context.teamId !== apiKey.teamId) {
+  if (!context || context.workspaceId !== apiKey.workspaceId) {
     throw projectNotFound();
   }
-  assertProjectInScope(apiKey, projectId, projectNotFound);
+  const scope = await resolveKeyScope(user.id, apiKey);
+  assertProjectInScope(scope, projectId, projectNotFound);
 }
 
 /**
  * MCP bounds（spec 已定决策表 MCP 行）：private 一律不可读；project location
- * 走 assertProjectInScope（白名单 null = 全团队可读）；team location 不属于
- * 任何白名单项目，仅在白名单未设时可读。
+ * 走 assertProjectInScope（白名单 null = 全工作空间可读）；workspace location
+ * 不属于任何白名单项目，仅在白名单未设时可读（guest 的白名单恒非空，故
+ * 永远读不到 workspace location 文档）。
  */
-export function documentInBounds(apiKey: ResolvedApiKey, doc: Document): boolean {
+export function documentInBounds(scope: KeyScope, doc: Document): boolean {
   if (doc.locationType === "private") return false;
-  // WHY: token 强绑单一团队（spec D3）——multi-team 成员持 A 团队 key 不能借
-  // 成员可见性读到 B 团队文档。team/project location 的文档 `team_id` 均为
-  // 归属团队（project location 的 team_id 即项目所属团队，createDocument /
-  // CHECK 约束保证），跨团队一律按不存在处理。
-  if (doc.teamId !== apiKey.teamId) return false;
+  // WHY: 密钥强绑单一工作空间——多工作空间成员持 A 的 key 不能借成员可见性
+  // 读到 B 的文档。workspace/project location 的文档 `workspace_id` 均为
+  // 归属工作空间（project location 的 workspace_id 即项目所属工作空间，
+  // createDocument / CHECK 约束保证），跨工作空间一律按不存在处理。
+  if (doc.workspaceId !== scope.workspaceId) return false;
   if (doc.locationType === "project") {
     return (
-      apiKey.projectIds === null ||
-      (doc.locationProjectId !== null && apiKey.projectIds.includes(doc.locationProjectId))
+      scope.projectIds === null ||
+      (doc.locationProjectId !== null && scope.projectIds.includes(doc.locationProjectId))
     );
   }
-  return apiKey.projectIds === null;
+  return scope.projectIds === null;
 }
 
 export interface ReadableDocument {
@@ -116,7 +125,8 @@ export async function readVisibleDocument(
     if (error instanceof DocumentError) throw documentNotFound();
     throw error;
   }
-  if (!documentInBounds(apiKey, doc)) throw documentNotFound();
+  const scope = await resolveKeyScope(user.id, apiKey);
+  if (!documentInBounds(scope, doc)) throw documentNotFound();
 
   if (Buffer.byteLength(doc.content, "utf8") > MCP_MAX_DOCUMENT_BYTES) {
     throw new DomainError("文档内容超出 MCP 读取上限 200KB", undefined, {
@@ -137,8 +147,9 @@ export async function listVisibleTaskDocuments(
 ): Promise<Document[]> {
   await assertVisibleTaskBound(user, apiKey, taskId);
   // WHY: 列表与 read 共用同一条 bounds 谓词——挂靠虽强制同空间 + 私有升级，
-  // 异常行（跨团队 / 白名单外项目 / 私有）也不得经列表泄露标题元数据。
-  return (await listTaskDocuments(taskId, user.id)).filter((doc) => documentInBounds(apiKey, doc));
+  // 异常行（跨工作空间 / 白名单外项目 / 私有）也不得经列表泄露标题元数据。
+  const scope = await resolveKeyScope(user.id, apiKey);
+  return (await listTaskDocuments(taskId, user.id)).filter((doc) => documentInBounds(scope, doc));
 }
 
 export async function listVisibleProjectDocuments(
@@ -147,8 +158,9 @@ export async function listVisibleProjectDocuments(
   projectId: string,
 ): Promise<Document[]> {
   await assertVisibleProjectBound(user, apiKey, projectId);
+  const scope = await resolveKeyScope(user.id, apiKey);
   return (await listProjectDocuments(projectId, user.id)).filter((doc) =>
-    documentInBounds(apiKey, doc),
+    documentInBounds(scope, doc),
   );
 }
 

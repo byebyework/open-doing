@@ -11,11 +11,11 @@ vi.hoisted(() => {
 
 import { createApiKey, resolveApiKey, revokeApiKey } from "@open-doing/core/features/mcp/api-keys";
 import { MCP_TOOL_NAMES } from "@open-doing/core/features/mcp/tool-scope";
+import { createWorkspace } from "@open-doing/core/features/workspaces/service";
 import { DomainError } from "@open-doing/core/lib/domain-error";
-import { generateJoinCode } from "@open-doing/core/lib/join-code";
 import { generateUid } from "@open-doing/core/lib/uid";
 import type { DbClient } from "@open-doing/core/server/db/client";
-import { teams, users } from "@open-doing/core/server/db/schema";
+import { users } from "@open-doing/core/server/db/schema";
 import { closeTestDb, setupTestDb } from "@open-doing/core/server/db/testing";
 import type { User } from "@open-doing/types";
 
@@ -61,16 +61,8 @@ async function createUser(
   return { id };
 }
 
-async function createTeam(db: DbClient, ownerId: string): Promise<{ id: string }> {
-  const id = crypto.randomUUID();
-  await db.insert(teams).values({
-    id,
-    name: `team-${ownerId.slice(0, 8)}`,
-    slug: `team-${id.slice(0, 8)}`,
-    joinCode: generateJoinCode(),
-    ownerId,
-  });
-  return { id };
+async function createBoundWorkspace(db: DbClient, ownerId: string): Promise<{ id: string }> {
+  return createWorkspace({ name: `workspace-${ownerId.slice(0, 8)}` }, ownerId, db);
 }
 
 // WHY: drizzle-orm is not a dependency of @open-doing/mcp, so the query
@@ -131,12 +123,12 @@ describe.skipIf(!hasTestDatabase)("POST /mcp api key auth + stateless handshake"
   it("missing header / invalid key / revoked key / expired key all answer byte-identical 401", async () => {
     const { url } = await listen();
     const owner = await createUser(db, "mcp-401-owner");
-    const team = await createTeam(db, owner.id);
-    const { id, key } = await createApiKey(owner.id, { teamId: team.id, tools: [...MCP_TOOL_NAMES] }, db);
+    const workspace = await createBoundWorkspace(db, owner.id);
+    const { id, key } = await createApiKey(owner.id, { workspaceId: workspace.id, tools: [...MCP_TOOL_NAMES] }, db);
     await revokeApiKey(owner.id, id, db);
     const { key: expiredKey } = await createApiKey(
       owner.id,
-      { teamId: team.id, tools: [...MCP_TOOL_NAMES], expiresAt: new Date(Date.now() - 60_000) },
+      { workspaceId: workspace.id, tools: [...MCP_TOOL_NAMES], expiresAt: new Date(Date.now() - 60_000) },
       db,
     );
 
@@ -161,11 +153,11 @@ describe.skipIf(!hasTestDatabase)("POST /mcp api key auth + stateless handshake"
   it("valid key with mcp_enabled=false answers 403 with a uniform plain body", async () => {
     const { url } = await listen();
     const owner = await createUser(db, "mcp-403-owner");
-    const team = await createTeam(db, owner.id);
-    const { key } = await createApiKey(owner.id, { teamId: team.id, tools: [...MCP_TOOL_NAMES] }, db);
+    const workspace = await createBoundWorkspace(db, owner.id);
+    const { key } = await createApiKey(owner.id, { workspaceId: workspace.id, tools: [...MCP_TOOL_NAMES] }, db);
     const other = await createUser(db, "mcp-403-other");
-    const otherTeam = await createTeam(db, other.id);
-    const { key: otherKey } = await createApiKey(other.id, { teamId: otherTeam.id, tools: [...MCP_TOOL_NAMES] }, db);
+    const otherWorkspace = await createBoundWorkspace(db, other.id);
+    const { key: otherKey } = await createApiKey(other.id, { workspaceId: otherWorkspace.id, tools: [...MCP_TOOL_NAMES] }, db);
     await setUserMcpEnabled(db, owner.id, false);
     await setUserMcpEnabled(db, other.id, false);
 
@@ -188,8 +180,8 @@ describe.skipIf(!hasTestDatabase)("POST /mcp api key auth + stateless handshake"
   it("after the kill switch is restored the same key answers 200 initialize", async () => {
     const { url } = await listen();
     const owner = await createUser(db, "mcp-403-restore");
-    const team = await createTeam(db, owner.id);
-    const { key } = await createApiKey(owner.id, { teamId: team.id, tools: [...MCP_TOOL_NAMES] }, db);
+    const workspace = await createBoundWorkspace(db, owner.id);
+    const { key } = await createApiKey(owner.id, { workspaceId: workspace.id, tools: [...MCP_TOOL_NAMES] }, db);
 
     await setUserMcpEnabled(db, owner.id, false);
     const forbidden = await postInitialize(url, `Bearer ${key}`);
@@ -209,10 +201,10 @@ describe.skipIf(!hasTestDatabase)("POST /mcp api key auth + stateless handshake"
   it("expired key with mcp_enabled=false still answers the shared 401", async () => {
     const { url } = await listen();
     const owner = await createUser(db, "mcp-401-expired-order");
-    const team = await createTeam(db, owner.id);
+    const workspace = await createBoundWorkspace(db, owner.id);
     const { key } = await createApiKey(
       owner.id,
-      { teamId: team.id, tools: [...MCP_TOOL_NAMES], expiresAt: new Date(Date.now() - 60_000) },
+      { workspaceId: workspace.id, tools: [...MCP_TOOL_NAMES], expiresAt: new Date(Date.now() - 60_000) },
       db,
     );
     await setUserMcpEnabled(db, owner.id, false);
@@ -229,8 +221,8 @@ describe.skipIf(!hasTestDatabase)("POST /mcp api key auth + stateless handshake"
   it("valid key + initialize answers 200 with result.serverInfo and no session id", async () => {
     const { url } = await listen();
     const owner = await createUser(db, "mcp-init-owner");
-    const team = await createTeam(db, owner.id);
-    const { key } = await createApiKey(owner.id, { teamId: team.id, tools: [...MCP_TOOL_NAMES] }, db);
+    const workspace = await createBoundWorkspace(db, owner.id);
+    const { key } = await createApiKey(owner.id, { workspaceId: workspace.id, tools: [...MCP_TOOL_NAMES] }, db);
 
     const response = await postInitialize(url, `Bearer ${key}`);
     expect(response.status).toBe(200);
@@ -245,8 +237,8 @@ describe.skipIf(!hasTestDatabase)("POST /mcp api key auth + stateless handshake"
 
   it("assembly fetches the key owner's users.language and feeds the translator", async () => {
     const owner = await createUser(db, "mcp-lang-owner", "en");
-    const team = await createTeam(db, owner.id);
-    const { key } = await createApiKey(owner.id, { teamId: team.id, tools: [...MCP_TOOL_NAMES] }, db);
+    const workspace = await createBoundWorkspace(db, owner.id);
+    const { key } = await createApiKey(owner.id, { workspaceId: workspace.id, tools: [...MCP_TOOL_NAMES] }, db);
 
     const resolved = await resolveApiKey(key);
     expect(resolved.status).toBe("ok");
