@@ -403,6 +403,8 @@ function ganttCard(overrides: Partial<KanbanCardItem>): KanbanCardItem {
     subtaskDone: 0,
     completedAt: null,
     tags: [],
+    assigneeId: null,
+    assigneeName: null,
     ...overrides,
   };
 }

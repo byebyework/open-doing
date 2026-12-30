@@ -12,7 +12,6 @@ describe("shouldShowAssigneeCallout", () => {
   it("团队态当前用户就是责任人时显示", () => {
     expect(
       shouldShowAssigneeCallout({
-        space: "team",
         currentUserId: ME,
         assigneeId: ME,
         canEdit: true,
@@ -24,7 +23,6 @@ describe("shouldShowAssigneeCallout", () => {
     // 旧实现用 canAssign 判断，owner/admin 会看到「你是此任务的责任人」。
     expect(
       shouldShowAssigneeCallout({
-        space: "team",
         currentUserId: ME,
         assigneeId: OTHER,
         canEdit: true,
@@ -35,7 +33,6 @@ describe("shouldShowAssigneeCallout", () => {
   it("团队态缺少当前用户时不显示身份断言", () => {
     expect(
       shouldShowAssigneeCallout({
-        space: "team",
         currentUserId: undefined,
         assigneeId: ME,
         canEdit: true,
@@ -46,7 +43,6 @@ describe("shouldShowAssigneeCallout", () => {
   it("团队态任务未指派时不显示", () => {
     expect(
       shouldShowAssigneeCallout({
-        space: "team",
         currentUserId: ME,
         assigneeId: null,
         canEdit: true,

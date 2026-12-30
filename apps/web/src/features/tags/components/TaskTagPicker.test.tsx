@@ -143,8 +143,7 @@ describe("TaskTags", () => {
   it("默认最多 3 个，多余折叠为 +N", () => {
     const tags: Tag[] = ["a", "b", "c", "d", "e"].map((id, i) => ({
       id,
-      teamId: "team-1",
-      ownerId: null,
+      workspaceId: "team-1",
       name: `标签${i}`,
       color: "purple",
       createdAt: "",
@@ -159,8 +158,8 @@ describe("TaskTags", () => {
   });
 
   it("失效（已删除）标签跳过渲染", () => {
-    const stale: Tag = { id: "gone", teamId: "team-1", ownerId: null, name: "已删", color: "mint", createdAt: "", type: "task", updatedAt: "" };
-    const live: Tag = { id: "live", teamId: "team-1", ownerId: null, name: "存活", color: "mint", createdAt: "", type: "task", updatedAt: "" };
+    const stale: Tag = { id: "gone", workspaceId: "team-1", name: "已删", color: "mint", createdAt: "", type: "task", updatedAt: "" };
+    const live: Tag = { id: "live", workspaceId: "team-1", name: "存活", color: "mint", createdAt: "", type: "task", updatedAt: "" };
     // 失效 = 调用方未把该 id 解析进 tags；渲染层对 undefined 容错由 picker 层过滤，
     // TaskTags 收到的数组本身只含可渲染项——这里验证空数组不渲染容器。
     const { container, root } = renderTags([stale, live].filter((t) => t.id !== "gone"));
