@@ -6,10 +6,11 @@ import {
   isOverdue,
   type TaskStatus,
 } from "@open-doing/types";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 
-import { listMembers } from "../../teams/service";
-import { teamTaskHref } from "../../../lib/routes";
+import { listMembers } from "../../workspaces/service";
+import { getGuestProjectIds, getMembership } from "../../workspaces/permissions";
+import { workspaceTaskHref } from "../../../lib/routes";
 import { db, type DbClient } from "../../../server/db/client";
 import { projects, subtasks, tasks, users } from "../../../server/db/schema";
 
@@ -87,30 +88,31 @@ export interface UnassignedTaskItem {
   href: string;
 }
 
-/** 团队概览聚合结果。 */
-export interface TeamOverview {
+/** 工作空间概览聚合结果。 */
+export interface WorkspaceOverview {
   projects: ProjectHealth[];
   riskTasks: RiskTaskItem[];
   milestoneTasks: MilestoneTaskItem[];
   members: MemberLoad[];
   unassigned: UnassignedTaskItem[];
-  teamStats: {
+  stats: {
     projectCount: number;
-    /** 团队整体进度 0~1：全部团队任务进度等权平均；无任务为 0。 */
+    /** 工作空间整体进度 0~1：全部任务进度等权平均；无任务为 0。 */
     avgProgress: number;
     dueSoonCount: number;
     overdueCount: number;
   };
 }
 
-/** 团队任务快照：一次查询取齐项目、责任人、子任务计数。 */
-interface TeamTaskSnapshot {
+/** 工作空间任务快照：一次查询取齐项目、责任人、子任务计数。 */
+interface WorkspaceTaskSnapshot {
   id: string;
   title: string;
   status: TaskStatus;
   dueDate: string | null;
   assigneeId: string | null;
   assigneeName: string | null;
+  /** 零散任务（无项目）为空字符串。 */
   projectId: string;
   projectName: string;
   projectSlug: string;
@@ -118,16 +120,29 @@ interface TeamTaskSnapshot {
   completedSubtaskCount: number;
 }
 
+function emptyOverview(): WorkspaceOverview {
+  return {
+    projects: [],
+    riskTasks: [],
+    milestoneTasks: [],
+    members: [],
+    unassigned: [],
+    stats: { projectCount: 0, avgProgress: 0, dueSoonCount: 0, overdueCount: 0 },
+  };
+}
+
 /**
- * 读取团队全部任务（含项目名、责任人名、子任务计数）。
+ * 读取工作空间内可见任务（含项目名、责任人名、子任务计数）。
  *
+ * `guestProjectIds` 非 null 时表示调用者为 guest，只返回白名单项目内任务。
  * 子任务计数用左联派生表一次 group by 完成，避免逐任务查询（N+1）；
  * 截止日期升序、无日期最后，保证成员下钻 / 未指派区的默认顺序稳定。
  */
-async function listTeamTaskSnapshots(
-  teamId: string,
+async function listWorkspaceTaskSnapshots(
+  workspaceId: string,
+  guestProjectIds: readonly string[] | null,
   client: DbClient,
-): Promise<TeamTaskSnapshot[]> {
+): Promise<WorkspaceTaskSnapshot[]> {
   const subtaskStats = client
     .select({
       taskId: subtasks.taskId,
@@ -139,6 +154,11 @@ async function listTeamTaskSnapshots(
     .from(subtasks)
     .groupBy(subtasks.taskId)
     .as("subtask_stats");
+
+  const visibility =
+    guestProjectIds === null
+      ? undefined
+      : inArray(tasks.projectId, [...guestProjectIds]);
 
   const rows = await client
     .select({
@@ -156,23 +176,26 @@ async function listTeamTaskSnapshots(
       completedSubtaskCount: sql<number>`coalesce(${subtaskStats.completedSubtaskCount}, 0)::int`,
     })
     .from(tasks)
-    .innerJoin(projects, eq(tasks.projectId, projects.id))
+    .leftJoin(projects, eq(tasks.projectId, projects.id))
     .leftJoin(users, eq(tasks.assigneeId, users.id))
     .leftJoin(subtaskStats, eq(subtaskStats.taskId, tasks.id))
-    .where(and(eq(tasks.spaceType, "team"), eq(projects.teamId, teamId)))
+    .where(and(eq(tasks.workspaceId, workspaceId), visibility))
     .orderBy(sql`${tasks.dueDate} asc nulls last`, asc(tasks.createdAt));
 
   return rows.map((row) => ({
     ...row,
     dueDate: row.dueDate ?? null,
     assigneeId: row.assigneeId ?? null,
-    // 展示名：昵称优先，未填写（或个人空间任务）回退到用户名。
+    projectId: row.projectId ?? "",
+    projectName: row.projectName ?? "",
+    projectSlug: row.projectSlug ?? "",
+    // 展示名：昵称优先，未填写回退到用户名。
     assigneeName: row.assigneeNickname ?? row.assigneeUsername ?? null,
   }));
 }
 
 /** 用「子任务计数」还原 `getTaskProgress` 入参，保持进度口径唯一。 */
-function taskProgress(task: TeamTaskSnapshot): number {
+function taskProgress(task: WorkspaceTaskSnapshot): number {
   return getTaskProgress({
     status: task.status,
     subtasks: Array.from({ length: task.subtaskCount }, (_, index) => ({
@@ -181,13 +204,12 @@ function taskProgress(task: TeamTaskSnapshot): number {
   });
 }
 
-/** 拼团队任务详情链接。 */
+/** 拼工作空间任务详情链接。 */
 function buildTaskHref(input: {
-  teamSlug: string;
-  projectSlug: string;
+  workspaceSlug: string;
   taskId: string;
 }): string {
-  return teamTaskHref(input.teamSlug, input.projectSlug, input.taskId);
+  return workspaceTaskHref(input.workspaceSlug, input.taskId);
 }
 
 /** 风险区排序权重：逾期在前、临期在后。 */
@@ -218,35 +240,51 @@ function compareDueDate(a: string | null, b: string | null): number {
 }
 
 /**
- * 聚合团队概览（D-2/D-3）。
+ * 聚合工作空间概览（D-2/D-3）。
  *
- * **权限前置条件**：调用方（`space/[teamSlug]/dashboard/page.tsx`）必须先用
- * `getTeamBySlug` + `getMembership` 校验团队存在且当前用户是成员，
- * 非成员一律 404。本函数只按 `teamId` 聚合，不做成员校验，也绝不
- * 接受前端传入的角色位——因此不能直接暴露为公开 API。
+ * **权限**：内部校验 `viewerId` 的 membership（非成员返回空概览）；guest 仅
+ * 统计白名单项目，且不加载成员负载（spec §2.7）。调用方仍应先做路由级
+ * 404 校验以保持 anti-oracle。
  *
- * 项目健康度、风险区、重要节点、成员负载、未指派区都从**同一次团队任务查询**
- * 在 JS 侧分组得到：团队规模有界（单团队任务量远小于全库），换取
- * 一次查询 + 口径统一；若未来单团队任务量级增长，可再拆成独立聚合 SQL。
+ * 项目健康度、风险区、重要节点、成员负载、未指派区都从**同一次任务查询**
+ * 在 JS 侧分组得到：工作空间规模有界（单空间任务量远小于全库），换取
+ * 一次查询 + 口径统一；若未来单空间任务量级增长，可再拆成独立聚合 SQL。
  */
-export async function getTeamOverview(
-  input: { teamId: string; teamSlug: string; today: string },
+export async function getWorkspaceOverview(
+  input: { workspaceId: string; workspaceSlug: string; viewerId: string; today: string },
   client: DbClient = db,
-): Promise<TeamOverview> {
-  const { teamId, teamSlug, today } = input;
+): Promise<WorkspaceOverview> {
+  const { workspaceId, workspaceSlug, viewerId, today } = input;
+  const membership = await getMembership(workspaceId, viewerId, client);
+  if (!membership) return emptyOverview();
+
+  const guestProjectIds =
+    membership.role === "guest"
+      ? await getGuestProjectIds(workspaceId, viewerId, client)
+      : null;
+  if (guestProjectIds !== null && guestProjectIds.length === 0) {
+    return emptyOverview();
+  }
+
   const tomorrow = addDays(today, 1);
+  const projectVisibility =
+    guestProjectIds === null
+      ? undefined
+      : inArray(projects.id, [...guestProjectIds]);
 
   const [projectRows, taskRows, memberViews] = await Promise.all([
     client
       .select({ id: projects.id, name: projects.name, slug: projects.slug })
       .from(projects)
-      .where(eq(projects.teamId, teamId))
+      .where(and(eq(projects.workspaceId, workspaceId), projectVisibility))
       .orderBy(asc(projects.createdAt)),
-    listTeamTaskSnapshots(teamId, client),
-    listMembers(teamId, client),
+    listWorkspaceTaskSnapshots(workspaceId, guestProjectIds, client),
+    guestProjectIds === null
+      ? listMembers(workspaceId, client)
+      : Promise.resolve([]),
   ]);
 
-  // 项目聚合累加器：先铺满全部项目（含空项目），再按任务回填。
+  // 项目聚合累加器：先铺满全部可见项目（含空项目），再按任务回填。
   const projectAccumulators = new Map(
     projectRows.map((project) => [
       project.id,
@@ -300,11 +338,7 @@ export async function getTeamOverview(
       if (dueSoon) projectAccumulator.hasDueSoon = true;
     }
 
-    const href = buildTaskHref({
-      teamSlug,
-      projectSlug: task.projectSlug,
-      taskId: task.id,
-    });
+    const href = buildTaskHref({ workspaceSlug, taskId: task.id });
 
     if (task.dueDate && (overdue || dueSoon)) {
       riskTasks.push({
@@ -400,7 +434,7 @@ export async function getTeamOverview(
     milestoneTasks,
     members: memberLoads,
     unassigned,
-    teamStats: {
+    stats: {
       projectCount: projectRows.length,
       avgProgress: aggregateProjectProgress(allProgresses, allProgresses.length),
       dueSoonCount: riskTasks.filter((task) => task.kind === "dueSoon").length,

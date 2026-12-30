@@ -1,21 +1,27 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DomainError } from "../../lib/domain-error";
 import { generateJoinCode } from "../../lib/join-code";
 import { generateUid } from "../../lib/uid";
 import type { DbClient } from "../../server/db/client";
-import { apiKeys, teams, users } from "../../server/db/schema";
+import {
+  apiKeys,
+  projects,
+  users,
+  workspaceGuestProjects,
+  workspaceMemberships,
+  workspaces,
+} from "../../server/db/schema";
 import { closeTestDb, setupTestDb } from "../../server/db/testing";
 
 import {
   createApiKey,
-  generateApiKeyRaw,
   listApiKeys,
   resolveApiKey,
   revokeApiKey,
 } from "./api-keys";
-import { READ_TOOLS, type McpToolName } from "./tool-scope";
+import { READ_TOOLS, WRITE_TOOLS, type McpToolName } from "./tool-scope";
 
 const hasTestDatabase = Boolean(process.env.TEST_DATABASE_URL);
 
@@ -39,14 +45,44 @@ async function createUser(db: DbClient, username: string): Promise<{ id: string 
   return { id };
 }
 
-async function createTeam(db: DbClient, ownerId: string): Promise<{ id: string }> {
+async function createWorkspace(
+  db: DbClient,
+  ownerId: string,
+  name = `workspace-${ownerId.slice(0, 8)}`,
+): Promise<{ id: string; name: string; slug: string }> {
   const id = crypto.randomUUID();
-  await db.insert(teams).values({
+  const slug = `ws-${id.slice(0, 8)}`;
+  await db.insert(workspaces).values({
     id,
-    name: `team-${ownerId.slice(0, 8)}`,
-    slug: `team-${id.slice(0, 8)}`,
+    name,
+    slug,
     joinCode: generateJoinCode(),
     ownerId,
+  });
+  await db.insert(workspaceMemberships).values({
+    workspaceId: id,
+    userId: ownerId,
+    role: "owner",
+  });
+  return { id, name, slug };
+}
+
+async function addMember(
+  db: DbClient,
+  workspaceId: string,
+  userId: string,
+  role: "admin" | "member",
+): Promise<void> {
+  await db.insert(workspaceMemberships).values({ workspaceId, userId, role });
+}
+
+async function createProjectRow(db: DbClient, workspaceId: string): Promise<{ id: string }> {
+  const id = crypto.randomUUID();
+  await db.insert(projects).values({
+    id,
+    workspaceId,
+    name: `project-${id.slice(0, 8)}`,
+    slug: `project-${id.slice(0, 8)}`,
   });
   return { id };
 }
@@ -101,8 +137,12 @@ describe.skipIf(!hasTestDatabase)("api_keys service", () => {
 
   it("生成返回 od_ 前缀明文，库内存 key_hash 与 key_prefix，明文不在任何查询结果中", async () => {
     const owner = await createUser(db, "key-owner");
-    const team = await createTeam(db, owner.id);
-    const created = await createApiKey(owner.id, { teamId: team.id, name: "work-laptop", tools: [...READ_TOOLS] }, db);
+    const workspace = await createWorkspace(db, owner.id);
+    const created = await createApiKey(
+      owner.id,
+      { workspaceId: workspace.id, name: "work-laptop", tools: [...READ_TOOLS] },
+      db,
+    );
 
     expect(created.key.startsWith("od_")).toBe(true);
     expect(created.key).toHaveLength(46);
@@ -113,6 +153,7 @@ describe.skipIf(!hasTestDatabase)("api_keys service", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0].id).toBe(created.id);
     expect(rows[0].name).toBe("work-laptop");
+    expect(rows[0].workspaceId).toBe(workspace.id);
     expect(rows[0].keyPrefix).toBe(created.keyPrefix);
     expect(rows[0].keyHash).toMatch(/^[0-9a-f]{64}$/);
     expect(rows[0].keyHash).not.toBe(created.key);
@@ -124,20 +165,27 @@ describe.skipIf(!hasTestDatabase)("api_keys service", () => {
       id: created.id,
       name: "work-laptop",
       keyPrefix: created.keyPrefix,
+      workspaceId: workspace.id,
+      workspaceName: workspace.name,
       lastUsedAt: null,
     });
     expect(JSON.stringify(listed)).not.toContain(created.key);
   });
 
-  it("resolve：正确 key → 用户；改一位 → invalid", async () => {
+  it("resolve：正确 key → 用户与 workspace 角色；改一位 → invalid", async () => {
     const owner = await createUser(db, "key-resolver");
-    const team = await createTeam(db, owner.id);
-    const { key } = await createApiKey(owner.id, { teamId: team.id, tools: [...READ_TOOLS] }, db);
+    const workspace = await createWorkspace(db, owner.id);
+    const { key } = await createApiKey(
+      owner.id,
+      { workspaceId: workspace.id, tools: [...READ_TOOLS] },
+      db,
+    );
 
     const resolved = await resolveApiKey(key, db);
     expect(resolved).toMatchObject({
       status: "ok",
       user: { id: owner.id, isDisabled: false },
+      apiKey: { workspaceId: workspace.id, role: "owner" },
     });
 
     const flippedLastChar = key.slice(0, -1) + (key.endsWith("A") ? "B" : "A");
@@ -149,11 +197,17 @@ describe.skipIf(!hasTestDatabase)("api_keys service", () => {
   it("吊销后 resolve → invalid；revoke 他人 key 与随机 uuid 抛同一 DomainError", async () => {
     const owner = await createUser(db, "key-revoke-owner");
     const stranger = await createUser(db, "key-revoke-stranger");
-    const team = await createTeam(db, owner.id);
-    const { id, key } = await createApiKey(owner.id, { teamId: team.id, tools: [...READ_TOOLS] }, db);
+    const workspace = await createWorkspace(db, owner.id);
+    const { id, key } = await createApiKey(
+      owner.id,
+      { workspaceId: workspace.id, tools: [...READ_TOOLS] },
+      db,
+    );
 
     const strangerError = await revokeApiKey(stranger.id, id, db).catch((error) => error);
-    const missingError = await revokeApiKey(owner.id, crypto.randomUUID(), db).catch((error) => error);
+    const missingError = await revokeApiKey(owner.id, crypto.randomUUID(), db).catch(
+      (error) => error,
+    );
     expect(strangerError).toBeInstanceOf(DomainError);
     expect(missingError).toBeInstanceOf(DomainError);
     expect(missingError.message).toBe(strangerError.message);
@@ -168,8 +222,12 @@ describe.skipIf(!hasTestDatabase)("api_keys service", () => {
 
   it("禁用用户（isDisabled）的 key resolve → invalid", async () => {
     const owner = await createUser(db, "key-disabled-owner");
-    const team = await createTeam(db, owner.id);
-    const { key } = await createApiKey(owner.id, { teamId: team.id, tools: [...READ_TOOLS] }, db);
+    const workspace = await createWorkspace(db, owner.id);
+    const { key } = await createApiKey(
+      owner.id,
+      { workspaceId: workspace.id, tools: [...READ_TOOLS] },
+      db,
+    );
     expect(await resolveApiKey(key, db)).toMatchObject({ status: "ok" });
 
     await db.update(users).set({ isDisabled: true }).where(eq(users.id, owner.id));
@@ -180,8 +238,12 @@ describe.skipIf(!hasTestDatabase)("api_keys service", () => {
     const owner = await createUser(db, "key-rotation");
 
     vi.stubEnv("BETTER_AUTH_SECRET", "test-secret-one");
-    const team = await createTeam(db, owner.id);
-    const { key } = await createApiKey(owner.id, { teamId: team.id, tools: [...READ_TOOLS] }, db);
+    const workspace = await createWorkspace(db, owner.id);
+    const { key } = await createApiKey(
+      owner.id,
+      { workspaceId: workspace.id, tools: [...READ_TOOLS] },
+      db,
+    );
     expect(await resolveApiKey(key, db)).toMatchObject({ status: "ok" });
 
     vi.stubEnv("BETTER_AUTH_SECRET", "test-secret-two");
@@ -193,8 +255,12 @@ describe.skipIf(!hasTestDatabase)("api_keys service", () => {
 
   it("resolve 成功后节流刷新 last_used_at：NULL/过期才写，60s 内不重写", async () => {
     const owner = await createUser(db, "key-throttle");
-    const team = await createTeam(db, owner.id);
-    const { id, key } = await createApiKey(owner.id, { teamId: team.id, tools: [...READ_TOOLS] }, db);
+    const workspace = await createWorkspace(db, owner.id);
+    const { id, key } = await createApiKey(
+      owner.id,
+      { workspaceId: workspace.id, tools: [...READ_TOOLS] },
+      db,
+    );
 
     expect(await readLastUsed(db, id)).toBeNull();
     expect(await resolveApiKey(key, db)).toMatchObject({ status: "ok" });
@@ -215,15 +281,15 @@ describe.skipIf(!hasTestDatabase)("api_keys service", () => {
     expect(Date.now() - afterStale.getTime()).toBeLessThan(5000);
   });
 
-  it("create 带 team/tools/expiry 落库；list 返回 teamName 与过滤后的 tools", async () => {
+  it("create 带 workspace/tools/expiry 落库；list 返回 workspaceName 与过滤后的 tools", async () => {
     const owner = await createUser(db, "key-tools-list");
-    const team = await createTeam(db, owner.id);
+    const workspace = await createWorkspace(db, owner.id, "工具工作空间");
     const projectId = crypto.randomUUID();
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
     const created = await createApiKey(
       owner.id,
       {
-        teamId: team.id,
+        workspaceId: workspace.id,
         name: "tooled-key",
         tools: [...READ_TOOLS],
         projectIds: [projectId],
@@ -247,8 +313,8 @@ describe.skipIf(!hasTestDatabase)("api_keys service", () => {
     expect(listed[0]).toMatchObject({
       id: created.id,
       name: "tooled-key",
-      teamId: team.id,
-      teamName: `team-${owner.id.slice(0, 8)}`,
+      workspaceId: workspace.id,
+      workspaceName: "工具工作空间",
       tools: [...READ_TOOLS, "update_task"],
       projectIds: [projectId],
     });
@@ -257,10 +323,14 @@ describe.skipIf(!hasTestDatabase)("api_keys service", () => {
 
   it("resolve：过期 key → invalid（即使 mcp_enabled=false 也先过期——顺序断言）", async () => {
     const owner = await createUser(db, "key-expired-order");
-    const team = await createTeam(db, owner.id);
+    const workspace = await createWorkspace(db, owner.id);
     const { key } = await createApiKey(
       owner.id,
-      { teamId: team.id, tools: [...READ_TOOLS], expiresAt: new Date(Date.now() - 60_000) },
+      {
+        workspaceId: workspace.id,
+        tools: [...READ_TOOLS],
+        expiresAt: new Date(Date.now() - 60_000),
+      },
       db,
     );
     await db.update(users).set({ mcpEnabled: false }).where(eq(users.id, owner.id));
@@ -270,10 +340,14 @@ describe.skipIf(!hasTestDatabase)("api_keys service", () => {
 
   it("resolve：未过期 + mcp_enabled=false → disabled；mcp_enabled 恢复 → ok", async () => {
     const owner = await createUser(db, "key-killswitch");
-    const team = await createTeam(db, owner.id);
+    const workspace = await createWorkspace(db, owner.id);
     const { key } = await createApiKey(
       owner.id,
-      { teamId: team.id, tools: [...READ_TOOLS], expiresAt: new Date(Date.now() + 60 * 60 * 1000) },
+      {
+        workspaceId: workspace.id,
+        tools: [...READ_TOOLS],
+        expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+      },
       db,
     );
 
@@ -287,13 +361,17 @@ describe.skipIf(!hasTestDatabase)("api_keys service", () => {
     });
   });
 
-  it("resolve：ok 携带 teamId/tools/projectIds；读出侧未知工具位被忽略", async () => {
+  it("resolve：ok 携带 workspaceId/role/tools/projectIds；读出侧未知工具位被忽略", async () => {
     const owner = await createUser(db, "key-resolve-tools");
-    const team = await createTeam(db, owner.id);
+    const workspace = await createWorkspace(db, owner.id);
     const projectId = crypto.randomUUID();
     const created = await createApiKey(
       owner.id,
-      { teamId: team.id, tools: ["get_task", "update_task"], projectIds: [projectId] },
+      {
+        workspaceId: workspace.id,
+        tools: ["get_task", "update_task"],
+        projectIds: [projectId],
+      },
       db,
     );
     await db
@@ -307,7 +385,8 @@ describe.skipIf(!hasTestDatabase)("api_keys service", () => {
       user: { id: owner.id },
       apiKey: {
         id: created.id,
-        teamId: team.id,
+        workspaceId: workspace.id,
+        role: "owner",
         tools: ["get_task"],
         projectIds: [projectId],
       },
@@ -316,14 +395,14 @@ describe.skipIf(!hasTestDatabase)("api_keys service", () => {
 
   it("create 拒绝空 tools 与白名单外工具名", async () => {
     const owner = await createUser(db, "key-invalid-tools");
-    const team = await createTeam(db, owner.id);
+    const workspace = await createWorkspace(db, owner.id);
     await expect(
-      createApiKey(owner.id, { teamId: team.id, tools: [] }, db),
+      createApiKey(owner.id, { workspaceId: workspace.id, tools: [] }, db),
     ).rejects.toThrow();
     await expect(
       createApiKey(
         owner.id,
-        { teamId: team.id, tools: ["not_a_tool" as McpToolName] },
+        { workspaceId: workspace.id, tools: ["not_a_tool" as McpToolName] },
         db,
       ),
     ).rejects.toThrow();
@@ -331,12 +410,182 @@ describe.skipIf(!hasTestDatabase)("api_keys service", () => {
 
   it("resolve：改一位 → invalid（既有行为保持）", async () => {
     const owner = await createUser(db, "key-flip");
-    const team = await createTeam(db, owner.id);
-    const { key } = await createApiKey(owner.id, { teamId: team.id, tools: [...READ_TOOLS] }, db);
+    const workspace = await createWorkspace(db, owner.id);
+    const { key } = await createApiKey(
+      owner.id,
+      { workspaceId: workspace.id, tools: [...READ_TOOLS] },
+      db,
+    );
 
     const flippedLastChar = key.slice(0, -1) + (key.endsWith("A") ? "B" : "A");
     expect(await resolveApiKey(flippedLastChar, db)).toEqual({ status: "invalid" });
     expect(await resolveApiKey("od_not-a-real-key", db)).toEqual({ status: "invalid" });
     expect(await resolveApiKey("", db)).toEqual({ status: "invalid" });
+  });
+});
+
+describe.skipIf(!hasTestDatabase)("api_keys workspace 角色约束", () => {
+  let db: DbClient;
+
+  beforeEach(async () => {
+    db = await setupTestDb();
+  });
+
+  afterAll(async () => {
+    await closeTestDb();
+  });
+
+  it("guest 不能创建 API key；非成员也不能创建", async () => {
+    const owner = await createUser(db, "key-guest-owner");
+    const guest = await createUser(db, "key-guest");
+    const outsider = await createUser(db, "key-outsider");
+    const workspace = await createWorkspace(db, owner.id);
+    const project = await createProjectRow(db, workspace.id);
+    const [membership] = await db
+      .insert(workspaceMemberships)
+      .values({ workspaceId: workspace.id, userId: guest.id, role: "guest" })
+      .returning();
+    await db.insert(workspaceGuestProjects).values({
+      membershipId: membership!.id,
+      projectId: project.id,
+    });
+
+    const guestError = await createApiKey(
+      guest.id,
+      { workspaceId: workspace.id, tools: [...READ_TOOLS] },
+      db,
+    ).catch((error) => error);
+    expect(guestError).toBeInstanceOf(DomainError);
+    expect(guestError.i18n).toEqual({ key: "errors.forbidden" });
+
+    const outsiderError = await createApiKey(
+      outsider.id,
+      { workspaceId: workspace.id, tools: [...READ_TOOLS] },
+      db,
+    ).catch((error) => error);
+    expect(outsiderError).toBeInstanceOf(DomainError);
+    expect(await db.select().from(apiKeys)).toHaveLength(0);
+  });
+
+  it("member/admin 可以创建 API key", async () => {
+    const owner = await createUser(db, "key-role-owner");
+    const admin = await createUser(db, "key-role-admin");
+    const member = await createUser(db, "key-role-member");
+    const workspace = await createWorkspace(db, owner.id);
+    await addMember(db, workspace.id, admin.id, "admin");
+    await addMember(db, workspace.id, member.id, "member");
+
+    const adminKey = await createApiKey(
+      admin.id,
+      { workspaceId: workspace.id, tools: [...READ_TOOLS] },
+      db,
+    );
+    const memberKey = await createApiKey(
+      member.id,
+      { workspaceId: workspace.id, tools: [...READ_TOOLS] },
+      db,
+    );
+    expect(adminKey.key.startsWith("od_")).toBe(true);
+    expect(memberKey.key.startsWith("od_")).toBe(true);
+  });
+
+  it("guest 的 key resolve 后只能保留只读工具，项目范围收窄到 guest 白名单", async () => {
+    const owner = await createUser(db, "key-guest-promote-owner");
+    const member = await createUser(db, "key-guest-promote-member");
+    const workspace = await createWorkspace(db, owner.id);
+    await addMember(db, workspace.id, member.id, "member");
+    const allowedProject = await createProjectRow(db, workspace.id);
+    const blockedProject = await createProjectRow(db, workspace.id);
+
+    const { key } = await createApiKey(
+      member.id,
+      {
+        workspaceId: workspace.id,
+        tools: [...READ_TOOLS, ...WRITE_TOOLS],
+        projectIds: [allowedProject.id, blockedProject.id],
+      },
+      db,
+    );
+
+    await db
+      .update(workspaceMemberships)
+      .set({ role: "guest" })
+      .where(
+        and(
+          eq(workspaceMemberships.workspaceId, workspace.id),
+          eq(workspaceMemberships.userId, member.id),
+        ),
+      );
+    const [membership] = await db
+      .select()
+      .from(workspaceMemberships)
+      .where(eq(workspaceMemberships.userId, member.id));
+    await db.insert(workspaceGuestProjects).values({
+      membershipId: membership!.id,
+      projectId: allowedProject.id,
+    });
+
+    const resolved = await resolveApiKey(key, db);
+    expect(resolved).toMatchObject({
+      status: "ok",
+      apiKey: {
+        workspaceId: workspace.id,
+        role: "guest",
+        tools: [...READ_TOOLS],
+        projectIds: [allowedProject.id],
+      },
+    });
+  });
+
+  it("guest 的 key 若未绑定项目，resolve 后项目范围回落到白名单", async () => {
+    const owner = await createUser(db, "key-guest-null-owner");
+    const guest = await createUser(db, "key-guest-null");
+    const workspace = await createWorkspace(db, owner.id);
+    const project = await createProjectRow(db, workspace.id);
+    const { key } = await createApiKey(
+      owner.id,
+      { workspaceId: workspace.id, tools: [...READ_TOOLS, ...WRITE_TOOLS] },
+      db,
+    );
+    await db
+      .update(workspaceMemberships)
+      .set({ role: "guest" })
+      .where(eq(workspaceMemberships.userId, owner.id));
+    const [membership] = await db
+      .select()
+      .from(workspaceMemberships)
+      .where(eq(workspaceMemberships.userId, owner.id));
+    await db.insert(workspaceGuestProjects).values({
+      membershipId: membership!.id,
+      projectId: project.id,
+    });
+
+    const resolved = await resolveApiKey(key, db);
+    expect(resolved).toMatchObject({
+      status: "ok",
+      apiKey: {
+        role: "guest",
+        tools: [...READ_TOOLS],
+        projectIds: [project.id],
+      },
+    });
+  });
+
+  it("被移出 workspace 的成员，其 key resolve → invalid", async () => {
+    const owner = await createUser(db, "key-removed-owner");
+    const member = await createUser(db, "key-removed-member");
+    const workspace = await createWorkspace(db, owner.id);
+    await addMember(db, workspace.id, member.id, "member");
+    const { key } = await createApiKey(
+      member.id,
+      { workspaceId: workspace.id, tools: [...READ_TOOLS] },
+      db,
+    );
+    expect(await resolveApiKey(key, db)).toMatchObject({ status: "ok" });
+
+    await db
+      .delete(workspaceMemberships)
+      .where(eq(workspaceMemberships.userId, member.id));
+    expect(await resolveApiKey(key, db)).toEqual({ status: "invalid" });
   });
 });

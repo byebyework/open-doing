@@ -36,6 +36,11 @@ export function teamTaskHref(
   return `/space/${teamSlug}/projects/${projectSlug}/tasks/${taskId}`;
 }
 
+/** 统一任务详情路由（工作空间内全部任务，含零散任务）。 */
+export function workspaceTaskHref(workspaceSlug: string, taskId: string): string {
+  return `/space/${workspaceSlug}/tasks/${taskId}`;
+}
+
 export function teamProjectHref(teamSlug: string, projectSlug: string): string {
   return `/space/${teamSlug}/projects/${projectSlug}`;
 }

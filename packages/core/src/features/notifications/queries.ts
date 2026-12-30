@@ -1,14 +1,9 @@
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import type { NotificationType } from "@open-doing/types";
 
-import {
-  invitesHref,
-  personalTaskHref,
-  teamSettingsHref,
-  teamTaskHref,
-} from "../../lib/routes";
+import { invitesHref, moduleHref, workspaceTaskHref } from "../../lib/routes";
 import { db, type DbClient } from "../../server/db/client";
-import { notifications, projects, tasks, teams, users } from "../../server/db/schema";
+import { notifications, projects, tasks, users, workspaces } from "../../server/db/schema";
 
 /** 通知中心列表项（读模型，可直接序列化给客户端组件）。 */
 export interface NotificationListItem {
@@ -19,7 +14,7 @@ export interface NotificationListItem {
   createdAt: string;
   /** 触发者用户名；系统产生（cron）为 null。 */
   actorName: string | null;
-  teamName: string | null;
+  workspaceName: string | null;
   taskTitle: string | null;
   /** 由 buildNotificationHref 推导；无关联对象时为 null。 */
   href: string | null;
@@ -32,17 +27,14 @@ const DEFAULT_LIMIT = 20;
  * 根据通知类型与关联对象推导前端跳转地址（纯函数，无 IO）。
  *
  * - `team_invite` / `team_join_approved` / `team_join_declined` → 邀请页；
- * - `team_join_requested` → 团队设置页（审批入口），缺 teamSlug 时为 null；
- * - 团队任务 → 团队任务详情页；
- * - 个人任务 → 个人任务详情页；
+ * - `team_join_requested` → 工作空间设置页（审批入口），缺 workspaceSlug 时为 null；
+ * - 任务通知 → 工作空间统一任务详情页（`/space/{workspaceSlug}/tasks/{taskId}`）；
  * - 关联参数缺失时返回 null（避免拼出无效链接）。
  */
 export function buildNotificationHref(item: {
   type: NotificationType;
   taskId?: string | null;
-  spaceType?: string | null;
-  teamSlug?: string | null;
-  projectSlug?: string | null;
+  workspaceSlug?: string | null;
 }): string | null {
   if (
     item.type === "team_invite" ||
@@ -53,25 +45,14 @@ export function buildNotificationHref(item: {
   }
 
   if (item.type === "team_join_requested") {
-    return item.teamSlug ? teamSettingsHref(item.teamSlug) : null;
+    return item.workspaceSlug ? moduleHref(item.workspaceSlug, "settings") : null;
   }
 
-  if (!item.taskId) {
+  if (!item.taskId || !item.workspaceSlug) {
     return null;
   }
 
-  if (item.spaceType === "team") {
-    if (!item.teamSlug || !item.projectSlug) {
-      return null;
-    }
-    return teamTaskHref(item.teamSlug, item.projectSlug, item.taskId);
-  }
-
-  if (item.spaceType === "personal") {
-    return personalTaskHref(item.taskId);
-  }
-
-  return null;
+  return workspaceTaskHref(item.workspaceSlug, item.taskId);
 }
 
 /** 当前用户未读通知数（顶栏角标）。 */
@@ -90,7 +71,7 @@ export async function getUnreadNotificationCount(
 /**
  * 当前用户的通知列表，按创建时间倒序，默认 20 条。
  *
- * 两段式查询：先取通知行，再用 `inArray` 批量取任务/项目/团队/触发者，
+ * 两段式查询：先取通知行，再用 `inArray` 批量取任务/项目/工作空间/触发者，
  * 避免逐条 N+1 查询，最后在 JS 内组装读模型。
  */
 export async function listNotifications(
@@ -117,7 +98,7 @@ export async function listNotifications(
           .select({
             id: tasks.id,
             title: tasks.title,
-            spaceType: tasks.spaceType,
+            workspaceId: tasks.workspaceId,
             projectId: tasks.projectId,
           })
           .from(tasks)
@@ -145,33 +126,37 @@ export async function listNotifications(
   const projectRows =
     projectIds.length > 0
       ? await client
-          .select({ id: projects.id, slug: projects.slug, teamId: projects.teamId })
+          .select({
+            id: projects.id,
+            workspaceId: projects.workspaceId,
+          })
           .from(projects)
           .where(inArray(projects.id, projectIds))
       : [];
   const projectById = new Map(projectRows.map((row) => [row.id, row]));
 
-  // 团队：通知直接关联的优先，其次回落到项目所属团队。
-  const teamIds = uniqueIds([
-    ...rows.map((row) => row.teamId),
-    ...projectRows.map((row) => row.teamId),
+  // 工作空间：通知直接关联的优先，其次回落到项目 / 任务所属工作空间。
+  const workspaceIds = uniqueIds([
+    ...rows.map((row) => row.workspaceId),
+    ...projectRows.map((row) => row.workspaceId),
+    ...taskRows.map((row) => row.workspaceId),
   ]);
-  const teamRows =
-    teamIds.length > 0
+  const workspaceRows =
+    workspaceIds.length > 0
       ? await client
-          .select({ id: teams.id, name: teams.name, slug: teams.slug })
-          .from(teams)
-          .where(inArray(teams.id, teamIds))
+          .select({ id: workspaces.id, name: workspaces.name, slug: workspaces.slug })
+          .from(workspaces)
+          .where(inArray(workspaces.id, workspaceIds))
       : [];
-  const teamById = new Map(teamRows.map((row) => [row.id, row]));
+  const workspaceById = new Map(workspaceRows.map((row) => [row.id, row]));
   const actorById = new Map(actorRows.map((row) => [row.id, row]));
 
   return rows.map((row) => {
     const task = row.taskId ? taskById.get(row.taskId) : undefined;
     const projectId = row.projectId ?? task?.projectId ?? null;
     const project = projectId ? projectById.get(projectId) : undefined;
-    const teamId = row.teamId ?? project?.teamId ?? null;
-    const team = teamId ? teamById.get(teamId) : undefined;
+    const workspaceId = row.workspaceId ?? project?.workspaceId ?? task?.workspaceId ?? null;
+    const workspace = workspaceId ? workspaceById.get(workspaceId) : undefined;
     const actor = row.actorId ? actorById.get(row.actorId) : undefined;
 
     return {
@@ -181,14 +166,12 @@ export async function listNotifications(
       createdAt: row.createdAt.toISOString(),
       // 展示名：昵称优先，未填写回退到用户名（cron 通知没有触发者）。
       actorName: actor ? (actor.nickname ?? actor.username) : null,
-      teamName: team?.name ?? null,
+      workspaceName: workspace?.name ?? null,
       taskTitle: task?.title ?? null,
       href: buildNotificationHref({
         type: row.type,
         taskId: row.taskId,
-        spaceType: task?.spaceType ?? null,
-        teamSlug: team?.slug ?? null,
-        projectSlug: project?.slug ?? null,
+        workspaceSlug: workspace?.slug ?? null,
       }),
     };
   });
@@ -228,7 +211,7 @@ export async function markAllNotificationsRead(
   return updated.length;
 }
 
-/** 将本人在指定工作空间下的团队邀请通知置为已读（响应邀请后的清理）。 */
+/** 将本人在指定工作空间下的邀请通知置为已读（响应邀请后的清理）。 */
 export async function markTeamInviteNotificationsRead(
   input: { userId: string; workspaceId: string },
   client: DbClient = db,
@@ -247,11 +230,11 @@ export async function markTeamInviteNotificationsRead(
 }
 
 /**
- * 将审批人在指定团队下、针对某个申请人的未读「凭码申请」通知置为已读。
+ * 将审批人在指定工作空间下、针对某个申请人的未读「凭码申请」通知置为已读。
  *
- * 通知行没有 requestId，但 `actor_id = 申请人` + `team_id` 足以唯一锁定一次
- * 申请的通知扇出（同一申请人同团队至多一条 pending 申请）；因此审批/拒绝/撤回
- * 任一申请后，只清理该申请人的审批通知，不会误清其他待处理申请人。
+ * 通知行没有 requestId，但 `actor_id = 申请人` + `workspace_id` 足以唯一锁定一次
+ * 申请的通知扇出（同一申请人同工作空间至多一条 pending 申请）；因此审批/拒绝/
+ * 撤回任一申请后，只清理该申请人的审批通知，不会误清其他待处理申请人。
  */
 export async function markTeamJoinNotificationsRead(
   input: { workspaceId: string; applicantId: string },

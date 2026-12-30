@@ -16,6 +16,7 @@ import {
   teamProjectNewHref,
   teamSettingsHref,
   teamTaskHref,
+  workspaceTaskHref,
   type SpaceModule,
 } from "./routes";
 
@@ -56,6 +57,12 @@ describe("teamTaskHref", () => {
     expect(teamTaskHref("growth", "site", "t1")).toBe(
       "/space/growth/projects/site/tasks/t1",
     );
+  });
+});
+
+describe("workspaceTaskHref", () => {
+  it("拼接 /space/{workspaceSlug}/tasks/{taskId}", () => {
+    expect(workspaceTaskHref("growth", "t1")).toBe("/space/growth/tasks/t1");
   });
 });
 

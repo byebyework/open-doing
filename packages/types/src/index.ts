@@ -289,7 +289,7 @@ export interface Notification {
   userId: string;
   type: NotificationType;
   read: boolean;
-  teamId?: string;
+  workspaceId?: string;
   projectId?: string;
   taskId?: string;
   actorId?: string;

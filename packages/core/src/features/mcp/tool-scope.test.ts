@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { effectiveToolsForRole, isReadOnlyRole } from "./tool-scope";
 import { MCP_TOOL_NAMES, READ_TOOLS, WRITE_TOOLS } from "./tool-scope";
 
 describe("tool groups", () => {
@@ -21,5 +22,30 @@ describe("tool groups", () => {
       "read_document",
     ]);
     expect(WRITE_TOOLS).toEqual(["update_task", "add_task_comment"]);
+  });
+});
+
+describe("role-scoped tools", () => {
+  it("guest 视为只读角色", () => {
+    expect(isReadOnlyRole("guest")).toBe(true);
+    expect(isReadOnlyRole("owner")).toBe(false);
+    expect(isReadOnlyRole("admin")).toBe(false);
+    expect(isReadOnlyRole("member")).toBe(false);
+  });
+
+  it("guest 仅保留只读工具，写工具被剔除", () => {
+    expect(effectiveToolsForRole([...READ_TOOLS, ...WRITE_TOOLS], "guest")).toEqual([
+      ...READ_TOOLS,
+    ]);
+    expect(effectiveToolsForRole(["update_task", "get_task"], "guest")).toEqual([
+      "get_task",
+    ]);
+  });
+
+  it("owner / admin / member 保留全部授权工具", () => {
+    const all = [...READ_TOOLS, ...WRITE_TOOLS];
+    expect(effectiveToolsForRole(all, "owner")).toEqual(all);
+    expect(effectiveToolsForRole(all, "admin")).toEqual(all);
+    expect(effectiveToolsForRole(all, "member")).toEqual(all);
   });
 });

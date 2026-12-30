@@ -1,19 +1,21 @@
 import { createHmac, randomBytes } from "node:crypto";
-import type { User } from "@open-doing/types";
+import type { User, WorkspaceRole } from "@open-doing/types";
 import { and, desc, eq } from "drizzle-orm";
 
 import { DomainError } from "../../lib/domain-error";
+import { isUuid } from "../../lib/task-fields";
 import { db, type DbClient } from "../../server/db/client";
-import { apiKeys, teams, users } from "../../server/db/schema";
+import { apiKeys, users, workspaces } from "../../server/db/schema";
 import { toUser } from "../users/service";
-import { MCP_TOOL_NAMES, type McpToolName } from "./tool-scope";
+import { getGuestProjectIds, getMembership } from "../workspaces/permissions";
+import { effectiveToolsForRole, MCP_TOOL_NAMES, type McpToolName } from "./tool-scope";
 
 export interface ApiKeyView {
   id: string;
   name: string | null;
   keyPrefix: string;
-  teamId: string;
-  teamName: string;
+  workspaceId: string;
+  workspaceName: string;
   tools: McpToolName[];
   expiresAt: Date | null;
   projectIds: string[] | null;
@@ -23,7 +25,9 @@ export interface ApiKeyView {
 
 export interface ResolvedApiKey {
   id: string;
-  teamId: string;
+  workspaceId: string;
+  /** 密钥所有者在绑定工作空间中的当前角色（guest 仅只读）。 */
+  role: WorkspaceRole;
   tools: McpToolName[];
   projectIds: string[] | null;
 }
@@ -47,6 +51,12 @@ const LAST_USED_REFRESH_MS = 60_000;
 /** 与 apps/web auth/server.ts getSessionSecret 同口径（该文件依赖 better-auth，不能跨包引入）。 */
 const DEV_SESSION_SECRET = "open-doing-dev-only-session-secret";
 
+function forbiddenKeyCreationError(): DomainError {
+  return new DomainError("没有权限创建 API 密钥", undefined, {
+    key: "errors.forbidden",
+  });
+}
+
 function apiKeyHmacSecret(): string {
   const secret = process.env.BETTER_AUTH_SECRET;
   if (secret) return secret;
@@ -66,10 +76,13 @@ export function generateApiKeyRaw(): string {
   return `od_${randomBytes(32).toString("base64url")}`;
 }
 
+/**
+ * 创建绑定工作空间的 API Key；仅 owner / admin / member 可创建（guest 只读）。
+ */
 export async function createApiKey(
   userId: string,
   input: {
-    teamId: string;
+    workspaceId: string;
     name?: string | null;
     tools: McpToolName[];
     projectIds?: string[] | null;
@@ -86,18 +99,27 @@ export async function createApiKey(
       key: "errors.mcpInvalidTools",
     });
   }
+
+  if (!isUuid(input.workspaceId)) {
+    throw forbiddenKeyCreationError();
+  }
+  const membership = await getMembership(input.workspaceId, userId, client);
+  if (!membership || membership.role === "guest") {
+    throw forbiddenKeyCreationError();
+  }
+
   const key = generateApiKeyRaw();
   const keyPrefix = key.slice(0, KEY_PREFIX_LENGTH);
   const [row] = await client
     .insert(apiKeys)
     .values({
       userId,
-      teamId: input.teamId,
+      workspaceId: input.workspaceId,
       name: input.name ?? null,
       keyPrefix,
       keyHash: hmacHex(key),
       tools,
-      projectIds: input.projectIds,
+      projectIds: input.projectIds ?? null,
       expiresAt: input.expiresAt,
     })
     .returning({ id: apiKeys.id });
@@ -113,8 +135,8 @@ export async function listApiKeys(
       id: apiKeys.id,
       name: apiKeys.name,
       keyPrefix: apiKeys.keyPrefix,
-      teamId: apiKeys.teamId,
-      teamName: teams.name,
+      workspaceId: apiKeys.workspaceId,
+      workspaceName: workspaces.name,
       tools: apiKeys.tools,
       expiresAt: apiKeys.expiresAt,
       projectIds: apiKeys.projectIds,
@@ -122,7 +144,7 @@ export async function listApiKeys(
       lastUsedAt: apiKeys.lastUsedAt,
     })
     .from(apiKeys)
-    .innerJoin(teams, eq(apiKeys.teamId, teams.id))
+    .innerJoin(workspaces, eq(apiKeys.workspaceId, workspaces.id))
     .where(eq(apiKeys.userId, userId))
     .orderBy(desc(apiKeys.createdAt));
   return rows.map((row) => ({ ...row, tools: sanitizeTools(row.tools) }));
@@ -146,9 +168,13 @@ export async function revokeApiKey(
 }
 
 /**
- * Bearer key → 三态。HMAC 匹配后按固定顺序分流：账号缺失/禁用、已过期 →
- * invalid（无存在性 oracle，格式错误/未知/已吊销同态）；熔断关闭 → disabled；
- * 通过 → ok 并携带 key 范围。成功路径异步节流刷新 last_used_at，写失败不影响返回。
+ * Bearer key → 三态。HMAC 匹配后按固定顺序分流：账号缺失/禁用、已过期、
+ * 工作空间成员关系缺失 → invalid（无存在性 oracle，格式错误/未知/已吊销同态）；
+ * 熔断关闭 → disabled；通过 → ok 并携带 key 范围与当前角色。
+ *
+ * 角色为 guest 时：工具列表收窄为只读工具，项目范围与 guest 白名单取交集
+ * （未绑定项目则回落到白名单），保证 guest 的 key 也只能读白名单项目。
+ * 成功路径异步节流刷新 last_used_at，写失败不影响返回。
  */
 export async function resolveApiKey(
   rawKey: string,
@@ -159,7 +185,7 @@ export async function resolveApiKey(
     .select({
       id: apiKeys.id,
       userId: apiKeys.userId,
-      teamId: apiKeys.teamId,
+      workspaceId: apiKeys.workspaceId,
       tools: apiKeys.tools,
       expiresAt: apiKeys.expiresAt,
       projectIds: apiKeys.projectIds,
@@ -179,7 +205,22 @@ export async function resolveApiKey(
 
   const now = Date.now();
   if (row.expiresAt && row.expiresAt.getTime() <= now) return { status: "invalid" };
+
+  const membership = await getMembership(row.workspaceId, row.userId, client);
+  if (!membership) return { status: "invalid" };
+
   if (!userRow.mcpEnabled) return { status: "disabled" };
+
+  const sanitizedTools = sanitizeTools(row.tools);
+  const tools = effectiveToolsForRole(sanitizedTools, membership.role);
+  let projectIds = row.projectIds;
+  if (membership.role === "guest") {
+    const guestProjectIds = await getGuestProjectIds(row.workspaceId, row.userId, client);
+    projectIds =
+      row.projectIds === null
+        ? guestProjectIds
+        : row.projectIds.filter((projectId) => guestProjectIds.includes(projectId));
+  }
 
   if (!row.lastUsedAt || now - row.lastUsedAt.getTime() > LAST_USED_REFRESH_MS) {
     void client
@@ -194,9 +235,10 @@ export async function resolveApiKey(
     user: toUser(userRow),
     apiKey: {
       id: row.id,
-      teamId: row.teamId,
-      tools: sanitizeTools(row.tools),
-      projectIds: row.projectIds,
+      workspaceId: row.workspaceId,
+      role: membership.role,
+      tools,
+      projectIds,
     },
   };
 }

@@ -8,13 +8,14 @@ import {
   projects,
   subtasks,
   tasks,
-  teamMemberships,
-  teams,
   users,
+  workspaceGuestProjects,
+  workspaceMemberships,
+  workspaces,
 } from "../../../server/db/schema";
 import { closeTestDb, setupTestDb } from "../../../server/db/testing";
 
-import { getTeamOverview } from "./service";
+import { getWorkspaceOverview } from "./service";
 
 const hasTestDatabase = Boolean(process.env.TEST_DATABASE_URL);
 
@@ -50,10 +51,10 @@ async function createUser(
 
 /**
  * 概览用例数据：
- * - 团队「增长突击队」：owner / admin / member 三人 + 一名非成员；
+ * - 工作空间「增长突击队」：owner / admin / member 三人 + 一名非成员；
  * - 3 个项目：进度项目（2 个任务，等权平均 0.2/0.6）、风险项目（各状态任务 +
  *   1 个未指派逾期任务）、空项目（验证 0% 与无 NaN）；
- * - 另建一个外部团队，验证聚合不会跨团队串数据。
+ * - 另建一个外部工作空间，验证聚合不会跨工作空间串数据。
  */
 async function seed(db: DbClient) {
   const owner = await createUser(db, "owner");
@@ -61,29 +62,29 @@ async function seed(db: DbClient) {
   const member = await createUser(db, "member");
   const outsider = await createUser(db, "outsider");
 
-  const team = { id: crypto.randomUUID(), slug: "growth-squad" };
-  await db.insert(teams).values({
-    id: team.id,
+  const workspace = { id: crypto.randomUUID(), slug: "growth-squad" };
+  await db.insert(workspaces).values({
+    id: workspace.id,
     name: "增长突击队",
-    slug: team.slug,
+    slug: workspace.slug,
     ownerId: owner.id,
     joinCode: generateJoinCode(),
   });
-  await db.insert(teamMemberships).values([
+  await db.insert(workspaceMemberships).values([
     {
-      teamId: team.id,
+      workspaceId: workspace.id,
       userId: owner.id,
       role: "owner",
       joinedAt: new Date(BASE_TIME),
     },
     {
-      teamId: team!.id,
+      workspaceId: workspace.id,
       userId: admin.id,
       role: "admin",
       joinedAt: new Date(BASE_TIME + 1000),
     },
     {
-      teamId: team!.id,
+      workspaceId: workspace.id,
       userId: member.id,
       role: "member",
       joinedAt: new Date(BASE_TIME + 2000),
@@ -92,26 +93,24 @@ async function seed(db: DbClient) {
 
   const projectRows = ([
     {
-      teamId: team.id,
       name: "进度项目",
       slug: "progress-project",
       createdAt: new Date(BASE_TIME + 1000),
     },
     {
-      teamId: team.id,
       name: "风险项目",
       slug: "risk-project",
       createdAt: new Date(BASE_TIME + 2000),
     },
     {
-      teamId: team.id,
       name: "空项目",
       slug: "empty-project",
       createdAt: new Date(BASE_TIME + 3000),
     },
-  ] satisfies (typeof projects.$inferInsert)[]).map((row) => ({
+  ] satisfies Omit<typeof projects.$inferInsert, "id" | "workspaceId">[]).map((row) => ({
     ...row,
     id: crypto.randomUUID(),
+    workspaceId: workspace.id,
   }));
   await db.insert(projects).values(projectRows);
   const [progressProject, riskProject, emptyProject] = projectRows;
@@ -119,7 +118,6 @@ async function seed(db: DbClient) {
   const taskRows = ([
       // 进度项目：两个任务进度 1/5=0.2、3/5=0.6，项目进度应为 0.4。
       {
-        spaceType: "team",
         projectId: progressProject!.id,
         title: "子任务两成",
         status: "in_progress",
@@ -128,7 +126,6 @@ async function seed(db: DbClient) {
         createdAt: new Date(BASE_TIME + 1000),
       },
       {
-        spaceType: "team",
         projectId: progressProject!.id,
         title: "子任务六成",
         status: "in_progress",
@@ -138,7 +135,6 @@ async function seed(db: DbClient) {
       },
       // 风险项目：逾期两笔（一笔早于另一笔）、临期两笔、进行中一笔、已完成一笔、未指派一笔。
       {
-        spaceType: "team",
         projectId: riskProject!.id,
         title: "成员逾期",
         status: "in_progress",
@@ -148,7 +144,6 @@ async function seed(db: DbClient) {
         createdAt: new Date(BASE_TIME + 3000),
       },
       {
-        spaceType: "team",
         projectId: riskProject!.id,
         title: "管理员更早逾期",
         status: "todo",
@@ -158,7 +153,6 @@ async function seed(db: DbClient) {
         createdAt: new Date(BASE_TIME + 4000),
       },
       {
-        spaceType: "team",
         projectId: riskProject!.id,
         title: "成员临期明天",
         status: "todo",
@@ -168,7 +162,6 @@ async function seed(db: DbClient) {
         createdAt: new Date(BASE_TIME + 5000),
       },
       {
-        spaceType: "team",
         projectId: riskProject!.id,
         title: "所有者今天到期",
         status: "in_progress",
@@ -178,7 +171,6 @@ async function seed(db: DbClient) {
         createdAt: new Date(BASE_TIME + 6000),
       },
       {
-        spaceType: "team",
         projectId: riskProject!.id,
         title: "成员进行中",
         status: "in_progress",
@@ -187,7 +179,6 @@ async function seed(db: DbClient) {
         createdAt: new Date(BASE_TIME + 7000),
       },
       {
-        spaceType: "team",
         projectId: riskProject!.id,
         title: "已完成逾期",
         status: "done",
@@ -197,7 +188,6 @@ async function seed(db: DbClient) {
         createdAt: new Date(BASE_TIME + 8000),
       },
       {
-        spaceType: "team",
         projectId: riskProject!.id,
         title: "未指派逾期",
         status: "todo",
@@ -206,9 +196,10 @@ async function seed(db: DbClient) {
         createdById: owner.id,
         createdAt: new Date(BASE_TIME + 9000),
       },
-    ] satisfies (typeof tasks.$inferInsert)[]).map((row) => ({
+    ] satisfies Omit<typeof tasks.$inferInsert, "id" | "workspaceId">[]).map((row) => ({
       ...row,
       id: crypto.randomUUID(),
+      workspaceId: workspace.id,
     }));
   await db.insert(tasks).values(taskRows);
   const idByTitle = new Map(taskRows.map((row) => [row.title, row.id]));
@@ -229,29 +220,32 @@ async function seed(db: DbClient) {
     })),
   ]);
 
-  // 外部团队：同名成员也在其中负责逾期任务，用于验证按 teamId 隔离。
-  const otherTeam = { id: crypto.randomUUID() };
-  await db.insert(teams).values({
-    id: otherTeam.id,
-    name: "外部团队",
-    slug: "outside-team",
+  // 外部工作空间：同名成员也在其中负责逾期任务，用于验证按 workspaceId 隔离。
+  const otherWorkspace = { id: crypto.randomUUID() };
+  await db.insert(workspaces).values({
+    id: otherWorkspace.id,
+    name: "外部工作空间",
+    slug: "outside-workspace",
     ownerId: outsider.id,
     joinCode: generateJoinCode(),
   });
-  await db.insert(teamMemberships).values({
-    teamId: otherTeam.id,
+  await db.insert(workspaceMemberships).values({
+    workspaceId: otherWorkspace.id,
     userId: member.id,
     role: "member",
     joinedAt: new Date(BASE_TIME + 1000),
   });
   const otherProject = { id: crypto.randomUUID() };
-  await db
-    .insert(projects)
-    .values({ id: otherProject.id, teamId: otherTeam.id, name: "外部项目", slug: "outside-project" });
+  await db.insert(projects).values({
+    id: otherProject.id,
+    workspaceId: otherWorkspace.id,
+    name: "外部项目",
+    slug: "outside-project",
+  });
   await db.insert(tasks).values({
-    spaceType: "team",
+    workspaceId: otherWorkspace.id,
     projectId: otherProject.id,
-    title: "外部团队逾期",
+    title: "外部工作空间逾期",
     status: "todo",
     dueDate: "2026-10-01",
     assigneeId: member.id,
@@ -259,8 +253,8 @@ async function seed(db: DbClient) {
   });
 
   return {
-    team: team!,
-    otherTeam: otherTeam!,
+    workspace: workspace!,
+    otherWorkspace: otherWorkspace!,
     owner,
     admin,
     member,
@@ -272,7 +266,7 @@ async function seed(db: DbClient) {
   };
 }
 
-describe.skipIf(!hasTestDatabase)("团队概览聚合查询", () => {
+describe.skipIf(!hasTestDatabase)("工作空间概览聚合查询", () => {
   let db: DbClient;
 
   beforeEach(async () => {
@@ -284,10 +278,15 @@ describe.skipIf(!hasTestDatabase)("团队概览聚合查询", () => {
   });
 
   it("项目健康度：进度为任务等权平均，空项目 0%，逾期/临期标记互不污染", async () => {
-    const { team, progressProject, riskProject, emptyProject } = await seed(db);
+    const { workspace, owner, progressProject, riskProject, emptyProject } = await seed(db);
 
-    const { projects: healthList } = await getTeamOverview(
-      { teamId: team.id, teamSlug: team.slug, today: TODAY },
+    const { projects: healthList } = await getWorkspaceOverview(
+      {
+        workspaceId: workspace.id,
+        workspaceSlug: workspace.slug,
+        viewerId: owner.id,
+        today: TODAY,
+      },
       db,
     );
 
@@ -325,28 +324,38 @@ describe.skipIf(!hasTestDatabase)("团队概览聚合查询", () => {
     expect(Number.isNaN(emptyHealth.progress)).toBe(false);
   });
 
-  it("团队统计：项目数 / 整体进度 / 临期 / 逾期，外部团队不参与聚合", async () => {
-    const { team } = await seed(db);
+  it("工作空间统计：项目数 / 整体进度 / 临期 / 逾期，外部工作空间不参与聚合", async () => {
+    const { workspace, owner } = await seed(db);
 
-    const { teamStats } = await getTeamOverview(
-      { teamId: team.id, teamSlug: team.slug, today: TODAY },
+    const { stats } = await getWorkspaceOverview(
+      {
+        workspaceId: workspace.id,
+        workspaceSlug: workspace.slug,
+        viewerId: owner.id,
+        today: TODAY,
+      },
       db,
     );
 
-    // 9 个团队任务的进度和 = 0.2 + 0.6 + 0.5 + 0 + 0 + 0.5 + 0.5 + 1 + 0 = 3.3。
-    expect(teamStats).toMatchObject({
+    // 9 个任务的进度和 = 0.2 + 0.6 + 0.5 + 0 + 0 + 0.5 + 0.5 + 1 + 0 = 3.3。
+    expect(stats).toMatchObject({
       projectCount: 3,
       dueSoonCount: 2,
       overdueCount: 3,
     });
-    expect(teamStats.avgProgress).toBeCloseTo(3.3 / 9, 10);
+    expect(stats.avgProgress).toBeCloseTo(3.3 / 9, 10);
   });
 
   it("风险区：逾期在前、临期在后，各按 dueDate 升序；已完成不出现；未指派逾期也进风险区", async () => {
-    const { team, idByTitle } = await seed(db);
+    const { workspace, owner, idByTitle } = await seed(db);
 
-    const { riskTasks } = await getTeamOverview(
-      { teamId: team.id, teamSlug: team.slug, today: TODAY },
+    const { riskTasks } = await getWorkspaceOverview(
+      {
+        workspaceId: workspace.id,
+        workspaceSlug: workspace.slug,
+        viewerId: owner.id,
+        today: TODAY,
+      },
       db,
     );
 
@@ -380,22 +389,27 @@ describe.skipIf(!hasTestDatabase)("团队概览聚合查询", () => {
       kind: "overdue",
       assigneeName: null,
       projectName: "风险项目",
-      href: `/space/growth-squad/projects/risk-project/tasks/${idByTitle.get("未指派逾期")}`,
+      href: `/space/growth-squad/tasks/${idByTitle.get("未指派逾期")}`,
     });
 
     expect(riskTasks.some((item) => item.title === "已完成逾期")).toBe(false);
-    expect(riskTasks.some((item) => item.title === "外部团队逾期")).toBe(false);
+    expect(riskTasks.some((item) => item.title === "外部工作空间逾期")).toBe(false);
   });
 
   it("成员负载：只统计本人任务，未指派任务不计入任何成员；未指派区独立成区", async () => {
-    const { team, idByTitle } = await seed(db);
+    const { workspace, owner, idByTitle } = await seed(db);
 
-    const { members, unassigned } = await getTeamOverview(
-      { teamId: team.id, teamSlug: team.slug, today: TODAY },
+    const { members, unassigned } = await getWorkspaceOverview(
+      {
+        workspaceId: workspace.id,
+        workspaceSlug: workspace.slug,
+        viewerId: owner.id,
+        today: TODAY,
+      },
       db,
     );
 
-    // 成员按加入时间升序；外部团队用户不出现。
+    // 成员按加入时间升序；外部工作空间用户不出现。
     expect(members.map((item) => item.username)).toEqual(["owner", "admin", "member"]);
     // 展示名候选与用户名一并下发，客户端用 displayName 解析。
     expect(members.map((item) => item.nickname)).toEqual([
@@ -442,7 +456,7 @@ describe.skipIf(!hasTestDatabase)("团队概览聚合查询", () => {
       id: idByTitle.get("已完成逾期"),
       status: "done",
       projectName: "风险项目",
-      href: `/space/growth-squad/projects/risk-project/tasks/${idByTitle.get("已完成逾期")}`,
+      href: `/space/growth-squad/tasks/${idByTitle.get("已完成逾期")}`,
     });
 
     // 非本人任务不串：admin / owner 各自只看到自己的任务。
@@ -458,9 +472,9 @@ describe.skipIf(!hasTestDatabase)("团队概览聚合查询", () => {
     const allMemberTaskTitles = members.flatMap((item) =>
       item.tasks.map((task) => task.title),
     );
-    // 未指派任务不出现在任何成员负载中；外部团队任务不参与本团队聚合。
+    // 未指派任务不出现在任何成员负载中；外部工作空间任务不参与本工作空间聚合。
     expect(allMemberTaskTitles).not.toContain("未指派逾期");
-    expect(allMemberTaskTitles).not.toContain("外部团队逾期");
+    expect(allMemberTaskTitles).not.toContain("外部工作空间逾期");
 
     expect(unassigned).toEqual([
       {
@@ -468,15 +482,15 @@ describe.skipIf(!hasTestDatabase)("团队概览聚合查询", () => {
         title: "未指派逾期",
         dueDate: "2026-10-22",
         projectName: "风险项目",
-        href: `/space/growth-squad/projects/risk-project/tasks/${idByTitle.get("未指派逾期")}`,
+        href: `/space/growth-squad/tasks/${idByTitle.get("未指派逾期")}`,
       },
     ]);
   });
 
   it("重要节点：未完成任务按截止日期升序，逾期 / 今天 / 明天 / 未来三态判定", async () => {
-    const { team, riskProject, member, owner, idByTitle } = await seed(db);
+    const { workspace, owner, riskProject, member, idByTitle } = await seed(db);
     await db.insert(tasks).values({
-      spaceType: "team",
+      workspaceId: workspace.id,
       projectId: riskProject.id,
       title: "未来任务",
       status: "todo",
@@ -485,8 +499,13 @@ describe.skipIf(!hasTestDatabase)("团队概览聚合查询", () => {
       createdById: owner.id,
     });
 
-    const { milestoneTasks } = await getTeamOverview(
-      { teamId: team.id, teamSlug: team.slug, today: TODAY },
+    const { milestoneTasks } = await getWorkspaceOverview(
+      {
+        workspaceId: workspace.id,
+        workspaceSlug: workspace.slug,
+        viewerId: owner.id,
+        today: TODAY,
+      },
       db,
     );
 
@@ -524,15 +543,20 @@ describe.skipIf(!hasTestDatabase)("团队概览聚合查询", () => {
       kind: "overdue",
       assigneeName: null,
       projectName: "风险项目",
-      href: `/space/growth-squad/projects/risk-project/tasks/${idByTitle.get("未指派逾期")}`,
+      href: `/space/growth-squad/tasks/${idByTitle.get("未指派逾期")}`,
     });
   });
 
-  it("重要节点：已完成、无截止日期与外部团队任务均不入列", async () => {
-    const { team } = await seed(db);
+  it("重要节点：已完成、无截止日期与外部工作空间任务均不入列", async () => {
+    const { workspace, owner } = await seed(db);
 
-    const { milestoneTasks } = await getTeamOverview(
-      { teamId: team.id, teamSlug: team.slug, today: TODAY },
+    const { milestoneTasks } = await getWorkspaceOverview(
+      {
+        workspaceId: workspace.id,
+        workspaceSlug: workspace.slug,
+        viewerId: owner.id,
+        today: TODAY,
+      },
       db,
     );
 
@@ -541,15 +565,15 @@ describe.skipIf(!hasTestDatabase)("团队概览聚合查询", () => {
     expect(titles).not.toContain("成员进行中");
     expect(titles).not.toContain("子任务两成");
     expect(titles).not.toContain("子任务六成");
-    expect(titles).not.toContain("外部团队逾期");
+    expect(titles).not.toContain("外部工作空间逾期");
   });
 
   it("重要节点：符合条件的任务超过 10 条时只取截止日期最早的 10 条", async () => {
-    const { team, riskProject, member, owner } = await seed(db);
+    const { workspace, owner, riskProject, member } = await seed(db);
     // 10-26 起连续 12 天，加上种子里的 5 条合格任务，共 17 条待排序。
     await db.insert(tasks).values(
       Array.from({ length: 12 }, (_, index) => ({
-        spaceType: "team" as const,
+        workspaceId: workspace.id,
         projectId: riskProject.id,
         title: `补充任务 ${index + 1}`,
         status: "todo" as const,
@@ -560,8 +584,13 @@ describe.skipIf(!hasTestDatabase)("团队概览聚合查询", () => {
       })),
     );
 
-    const { milestoneTasks } = await getTeamOverview(
-      { teamId: team.id, teamSlug: team.slug, today: TODAY },
+    const { milestoneTasks } = await getWorkspaceOverview(
+      {
+        workspaceId: workspace.id,
+        workspaceSlug: workspace.slug,
+        viewerId: owner.id,
+        today: TODAY,
+      },
       db,
     );
 
@@ -582,9 +611,9 @@ describe.skipIf(!hasTestDatabase)("团队概览聚合查询", () => {
   });
 
   it("重要节点新增字段不影响风险区：未来任务只进重要节点", async () => {
-    const { team, riskProject, member, owner } = await seed(db);
+    const { workspace, owner, riskProject, member } = await seed(db);
     await db.insert(tasks).values({
-      spaceType: "team",
+      workspaceId: workspace.id,
       projectId: riskProject.id,
       title: "未来任务",
       status: "todo",
@@ -593,8 +622,13 @@ describe.skipIf(!hasTestDatabase)("团队概览聚合查询", () => {
       createdById: owner.id,
     });
 
-    const { riskTasks, milestoneTasks, teamStats } = await getTeamOverview(
-      { teamId: team.id, teamSlug: team.slug, today: TODAY },
+    const { riskTasks, milestoneTasks, stats } = await getWorkspaceOverview(
+      {
+        workspaceId: workspace.id,
+        workspaceSlug: workspace.slug,
+        viewerId: owner.id,
+        today: TODAY,
+      },
       db,
     );
 
@@ -606,26 +640,33 @@ describe.skipIf(!hasTestDatabase)("团队概览聚合查询", () => {
       "所有者今天到期",
       "成员临期明天",
     ]);
-    expect(teamStats).toMatchObject({ dueSoonCount: 2, overdueCount: 3 });
+    expect(stats).toMatchObject({ dueSoonCount: 2, overdueCount: 3 });
     expect(milestoneTasks.map((item) => item.title)).toContain("未来任务");
   });
 
-  it("空团队：无项目、无任务时统计全为 0，成员负载为空", async () => {
+  it("空工作空间：无项目、无任务时统计全为 0，成员负载为空", async () => {
     const owner = await createUser(db, "empty-owner");
-    const team = { id: crypto.randomUUID(), slug: "empty-team" };
-    await db.insert(teams).values({
-      id: team.id,
-      name: "空团队",
-      slug: team.slug,
+    const workspace = { id: crypto.randomUUID(), slug: "empty-workspace" };
+    await db.insert(workspaces).values({
+      id: workspace.id,
+      name: "空工作空间",
+      slug: workspace.slug,
       ownerId: owner.id,
       joinCode: generateJoinCode(),
     });
-    await db
-      .insert(teamMemberships)
-      .values({ teamId: team.id, userId: owner.id, role: "owner" });
+    await db.insert(workspaceMemberships).values({
+      workspaceId: workspace.id,
+      userId: owner.id,
+      role: "owner",
+    });
 
-    const overview = await getTeamOverview(
-      { teamId: team.id, teamSlug: team.slug, today: TODAY },
+    const overview = await getWorkspaceOverview(
+      {
+        workspaceId: workspace.id,
+        workspaceSlug: workspace.slug,
+        viewerId: owner.id,
+        today: TODAY,
+      },
       db,
     );
 
@@ -633,7 +674,7 @@ describe.skipIf(!hasTestDatabase)("团队概览聚合查询", () => {
     expect(overview.riskTasks).toEqual([]);
     expect(overview.milestoneTasks).toEqual([]);
     expect(overview.unassigned).toEqual([]);
-    expect(overview.teamStats).toEqual({
+    expect(overview.stats).toEqual({
       projectCount: 0,
       avgProgress: 0,
       dueSoonCount: 0,
@@ -647,6 +688,59 @@ describe.skipIf(!hasTestDatabase)("团队概览聚合查询", () => {
       dueSoon: 0,
       overdue: 0,
       tasks: [],
+    });
+  });
+
+  it("guest 仅统计白名单项目；非成员返回空概览", async () => {
+    const { workspace, owner, outsider, riskProject } = await seed(db);
+    const guest = await createUser(db, "guest");
+    const [membership] = await db
+      .insert(workspaceMemberships)
+      .values({ workspaceId: workspace.id, userId: guest.id, role: "guest" })
+      .returning();
+    await db.insert(workspaceGuestProjects).values({
+      membershipId: membership!.id,
+      projectId: riskProject.id,
+    });
+
+    const guestOverview = await getWorkspaceOverview(
+      {
+        workspaceId: workspace.id,
+        workspaceSlug: workspace.slug,
+        viewerId: guest.id,
+        today: TODAY,
+      },
+      db,
+    );
+
+    expect(guestOverview.projects.map((item) => item.projectName)).toEqual(["风险项目"]);
+    expect(guestOverview.stats).toMatchObject({ projectCount: 1 });
+    // 风险项目 7 个任务进度和 = 0.5 + 0 + 0 + 0.5 + 0.5 + 1 + 0 = 2.5。
+    expect(guestOverview.stats.avgProgress).toBeCloseTo(2.5 / 7, 10);
+    expect(guestOverview.stats.overdueCount).toBe(3);
+    expect(guestOverview.stats.dueSoonCount).toBe(2);
+    expect(guestOverview.riskTasks.every((item) => item.projectName === "风险项目")).toBe(true);
+    expect(guestOverview.milestoneTasks.every((item) => item.projectName === "风险项目")).toBe(true);
+    expect(guestOverview.unassigned).toHaveLength(1);
+    // guest 不加载成员负载（spec §2.7）。
+    expect(guestOverview.members).toEqual([]);
+
+    const outsiderOverview = await getWorkspaceOverview(
+      {
+        workspaceId: workspace.id,
+        workspaceSlug: workspace.slug,
+        viewerId: outsider.id,
+        today: TODAY,
+      },
+      db,
+    );
+    expect(outsiderOverview).toEqual({
+      projects: [],
+      riskTasks: [],
+      milestoneTasks: [],
+      members: [],
+      unassigned: [],
+      stats: { projectCount: 0, avgProgress: 0, dueSoonCount: 0, overdueCount: 0 },
     });
   });
 });
