@@ -12,12 +12,12 @@ import {
   sessions,
   subtasks,
   tasks,
-  teamInvites,
-  teamJoinRequests,
-  teamMemberships,
-  teams,
   users,
   verifications,
+  workspaceInvites,
+  workspaceJoinRequests,
+  workspaceMemberships,
+  workspaces,
 } from "@open-doing/core/server/db/schema";
 import { closeTestDb, setupTestDb } from "@open-doing/core/server/db/testing";
 
@@ -32,7 +32,7 @@ if (!hasTestDatabase) {
 describe.skipIf(!hasTestDatabase)("数据库 schema", () => {
   let db: DbClient;
   let userSeq = 0;
-  let teamSeq = 0;
+  let workspaceSeq = 0;
   let emailSeq = 0;
 
   beforeAll(async () => {
@@ -63,14 +63,14 @@ describe.skipIf(!hasTestDatabase)("数据库 schema", () => {
     return { id, uid };
   }
 
-  async function createTeam(ownerId: string) {
-    teamSeq += 1;
+  async function createWorkspace(ownerId: string) {
+    workspaceSeq += 1;
     const id = crypto.randomUUID();
     const joinCode = generateJoinCode();
-    await db.insert(teams).values({
+    await db.insert(workspaces).values({
       id,
-      name: `测试团队 ${teamSeq}`,
-      slug: `test-team-${teamSeq}`,
+      name: `测试工作空间 ${workspaceSeq}`,
+      slug: `test-workspace-${workspaceSeq}`,
       ownerId,
       joinCode,
     });
@@ -79,15 +79,15 @@ describe.skipIf(!hasTestDatabase)("数据库 schema", () => {
 
   async function createTask(input: {
     createdById: string;
+    workspaceId: string;
     assigneeId?: string | null;
     projectId?: string | null;
-    spaceType?: "personal" | "team";
   }) {
     const id = crypto.randomUUID();
     await db.insert(tasks).values({
       id,
+      workspaceId: input.workspaceId,
       projectId: input.projectId ?? null,
-      spaceType: input.spaceType ?? "personal",
       title: "测试任务",
       status: "todo",
       assigneeId: input.assigneeId ?? null,
@@ -133,41 +133,25 @@ describe.skipIf(!hasTestDatabase)("数据库 schema", () => {
     await expect(createUser("alice")).rejects.toThrow();
   });
 
-  it("② projects 的 CHECK 拒绝 teamId / ownerId 双填或双空", async () => {
-    userSeq += 1;
-    const owner = await createUser(`owner_${userSeq}`);
-    const team = await createTeam(owner.id);
-
-    await expect(
-      db
-        .insert(projects)
-        .values({ teamId: team.id, ownerId: owner.id, name: "双填项目", slug: "both" }),
-    ).rejects.toThrow();
-
-    await expect(
-      db.insert(projects).values({ name: "无归属项目", slug: "neither" }),
-    ).rejects.toThrow();
-  });
-
-  it("③ pending 邀请的部分唯一索引拒绝同 (team, invitee) 二次 pending", async () => {
+  it("③ pending 邀请的部分唯一索引拒绝同 (workspace, invitee) 二次 pending", async () => {
     userSeq += 1;
     const inviter = await createUser(`inviter_${userSeq}`);
     const invitee = await createUser(`invitee_${userSeq}`);
-    const team = await createTeam(inviter.id);
+    const workspace = await createWorkspace(inviter.id);
 
     const inviteId = crypto.randomUUID();
-    await db.insert(teamInvites).values({
+    await db.insert(workspaceInvites).values({
       id: inviteId,
-      teamId: team.id,
+      workspaceId: workspace.id,
       inviteeId: invitee.id,
       invitedById: inviter.id,
       status: "pending",
     });
 
     await expect(
-      db.insert(teamInvites).values({
+      db.insert(workspaceInvites).values({
         id: crypto.randomUUID(),
-        teamId: team.id,
+        workspaceId: workspace.id,
         inviteeId: invitee.id,
         invitedById: inviter.id,
         status: "pending",
@@ -175,11 +159,14 @@ describe.skipIf(!hasTestDatabase)("数据库 schema", () => {
     ).rejects.toThrow();
 
     // 非 pending 记录不占用部分唯一索引，可再次发起 pending 邀请。
-    await db.update(teamInvites).set({ status: "declined" }).where(eq(teamInvites.id, inviteId));
+    await db
+      .update(workspaceInvites)
+      .set({ status: "declined" })
+      .where(eq(workspaceInvites.id, inviteId));
     await expect(
-      db.insert(teamInvites).values({
+      db.insert(workspaceInvites).values({
         id: crypto.randomUUID(),
-        teamId: team.id,
+        workspaceId: workspace.id,
         inviteeId: invitee.id,
         invitedById: inviter.id,
         status: "pending",
@@ -190,10 +177,16 @@ describe.skipIf(!hasTestDatabase)("数据库 schema", () => {
   it("④ 通知幂等索引拒绝同 (user_id, task_id, type) 二次插入", async () => {
     userSeq += 1;
     const user = await createUser(`notify_${userSeq}`);
-    const task = await createTask({ createdById: user.id, assigneeId: user.id });
+    const workspace = await createWorkspace(user.id);
+    const task = await createTask({
+      createdById: user.id,
+      workspaceId: workspace.id,
+      assigneeId: user.id,
+    });
 
     await db.insert(notifications).values({
       userId: user.id,
+      workspaceId: workspace.id,
       type: "task_assigned",
       taskId: task.id,
     });
@@ -201,6 +194,7 @@ describe.skipIf(!hasTestDatabase)("数据库 schema", () => {
     await expect(
       db.insert(notifications).values({
         userId: user.id,
+        workspaceId: workspace.id,
         type: "task_assigned",
         taskId: task.id,
       }),
@@ -210,6 +204,7 @@ describe.skipIf(!hasTestDatabase)("数据库 schema", () => {
     await expect(
       db.insert(notifications).values({
         userId: user.id,
+        workspaceId: workspace.id,
         type: "task_commented",
         taskId: task.id,
       }),
@@ -221,6 +216,7 @@ describe.skipIf(!hasTestDatabase)("数据库 schema", () => {
       db.insert(notifications).values({
         id: crypto.randomUUID(),
         userId: user.id,
+        workspaceId: workspace.id,
         type: "team_invite",
         taskId: null,
       }),
@@ -229,6 +225,7 @@ describe.skipIf(!hasTestDatabase)("数据库 schema", () => {
       db.insert(notifications).values({
         id: crypto.randomUUID(),
         userId: user.id,
+        workspaceId: workspace.id,
         type: "team_invite",
         taskId: null,
       }),
@@ -238,23 +235,27 @@ describe.skipIf(!hasTestDatabase)("数据库 schema", () => {
   it("⑤ 删除项目级联清空 tasks / subtasks / comments / notifications", async () => {
     userSeq += 1;
     const owner = await createUser(`cascade_project_${userSeq}`);
-    const team = await createTeam(owner.id);
+    const workspace = await createWorkspace(owner.id);
     const project = { id: crypto.randomUUID() };
-    await db
-      .insert(projects)
-      .values({ id: project.id, teamId: team.id, name: "级联项目", slug: "cascade-project" });
+    await db.insert(projects).values({
+      id: project.id,
+      workspaceId: workspace.id,
+      name: "级联项目",
+      slug: "cascade-project",
+    });
 
     const task = await createTask({
       createdById: owner.id,
+      workspaceId: workspace.id,
       assigneeId: owner.id,
       projectId: project.id,
-      spaceType: "team",
     });
 
     await db.insert(subtasks).values({ taskId: task.id, title: "子任务" });
     await db.insert(comments).values({ taskId: task.id, authorId: owner.id, content: "评论" });
     await db.insert(notifications).values({
       userId: owner.id,
+      workspaceId: workspace.id,
       type: "task_assigned",
       projectId: project.id,
       taskId: task.id,
@@ -269,56 +270,56 @@ describe.skipIf(!hasTestDatabase)("数据库 schema", () => {
     expect(await db.select().from(notifications)).toHaveLength(0);
   });
 
-  it("⑥ 删除团队级联清空 memberships / invites / projects", async () => {
+  it("⑥ 删除工作空间级联清空 memberships / invites / projects", async () => {
     userSeq += 1;
-    const owner = await createUser(`cascade_team_owner_${userSeq}`);
-    const member = await createUser(`cascade_team_member_${userSeq}`);
-    const team = await createTeam(owner.id);
+    const owner = await createUser(`cascade_workspace_owner_${userSeq}`);
+    const member = await createUser(`cascade_workspace_member_${userSeq}`);
+    const workspace = await createWorkspace(owner.id);
 
-    await db.insert(teamMemberships).values([
-      { teamId: team.id, userId: owner.id, role: "owner" },
-      { teamId: team.id, userId: member.id, role: "member" },
+    await db.insert(workspaceMemberships).values([
+      { workspaceId: workspace.id, userId: owner.id, role: "owner" },
+      { workspaceId: workspace.id, userId: member.id, role: "member" },
     ]);
-    await db.insert(teamInvites).values({
-      teamId: team.id,
+    await db.insert(workspaceInvites).values({
+      workspaceId: workspace.id,
       inviteeId: member.id,
       invitedById: owner.id,
       status: "pending",
     });
     await db
       .insert(projects)
-      .values({ teamId: team.id, name: "团队项目", slug: "team-project" });
+      .values({ workspaceId: workspace.id, name: "工作空间项目", slug: "workspace-project" });
 
-    await db.delete(teams).where(eq(teams.id, team.id));
+    await db.delete(workspaces).where(eq(workspaces.id, workspace.id));
 
-    expect(await db.select().from(teamMemberships)).toHaveLength(0);
-    expect(await db.select().from(teamInvites)).toHaveLength(0);
+    expect(await db.select().from(workspaceMemberships)).toHaveLength(0);
+    expect(await db.select().from(workspaceInvites)).toHaveLength(0);
     expect(await db.select().from(projects)).toHaveLength(0);
   });
 
-  it("⑦ 团队 join_code 非空且 8 位，join_code_enabled 默认开启", async () => {
+  it("⑦ 工作空间 join_code 非空且 8 位，join_code_enabled 默认开启", async () => {
     userSeq += 1;
     const owner = await createUser(`join_code_owner_${userSeq}`);
-    const team = await createTeam(owner.id);
+    const workspace = await createWorkspace(owner.id);
 
-    const [row] = await db.select().from(teams).where(eq(teams.id, team.id));
+    const [row] = await db.select().from(workspaces).where(eq(workspaces.id, workspace.id));
     expect(row!.joinCode).toMatch(/^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{8}$/);
     expect(row!.joinCodeEnabled).toBe(true);
   });
 
-  it("⑧ 同库两条团队 join_code 不冲突，重复 join_code 被唯一索引拒绝", async () => {
+  it("⑧ 同库两条工作空间 join_code 不冲突，重复 join_code 被唯一索引拒绝", async () => {
     userSeq += 1;
     const owner = await createUser(`join_code_unique_${userSeq}`);
-    const first = await createTeam(owner.id);
-    const second = await createTeam(owner.id);
+    const first = await createWorkspace(owner.id);
+    const second = await createWorkspace(owner.id);
 
     expect(first.joinCode).toMatch(/^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{8}$/);
     expect(second.joinCode).toMatch(/^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{8}$/);
     expect(first.joinCode).not.toBe(second.joinCode);
 
     await expect(
-      db.insert(teams).values({
-        name: "重复入群码团队",
+      db.insert(workspaces).values({
+        name: "重复入群码工作空间",
         slug: "duplicate-join-code",
         ownerId: owner.id,
         joinCode: first.joinCode,
@@ -326,46 +327,48 @@ describe.skipIf(!hasTestDatabase)("数据库 schema", () => {
     ).rejects.toThrow();
   });
 
-  it("⑨ pending 加入申请的部分唯一索引拒绝同 (team, user) 二次 pending", async () => {
+  it("⑨ pending 加入申请的部分唯一索引拒绝同 (workspace, user) 二次 pending", async () => {
     userSeq += 1;
     const owner = await createUser(`join_request_owner_${userSeq}`);
     const applicant = await createUser(`join_request_user_${userSeq}`);
-    const team = await createTeam(owner.id);
+    const workspace = await createWorkspace(owner.id);
 
     const requestId = crypto.randomUUID();
     await db
-      .insert(teamJoinRequests)
-      .values({ id: requestId, teamId: team.id, userId: applicant.id });
+      .insert(workspaceJoinRequests)
+      .values({ id: requestId, workspaceId: workspace.id, userId: applicant.id });
 
     await expect(
       db
-        .insert(teamJoinRequests)
-        .values({ id: crypto.randomUUID(), teamId: team.id, userId: applicant.id }),
+        .insert(workspaceJoinRequests)
+        .values({ id: crypto.randomUUID(), workspaceId: workspace.id, userId: applicant.id }),
     ).rejects.toThrow();
 
     // 终态不占用部分唯一索引，申请人可再次发起 pending 申请。
     await db
-      .update(teamJoinRequests)
+      .update(workspaceJoinRequests)
       .set({ status: "declined", respondedAt: new Date(), respondedById: owner.id })
-      .where(eq(teamJoinRequests.id, requestId));
+      .where(eq(workspaceJoinRequests.id, requestId));
     await expect(
       db
-        .insert(teamJoinRequests)
-        .values({ id: crypto.randomUUID(), teamId: team.id, userId: applicant.id }),
+        .insert(workspaceJoinRequests)
+        .values({ id: crypto.randomUUID(), workspaceId: workspace.id, userId: applicant.id }),
     ).resolves.toBeDefined();
   });
 
-  it("⑩ 删除团队级联清空 team_join_requests", async () => {
+  it("⑩ 删除工作空间级联清空 workspace_join_requests", async () => {
     userSeq += 1;
     const owner = await createUser(`join_request_cascade_owner_${userSeq}`);
     const applicant = await createUser(`join_request_cascade_user_${userSeq}`);
-    const team = await createTeam(owner.id);
+    const workspace = await createWorkspace(owner.id);
 
-    await db.insert(teamJoinRequests).values({ teamId: team.id, userId: applicant.id });
+    await db
+      .insert(workspaceJoinRequests)
+      .values({ workspaceId: workspace.id, userId: applicant.id });
 
-    await db.delete(teams).where(eq(teams.id, team.id));
+    await db.delete(workspaces).where(eq(workspaces.id, workspace.id));
 
-    expect(await db.select().from(teamJoinRequests)).toHaveLength(0);
+    expect(await db.select().from(workspaceJoinRequests)).toHaveLength(0);
   });
 
   it("⑪ defaultNow() 写入的 created_at 回读接近当前 UTC 时刻", async () => {
