@@ -23,7 +23,7 @@ describe("dashboard route structure", () => {
       "projects/new",
       "projects/[projectSlug]",
       "tasks",
-      "tasks/[taskId]",
+      "tasks/[taskRef]",
       "calendar",
       "analysis",
       "tags",

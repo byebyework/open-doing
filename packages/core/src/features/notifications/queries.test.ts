@@ -76,21 +76,21 @@ async function seed(db: DbClient) {
     name: "官网改版",
     slug: "website-revamp",
   });
-  const projectTask = { id: crypto.randomUUID() };
+  const projectTask = { id: crypto.randomUUID(), number: nextTaskNumber() };
   await db.insert(tasks).values({
     id: projectTask.id,
     workspaceId: workspace.id,
-    number: nextTaskNumber(),
+    number: projectTask.number,
     projectId: workspaceProject.id,
     title: "上线落地页",
     createdById: owner.id,
     assigneeId: member.id,
   });
-  const looseTask = { id: crypto.randomUUID() };
+  const looseTask = { id: crypto.randomUUID(), number: nextTaskNumber() };
   await db.insert(tasks).values({
     id: looseTask.id,
     workspaceId: workspace.id,
-    number: nextTaskNumber(),
+    number: looseTask.number,
     title: "写周报",
     createdById: member.id,
     assigneeId: member.id,
@@ -245,13 +245,13 @@ describe.skipIf(!hasTestDatabase)("通知查询与已读 service", () => {
       actorName: "周牧",
       workspaceName: "增长突击队",
       taskTitle: "上线落地页",
-      href: `/space/${workspace.slug}/tasks/${projectTask.id}`,
+      href: `/space/${workspace.slug}/tasks/GROW-${projectTask.number}`,
     });
     expect(byType.get("task_overdue")).toMatchObject({
       actorName: null,
       workspaceName: "增长突击队",
       taskTitle: "写周报",
-      href: `/space/${workspace.slug}/tasks/${looseTask.id}`,
+      href: `/space/${workspace.slug}/tasks/GROW-${looseTask.number}`,
     });
   });
 
@@ -268,7 +268,7 @@ describe.skipIf(!hasTestDatabase)("通知查询与已读 service", () => {
     expect(item).toMatchObject({
       workspaceName: "增长突击队",
       taskTitle: "写周报",
-      href: `/space/${workspace.slug}/tasks/${looseTask.id}`,
+      href: `/space/${workspace.slug}/tasks/GROW-${looseTask.number}`,
     });
   });
 
@@ -376,21 +376,21 @@ describe("buildNotificationHref", () => {
       expected: "/invites",
     },
     {
-      name: "工作空间任务：拼接 workspaceSlug 与任务 id",
+      name: "工作空间任务：拼接 workspaceSlug 与任务编号",
       item: {
         type: "task_assigned",
-        taskId: "task-1",
+        taskIdentifier: "ENG-1",
         workspaceSlug: "growth-squad",
       },
-      expected: "/space/growth-squad/tasks/task-1",
+      expected: "/space/growth-squad/tasks/ENG-1",
     },
     {
       name: "工作空间任务缺 workspaceSlug → null",
-      item: { type: "task_due_soon", taskId: "task-1" },
+      item: { type: "task_due_soon", taskIdentifier: "ENG-1" },
       expected: null,
     },
     {
-      name: "工作空间任务缺 taskId → null",
+      name: "工作空间任务缺 taskIdentifier → null",
       item: { type: "task_overdue", workspaceSlug: "growth-squad" },
       expected: null,
     },
@@ -398,10 +398,10 @@ describe("buildNotificationHref", () => {
       name: "task_changed_by_admin 工作空间任务",
       item: {
         type: "task_changed_by_admin",
-        taskId: "task-3",
+        taskIdentifier: "ENG-3",
         workspaceSlug: "growth-squad",
       },
-      expected: "/space/growth-squad/tasks/task-3",
+      expected: "/space/growth-squad/tasks/ENG-3",
     },
     {
       name: "team_join_requested：有 workspaceSlug → 工作空间设置页",

@@ -39,6 +39,7 @@ const { TeamTaskDetailClient } = await import("./TeamTaskDetailClient");
 const { toast } = await import("sonner");
 
 const task: TaskDetailModel = {
+  identifier: "TEAM-1",
   id: "11111111-1111-1111-1111-111111111111",
   workspaceId: "66666666-6666-6666-6666-666666666666",
   workspaceSlug: "team-a",

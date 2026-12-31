@@ -640,6 +640,7 @@ async function seed(): Promise<void> {
       let taskCount = 0;
       let subtaskCount = 0;
       let commentCount = 0;
+      const taskNumberByWorkspace = new Map<string, number>();
 
       for (const seedTask of SEED_TASKS) {
         const createdAt = timestampFromOffset(
@@ -653,12 +654,16 @@ async function seed(): Promise<void> {
             : createdAt;
 
         const ownerName = seedTask.assignee ?? "林夏";
+        const workspaceId = seedTask.project
+          ? requireId(projectWorkspaceIdByKey, seedTask.project)
+          : requireId(defaultWorkspaceIdByName, ownerName);
+        const number = (taskNumberByWorkspace.get(workspaceId) ?? 0) + 1;
+        taskNumberByWorkspace.set(workspaceId, number);
         const [task] = await tx
           .insert(tasks)
           .values({
-            workspaceId: seedTask.project
-              ? requireId(projectWorkspaceIdByKey, seedTask.project)
-              : requireId(defaultWorkspaceIdByName, ownerName),
+            workspaceId,
+            number,
             projectId: seedTask.project
               ? requireId(projectIdByKey, seedTask.project)
               : null,
@@ -712,6 +717,13 @@ async function seed(): Promise<void> {
           );
           commentCount += seedTask.comments.length;
         }
+      }
+
+      for (const [workspaceId, lastNumber] of taskNumberByWorkspace) {
+        await tx
+          .update(workspaces)
+          .set({ nextTaskNumber: lastNumber + 1 })
+          .where(eq(workspaces.id, workspaceId));
       }
 
       return {

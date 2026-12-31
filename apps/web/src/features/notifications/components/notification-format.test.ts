@@ -17,6 +17,7 @@ function makeItem(overrides: Partial<NotificationListItem> = {}): NotificationLi
     actorName: "何川",
     workspaceName: "效率工程部",
     taskTitle: "上线落地页",
+    taskIdentifier: null,
     href: null,
     ...overrides,
   };

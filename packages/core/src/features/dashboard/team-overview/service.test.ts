@@ -207,6 +207,7 @@ async function seed(db: DbClient) {
     );
   await db.insert(tasks).values(taskRows);
   const idByTitle = new Map(taskRows.map((row) => [row.title, row.id]));
+  const numberByTitle = new Map(taskRows.map((row) => [row.title, row.number]));
 
   // 进度项目两个任务的子任务：1/5 与 3/5。
   await db.insert(subtasks).values([
@@ -269,6 +270,7 @@ async function seed(db: DbClient) {
     riskProject: riskProject!,
     emptyProject: emptyProject!,
     idByTitle,
+    numberByTitle,
   };
 }
 
@@ -353,7 +355,7 @@ describe.skipIf(!hasTestDatabase)("工作空间概览聚合查询", () => {
   });
 
   it("风险区：逾期在前、临期在后，各按 dueDate 升序；已完成不出现；未指派逾期也进风险区", async () => {
-    const { workspace, owner, idByTitle } = await seed(db);
+    const { workspace, owner, idByTitle, numberByTitle } = await seed(db);
 
     const { riskTasks } = await getWorkspaceOverview(
       {
@@ -395,7 +397,7 @@ describe.skipIf(!hasTestDatabase)("工作空间概览聚合查询", () => {
       kind: "overdue",
       assigneeName: null,
       projectName: "风险项目",
-      href: `/space/growth-squad/tasks/${idByTitle.get("未指派逾期")}`,
+      href: `/space/growth-squad/tasks/GROW-${numberByTitle.get("未指派逾期")}`,
     });
 
     expect(riskTasks.some((item) => item.title === "已完成逾期")).toBe(false);
@@ -403,7 +405,7 @@ describe.skipIf(!hasTestDatabase)("工作空间概览聚合查询", () => {
   });
 
   it("成员负载：只统计本人任务，未指派任务不计入任何成员；未指派区独立成区", async () => {
-    const { workspace, owner, idByTitle } = await seed(db);
+    const { workspace, owner, idByTitle, numberByTitle } = await seed(db);
 
     const { members, unassigned } = await getWorkspaceOverview(
       {
@@ -462,7 +464,7 @@ describe.skipIf(!hasTestDatabase)("工作空间概览聚合查询", () => {
       id: idByTitle.get("已完成逾期"),
       status: "done",
       projectName: "风险项目",
-      href: `/space/growth-squad/tasks/${idByTitle.get("已完成逾期")}`,
+      href: `/space/growth-squad/tasks/GROW-${numberByTitle.get("已完成逾期")}`,
     });
 
     // 非本人任务不串：admin / owner 各自只看到自己的任务。
@@ -488,13 +490,13 @@ describe.skipIf(!hasTestDatabase)("工作空间概览聚合查询", () => {
         title: "未指派逾期",
         dueDate: "2026-10-22",
         projectName: "风险项目",
-        href: `/space/growth-squad/tasks/${idByTitle.get("未指派逾期")}`,
+        href: `/space/growth-squad/tasks/GROW-${numberByTitle.get("未指派逾期")}`,
       },
     ]);
   });
 
   it("重要节点：未完成任务按截止日期升序，逾期 / 今天 / 明天 / 未来三态判定", async () => {
-    const { workspace, owner, riskProject, member, idByTitle } = await seed(db);
+    const { workspace, owner, riskProject, member, idByTitle, numberByTitle } = await seed(db);
     await db.insert(tasks).values({
       workspaceId: workspace.id,
       number: nextTaskNumber(),
@@ -550,7 +552,7 @@ describe.skipIf(!hasTestDatabase)("工作空间概览聚合查询", () => {
       kind: "overdue",
       assigneeName: null,
       projectName: "风险项目",
-      href: `/space/growth-squad/tasks/${idByTitle.get("未指派逾期")}`,
+      href: `/space/growth-squad/tasks/GROW-${numberByTitle.get("未指派逾期")}`,
     });
   });
 

@@ -196,7 +196,7 @@ export default async function WorkspaceProjectPage({
     const taskHrefs: Record<string, string> = Object.fromEntries(
       allCards.map((card) => [
         card.id,
-        workspaceTaskHref(workspace.slug, card.id),
+        workspaceTaskHref(workspace.slug, card.identifier),
       ]),
     );
     const rows = sortTaskRows(allCards);

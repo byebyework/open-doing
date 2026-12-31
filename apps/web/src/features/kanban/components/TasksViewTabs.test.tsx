@@ -392,6 +392,7 @@ const GANTT_TODAY = "2026-12-08";
 function ganttCard(overrides: Partial<KanbanCardItem>): KanbanCardItem {
   return {
     id: "row-1",
+    identifier: "GROW-1",
     title: "任务",
     status: "todo",
     priority: "medium",

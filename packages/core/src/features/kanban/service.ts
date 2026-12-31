@@ -1,5 +1,10 @@
 import type { Tag, TaskPriority, TaskStatus } from "@open-doing/types";
-import { addDays, aggregateProjectProgress, getTaskProgress } from "@open-doing/types";
+import {
+  addDays,
+  aggregateProjectProgress,
+  formatTaskIdentifier,
+  getTaskProgress,
+} from "@open-doing/types";
 import {
   and,
   asc,
@@ -16,7 +21,7 @@ import {
 } from "drizzle-orm";
 
 import { db, type DbClient } from "../../server/db/client";
-import { projectMilestones, projects, subtasks, tasks, users } from "../../server/db/schema";
+import { projectMilestones, projects, subtasks, tasks, users, workspaces } from "../../server/db/schema";
 import { tagsByTaskId } from "../tags/service";
 import { getGuestProjectIds, getMembership } from "../workspaces/permissions";
 
@@ -32,6 +37,8 @@ export interface WorkspaceBoardFilter {
 /** 看板卡片（三列共用；done 卡额外带 `completedAt`，团队/个人统一带指派人）。 */
 export interface KanbanCardItem {
   id: string;
+  /** 展示编号 `PREFIX-NUMBER`（由 workspace.prefix 与 task.number 现算）。 */
+  identifier: string;
   title: string;
   status: TaskStatus;
   priority: TaskPriority;
@@ -67,6 +74,7 @@ export interface WorkspaceBoard {
 /** done 卡对外字段（SQL 行）。 */
 interface KanbanCardRow {
   id: string;
+  number: number;
   title: string;
   status: TaskStatus;
   priority: TaskPriority;
@@ -190,10 +198,11 @@ export async function getWorkspaceBoard(
 
   const doneOlderCount = olderCountRows[0]?.count ?? 0;
 
+  const prefix = await workspacePrefix(workspaceId, client);
   const [todo, inProgress, doneRecent] = await Promise.all([
-    withTags(todoRows.map(toCard), client),
-    withTags(inProgressRows.map(toCard), client),
-    withTags(doneRows.map(toCard), client),
+    withTags(todoRows.map((row) => toCard(row, prefix)), client),
+    withTags(inProgressRows.map((row) => toCard(row, prefix)), client),
+    withTags(doneRows.map((row) => toCard(row, prefix)), client),
   ]);
 
   return {
@@ -246,7 +255,8 @@ export async function getOlderDoneWorkspaceTasks(
     doneOrder,
   );
 
-  return withTags(rows.map(toCard), client);
+  const prefix = await workspacePrefix(workspaceId, client);
+  return withTags(rows.map((row) => toCard(row, prefix)), client);
 }
 
 /**
@@ -391,6 +401,7 @@ async function selectCards(
   const rows = await client
     .select({
       id: tasks.id,
+      number: tasks.number,
       title: tasks.title,
       status: tasks.status,
       priority: tasks.priority,
@@ -418,10 +429,21 @@ async function selectCards(
   return rows;
 }
 
+/** 工作空间当前前缀（任务编号展示用）；工作空间缺失时返回空串（调用方已按 access 过滤）。 */
+async function workspacePrefix(workspaceId: string, client: DbClient): Promise<string> {
+  const [row] = await client
+    .select({ prefix: workspaces.prefix })
+    .from(workspaces)
+    .where(eq(workspaces.id, workspaceId))
+    .limit(1);
+  return row?.prefix ?? "";
+}
+
 /** SQL 行 → 看板卡片；done 卡的 completedAt 取真实 completed_at（ISO 字符串）。 */
-function toCard(row: KanbanCardRow): KanbanCardItem {
+function toCard(row: KanbanCardRow, prefix: string): KanbanCardItem {
   return {
     id: row.id,
+    identifier: formatTaskIdentifier(prefix, row.number),
     title: row.title,
     status: row.status,
     priority: row.priority,

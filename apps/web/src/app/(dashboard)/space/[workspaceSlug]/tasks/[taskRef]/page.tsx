@@ -8,7 +8,7 @@ import {
   listWorkspaceProjects,
 } from "@open-doing/core/features/projects/service";
 import { listTags } from "@open-doing/core/features/tags/service";
-import { getTaskDetail } from "@open-doing/core/features/tasks/service";
+import { getTaskDetail, resolveTaskRef } from "@open-doing/core/features/tasks/service";
 import { listTaskAttachments } from "@open-doing/core/features/task-attachments/service";
 import { TeamTaskDetailClient } from "@/features/tasks/components/TeamTaskDetailClient";
 import {
@@ -31,7 +31,7 @@ interface WorkspaceTaskDetailPageProps {
   /** Next 16：动态路由参数为 Promise，必须 await。 */
   params: Promise<{
     workspaceSlug: string;
-    taskId: string;
+    taskRef: string;
   }>;
   /** `?from=tasks[&view=list&page&size]`：来源参数决定返回链接。 */
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -48,7 +48,7 @@ export default async function WorkspaceTaskDetailPage({
   params,
   searchParams,
 }: WorkspaceTaskDetailPageProps) {
-  const { workspaceSlug, taskId } = await params;
+  const { workspaceSlug, taskRef } = await params;
   const origin = parseTaskOrigin(await searchParams);
 
   const t = await getTranslations("tasks");
@@ -57,6 +57,14 @@ export default async function WorkspaceTaskDetailPage({
   const { user, workspace, membership } = await requireWorkspaceAccess(
     workspaceSlug,
   );
+
+  // taskRef 为编号（PREFIX-N，前缀必须等于当前工作空间前缀）或旧 uuid。
+  const taskId = await resolveTaskRef({
+    workspaceId: workspace.id,
+    workspacePrefix: workspace.prefix,
+    taskRef,
+  });
+  if (!taskId) notFound();
 
   const task = await getTaskDetail({
     workspaceId: workspace.id,

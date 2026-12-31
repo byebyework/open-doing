@@ -50,6 +50,7 @@ const tag: Tag = {
 };
 
 const task: TaskDetailModel = {
+  identifier: "TEAM-1",
   id: "11111111-1111-1111-1111-111111111111",
   workspaceId: "77777777-7777-7777-7777-777777777777",
   workspaceSlug: "team-a",

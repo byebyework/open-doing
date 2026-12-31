@@ -35,6 +35,7 @@ globalThis.ResizeObserver = globalThis.ResizeObserver ?? (ResizeObserverStub as 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const task: TaskDetailModel = {
+  identifier: "TEAM-1",
   id: "11111111-1111-1111-1111-111111111111",
   projectId: "22222222-2222-2222-2222-222222222222",
   workspaceId: "00000000-0000-0000-0000-00000000000a",

@@ -87,6 +87,7 @@ const tag: Tag = {
 function workspaceRow(overrides: Partial<KanbanCardItem>): KanbanCardItem {
   return {
     id: "row-1",
+    identifier: "GROW-1",
     title: "任务",
     status: "todo",
     priority: "medium",

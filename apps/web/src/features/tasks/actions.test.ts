@@ -73,6 +73,7 @@ const MEMBER_ID = "00000000-0000-0000-0000-000000000005";
 const fakeTask: Task = {
   id: TASK_ID,
   workspaceId: WORKSPACE_ID,
+  number: 1,
   projectId: PROJECT_ID,
   title: "写周报",
   description: undefined,

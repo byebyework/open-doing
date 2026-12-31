@@ -1,5 +1,5 @@
 import type { TaskStatus } from "@open-doing/types";
-import { addDays } from "@open-doing/types";
+import { addDays, formatTaskIdentifier } from "@open-doing/types";
 import {
   and,
   asc,
@@ -21,11 +21,13 @@ import {
 } from "@open-doing/core/features/workspaces/permissions";
 import { getMonthEnd, getMonthGrid, getWeekStart } from "@open-doing/core/lib/today";
 import { db, type DbClient } from "@open-doing/core/server/db/client";
-import { projects, tasks, users } from "@open-doing/core/server/db/schema";
+import { projects, tasks, users, workspaces } from "@open-doing/core/server/db/schema";
 
 /** 日历格 / 侧栏共用的一条任务（进本结构的一定有截止日期）。 */
 export interface CalendarTaskItem {
   id: string;
+  /** 展示编号 `PREFIX-NUMBER`（任务详情链接用）。 */
+  identifier: string;
   title: string;
   /** 截止日期；进本结构的一定有值。 */
   dueDate: string;
@@ -54,6 +56,7 @@ export interface SpaceCalendarData {
 
 interface CalendarRow {
   id: string;
+  number: number;
   title: string;
   status: TaskStatus;
   dueDate: string | null;
@@ -113,18 +116,24 @@ export async function getWorkspaceSpaceCalendar(
         )!;
   const { grid, weekStart, weekEnd, monthEnd } = calendarWindows(month, today);
 
-  const [itemRows, noDueCount, weekRows, upcomingRows] = await Promise.all([
+  const [itemRows, noDueCount, weekRows, upcomingRows, prefixRows] = await Promise.all([
     selectCalendarRows(client, dueWithin(scope, grid.start, grid.end)),
     countNoDue(client, scope),
     selectCalendarRows(client, dueWithin(scope, weekStart, weekEnd)),
     selectCalendarRows(client, andUpcoming(scope, weekEnd, monthEnd)),
+    client
+      .select({ prefix: workspaces.prefix })
+      .from(workspaces)
+      .where(eq(workspaces.id, workspaceId))
+      .limit(1),
   ]);
+  const prefix = prefixRows[0]?.prefix ?? "";
 
   return {
-    items: itemRows.map(toCalendarItem),
+    items: itemRows.map((row) => toCalendarItem(row, prefix)),
     noDueCount,
-    weekItems: weekRows.map(toCalendarItem),
-    monthUpcoming: upcomingRows.map(toCalendarItem),
+    weekItems: weekRows.map((row) => toCalendarItem(row, prefix)),
+    monthUpcoming: upcomingRows.map((row) => toCalendarItem(row, prefix)),
   };
 }
 
@@ -181,6 +190,7 @@ async function selectCalendarRows(
   return client
     .select({
       id: tasks.id,
+      number: tasks.number,
       title: tasks.title,
       status: tasks.status,
       dueDate: tasks.dueDate,
@@ -209,9 +219,10 @@ async function countNoDue(
   return rows[0]?.count ?? 0;
 }
 
-function toCalendarItem(row: CalendarRow): CalendarTaskItem {
+function toCalendarItem(row: CalendarRow, prefix: string): CalendarTaskItem {
   return {
     id: row.id,
+    identifier: formatTaskIdentifier(prefix, row.number),
     title: row.title,
     // 窗口条件保证 due_date 非空。
     dueDate: row.dueDate!,

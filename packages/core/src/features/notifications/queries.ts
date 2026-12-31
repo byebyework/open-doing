@@ -1,5 +1,5 @@
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
-import type { NotificationType } from "@open-doing/types";
+import { formatTaskIdentifier, type NotificationType } from "@open-doing/types";
 
 import { invitesHref, moduleHref, workspaceTaskHref } from "../../lib/routes";
 import { db, type DbClient } from "../../server/db/client";
@@ -16,6 +16,8 @@ export interface NotificationListItem {
   actorName: string | null;
   workspaceName: string | null;
   taskTitle: string | null;
+  /** 任务展示编号 `PREFIX-NUMBER`；无关联任务时为 null。 */
+  taskIdentifier: string | null;
   /** 由 buildNotificationHref 推导；无关联对象时为 null。 */
   href: string | null;
 }
@@ -28,12 +30,12 @@ const DEFAULT_LIMIT = 20;
  *
  * - `team_invite` / `team_join_approved` / `team_join_declined` → 邀请页；
  * - `team_join_requested` → 工作空间设置页（审批入口），缺 workspaceSlug 时为 null；
- * - 任务通知 → 工作空间统一任务详情页（`/space/{workspaceSlug}/tasks/{taskId}`）；
+ * - 任务通知 → 工作空间统一任务详情页（`/space/{workspaceSlug}/tasks/{PREFIX-N}`）；
  * - 关联参数缺失时返回 null（避免拼出无效链接）。
  */
 export function buildNotificationHref(item: {
   type: NotificationType;
-  taskId?: string | null;
+  taskIdentifier?: string | null;
   workspaceSlug?: string | null;
 }): string | null {
   if (
@@ -48,11 +50,11 @@ export function buildNotificationHref(item: {
     return item.workspaceSlug ? moduleHref(item.workspaceSlug, "settings") : null;
   }
 
-  if (!item.taskId || !item.workspaceSlug) {
+  if (!item.taskIdentifier || !item.workspaceSlug) {
     return null;
   }
 
-  return workspaceTaskHref(item.workspaceSlug, item.taskId);
+  return workspaceTaskHref(item.workspaceSlug, item.taskIdentifier);
 }
 
 /** 当前用户未读通知数（顶栏角标）。 */
@@ -97,6 +99,7 @@ export async function listNotifications(
       ? client
           .select({
             id: tasks.id,
+            number: tasks.number,
             title: tasks.title,
             workspaceId: tasks.workspaceId,
             projectId: tasks.projectId,
@@ -144,7 +147,12 @@ export async function listNotifications(
   const workspaceRows =
     workspaceIds.length > 0
       ? await client
-          .select({ id: workspaces.id, name: workspaces.name, slug: workspaces.slug })
+          .select({
+            id: workspaces.id,
+            name: workspaces.name,
+            slug: workspaces.slug,
+            prefix: workspaces.prefix,
+          })
           .from(workspaces)
           .where(inArray(workspaces.id, workspaceIds))
       : [];
@@ -159,6 +167,9 @@ export async function listNotifications(
     const workspace = workspaceId ? workspaceById.get(workspaceId) : undefined;
     const actor = row.actorId ? actorById.get(row.actorId) : undefined;
 
+    const taskIdentifier =
+      task && workspace ? formatTaskIdentifier(workspace.prefix, task.number) : null;
+
     return {
       id: row.id,
       type: row.type,
@@ -168,9 +179,10 @@ export async function listNotifications(
       actorName: actor ? (actor.nickname ?? actor.username) : null,
       workspaceName: workspace?.name ?? null,
       taskTitle: task?.title ?? null,
+      taskIdentifier,
       href: buildNotificationHref({
         type: row.type,
-        taskId: row.taskId,
+        taskIdentifier,
         workspaceSlug: workspace?.slug ?? null,
       }),
     };

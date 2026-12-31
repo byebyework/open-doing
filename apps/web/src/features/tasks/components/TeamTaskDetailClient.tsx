@@ -164,7 +164,7 @@ export function TeamTaskDetailClient({
           : undefined;
       if (target) {
         router.replace(
-          `${workspaceTaskHref(workspaceSlug, task.id)}${window.location.search}`,
+          `${workspaceTaskHref(workspaceSlug, task.identifier)}${window.location.search}`,
         );
         return;
       }
@@ -230,7 +230,7 @@ export function TeamTaskDetailClient({
           : undefined;
       if (target) {
         router.replace(
-          `${workspaceTaskHref(workspaceSlug, task.id)}${window.location.search}`,
+          `${workspaceTaskHref(workspaceSlug, task.identifier)}${window.location.search}`,
         );
       } else {
         router.refresh();

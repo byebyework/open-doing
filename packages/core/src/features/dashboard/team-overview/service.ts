@@ -1,6 +1,7 @@
 import {
   addDays,
   aggregateProjectProgress,
+  formatTaskIdentifier,
   getTaskProgress,
   isDueSoon,
   isOverdue,
@@ -12,7 +13,7 @@ import { listMembers } from "../../workspaces/service";
 import { getGuestProjectIds, getMembership } from "../../workspaces/permissions";
 import { workspaceTaskHref } from "../../../lib/routes";
 import { db, type DbClient } from "../../../server/db/client";
-import { projects, subtasks, tasks, users } from "../../../server/db/schema";
+import { projects, subtasks, tasks, users, workspaces } from "../../../server/db/schema";
 
 /** 单个项目的健康度（供概览页「项目健康度」区使用）。 */
 export interface ProjectHealth {
@@ -107,6 +108,7 @@ export interface WorkspaceOverview {
 /** 工作空间任务快照：一次查询取齐项目、责任人、子任务计数。 */
 interface WorkspaceTaskSnapshot {
   id: string;
+  number: number;
   title: string;
   status: TaskStatus;
   dueDate: string | null;
@@ -163,6 +165,7 @@ async function listWorkspaceTaskSnapshots(
   const rows = await client
     .select({
       id: tasks.id,
+      number: tasks.number,
       title: tasks.title,
       status: tasks.status,
       dueDate: tasks.dueDate,
@@ -204,12 +207,12 @@ function taskProgress(task: WorkspaceTaskSnapshot): number {
   });
 }
 
-/** 拼工作空间任务详情链接。 */
+/** 拼工作空间任务详情链接（任务编号优先，旧 uuid 仍可解析）。 */
 function buildTaskHref(input: {
   workspaceSlug: string;
-  taskId: string;
+  taskRef: string;
 }): string {
-  return workspaceTaskHref(input.workspaceSlug, input.taskId);
+  return workspaceTaskHref(input.workspaceSlug, input.taskRef);
 }
 
 /** 风险区排序权重：逾期在前、临期在后。 */
@@ -272,7 +275,7 @@ export async function getWorkspaceOverview(
       ? undefined
       : inArray(projects.id, [...guestProjectIds]);
 
-  const [projectRows, taskRows, memberViews] = await Promise.all([
+  const [projectRows, taskRows, memberViews, prefixRows] = await Promise.all([
     client
       .select({ id: projects.id, name: projects.name, slug: projects.slug })
       .from(projects)
@@ -282,7 +285,13 @@ export async function getWorkspaceOverview(
     guestProjectIds === null
       ? listMembers(workspaceId, client)
       : Promise.resolve([]),
+    client
+      .select({ prefix: workspaces.prefix })
+      .from(workspaces)
+      .where(eq(workspaces.id, workspaceId))
+      .limit(1),
   ]);
+  const workspacePrefix = prefixRows[0]?.prefix ?? "";
 
   // 项目聚合累加器：先铺满全部可见项目（含空项目），再按任务回填。
   const projectAccumulators = new Map(
@@ -338,7 +347,10 @@ export async function getWorkspaceOverview(
       if (dueSoon) projectAccumulator.hasDueSoon = true;
     }
 
-    const href = buildTaskHref({ workspaceSlug, taskId: task.id });
+    const href = buildTaskHref({
+      workspaceSlug,
+      taskRef: formatTaskIdentifier(workspacePrefix, task.number),
+    });
 
     if (task.dueDate && (overdue || dueSoon)) {
       riskTasks.push({

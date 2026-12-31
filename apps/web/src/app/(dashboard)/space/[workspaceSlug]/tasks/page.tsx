@@ -169,7 +169,7 @@ export default async function WorkspaceTasksPage(
   const taskHrefs: Record<string, string> = Object.fromEntries(
     allCards.map((card) => [
       card.id,
-      workspaceTaskHref(workspace.slug, card.id),
+      workspaceTaskHref(workspace.slug, card.identifier),
     ]),
   );
   // 列表视图行 = 三列卡片 + 窗口外已完成。

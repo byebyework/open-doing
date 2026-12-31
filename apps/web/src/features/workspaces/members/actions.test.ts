@@ -88,6 +88,7 @@ const workspace = {
   id: "workspace-id",
   name: "增长突击队",
   slug: "growth-squad",
+  prefix: "GROW",
   ownerId: "owner-id",
   createdAt: "2026-10-01T00:00:00.000Z",
 };

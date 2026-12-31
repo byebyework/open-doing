@@ -20,9 +20,9 @@ export function moduleHref(spaceRef: SpaceRef, module: SpaceModule): string {
   return `/space/${spaceRef}/${module}`;
 }
 
-/** 统一任务详情路由（工作空间内全部任务，含零散任务）。 */
-export function workspaceTaskHref(workspaceSlug: string, taskId: string): string {
-  return `/space/${workspaceSlug}/tasks/${taskId}`;
+/** 统一任务详情路由（工作空间内全部任务，含零散任务）；`taskRef` 为编号 `PREFIX-N` 或旧 uuid。 */
+export function workspaceTaskHref(workspaceSlug: string, taskRef: string): string {
+  return `/space/${workspaceSlug}/tasks/${taskRef}`;
 }
 
 export function workspaceProjectHref(workspaceSlug: string, projectSlug: string): string {

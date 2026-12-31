@@ -8,7 +8,12 @@ import type {
   Workspace,
   WorkspaceMembership,
 } from "@open-doing/types";
-import { addDays, formatTaskIdentifier, getTaskProgress } from "@open-doing/types";
+import {
+  addDays,
+  formatTaskIdentifier,
+  getTaskProgress,
+  parseTaskIdentifier,
+} from "@open-doing/types";
 import {
   and,
   asc,
@@ -1237,6 +1242,37 @@ export async function setTaskTags(
   const refreshed = await findTaskRow(workspaceId, taskId, client);
   if (!refreshed) throw taskNotFoundError();
   return toTask(refreshed);
+}
+
+/**
+ * 把路由里的 `taskRef` 解析为任务 uuid。
+ *
+ * - 编号形态（`PREFIX-N`）：前缀必须等于该 workspace 当前 prefix，按 `(workspace_id, number)` 查；
+ * - 其余按 uuid 查，且任务必须属于该 workspace；
+ * - 未命中一律返回 null（调用方 404，不泄露存在性）。
+ */
+export async function resolveTaskRef(
+  input: { workspaceId: string; workspacePrefix: string; taskRef: string },
+  client: DbClient = db,
+): Promise<string | null> {
+  const parsed = parseTaskIdentifier(input.taskRef);
+  if (parsed) {
+    if (parsed.prefix !== input.workspacePrefix) return null;
+    const [row] = await client
+      .select({ id: tasks.id })
+      .from(tasks)
+      .where(and(eq(tasks.workspaceId, input.workspaceId), eq(tasks.number, parsed.number)))
+      .limit(1);
+    return row?.id ?? null;
+  }
+
+  if (!isUuid(input.taskRef)) return null;
+  const [row] = await client
+    .select({ id: tasks.id })
+    .from(tasks)
+    .where(and(eq(tasks.id, input.taskRef), eq(tasks.workspaceId, input.workspaceId)))
+    .limit(1);
+  return row?.id ?? null;
 }
 
 /**

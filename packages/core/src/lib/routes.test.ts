@@ -38,8 +38,9 @@ describe("moduleHref", () => {
 });
 
 describe("workspaceTaskHref", () => {
-  it("统一任务详情路由 /space/{workspaceSlug}/tasks/{taskId}", () => {
+  it("统一任务详情路由 /space/{workspaceSlug}/tasks/{taskRef}（编号或 uuid）", () => {
     expect(workspaceTaskHref("growth", "t1")).toBe("/space/growth/tasks/t1");
+    expect(workspaceTaskHref("growth", "ENG-123")).toBe("/space/growth/tasks/ENG-123");
   });
 });
 

@@ -37,6 +37,7 @@ import {
   listProjectTasks,
   listWorkspaceTasks,
   removeSubtask,
+  resolveTaskRef,
   resolveVisibleTask,
   setTaskTags,
   toggleSubtask,
@@ -397,6 +398,54 @@ describe.skipIf(!hasTestDatabase)("任务 service", () => {
       );
 
       expect(otherTask.number).toBe(1);
+    });
+
+    it("resolveTaskRef：编号命中 / 前缀不匹配 / uuid 命中 / 不存在编号 / 跨 workspace uuid 均为 null", async () => {
+      const { owner, workspace } = await setupWorkspace(db);
+      const other = await createWorkspace(
+        { prefix: nextTestPrefix(), name: uniqueName("Other") },
+        owner.id,
+        db,
+      );
+      const task = await createTask({ workspaceId: workspace.id, actorId: owner.id, title: "编号任务" }, db);
+      const otherTask = await createTask({ workspaceId: other.id, actorId: owner.id, title: "别的任务" }, db);
+
+      expect(
+        await resolveTaskRef(
+          { workspaceId: workspace.id, workspacePrefix: workspace.prefix, taskRef: `${workspace.prefix}-${task.number}` },
+          db,
+        ),
+      ).toBe(task.id);
+      expect(
+        await resolveTaskRef(
+          { workspaceId: workspace.id, workspacePrefix: workspace.prefix, taskRef: `${other.prefix}-${otherTask.number}` },
+          db,
+        ),
+      ).toBeNull();
+      expect(
+        await resolveTaskRef(
+          { workspaceId: workspace.id, workspacePrefix: workspace.prefix, taskRef: `${workspace.prefix}-999` },
+          db,
+        ),
+      ).toBeNull();
+      expect(
+        await resolveTaskRef(
+          { workspaceId: workspace.id, workspacePrefix: workspace.prefix, taskRef: task.id },
+          db,
+        ),
+      ).toBe(task.id);
+      expect(
+        await resolveTaskRef(
+          { workspaceId: workspace.id, workspacePrefix: workspace.prefix, taskRef: otherTask.id },
+          db,
+        ),
+      ).toBeNull();
+      expect(
+        await resolveTaskRef(
+          { workspaceId: workspace.id, workspacePrefix: workspace.prefix, taskRef: "not-a-ref" },
+          db,
+        ),
+      ).toBeNull();
     });
 
     it("任务详情 identifier = `${workspace.prefix}-${number}`", async () => {

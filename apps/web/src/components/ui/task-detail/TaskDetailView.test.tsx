@@ -13,6 +13,7 @@ vi.mock("next/navigation", () => ({
 const { TaskDetailView } = await import("./TaskDetailView");
 
 const task: TaskDetailModel = {
+  identifier: "TEAM-1",
   id: "11111111-1111-1111-1111-111111111111",
   workspaceId: "00000000-0000-0000-0000-00000000000a",
   workspaceSlug: "team-a",

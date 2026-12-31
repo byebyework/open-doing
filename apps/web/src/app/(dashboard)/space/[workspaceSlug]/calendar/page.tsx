@@ -105,7 +105,7 @@ export default async function WorkspaceCalendarPage(
   const taskHrefs = Object.fromEntries(
     [...data.items, ...data.weekItems, ...data.monthUpcoming].map((card) => [
       card.id,
-      workspaceTaskHref(workspace.slug, card.id),
+      workspaceTaskHref(workspace.slug, card.identifier),
     ]),
   );
 

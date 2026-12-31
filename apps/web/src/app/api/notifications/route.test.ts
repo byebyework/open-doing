@@ -47,6 +47,7 @@ const item: NotificationListItem = {
   actorName: "owner",
   workspaceName: "增长突击队",
   taskTitle: "上线落地页",
+  taskIdentifier: "GROW-1",
   href: "/space/growth-squad/projects/website-revamp/tasks/00000000-0000-0000-0000-000000000003",
 };
 
