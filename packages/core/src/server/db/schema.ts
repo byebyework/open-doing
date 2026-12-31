@@ -201,6 +201,10 @@ export const workspaces = pgTable(
     id: uuidPk(),
     name: text("name").notNull(),
     slug: text("slug").notNull().unique(),
+    /** 空间前缀（2–5 位大写字母/数字，首字符字母），同 owner 下唯一；任务编号的展示前缀。 */
+    prefix: text("prefix").notNull(),
+    /** 下一个任务编号（原子取号计数器，只增不减；删除任务不回收编号）。 */
+    nextTaskNumber: integer("next_task_number").notNull().default(1),
     joinCode: text("join_code").notNull(),
     joinCodeEnabled: boolean("join_code_enabled").notNull().default(true),
     ownerId: uuidRef("owner_id")
@@ -211,6 +215,8 @@ export const workspaces = pgTable(
   (t) => [
     // 独立唯一索引（非列级 .unique()），与迁移中的表级索引名一致。
     uniqueIndex("workspaces_join_code_unique").on(t.joinCode),
+    uniqueIndex("workspaces_owner_id_prefix_unique").on(t.ownerId, t.prefix),
+    check("workspaces_prefix_format", sql`${t.prefix} ~ '^[A-Z][A-Z0-9]{1,4}$'`),
   ],
 );
 
@@ -456,6 +462,8 @@ export const tasks = pgTable(
       .notNull()
       .references(() => workspaces.id, { onDelete: "cascade" }),
     projectId: uuidRef("project_id").references(() => projects.id, { onDelete: "cascade" }),
+    /** 工作空间内单调递增的任务编号（从 1 起，删除不回收）。 */
+    number: integer("number").notNull(),
     title: text("title").notNull(),
     description: text("description"),
     status: text("status").$type<TaskStatus>().notNull().default("todo"),
@@ -480,6 +488,7 @@ export const tasks = pgTable(
     index("tasks_assignee_id_idx").on(t.assigneeId),
     index("tasks_status_due_date_idx").on(t.status, t.dueDate),
     index("tasks_milestone_id_idx").on(t.milestoneId),
+    uniqueIndex("tasks_workspace_id_number_unique").on(t.workspaceId, t.number),
   ],
 );
 

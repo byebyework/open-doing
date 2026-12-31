@@ -45,7 +45,7 @@ async function createUser(username = `u-${crypto.randomUUID().slice(0, 8)}`): Pr
   return id;
 }
 
-async function createWorkspace(ownerId: string): Promise<string> {
+async function createWorkspace(ownerId: string, prefix = "TST"): Promise<string> {
   const id = crypto.randomUUID();
   await db.insert(workspaces).values({
     id,
@@ -53,6 +53,7 @@ async function createWorkspace(ownerId: string): Promise<string> {
     slug: `ws-${id.slice(0, 8)}`,
     joinCode: `jc-${id.slice(0, 8)}`,
     ownerId,
+    prefix,
   });
   return id;
 }
@@ -131,6 +132,77 @@ describe.skipIf(!hasTestDatabase)("workspaces schema", () => {
     await expect(
       db.insert(workspaceGuestProjects).values({ membershipId, projectId }),
     ).rejects.toThrow();
+  });
+
+  it("workspaces.prefix CHECK 拒绝非法格式（小写 / 首字符数字 / 过短过长）", async () => {
+    const ownerId = await createUser();
+    for (const prefix of ["eng", "1ENG", "E", "ABCDEF"]) {
+      const id = crypto.randomUUID();
+      await expect(
+        db.insert(workspaces).values({
+          id,
+          name: "非法前缀",
+          slug: `ws-${id.slice(0, 8)}`,
+          joinCode: `jc-${id.slice(0, 8)}`,
+          ownerId,
+          prefix,
+        }),
+      ).rejects.toThrow();
+    }
+  });
+
+  it("workspaces (owner_id, prefix) 唯一：同 owner 重复被拒，不同 owner 可同前缀", async () => {
+    const ownerA = await createUser();
+    const ownerB = await createUser();
+    await createWorkspace(ownerA, "ENG");
+
+    const dup = crypto.randomUUID();
+    await expect(
+      db.insert(workspaces).values({
+        id: dup,
+        name: "同 owner 同前缀",
+        slug: `ws-${dup.slice(0, 8)}`,
+        joinCode: `jc-${dup.slice(0, 8)}`,
+        ownerId: ownerA,
+        prefix: "ENG",
+      }),
+    ).rejects.toThrow();
+
+    await createWorkspace(ownerB, "ENG");
+    const rows = await db.select().from(workspaces);
+    expect(rows.filter((row) => row.prefix === "ENG")).toHaveLength(2);
+  });
+
+  it("tasks (workspace_id, number) 唯一：同 workspace 撞号被拒，不同 workspace 可同号", async () => {
+    const ownerId = await createUser();
+    const workspaceA = await createWorkspace(ownerId, "WSA");
+    const workspaceB = await createWorkspace(ownerId, "WSB");
+    const taskId = crypto.randomUUID();
+    await db.insert(tasks).values({
+      id: taskId,
+      workspaceId: workspaceA,
+      title: "一号任务",
+      createdById: ownerId,
+      number: 1,
+    });
+
+    await expect(
+      db.insert(tasks).values({
+        workspaceId: workspaceA,
+        title: "撞号任务",
+        createdById: ownerId,
+        number: 1,
+      }),
+    ).rejects.toThrow();
+
+    await expect(
+      db.insert(tasks).values({
+        workspaceId: workspaceB,
+        title: "另一空间一号任务",
+        createdById: ownerId,
+        number: 1,
+      }),
+    ).resolves.toBeDefined();
   });
 
   it("documents(location_type='workspace', owner_id 非空) 触发 CHECK 失败", async () => {

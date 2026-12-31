@@ -169,6 +169,13 @@
       "when": 1798557533073,
       "tag": "0023_workspace_unification",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798713214205,
+      "tag": "0024_steady_wraith",
+      "breakpoints": true
     }
   ]
 }

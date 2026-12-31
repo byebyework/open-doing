@@ -75,6 +75,8 @@ export interface Workspace {
   id: string;
   name: string;
   slug: string;
+  /** 空间前缀（2–5 位大写字母/数字，首字符字母）；任务编号的展示前缀。 */
+  prefix: string;
   ownerId: string;
   createdAt: string;
 }
@@ -237,6 +239,8 @@ export interface Task {
   id: string;
   /** 任务所属工作空间 */
   workspaceId: string;
+  /** 工作空间内单调递增的任务编号（从 1 起，删除不回收） */
+  number: number;
   /** 任务归属项目；工作空间内零散任务为 null */
   projectId: string | null;
   title: string;
@@ -296,6 +300,7 @@ export interface Notification {
   createdAt: string;
 }
 
+export * from "./task-identifier";
 export * from "./progress";
 export * from "./project-health";
 export * from "./date";

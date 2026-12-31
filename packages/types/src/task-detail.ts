@@ -33,6 +33,8 @@ export interface TaskAttachmentItem {
 
 export interface TaskDetailModel {
   id: string;
+  /** 展示编号 `PREFIX-NUMBER`（由 workspace.prefix 与 task.number 现算） */
+  identifier: string;
   projectId: string | null;
   workspaceId: string;
   workspaceSlug: string;
