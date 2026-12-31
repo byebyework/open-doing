@@ -10,6 +10,7 @@ import {
   WorkspaceError,
   createWorkspace,
   renameWorkspace,
+  updateWorkspacePrefix,
   type CreateWorkspaceInput,
 } from "@open-doing/core/features/workspaces/service";
 import { standardFailuresForRequest } from "@/lib/action-failure";
@@ -24,7 +25,7 @@ export type { CreateWorkspaceInput } from "@open-doing/core/features/workspaces/
  */
 async function toFailure(
   error: unknown,
-  fallbackKey: "createFailed" | "renameFailed",
+  fallbackKey: "createFailed" | "renameFailed" | "prefixUpdateFailed",
 ): Promise<{ ok: false; errors: Record<string, string> }> {
   if (error instanceof WorkspaceError) {
     if (error.i18n) {
@@ -83,5 +84,27 @@ export async function renameWorkspaceAction(input: {
     return { ok: true, data: workspace };
   } catch (error) {
     return toFailure(error, "renameFailed");
+  }
+}
+
+/** 修改工作空间前缀（owner/admin）；任务编号展示随之变化。 */
+export async function updateWorkspacePrefixAction(input: {
+  workspaceId: string;
+  prefix: string;
+}): Promise<ActionResult<Workspace>> {
+  try {
+    const user = await getCurrentUser();
+    if (!user) {
+      return (await standardFailuresForRequest()).notLoggedIn();
+    }
+
+    const workspace = await updateWorkspacePrefix({
+      workspaceId: input.workspaceId,
+      actorId: user.id,
+      prefix: input.prefix,
+    });
+    return { ok: true, data: workspace };
+  } catch (error) {
+    return toFailure(error, "prefixUpdateFailed");
   }
 }

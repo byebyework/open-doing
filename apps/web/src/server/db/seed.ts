@@ -576,6 +576,7 @@ async function seed(): Promise<void> {
         .values({
           name: "增长突击队",
           slug: "growth-squad",
+          prefix: "GROW",
           joinCode: generateJoinCode(),
           ownerId: requireId(userIdByName, "周牧"),
           createdAt: timestampFromOffset(today, -21, 10),

@@ -85,7 +85,7 @@ async function setupWorkspace(db: DbClient): Promise<{
 }> {
   workspaceSequence += 1;
   const owner = await createUser(db, `owner-${workspaceSequence}`);
-  const workspace = await createWorkspace({ name: `Growth Squad ${workspaceSequence}` }, owner.id, db);
+  const workspace = await createWorkspace({ prefix: nextTestPrefix(), name: `Growth Squad ${workspaceSequence}` }, owner.id, db);
   return { owner, workspace };
 }
 
@@ -314,6 +314,7 @@ describe.skipIf(!hasTestDatabase)("工作空间项目 service", () => {
         id: task.id,
         projectId: project.id,
         workspaceId: workspace.id,
+        number: nextTaskNumber(),
         title: "任务",
         assigneeId: owner.id,
         createdById: owner.id,
@@ -454,6 +455,7 @@ describe.skipIf(!hasTestDatabase)("getWorkspaceProjectListWithStats", () => {
       id,
       projectId: input.projectId,
       workspaceId: input.workspaceId,
+      number: nextTaskNumber(),
       title: "任务",
       status: input.status ?? "todo",
       dueDate: input.dueDate,
@@ -668,7 +670,7 @@ describe.skipIf(!hasTestDatabase)("项目打标（T4）", () => {
   it("项目打标全量覆写；只写 project_tags 不动 projects.updated_at", async () => {
     seq += 1;
     const owner = await createUser(db, `t4-owner-${seq}`);
-    const workspace = await createWorkspace({ name: `T4Team${seq}` }, owner.id, db);
+    const workspace = await createWorkspace({ prefix: nextTestPrefix(), name: `T4Team${seq}` }, owner.id, db);
     const project = await createProject(
       { workspaceId: workspace.id, actorId: owner.id, name: `T4Proj${seq}` },
       db,
@@ -706,7 +708,7 @@ describe.skipIf(!hasTestDatabase)("项目打标（T4）", () => {
   it("task 类型标签提交给项目 → tagTypeMismatch", async () => {
     seq += 1;
     const owner = await createUser(db, `t4-mix-${seq}`);
-    const workspace = await createWorkspace({ name: `T4Mix${seq}` }, owner.id, db);
+    const workspace = await createWorkspace({ prefix: nextTestPrefix(), name: `T4Mix${seq}` }, owner.id, db);
     const project = await createProject(
       { workspaceId: workspace.id, actorId: owner.id, name: `T4MixProj${seq}` },
       db,
@@ -728,7 +730,7 @@ describe.skipIf(!hasTestDatabase)("项目打标（T4）", () => {
     seq += 1;
     const owner = await createUser(db, `t4-mem-${seq}`);
     const member = await createUser(db, `t4-memm-${seq}`);
-    const workspace = await createWorkspace({ name: `T4Mem${seq}` }, owner.id, db);
+    const workspace = await createWorkspace({ prefix: nextTestPrefix(), name: `T4Mem${seq}` }, owner.id, db);
     await db.insert(workspaceMemberships).values({ workspaceId: workspace.id, userId: member.id, role: "member" });
     const project = await createProject(
       { workspaceId: workspace.id, actorId: owner.id, name: `T4MemProj${seq}` },
@@ -1292,6 +1294,7 @@ describe.skipIf(!hasTestDatabase)("项目优先级与里程碑（表格模式）
           id: crypto.randomUUID(),
           projectId: project.id,
           workspaceId: workspace.id,
+          number: nextTaskNumber(),
           title: "任务",
           status,
           createdById: owner.id,
@@ -1419,6 +1422,7 @@ describe.skipIf(!hasTestDatabase)("里程碑进度查询", () => {
         id: crypto.randomUUID(),
         projectId: project.id,
         workspaceId: workspace.id,
+        number: nextTaskNumber(),
         title: "任务",
         status,
         milestoneId,
@@ -1772,6 +1776,7 @@ describe.skipIf(!hasTestDatabase)("resolveVisibleProject / getProjectProgress", 
       id: crypto.randomUUID(),
       projectId: project.id,
       workspaceId: workspace.id,
+      number: nextTaskNumber(),
       title: "shipped",
       status: "done",
       createdById: owner.id,
@@ -1805,6 +1810,7 @@ describe.skipIf(!hasTestDatabase)("工作空间项目（个人场景合并 + gue
     await db.insert(tasks).values([
       {
         workspaceId: workspace.id,
+        number: nextTaskNumber(),
         projectId: recent.id,
         title: "今天的更新",
         status: "todo",
@@ -1813,6 +1819,7 @@ describe.skipIf(!hasTestDatabase)("工作空间项目（个人场景合并 + gue
       },
       {
         workspaceId: workspace.id,
+        number: nextTaskNumber(),
         projectId: stale.id,
         title: "一周前的更新",
         status: "todo",
@@ -1828,6 +1835,7 @@ describe.skipIf(!hasTestDatabase)("工作空间项目（个人场景合并 + gue
     await db.insert(tasks).values([
       {
         workspaceId: workspace.id,
+        number: nextTaskNumber(),
         projectId: empty.id,
         title: "Empty 更新",
         status: "todo",
@@ -1836,6 +1844,7 @@ describe.skipIf(!hasTestDatabase)("工作空间项目（个人场景合并 + gue
       },
       {
         workspaceId: workspace.id,
+        number: nextTaskNumber(),
         projectId: stale.id,
         title: "Stale 更新",
         status: "todo",
@@ -1924,6 +1933,7 @@ describe.skipIf(!hasTestDatabase)("工作空间项目（个人场景合并 + gue
     );
     await db.insert(tasks).values({
       workspaceId: workspace.id,
+      number: nextTaskNumber(),
       projectId: visible.id,
       title: "任务",
       status: "done",
@@ -2081,3 +2091,15 @@ describe.skipIf(!hasTestDatabase)("工作空间项目（个人场景合并 + gue
     });
   });
 });
+
+let testTaskNumberSeq = 0;
+function nextTaskNumber(): number {
+  testTaskNumberSeq += 1;
+  return testTaskNumberSeq;
+}
+
+let testPrefixSeq = 0;
+function nextTestPrefix(): string {
+  testPrefixSeq += 1;
+  return `P${testPrefixSeq.toString(36).toUpperCase().padStart(2, "0")}`;
+}

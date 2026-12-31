@@ -1,4 +1,5 @@
 import { and, asc, eq, like } from "drizzle-orm";
+import { isValidWorkspacePrefix } from "@open-doing/types";
 import type {
   Gender,
   Workspace,
@@ -10,7 +11,7 @@ import { generateJoinCode } from "../../lib/join-code";
 import type { DomainErrorI18n } from "../../lib/domain-error";
 import { slugWithCounter, slugifyName } from "../../lib/slug";
 import { db, type DbClient } from "../../server/db/client";
-import { isUniqueViolation } from "../../server/db/errors";
+import { isUniqueViolation, uniqueViolationKey } from "../../server/db/errors";
 import { users, workspaceGuestProjects, workspaceMemberships, workspaces } from "../../server/db/schema";
 
 import { assertCan, canTransferTo, getMembership, toMembership } from "./permissions";
@@ -29,11 +30,12 @@ export function isTransactionClient(client: DbClient): boolean {
 
 export type WorkspaceErrorCode = "VALIDATION" | "SLUG_FAILED" | "NOT_FOUND";
 
-export type WorkspaceErrorField = "name" | "role" | "projectIds" | "form";
+export type WorkspaceErrorField = "name" | "prefix" | "role" | "projectIds" | "form";
 
 /** 创建工作空间入参。 */
 export interface CreateWorkspaceInput {
   name: string;
+  prefix: string;
 }
 
 /**
@@ -68,6 +70,7 @@ export function toWorkspace(row: typeof workspaces.$inferSelect): Workspace {
     id: row.id,
     name: row.name,
     slug: row.slug,
+    prefix: row.prefix,
     ownerId: row.ownerId,
     createdAt: row.createdAt.toISOString(),
   };
@@ -95,6 +98,49 @@ function validateName(name: unknown): string {
   }
 
   return trimmed;
+}
+
+/** 工作空间前缀校验：trim 后统一大写，需满足 `^[A-Z][A-Z0-9]{1,4}$`。 */
+function validatePrefix(prefix: unknown): string {
+  const normalized = typeof prefix === "string" ? prefix.trim().toUpperCase() : "";
+  if (!isValidWorkspacePrefix(normalized)) {
+    throw new WorkspaceError(
+      "VALIDATION",
+      "工作空间前缀需为 2–5 位大写字母或数字，且以字母开头",
+      "prefix",
+      { key: "prefixInvalid" },
+    );
+  }
+  return normalized;
+}
+
+/** 前缀在 owner 名下唯一（排除自身）；冲突抛 `prefixTaken`。 */
+async function assertPrefixAvailable(
+  ownerId: string,
+  prefix: string,
+  client: DbClient,
+  excludeWorkspaceId?: string,
+): Promise<void> {
+  const [existing] = await client
+    .select({ id: workspaces.id })
+    .from(workspaces)
+    .where(and(eq(workspaces.ownerId, ownerId), eq(workspaces.prefix, prefix)))
+    .limit(1);
+  if (existing && existing.id !== excludeWorkspaceId) {
+    throw new WorkspaceError(
+      "VALIDATION",
+      "该前缀已被你的其它工作空间使用",
+      "prefix",
+      { key: "prefixTaken" },
+    );
+  }
+}
+
+/** 前缀冲突错误（唯一索引兜底并发竞态时使用）。 */
+function prefixTakenError(): WorkspaceError {
+  return new WorkspaceError("VALIDATION", "该前缀已被你的其它工作空间使用", "prefix", {
+    key: "prefixTaken",
+  });
 }
 
 /**
@@ -134,6 +180,35 @@ function defaultWorkspaceName(user: { name: string | null; username: string }): 
   return `${display}的工作空间`;
 }
 
+/** 默认工作空间前缀基数：username 的 ASCII 字母数字大写前 5 位（与迁移回填同口径）。 */
+function defaultWorkspacePrefixBase(username: string): string {
+  let base = username.replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 5);
+  if (!base) return "WS";
+  if (!/^[A-Z]/.test(base)) base = `W${base.slice(0, 4)}`;
+  if (base.length < 2) base = `${base}WS`;
+  return base;
+}
+
+/** 在 owner 名下为 base 前缀找一个空闲前缀（冲突时追加计数后缀，保持 ≤5 位）。 */
+async function nextFreePrefix(base: string, ownerId: string, client: DbClient): Promise<string> {
+  const rows = await client
+    .select({ prefix: workspaces.prefix })
+    .from(workspaces)
+    .where(eq(workspaces.ownerId, ownerId));
+  const taken = new Set(rows.map((row) => row.prefix));
+  if (!taken.has(base)) return base;
+
+  for (let suffix = 2; suffix <= MAX_SLUG_SCAN; suffix += 1) {
+    const suffixText = String(suffix);
+    const candidate = `${base.slice(0, Math.max(1, 5 - suffixText.length))}${suffixText}`;
+    if (!taken.has(candidate)) return candidate;
+  }
+
+  throw new WorkspaceError("SLUG_FAILED", "工作空间地址生成失败，请稍后重试", "form", {
+    key: "slugFailed",
+  });
+}
+
 /**
  * 创建工作空间：创建者自动成为 owner，工作空间与成员关系同事务写入。
  *
@@ -146,13 +221,15 @@ export async function createWorkspace(
   client: DbClient = db,
 ): Promise<Workspace> {
   const name = validateName(input?.name);
+  const prefix = validatePrefix(input?.prefix);
   const base = slugifyName(name);
 
   const attemptInsert = async (tx: DbClient): Promise<Workspace> => {
+    await assertPrefixAvailable(actorId, prefix, tx);
     const slug = await nextFreeSlug(base, tx);
     const [workspaceRow] = await tx
       .insert(workspaces)
-      .values({ name, slug, ownerId: actorId, joinCode: generateJoinCode() })
+      .values({ name, slug, prefix, ownerId: actorId, joinCode: generateJoinCode() })
       .returning();
 
     await tx.insert(workspaceMemberships).values({
@@ -173,8 +250,11 @@ export async function createWorkspace(
     try {
       return await client.transaction(attemptInsert);
     } catch (error) {
+      if (uniqueViolationKey(error) === "workspaces_owner_id_prefix_unique") {
+        throw prefixTakenError();
+      }
       if (!isUniqueViolation(error)) throw error;
-      // slug / join_code 并发冲突：重扫计数后重试。
+      // slug / join_code 并发冲突：重扫计数接重试。
     }
   }
 
@@ -256,6 +336,49 @@ export async function renameWorkspace(
   return toWorkspace(row);
 }
 
+/**
+ * 修改工作空间前缀：owner/admin 可操作（`workspace:settings`）；同 owner 唯一。
+ *
+ * 仅改 `workspaces.prefix`；任务编号的展示值随之变化（`PREFIX-NUMBER` 现算）。
+ */
+export async function updateWorkspacePrefix(
+  input: { workspaceId: string; actorId: string; prefix: string },
+  client: DbClient = db,
+): Promise<Workspace> {
+  const prefix = validatePrefix(input?.prefix);
+
+  const [workspace] = await client
+    .select()
+    .from(workspaces)
+    .where(eq(workspaces.id, input.workspaceId))
+    .limit(1);
+  if (!workspace) {
+    throw new WorkspaceError("NOT_FOUND", "工作空间不存在", "form", { key: "workspaceMissing" });
+  }
+
+  const membership = await getMembership(input.workspaceId, input.actorId, client);
+  assertCan(membership?.role ?? null, "workspace:settings");
+
+  await assertPrefixAvailable(workspace.ownerId, prefix, client, workspace.id);
+
+  try {
+    const [row] = await client
+      .update(workspaces)
+      .set({ prefix })
+      .where(eq(workspaces.id, input.workspaceId))
+      .returning();
+    if (!row) {
+      throw new WorkspaceError("NOT_FOUND", "工作空间不存在", "form", { key: "workspaceMissing" });
+    }
+    return toWorkspace(row);
+  } catch (error) {
+    if (uniqueViolationKey(error) === "workspaces_owner_id_prefix_unique") {
+      throw prefixTakenError();
+    }
+    throw error;
+  }
+}
+
 /** 查询用户的默认工作空间（users.default_workspace_id），未设置返回 null。 */
 export async function getDefaultWorkspaceForUser(
   userId: string,
@@ -303,11 +426,17 @@ export async function createDefaultWorkspaceForUser(
 
     const name = defaultWorkspaceName(user);
     const slug = await nextFreeSlug(defaultWorkspaceSlugBase(user.username), tx);
+    const prefix = await nextFreePrefix(
+      defaultWorkspacePrefixBase(user.username),
+      user.id,
+      tx,
+    );
     const [workspaceRow] = await tx
       .insert(workspaces)
       .values({
         name,
         slug,
+        prefix,
         ownerId: user.id,
         joinCode: generateJoinCode(),
         joinCodeEnabled: false,
@@ -440,11 +569,35 @@ export async function transferWorkspace(
       });
     }
 
-    const [updated] = await tx
-      .update(workspaces)
-      .set({ ownerId: input.targetUserId })
-      .where(eq(workspaces.id, input.workspaceId))
-      .returning();
+    // 受让人名下已有同前缀工作空间时，转让会使 (owner_id, prefix) 冲突。
+    const [conflict] = await tx
+      .select({ id: workspaces.id })
+      .from(workspaces)
+      .where(
+        and(eq(workspaces.ownerId, input.targetUserId), eq(workspaces.prefix, workspace.prefix)),
+      )
+      .limit(1);
+    if (conflict) {
+      throw new WorkspaceError("VALIDATION", "前缀冲突", "form", {
+        key: "transferPrefixConflict",
+      });
+    }
+
+    let updated: typeof workspaces.$inferSelect | undefined;
+    try {
+      [updated] = await tx
+        .update(workspaces)
+        .set({ ownerId: input.targetUserId })
+        .where(eq(workspaces.id, input.workspaceId))
+        .returning();
+    } catch (error) {
+      if (uniqueViolationKey(error) === "workspaces_owner_id_prefix_unique") {
+        throw new WorkspaceError("VALIDATION", "前缀冲突", "form", {
+          key: "transferPrefixConflict",
+        });
+      }
+      throw error;
+    }
     if (!updated) {
       throw new WorkspaceError("NOT_FOUND", "工作空间不存在", "form", { key: "workspaceMissing" });
     }

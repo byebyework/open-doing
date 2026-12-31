@@ -53,6 +53,7 @@ async function insertDefaultWorkspace(
     id,
     name: input.name,
     slug: input.slug,
+    prefix: `W${id.replaceAll("-", "").slice(0, 4).toUpperCase()}`,
     joinCode: id.replaceAll("-", "").slice(0, 8).toUpperCase(),
     ownerId: input.userId,
   });

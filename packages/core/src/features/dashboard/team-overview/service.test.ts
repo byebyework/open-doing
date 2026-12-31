@@ -67,6 +67,7 @@ async function seed(db: DbClient) {
     id: workspace.id,
     name: "增长突击队",
     slug: workspace.slug,
+    prefix: "GROW",
     ownerId: owner.id,
     joinCode: generateJoinCode(),
   });
@@ -196,11 +197,14 @@ async function seed(db: DbClient) {
         createdById: owner.id,
         createdAt: new Date(BASE_TIME + 9000),
       },
-    ] satisfies Omit<typeof tasks.$inferInsert, "id" | "workspaceId">[]).map((row) => ({
-      ...row,
-      id: crypto.randomUUID(),
-      workspaceId: workspace.id,
-    }));
+    ] satisfies Omit<typeof tasks.$inferInsert, "id" | "workspaceId" | "number">[]).map(
+      (row, index) => ({
+        ...row,
+        id: crypto.randomUUID(),
+        workspaceId: workspace.id,
+        number: index + 1,
+      }),
+    );
   await db.insert(tasks).values(taskRows);
   const idByTitle = new Map(taskRows.map((row) => [row.title, row.id]));
 
@@ -226,6 +230,7 @@ async function seed(db: DbClient) {
     id: otherWorkspace.id,
     name: "外部工作空间",
     slug: "outside-workspace",
+    prefix: "OUTS",
     ownerId: outsider.id,
     joinCode: generateJoinCode(),
   });
@@ -244,6 +249,7 @@ async function seed(db: DbClient) {
   });
   await db.insert(tasks).values({
     workspaceId: otherWorkspace.id,
+    number: nextTaskNumber(),
     projectId: otherProject.id,
     title: "外部工作空间逾期",
     status: "todo",
@@ -491,6 +497,7 @@ describe.skipIf(!hasTestDatabase)("工作空间概览聚合查询", () => {
     const { workspace, owner, riskProject, member, idByTitle } = await seed(db);
     await db.insert(tasks).values({
       workspaceId: workspace.id,
+      number: nextTaskNumber(),
       projectId: riskProject.id,
       title: "未来任务",
       status: "todo",
@@ -574,6 +581,7 @@ describe.skipIf(!hasTestDatabase)("工作空间概览聚合查询", () => {
     await db.insert(tasks).values(
       Array.from({ length: 12 }, (_, index) => ({
         workspaceId: workspace.id,
+        number: nextTaskNumber(),
         projectId: riskProject.id,
         title: `补充任务 ${index + 1}`,
         status: "todo" as const,
@@ -614,6 +622,7 @@ describe.skipIf(!hasTestDatabase)("工作空间概览聚合查询", () => {
     const { workspace, owner, riskProject, member } = await seed(db);
     await db.insert(tasks).values({
       workspaceId: workspace.id,
+      number: nextTaskNumber(),
       projectId: riskProject.id,
       title: "未来任务",
       status: "todo",
@@ -651,6 +660,7 @@ describe.skipIf(!hasTestDatabase)("工作空间概览聚合查询", () => {
       id: workspace.id,
       name: "空工作空间",
       slug: workspace.slug,
+      prefix: "EMPT",
       ownerId: owner.id,
       joinCode: generateJoinCode(),
     });
@@ -744,3 +754,9 @@ describe.skipIf(!hasTestDatabase)("工作空间概览聚合查询", () => {
     });
   });
 });
+
+let testTaskNumberSeq = 0;
+function nextTaskNumber(): number {
+  testTaskNumberSeq += 1;
+  return testTaskNumberSeq;
+}

@@ -168,7 +168,7 @@ describe.skipIf(!hasTestDatabase)("mcp token tool grants and data bounds", () =>
   beforeEach(async () => {
     db = await setupTestDb();
     actor = await createUser(db, "mcp20-actor");
-    boundWorkspace = await createWorkspace({ name: "Bound Crew" }, actor.id, db);
+    boundWorkspace = await createWorkspace({ prefix: nextTestPrefix(), name: "Bound Crew" }, actor.id, db);
     p1 = await createProject({ workspaceId: boundWorkspace.id, actorId: actor.id, name: "Alpha" }, db);
     p2 = await createProject({ workspaceId: boundWorkspace.id, actorId: actor.id, name: "Beta" }, db);
 
@@ -205,7 +205,7 @@ describe.skipIf(!hasTestDatabase)("mcp token tool grants and data bounds", () =>
     });
 
     const otherOwner = await createUser(db, "mcp20-other-owner");
-    const otherWorkspace = await createWorkspace({ name: "Foreign Crew" }, otherOwner.id, db);
+    const otherWorkspace = await createWorkspace({ prefix: nextTestPrefix(), name: "Foreign Crew" }, otherOwner.id, db);
     await db.insert(workspaceMemberships).values({
       workspaceId: otherWorkspace.id,
       userId: actor.id,
@@ -506,3 +506,9 @@ describe.skipIf(!hasTestDatabase)("mcp token tool grants and data bounds", () =>
     expect([...names].sort()).toEqual(ALL_TOOLS);
   });
 });
+
+let testPrefixSeq = 0;
+function nextTestPrefix(): string {
+  testPrefixSeq += 1;
+  return `P${testPrefixSeq.toString(36).toUpperCase().padStart(2, "0")}`;
+}

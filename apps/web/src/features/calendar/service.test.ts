@@ -71,7 +71,12 @@ async function createWorkspace(
 ) {
   const id = crypto.randomUUID();
   const joinCode = generateJoinCode();
-  await db.insert(workspaces).values({ id, ...input, joinCode });
+  await db.insert(workspaces).values({
+    id,
+    prefix: `W${id.replaceAll("-", "").slice(0, 4).toUpperCase()}`,
+    ...input,
+    joinCode,
+  });
   return { id, ...input };
 }
 
@@ -143,6 +148,7 @@ async function seedCalendar(db: DbClient) {
     // ---- 工作空间网格窗口内 ----
     {
       workspaceId: workspace.id,
+      number: nextTaskNumber(),
       projectId: growth.id,
       title: "周一跨月",
       status: "todo",
@@ -152,6 +158,7 @@ async function seedCalendar(db: DbClient) {
     },
     {
       workspaceId: workspace.id,
+      number: nextTaskNumber(),
       projectId: retention.id,
       title: "月初未指派",
       status: "todo",
@@ -161,6 +168,7 @@ async function seedCalendar(db: DbClient) {
     },
     {
       workspaceId: workspace.id,
+      number: nextTaskNumber(),
       projectId: growth.id,
       title: "本周已完成",
       status: "done",
@@ -170,6 +178,7 @@ async function seedCalendar(db: DbClient) {
     },
     {
       workspaceId: workspace.id,
+      number: nextTaskNumber(),
       projectId: retention.id,
       title: "周日跨月",
       status: "todo",
@@ -179,6 +188,7 @@ async function seedCalendar(db: DbClient) {
     },
     {
       workspaceId: workspace.id,
+      number: nextTaskNumber(),
       projectId: retention.id,
       title: "月内未来",
       status: "todo",
@@ -188,6 +198,7 @@ async function seedCalendar(db: DbClient) {
     },
     {
       workspaceId: workspace.id,
+      number: nextTaskNumber(),
       projectId: growth.id,
       title: "已完成有期",
       status: "done",
@@ -197,6 +208,7 @@ async function seedCalendar(db: DbClient) {
     },
     {
       workspaceId: workspace.id,
+      number: nextTaskNumber(),
       projectId: retention.id,
       title: "月末",
       status: "todo",
@@ -206,6 +218,7 @@ async function seedCalendar(db: DbClient) {
     },
     {
       workspaceId: workspace.id,
+      number: nextTaskNumber(),
       projectId: retention.id,
       title: "下月初",
       status: "todo",
@@ -216,6 +229,7 @@ async function seedCalendar(db: DbClient) {
     // ---- 同日排序：dueDate 相同按 createdAt 降序 ----
     {
       workspaceId: workspace.id,
+      number: nextTaskNumber(),
       projectId: growth.id,
       title: "同日较早创建",
       status: "todo",
@@ -226,6 +240,7 @@ async function seedCalendar(db: DbClient) {
     },
     {
       workspaceId: workspace.id,
+      number: nextTaskNumber(),
       projectId: growth.id,
       title: "同日较晚创建",
       status: "todo",
@@ -236,6 +251,7 @@ async function seedCalendar(db: DbClient) {
     },
     {
       workspaceId: workspace.id,
+      number: nextTaskNumber(),
       projectId: null,
       title: "零散任务",
       status: "todo",
@@ -245,6 +261,7 @@ async function seedCalendar(db: DbClient) {
     },
     {
       workspaceId: workspace.id,
+      number: nextTaskNumber(),
       projectId: retention.id,
       title: "网格末尾",
       status: "todo",
@@ -255,6 +272,7 @@ async function seedCalendar(db: DbClient) {
     // ---- 网格窗口外 ----
     {
       workspaceId: workspace.id,
+      number: nextTaskNumber(),
       projectId: retention.id,
       title: "网格前",
       status: "todo",
@@ -264,6 +282,7 @@ async function seedCalendar(db: DbClient) {
     },
     {
       workspaceId: workspace.id,
+      number: nextTaskNumber(),
       projectId: retention.id,
       title: "网格后",
       status: "todo",
@@ -274,6 +293,7 @@ async function seedCalendar(db: DbClient) {
     // ---- 无截止日期 ----
     {
       workspaceId: workspace.id,
+      number: nextTaskNumber(),
       projectId: growth.id,
       title: "无截止待办",
       status: "todo",
@@ -283,6 +303,7 @@ async function seedCalendar(db: DbClient) {
     },
     {
       workspaceId: workspace.id,
+      number: nextTaskNumber(),
       projectId: retention.id,
       title: "无截止完成",
       status: "done",
@@ -292,6 +313,7 @@ async function seedCalendar(db: DbClient) {
     },
     {
       workspaceId: workspace.id,
+      number: nextTaskNumber(),
       projectId: null,
       title: "零散无截止",
       status: "todo",
@@ -302,6 +324,7 @@ async function seedCalendar(db: DbClient) {
     // ---- 排除项：其他工作空间 ----
     {
       workspaceId: otherWorkspace.id,
+      number: nextTaskNumber(),
       projectId: defense.id,
       title: "外部工作空间任务",
       status: "todo",
@@ -520,3 +543,9 @@ describe.skipIf(!hasTestDatabase)("工作空间日历聚合", () => {
     });
   });
 });
+
+let testTaskNumberSeq = 0;
+function nextTaskNumber(): number {
+  testTaskNumberSeq += 1;
+  return testTaskNumberSeq;
+}

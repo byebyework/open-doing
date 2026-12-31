@@ -210,6 +210,7 @@ async function createWorkspace(db: DbClient, ownerId: string): Promise<string> {
     id,
     name: "测试工作空间",
     slug: `ws-${id.slice(0, 8)}`,
+    prefix: `W${id.replaceAll("-", "").slice(0, 4).toUpperCase()}`,
     joinCode: `jc-${id.slice(0, 8)}`,
     ownerId,
   });

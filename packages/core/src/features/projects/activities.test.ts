@@ -64,7 +64,7 @@ async function setupWorkspace(db: DbClient): Promise<{
 }> {
   sequence += 1;
   const owner = await createUser(db, `owner-${sequence}`);
-  const workspace = await createWorkspace({ name: `Team ${sequence}` }, owner.id, db);
+  const workspace = await createWorkspace({ prefix: nextTestPrefix(), name: `Team ${sequence}` }, owner.id, db);
   return { owner, workspace };
 }
 
@@ -98,7 +98,7 @@ describe.skipIf(!hasTestDatabase)("项目活动基础设施", () => {
 
   it("project_activities / project_comments 建表回环", async () => {
     const user = await createUser(db, "act-owner");
-    const workspace = await createWorkspace({ name: "Act Space" }, user.id, db);
+    const workspace = await createWorkspace({ prefix: nextTestPrefix(), name: "Act Space" }, user.id, db);
     const project = await createProject(
       { workspaceId: workspace.id, actorId: user.id, name: "act-project" },
       db,
@@ -125,7 +125,7 @@ describe.skipIf(!hasTestDatabase)("项目活动基础设施", () => {
 
   it("listProjectTimeline 合并活动与评论按时间倒序，limit 生效", async () => {
     const user = await createUser(db, "tl-owner");
-    const workspace = await createWorkspace({ name: "TL Space" }, user.id, db);
+    const workspace = await createWorkspace({ prefix: nextTestPrefix(), name: "TL Space" }, user.id, db);
     const project = await createProject(
       { workspaceId: workspace.id, actorId: user.id, name: "tl-project" },
       db,
@@ -169,7 +169,7 @@ describe.skipIf(!hasTestDatabase)("项目活动基础设施", () => {
 
   it("actor / author 姓名在读取时解析", async () => {
     const user = await createUser(db, "Act Name");
-    const workspace = await createWorkspace({ name: "Name Space" }, user.id, db);
+    const workspace = await createWorkspace({ prefix: nextTestPrefix(), name: "Name Space" }, user.id, db);
     const project = await createProject(
       { workspaceId: workspace.id, actorId: user.id, name: "name-project" },
       db,
@@ -197,7 +197,7 @@ describe.skipIf(!hasTestDatabase)("项目活动基础设施", () => {
   it("resolveUserRefs / resolveTagRefs 返回已知 id 的 name，未知 id 丢弃", async () => {
     const owner = await createUser(db, "ref-owner");
     const other = await createUser(db, "ref-other");
-    const workspace = await createWorkspace({ name: "Ref Space" }, owner.id, db);
+    const workspace = await createWorkspace({ prefix: nextTestPrefix(), name: "Ref Space" }, owner.id, db);
     await db.insert(tags).values({
       workspaceId: workspace.id,
       name: "Urgent",
@@ -461,7 +461,7 @@ describe.skipIf(!hasTestDatabase)("项目活动基础设施", () => {
 
   it("listProjectTimeline：根评论带 replies 升序，回复不占顶层，reply-to-reply 归根", async () => {
     const user = await createUser(db, "thread-owner");
-    const workspace = await createWorkspace({ name: "Thread Space" }, user.id, db);
+    const workspace = await createWorkspace({ prefix: nextTestPrefix(), name: "Thread Space" }, user.id, db);
     const project = await createProject(
       { workspaceId: workspace.id, actorId: user.id, name: "thread-project" },
       db,
@@ -513,3 +513,9 @@ describe.skipIf(!hasTestDatabase)("项目活动基础设施", () => {
     expect(items[0]?.kind).toBe("comment");
   });
 });
+
+let testPrefixSeq = 0;
+function nextTestPrefix(): string {
+  testPrefixSeq += 1;
+  return `P${testPrefixSeq.toString(36).toUpperCase().padStart(2, "0")}`;
+}

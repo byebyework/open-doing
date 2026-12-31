@@ -97,6 +97,7 @@ async function createWorkspace(
     id,
     name: `workspace-${ownerId.slice(0, 8)}`,
     slug: `workspace-${id.slice(0, 8)}`,
+    prefix: `W${id.replaceAll("-", "").slice(0, 4).toUpperCase()}`,
     joinCode: generateJoinCode(),
     ownerId,
   });

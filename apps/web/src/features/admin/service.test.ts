@@ -87,6 +87,7 @@ async function insertWorkspace(
     id,
     name: input.name,
     slug: input.slug ?? `ws-${id}`,
+    prefix: `W${id.replaceAll("-", "").slice(0, 4).toUpperCase()}`,
     joinCode: id.replaceAll("-", "").slice(0, 8).toUpperCase(),
     ownerId: input.ownerId,
     createdAt: input.createdAt ?? new Date(),
@@ -368,6 +369,7 @@ describe.skipIf(!hasTestDatabase)("admin service", () => {
       await db.insert(tasks).values([
         {
           workspaceId,
+          number: nextTaskNumber(),
           projectId,
           title: "Project task 1",
           dueDate: "2020-01-01",
@@ -375,14 +377,15 @@ describe.skipIf(!hasTestDatabase)("admin service", () => {
         },
         {
           workspaceId,
+          number: nextTaskNumber(),
           projectId,
           title: "Project task 2",
           status: "done",
           dueDate: "2020-01-01",
           createdById: bob,
         },
-        { workspaceId, title: "Loose task 1", createdById: bob },
-        { workspaceId, title: "Loose task 2", createdById: alice },
+        { workspaceId, number: nextTaskNumber(), title: "Loose task 1", createdById: bob },
+        { workspaceId, number: nextTaskNumber(), title: "Loose task 2", createdById: alice },
       ]);
 
       // alice 的 2 个会话（createdAt 显式错开，验证倒序取最近 10 条）。
@@ -538,3 +541,9 @@ describe.skipIf(!hasTestDatabase)("admin service", () => {
     });
   });
 });
+
+let testTaskNumberSeq = 0;
+function nextTaskNumber(): number {
+  testTaskNumberSeq += 1;
+  return testTaskNumberSeq;
+}

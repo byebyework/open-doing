@@ -123,7 +123,7 @@ describe.skipIf(!hasTestDatabase)("mcp project tools", () => {
   beforeEach(async () => {
     db = await setupTestDb();
     actor = await createUser(db, "mcp16-actor");
-    actorWorkspace = await createWorkspace({ name: "MCP16 Fixtures" }, actor.id, db);
+    actorWorkspace = await createWorkspace({ prefix: nextTestPrefix(), name: "MCP16 Fixtures" }, actor.id, db);
   });
 
   afterAll(async () => {
@@ -184,7 +184,7 @@ describe.skipIf(!hasTestDatabase)("mcp project tools", () => {
       db,
     );
     const stranger = await createUser(db, "mcp16-stranger");
-    const otherWorkspace = await createWorkspace({ name: "Foreign Squad" }, stranger.id, db);
+    const otherWorkspace = await createWorkspace({ prefix: nextTestPrefix(), name: "Foreign Squad" }, stranger.id, db);
     const foreignProject = await createProject(
       { workspaceId: otherWorkspace.id, actorId: stranger.id, name: "Theirs" },
       db,
@@ -212,7 +212,7 @@ describe.skipIf(!hasTestDatabase)("mcp project tools", () => {
   });
 
   it("get_project returns members with their real workspace roles", async () => {
-    const workspace = await createWorkspace({ name: "Role Crew" }, actor.id, db);
+    const workspace = await createWorkspace({ prefix: nextTestPrefix(), name: "Role Crew" }, actor.id, db);
     const teammate = await createUser(db, "mcp16-teammate");
     await db.insert(workspaceMemberships).values({
       workspaceId: workspace.id,
@@ -251,7 +251,7 @@ describe.skipIf(!hasTestDatabase)("mcp project tools", () => {
 
   it("get_project answers a non-member workspace's project and a random uuid with the same error code", async () => {
     const stranger = await createUser(db, "mcp16-stranger");
-    const otherWorkspace = await createWorkspace({ name: "Foreign Squad" }, stranger.id, db);
+    const otherWorkspace = await createWorkspace({ prefix: nextTestPrefix(), name: "Foreign Squad" }, stranger.id, db);
     const otherProject = await createProject(
       { workspaceId: otherWorkspace.id, actorId: stranger.id, name: "Foreign Work" },
       db,
@@ -273,3 +273,9 @@ describe.skipIf(!hasTestDatabase)("mcp project tools", () => {
     expect(codes[1]).toBe(codes[0]);
   });
 });
+
+let testPrefixSeq = 0;
+function nextTestPrefix(): string {
+  testPrefixSeq += 1;
+  return `P${testPrefixSeq.toString(36).toUpperCase().padStart(2, "0")}`;
+}

@@ -56,6 +56,7 @@ async function seed(db: DbClient) {
     id: workspace.id,
     name: "增长突击队",
     slug: workspace.slug,
+    prefix: "GROW",
     ownerId: owner.id,
     joinCode: generateJoinCode(),
   });
@@ -79,6 +80,7 @@ async function seed(db: DbClient) {
   await db.insert(tasks).values({
     id: projectTask.id,
     workspaceId: workspace.id,
+    number: nextTaskNumber(),
     projectId: workspaceProject.id,
     title: "上线落地页",
     createdById: owner.id,
@@ -88,6 +90,7 @@ async function seed(db: DbClient) {
   await db.insert(tasks).values({
     id: looseTask.id,
     workspaceId: workspace.id,
+    number: nextTaskNumber(),
     title: "写周报",
     createdById: member.id,
     assigneeId: member.id,
@@ -328,6 +331,7 @@ describe.skipIf(!hasTestDatabase)("通知查询与已读 service", () => {
       id: otherWorkspace.id,
       name: "效率工程部",
       slug: "efficiency-lab",
+      prefix: "EFFI",
       ownerId: owner.id,
       joinCode: generateJoinCode(),
     });
@@ -437,3 +441,9 @@ describe("buildNotificationHref", () => {
     });
   }
 });
+
+let testTaskNumberSeq = 0;
+function nextTaskNumber(): number {
+  testTaskNumberSeq += 1;
+  return testTaskNumberSeq;
+}

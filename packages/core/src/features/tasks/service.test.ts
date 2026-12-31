@@ -90,7 +90,7 @@ async function setupWorkspace(db: DbClient): Promise<{
   workspace: { id: string; slug: string };
 }> {
   const owner = await createUser(db, uniqueName("owner"));
-  const workspace = await createWorkspace({ name: uniqueName("Workspace") }, owner.id, db);
+  const workspace = await createWorkspace({ prefix: nextTestPrefix(), name: uniqueName("Workspace") }, owner.id, db);
   return { owner, workspace };
 }
 
@@ -1386,6 +1386,7 @@ describe.skipIf(!hasTestDatabase)("任务 service", () => {
       await db.insert(tasks).values({
         id: row.id,
         workspaceId: workspace.id,
+        number: nextTaskNumber(),
         projectId: project.id,
         title: "孤儿任务",
         assigneeId: null,
@@ -1817,6 +1818,7 @@ describe.skipIf(!hasTestDatabase)("任务 service", () => {
       const { workspace, project, guest } = await setupGuestScenario();
       await db.insert(tasks).values({
         workspaceId: workspace.id,
+        number: nextTaskNumber(),
         projectId: project.id,
         title: "直插指派给游客",
         status: "todo",
@@ -2093,7 +2095,7 @@ describe.skipIf(!hasTestDatabase)("任务 service", () => {
   describe("listMyTasks", () => {
     it("跨 workspace 聚合指派给我的任务；workspaceSlug 取代 spaceRef/spaceKind", async () => {
       const actor = await createUser(db, uniqueName("actor"));
-      const ownWorkspace = await createWorkspace({ name: uniqueName("Own") }, actor.id, db);
+      const ownWorkspace = await createWorkspace({ prefix: nextTestPrefix(), name: uniqueName("Own") }, actor.id, db);
       const ownProject = await createProject(
         { workspaceId: ownWorkspace.id, actorId: actor.id, name: uniqueName("OwnProj") },
         db,
@@ -2154,6 +2156,7 @@ describe.skipIf(!hasTestDatabase)("任务 service", () => {
         .insert(tasks)
         .values({
           workspaceId: foreign.workspace.id,
+          number: nextTaskNumber(),
           projectId: foreign.project.id,
           title: "Foreign assigned",
           status: "todo",
@@ -2293,7 +2296,7 @@ describe.skipIf(!hasTestDatabase)("任务 service", () => {
 
     it("workspaceId / projectIds 范围参数把结果压到指定工作空间与项目", async () => {
       const actor = await createUser(db, uniqueName("actor"));
-      const workspaceA = await createWorkspace({ name: uniqueName("A") }, actor.id, db);
+      const workspaceA = await createWorkspace({ prefix: nextTestPrefix(), name: uniqueName("A") }, actor.id, db);
       const projectA1 = await createProject(
         { workspaceId: workspaceA.id, actorId: actor.id, name: uniqueName("ProjA1") },
         db,
@@ -2473,3 +2476,15 @@ describe.skipIf(!hasTestDatabase)("任务 service", () => {
     });
   });
 });
+
+let testTaskNumberSeq = 0;
+function nextTaskNumber(): number {
+  testTaskNumberSeq += 1;
+  return testTaskNumberSeq;
+}
+
+let testPrefixSeq = 0;
+function nextTestPrefix(): string {
+  testPrefixSeq += 1;
+  return `P${testPrefixSeq.toString(36).toUpperCase().padStart(2, "0")}`;
+}

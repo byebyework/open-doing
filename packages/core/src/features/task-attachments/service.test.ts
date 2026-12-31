@@ -140,7 +140,7 @@ describe.skipIf(!hasTestDatabase)("task attachment service", () => {
 
   it("validates size and type before touching storage", async () => {
     const owner = await createUser(db, uniqueName("owner"));
-    const workspace = await createWorkspace({ name: uniqueName("Workspace") }, owner.id, db);
+    const workspace = await createWorkspace({ prefix: nextTestPrefix(), name: uniqueName("Workspace") }, owner.id, db);
     const task = await createTask(
       { workspaceId: workspace.id, actorId: owner.id, title: "工作空间任务" },
       db,
@@ -172,7 +172,7 @@ describe.skipIf(!hasTestDatabase)("task attachment service", () => {
   it("uploads, lists and downloads a workspace task attachment for its owner; outsiders notFound", async () => {
     const owner = await createUser(db, uniqueName("owner"));
     const stranger = await createUser(db, uniqueName("stranger"));
-    const workspace = await createWorkspace({ name: uniqueName("Workspace") }, owner.id, db);
+    const workspace = await createWorkspace({ prefix: nextTestPrefix(), name: uniqueName("Workspace") }, owner.id, db);
     const task = await createTask(
       { workspaceId: workspace.id, actorId: owner.id, title: "工作空间任务" },
       db,
@@ -217,7 +217,7 @@ describe.skipIf(!hasTestDatabase)("task attachment service", () => {
     const owner = await createUser(db, uniqueName("workspace-owner"));
     const uploader = await createUser(db, uniqueName("uploader"));
     const otherMember = await createUser(db, uniqueName("other-member"));
-    const workspace = await createWorkspace({ name: uniqueName("Workspace") }, owner.id, db);
+    const workspace = await createWorkspace({ prefix: nextTestPrefix(), name: uniqueName("Workspace") }, owner.id, db);
     const project = await createProject(
       { workspaceId: workspace.id, actorId: owner.id, name: uniqueName("Project") },
       db,
@@ -272,7 +272,7 @@ describe.skipIf(!hasTestDatabase)("task attachment service", () => {
   it("allows whitelisted guests to list/download project task attachments but rejects upload and delete", async () => {
     const owner = await createUser(db, uniqueName("workspace-owner"));
     const guest = await createUser(db, uniqueName("guest"));
-    const workspace = await createWorkspace({ name: uniqueName("Workspace") }, owner.id, db);
+    const workspace = await createWorkspace({ prefix: nextTestPrefix(), name: uniqueName("Workspace") }, owner.id, db);
     const project = await createProject(
       { workspaceId: workspace.id, actorId: owner.id, name: uniqueName("Project") },
       db,
@@ -370,7 +370,7 @@ describe.skipIf(!hasTestDatabase)("task attachment service", () => {
 
   it("removes the uploaded object when database insertion fails", async () => {
     const owner = await createUser(db, uniqueName("owner"));
-    const workspace = await createWorkspace({ name: uniqueName("Workspace") }, owner.id, db);
+    const workspace = await createWorkspace({ prefix: nextTestPrefix(), name: uniqueName("Workspace") }, owner.id, db);
     const task = await createTask(
       { workspaceId: workspace.id, actorId: owner.id, title: "工作空间任务" },
       db,
@@ -396,3 +396,9 @@ describe.skipIf(!hasTestDatabase)("task attachment service", () => {
     expect(storage.store.size).toBe(0);
   });
 });
+
+let testPrefixSeq = 0;
+function nextTestPrefix(): string {
+  testPrefixSeq += 1;
+  return `P${testPrefixSeq.toString(36).toUpperCase().padStart(2, "0")}`;
+}

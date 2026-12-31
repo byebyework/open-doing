@@ -153,6 +153,7 @@ describe.skipIf(!hasTestDatabase)("disabled account sign-in", () => {
         return {
           name: `blocker-${n}`,
           slug: n === 1 ? base : `${base}-${n}`,
+          prefix: `B${String(n).padStart(2, "0")}`,
           joinCode: `block-${String(n).padStart(3, "0")}`,
           ownerId,
         };

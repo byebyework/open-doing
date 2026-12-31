@@ -52,7 +52,7 @@ async function setupWorkspace(db: DbClient): Promise<{
 }> {
   sequence += 1;
   const owner = await insertUser(db, `tagowner-${sequence}`);
-  const workspace = await createWorkspace({ name: `Tag Space ${sequence}` }, owner.id, db);
+  const workspace = await createWorkspace({ prefix: nextTestPrefix(), name: `Tag Space ${sequence}` }, owner.id, db);
   return { owner, workspace };
 }
 
@@ -249,3 +249,9 @@ describe.skipIf(!hasTestDatabase)("标签 service（工作空间权限与可见�
     expect(() => assertTagsBelongToSpace([tag!], { workspaceId: second.workspace.id })).not.toThrow();
   });
 });
+
+let testPrefixSeq = 0;
+function nextTestPrefix(): string {
+  testPrefixSeq += 1;
+  return `P${testPrefixSeq.toString(36).toUpperCase().padStart(2, "0")}`;
+}

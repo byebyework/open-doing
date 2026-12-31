@@ -69,7 +69,7 @@ async function seedWorkspace(db: DbClient) {
   const outsider = await createUser(db, "outsider", "外部人");
   const otherOwner = await createUser(db, "other-owner");
 
-  const workspace = await createWorkspace({ name: "增长突击队" }, owner.id, db);
+  const workspace = await createWorkspace({ prefix: nextTestPrefix(), name: "增长突击队" }, owner.id, db);
   await db.insert(workspaceMemberships).values([
     { workspaceId: workspace.id, userId: admin.id, role: "admin" },
     { workspaceId: workspace.id, userId: member.id, role: "member" },
@@ -78,7 +78,7 @@ async function seedWorkspace(db: DbClient) {
   const projectA = await createProject(db, workspace.id, "alpha");
   const projectB = await createProject(db, workspace.id, "beta");
 
-  const otherWorkspace = await createWorkspace({ name: "外部工作空间" }, otherOwner.id, db);
+  const otherWorkspace = await createWorkspace({ prefix: nextTestPrefix(), name: "外部工作空间" }, otherOwner.id, db);
   const otherProject = await createProject(db, otherWorkspace.id, "other");
 
   return { owner, admin, member, outsider, workspace, projectA, projectB, otherWorkspace, otherProject };
@@ -495,3 +495,9 @@ describe.skipIf(!hasTestDatabase)("邀请 service", () => {
     expect(received[0]!.memberAvatars).toHaveLength(3);
   });
 });
+
+let testPrefixSeq = 0;
+function nextTestPrefix(): string {
+  testPrefixSeq += 1;
+  return `P${testPrefixSeq.toString(36).toUpperCase().padStart(2, "0")}`;
+}

@@ -43,7 +43,7 @@ async function setupWorkspace(db: DbClient): Promise<{
 }> {
   workspaceSequence += 1;
   const owner = await createUser(db, `tag-owner-${workspaceSequence}`);
-  const workspace = await createWorkspace({ name: `Tag Squad ${workspaceSequence}` }, owner.id, db);
+  const workspace = await createWorkspace({ prefix: nextTestPrefix(), name: `Tag Squad ${workspaceSequence}` }, owner.id, db);
   return { owner, workspace };
 }
 
@@ -142,7 +142,7 @@ describe.skipIf(!hasTestDatabase)("标签池 service", () => {
   it("同工作空间同名被拒（tagNameDuplicate）；不同工作空间互不影响", async () => {
     const { owner, workspace } = await setupWorkspace(db);
     const otherOwner = await createUser(db, "tag-other-owner");
-    const other = await createWorkspace({ name: `Other ${workspaceSequence}` }, otherOwner.id, db);
+    const other = await createWorkspace({ prefix: nextTestPrefix(), name: `Other ${workspaceSequence}` }, otherOwner.id, db);
     await createTag(
       { workspaceId: workspace.id, actorId: owner.id, name: "调研", color: "purple" },
       db,
@@ -273,7 +273,7 @@ describe.skipIf(!hasTestDatabase)("标签类型与描述（T2）", () => {
 
   it("createTag 接受 type 与 description；默认 task", async () => {
     const owner = await createUser(db, `t2-owner-${(seq += 1)}`);
-    const workspace = await createWorkspace({ name: `T2Ws${seq}` }, owner.id, db);
+    const workspace = await createWorkspace({ prefix: nextTestPrefix(), name: `T2Ws${seq}` }, owner.id, db);
     const taskTag = await createTag(
       { workspaceId: workspace.id, actorId: owner.id, name: "T", color: "purple" },
       db,
@@ -295,7 +295,7 @@ describe.skipIf(!hasTestDatabase)("标签类型与描述（T2）", () => {
 
   it("updateTag 不可改类型；description 可更新与清空", async () => {
     const owner = await createUser(db, `t2-upd-${(seq += 1)}`);
-    const workspace = await createWorkspace({ name: `T2Upd${seq}` }, owner.id, db);
+    const workspace = await createWorkspace({ prefix: nextTestPrefix(), name: `T2Upd${seq}` }, owner.id, db);
     const tag = await createTag(
       {
         workspaceId: workspace.id,
@@ -323,7 +323,7 @@ describe.skipIf(!hasTestDatabase)("标签类型与描述（T2）", () => {
 
   it("description 超长被拒（descriptionTooLong）", async () => {
     const owner = await createUser(db, `t2-len-${(seq += 1)}`);
-    const workspace = await createWorkspace({ name: `T2Len${seq}` }, owner.id, db);
+    const workspace = await createWorkspace({ prefix: nextTestPrefix(), name: `T2Len${seq}` }, owner.id, db);
     await expect(
       createTag(
         {
@@ -341,7 +341,7 @@ describe.skipIf(!hasTestDatabase)("标签类型与描述（T2）", () => {
   it("双口径计数：任务标签计 task_tags，项目标签计 project_tags", async () => {
     seq += 1;
     const owner = await createUser(db, `t2-cnt-${seq}`);
-    const workspace = await createWorkspace({ name: `T2Cnt${seq}` }, owner.id, db);
+    const workspace = await createWorkspace({ prefix: nextTestPrefix(), name: `T2Cnt${seq}` }, owner.id, db);
     const project = await createProject(
       { workspaceId: workspace.id, actorId: owner.id, name: `T2Proj${seq}` },
       db,
@@ -384,7 +384,7 @@ describe.skipIf(!hasTestDatabase)("编辑推进 updatedAt（终审）", () => {
 
   it("改名后 updatedAt 晚于 createdAt", async () => {
     const owner = await createUser(db, `t-edit-${(seq += 1)}`);
-    const workspace = await createWorkspace({ name: `TEdit${seq}` }, owner.id, db);
+    const workspace = await createWorkspace({ prefix: nextTestPrefix(), name: `TEdit${seq}` }, owner.id, db);
     const tag = await createTag(
       { workspaceId: workspace.id, actorId: owner.id, name: "EditMe", color: "purple" },
       db,
@@ -398,3 +398,9 @@ describe.skipIf(!hasTestDatabase)("编辑推进 updatedAt（终审）", () => {
     );
   });
 });
+
+let testPrefixSeq = 0;
+function nextTestPrefix(): string {
+  testPrefixSeq += 1;
+  return `P${testPrefixSeq.toString(36).toUpperCase().padStart(2, "0")}`;
+}

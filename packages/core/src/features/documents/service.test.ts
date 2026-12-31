@@ -88,7 +88,7 @@ async function setupFixture(db: DbClient): Promise<Fixture> {
   const chenmo = await createUser(db, uniqueName("chenmo"));
   const guest = await createUser(db, uniqueName("guest"));
 
-  const workspace = await createWorkspace({ name: uniqueName("Workspace") }, linxia.id, db);
+  const workspace = await createWorkspace({ prefix: nextTestPrefix(), name: uniqueName("Workspace") }, linxia.id, db);
   await db
     .insert(workspaceMemberships)
     .values({ workspaceId: workspace.id, userId: chenmo.id, role: "member" });
@@ -109,7 +109,7 @@ async function setupFixture(db: DbClient): Promise<Fixture> {
     .insert(workspaceGuestProjects)
     .values({ membershipId: guestMembership!.id, projectId: project.id });
 
-  const otherWorkspace = await createWorkspace({ name: uniqueName("Other") }, chenmo.id, db);
+  const otherWorkspace = await createWorkspace({ prefix: nextTestPrefix(), name: uniqueName("Other") }, chenmo.id, db);
   const otherProject = await createProject(
     { workspaceId: otherWorkspace.id, actorId: chenmo.id, name: uniqueName("OtherProject") },
     db,
@@ -1506,3 +1506,9 @@ describe.skipIf(!hasTestDatabase)("文档 service", () => {
     });
   });
 });
+
+let testPrefixSeq = 0;
+function nextTestPrefix(): string {
+  testPrefixSeq += 1;
+  return `P${testPrefixSeq.toString(36).toUpperCase().padStart(2, "0")}`;
+}

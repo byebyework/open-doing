@@ -79,6 +79,7 @@ async function createWorkspace(
     id,
     name: input.name,
     slug: input.slug,
+    prefix: `W${id.replaceAll("-", "").slice(0, 4).toUpperCase()}`,
     ownerId: input.ownerId,
     joinCode: generateJoinCode(),
   });
@@ -145,6 +146,7 @@ async function seedActionFixture(db: DbClient) {
     // ---- 窗口外两条 ----
     {
       workspaceId: workspace.id,
+      number: nextTaskNumber(),
       projectId: project.id,
       title: "较早完成",
       status: "done",
@@ -155,6 +157,7 @@ async function seedActionFixture(db: DbClient) {
     },
     {
       workspaceId: workspace.id,
+      number: nextTaskNumber(),
       projectId: project.id,
       title: "较晚完成",
       status: "done",
@@ -166,6 +169,7 @@ async function seedActionFixture(db: DbClient) {
     // ---- 窗口内 / 未完成（都不应返回） ----
     {
       workspaceId: workspace.id,
+      number: nextTaskNumber(),
       projectId: project.id,
       title: "近期完成",
       status: "done",
@@ -175,6 +179,7 @@ async function seedActionFixture(db: DbClient) {
     },
     {
       workspaceId: workspace.id,
+      number: nextTaskNumber(),
       projectId: project.id,
       title: "未完成任务",
       status: "todo",
@@ -261,6 +266,7 @@ describe.skipIf(!hasTestDatabase)("展开取数 action（getOlderDoneTasksAction
     });
     await db.insert(tasks).values({
       workspaceId: workspace.id,
+      number: nextTaskNumber(),
       projectId: second.id,
       title: "第二个项目较早完成",
       status: "done",
@@ -310,6 +316,7 @@ describe.skipIf(!hasTestDatabase)("展开取数 action（getOlderDoneTasksAction
     const { alice, workspace, project } = await seedActionFixture(db);
     await db.insert(tasks).values({
       workspaceId: workspace.id,
+      number: nextTaskNumber(),
       projectId: project.id,
       title: "未指派较早完成",
       status: "done",
@@ -343,6 +350,7 @@ describe.skipIf(!hasTestDatabase)("展开取数 action（getOlderDoneTasksAction
     await db.insert(tasks).values([
       {
         workspaceId: workspace.id,
+        number: nextTaskNumber(),
         projectId: project.id,
         title: "组合过滤未指派较早完成",
         status: "done",
@@ -353,6 +361,7 @@ describe.skipIf(!hasTestDatabase)("展开取数 action（getOlderDoneTasksAction
       },
       {
         workspaceId: workspace.id,
+        number: nextTaskNumber(),
         projectId: project.id,
         title: "组合过滤 bob 指派较早完成",
         status: "done",
@@ -395,3 +404,9 @@ describe.skipIf(!hasTestDatabase)("展开取数 action（getOlderDoneTasksAction
     expect(empty).toEqual({ ok: false, errors: { form: "操作失败，请稍后重试" } });
   });
 });
+
+let testTaskNumberSeq = 0;
+function nextTaskNumber(): number {
+  testTaskNumberSeq += 1;
+  return testTaskNumberSeq;
+}

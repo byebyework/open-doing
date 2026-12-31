@@ -31,12 +31,14 @@ export function isUniqueViolation(error: unknown): boolean {
 export type UniqueKey =
   | "users_username_unique"
   | "users_email_unique"
-  | "users_phone_unique";
+  | "users_phone_unique"
+  | "workspaces_owner_id_prefix_unique";
 
 const UNIQUE_KEYS: readonly UniqueKey[] = [
   "users_username_unique",
   "users_email_unique",
   "users_phone_unique",
+  "workspaces_owner_id_prefix_unique",
 ];
 
 /**

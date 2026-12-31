@@ -124,7 +124,7 @@ describe.skipIf(!hasTestDatabase)("mcp write tools", () => {
   beforeEach(async () => {
     db = await setupTestDb();
     actor = await createUser(db, "mcp19-actor");
-    actorWorkspace = await createWorkspace({ name: "MCP19 Fixtures" }, actor.id, db);
+    actorWorkspace = await createWorkspace({ prefix: nextTestPrefix(), name: "MCP19 Fixtures" }, actor.id, db);
   });
 
   afterAll(async () => {
@@ -234,7 +234,7 @@ describe.skipIf(!hasTestDatabase)("mcp write tools", () => {
 
   it("update_task and add_task_comment refuse other workspaces' tasks with the same taskNotFound code as get_task", async () => {
     const stranger = await createUser(db, "mcp19-stranger");
-    const otherWorkspace = await createWorkspace({ name: "Foreign Squad" }, stranger.id, db);
+    const otherWorkspace = await createWorkspace({ prefix: nextTestPrefix(), name: "Foreign Squad" }, stranger.id, db);
     const otherProject = await createProject(
       { workspaceId: otherWorkspace.id, actorId: stranger.id, name: "Foreign Work" },
       db,
@@ -275,7 +275,7 @@ describe.skipIf(!hasTestDatabase)("mcp write tools", () => {
   });
 
   it("update_task marks my workspace task done and completedAt persists into list_my_tasks", async () => {
-    const workspace = await createWorkspace({ name: "Ship Crew" }, actor.id, db);
+    const workspace = await createWorkspace({ prefix: nextTestPrefix(), name: "Ship Crew" }, actor.id, db);
     const project = await createProject(
       { workspaceId: workspace.id, actorId: actor.id, name: "Launch" },
       db,
@@ -345,7 +345,7 @@ describe.skipIf(!hasTestDatabase)("mcp write tools", () => {
 
   it("update_task maps the service task:edit denial to keyed errors.forbidden", async () => {
     const owner = await createUser(db, "mcp19-owner");
-    const workspace = await createWorkspace({ name: "Member Crew" }, owner.id, db);
+    const workspace = await createWorkspace({ prefix: nextTestPrefix(), name: "Member Crew" }, owner.id, db);
     await db.insert(workspaceMemberships).values({
       workspaceId: workspace.id,
       userId: actor.id,
@@ -403,3 +403,9 @@ describe.skipIf(!hasTestDatabase)("mcp write tools", () => {
     expect(result.content[0]!.text).toBe(t("tasks.dueDateFormat"));
   });
 });
+
+let testPrefixSeq = 0;
+function nextTestPrefix(): string {
+  testPrefixSeq += 1;
+  return `P${testPrefixSeq.toString(36).toUpperCase().padStart(2, "0")}`;
+}

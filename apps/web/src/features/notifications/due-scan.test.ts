@@ -55,6 +55,7 @@ async function seed(
     id: workspace.id,
     name: "增长突击队",
     slug: "growth-squad",
+    prefix: "GROW",
     ownerId: owner.id,
     joinCode: generateJoinCode(),
   });
@@ -83,6 +84,7 @@ async function createTask(
   await db.insert(tasks).values({
     id,
     workspaceId: input.workspaceId,
+    number: nextTaskNumber(),
     projectId: input.projectId ?? null,
     title: input.title ?? "任务",
     status: input.status ?? "todo",
@@ -388,3 +390,9 @@ describe("shanghaiToday", () => {
     expect(shanghaiToday(new Date("2026-10-24T02:00:00Z"))).toBe("2026-10-24");
   });
 });
+
+let testTaskNumberSeq = 0;
+function nextTaskNumber(): number {
+  testTaskNumberSeq += 1;
+  return testTaskNumberSeq;
+}

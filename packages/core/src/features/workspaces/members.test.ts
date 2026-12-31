@@ -57,7 +57,7 @@ async function createTask(
   input: { workspaceId: string; projectId: string | null; title: string; assigneeId: string; createdById: string },
 ): Promise<string> {
   const id = crypto.randomUUID();
-  await db.insert(tasks).values({ id, ...input });
+  await db.insert(tasks).values({ id, ...input, number: nextTaskNumber() });
   return id;
 }
 
@@ -67,7 +67,7 @@ async function seedWorkspace(db: DbClient) {
   const member = await createUser(db, "member");
   const outsider = await createUser(db, "outsider");
 
-  const workspace = await createWorkspace({ name: "Growth Squad" }, owner.id, db);
+  const workspace = await createWorkspace({ prefix: nextTestPrefix(), name: "Growth Squad" }, owner.id, db);
   const [adminMembership] = await db
     .insert(workspaceMemberships)
     .values({ workspaceId: workspace.id, userId: admin.id, role: "admin" })
@@ -80,7 +80,7 @@ async function seedWorkspace(db: DbClient) {
   const projectA = await createProject(db, workspace.id, "alpha");
   const projectB = await createProject(db, workspace.id, "beta");
 
-  const otherWorkspace = await createWorkspace({ name: "Other Workspace" }, outsider.id, db);
+  const otherWorkspace = await createWorkspace({ prefix: nextTestPrefix(), name: "Other Workspace" }, outsider.id, db);
   const otherProject = await createProject(db, otherWorkspace.id, "other");
 
   return {
@@ -615,3 +615,15 @@ describe.skipIf(!hasTestDatabase)("changeMemberRole 并发", () => {
     ).toBeGreaterThanOrEqual(1);
   });
 });
+
+let testTaskNumberSeq = 0;
+function nextTaskNumber(): number {
+  testTaskNumberSeq += 1;
+  return testTaskNumberSeq;
+}
+
+let testPrefixSeq = 0;
+function nextTestPrefix(): string {
+  testPrefixSeq += 1;
+  return `P${testPrefixSeq.toString(36).toUpperCase().padStart(2, "0")}`;
+}

@@ -737,7 +737,11 @@
     "changeRoleTitle": "更改「{name}」的角色",
     "roleChangeSaved": "角色已更新",
     "approveJoinTitle": "通过加入申请",
-    "approveJoinIntro": "通过「{name}」的申请，并选择加入的角色。"
+    "approveJoinIntro": "通过「{name}」的申请，并选择加入的角色。",
+    "prefixInvalid": "前缀需为 2–5 位大写字母或数字，且以字母开头",
+    "prefixTaken": "该前缀已被你的其它工作空间使用",
+    "transferPrefixConflict": "受让人已拥有同前缀的工作空间，无法转让",
+    "prefixUpdateFailed": "保存工作空间前缀失败，请稍后重试"
   },
   "tags": {
     "manageTags": "管理标签",

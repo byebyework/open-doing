@@ -52,6 +52,7 @@ async function createWorkspace(ownerId: string): Promise<string> {
     id,
     name: "文档测试工作空间",
     slug: `t-${id.slice(0, 8)}`,
+    prefix: `W${id.replaceAll("-", "").slice(0, 4).toUpperCase()}`,
     joinCode: `jc-${id.slice(0, 8)}`,
     ownerId,
   });
@@ -80,6 +81,7 @@ async function createTask(
   await db.insert(tasks).values({
     id,
     workspaceId,
+    number: nextTaskNumber(),
     projectId,
     title: "文档测试任务",
     createdById,
@@ -270,3 +272,9 @@ describe.skipIf(!hasTestDatabase)("documents 表约束", () => {
     expect(await db.select().from(documentPins)).toHaveLength(0);
   });
 });
+
+let testTaskNumberSeq = 0;
+function nextTaskNumber(): number {
+  testTaskNumberSeq += 1;
+  return testTaskNumberSeq;
+}

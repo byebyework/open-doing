@@ -50,6 +50,7 @@ async function createWorkspace(db: DbClient, ownerId: string, slug: string) {
     id,
     name: `workspace-${slug}`,
     slug,
+    prefix: `W${id.replaceAll("-", "").slice(0, 4).toUpperCase()}`,
     ownerId,
     joinCode: generateJoinCode(),
   });
@@ -77,7 +78,7 @@ async function createTask(
   input: Omit<typeof tasks.$inferInsert, "id" | "createdById"> & { createdById: string },
 ) {
   const id = crypto.randomUUID();
-  await db.insert(tasks).values({ id, ...input });
+  await db.insert(tasks).values({ id, ...input, number: nextTaskNumber() });
   return { id, ...input };
 }
 
@@ -400,3 +401,9 @@ describe.skipIf(!hasTestDatabase)("工作空间看板", () => {
     ).toEqual([]);
   });
 });
+
+let testTaskNumberSeq = 0;
+function nextTaskNumber(): number {
+  testTaskNumberSeq += 1;
+  return testTaskNumberSeq;
+}

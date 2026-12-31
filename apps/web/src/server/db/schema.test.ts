@@ -71,6 +71,7 @@ describe.skipIf(!hasTestDatabase)("数据库 schema", () => {
       id,
       name: `测试工作空间 ${workspaceSeq}`,
       slug: `test-workspace-${workspaceSeq}`,
+      prefix: `W${String(workspaceSeq).padStart(2, "0")}`,
       ownerId,
       joinCode,
     });
@@ -87,6 +88,7 @@ describe.skipIf(!hasTestDatabase)("数据库 schema", () => {
     await db.insert(tasks).values({
       id,
       workspaceId: input.workspaceId,
+      number: nextTaskNumber(),
       projectId: input.projectId ?? null,
       title: "测试任务",
       status: "todo",
@@ -321,6 +323,7 @@ describe.skipIf(!hasTestDatabase)("数据库 schema", () => {
       db.insert(workspaces).values({
         name: "重复入群码工作空间",
         slug: "duplicate-join-code",
+        prefix: "DUP",
         ownerId: owner.id,
         joinCode: first.joinCode,
       }),
@@ -514,3 +517,9 @@ describe("better-auth 表结构（schema 元数据）", () => {
     expect(indexNames(verifications)).toContain("verifications_identifier_idx");
   });
 });
+
+let testTaskNumberSeq = 0;
+function nextTaskNumber(): number {
+  testTaskNumberSeq += 1;
+  return testTaskNumberSeq;
+}

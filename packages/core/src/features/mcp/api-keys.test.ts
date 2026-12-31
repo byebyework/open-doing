@@ -56,6 +56,7 @@ async function createWorkspace(
     id,
     name,
     slug,
+    prefix: `W${id.replaceAll("-", "").slice(0, 4).toUpperCase()}`,
     joinCode: generateJoinCode(),
     ownerId,
   });

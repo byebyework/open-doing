@@ -50,7 +50,7 @@ async function setupWorkspace(db: DbClient): Promise<{
 }> {
   workspaceSequence += 1;
   const owner = await createUser(db, `owner-${workspaceSequence}`);
-  const workspace = await createWorkspace({ name: `Growth Squad ${workspaceSequence}` }, owner.id, db);
+  const workspace = await createWorkspace({ prefix: nextTestPrefix(), name: `Growth Squad ${workspaceSequence}` }, owner.id, db);
   return { owner, workspace };
 }
 
@@ -477,3 +477,9 @@ describe.skipIf(!hasTestDatabase)("项目依赖核心（工作空间）", () => 
     expect(rows).toHaveLength(0);
   });
 });
+
+let testPrefixSeq = 0;
+function nextTestPrefix(): string {
+  testPrefixSeq += 1;
+  return `P${testPrefixSeq.toString(36).toUpperCase().padStart(2, "0")}`;
+}

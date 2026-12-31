@@ -134,7 +134,7 @@ describe.skipIf(!hasTestDatabase)("mcp task tools", () => {
   beforeEach(async () => {
     db = await setupTestDb();
     actor = await createUser(db, "mcp17-actor");
-    actorWorkspace = await createWorkspace({ name: "MCP17 Fixtures" }, actor.id, db);
+    actorWorkspace = await createWorkspace({ prefix: nextTestPrefix(), name: "MCP17 Fixtures" }, actor.id, db);
   });
 
   afterAll(async () => {
@@ -217,7 +217,7 @@ describe.skipIf(!hasTestDatabase)("mcp task tools", () => {
 
   it("get_task answers a non-member workspace's task and a random uuid with the same error code", async () => {
     const stranger = await createUser(db, "mcp17-stranger");
-    const otherWorkspace = await createWorkspace({ name: "Foreign Squad" }, stranger.id, db);
+    const otherWorkspace = await createWorkspace({ prefix: nextTestPrefix(), name: "Foreign Squad" }, stranger.id, db);
     const otherProject = await createProject(
       { workspaceId: otherWorkspace.id, actorId: stranger.id, name: "Foreign Work" },
       db,
@@ -263,7 +263,7 @@ describe.skipIf(!hasTestDatabase)("mcp task tools", () => {
       db,
     );
     const stranger = await createUser(db, "mcp17-other");
-    const otherWorkspace = await createWorkspace({ name: "Not Mine" }, stranger.id, db);
+    const otherWorkspace = await createWorkspace({ prefix: nextTestPrefix(), name: "Not Mine" }, stranger.id, db);
     const strangerTask = await createTask(
       { workspaceId: otherWorkspace.id, actorId: stranger.id, title: "Not mine" },
       db,
@@ -390,3 +390,9 @@ describe.skipIf(!hasTestDatabase)("mcp task tools", () => {
     });
   });
 });
+
+let testPrefixSeq = 0;
+function nextTestPrefix(): string {
+  testPrefixSeq += 1;
+  return `P${testPrefixSeq.toString(36).toUpperCase().padStart(2, "0")}`;
+}

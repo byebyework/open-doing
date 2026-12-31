@@ -62,7 +62,7 @@ async function createUser(
 }
 
 async function createBoundWorkspace(db: DbClient, ownerId: string): Promise<{ id: string }> {
-  return createWorkspace({ name: `workspace-${ownerId.slice(0, 8)}` }, ownerId, db);
+  return createWorkspace({ prefix: nextTestPrefix(), name: `workspace-${ownerId.slice(0, 8)}` }, ownerId, db);
 }
 
 // WHY: drizzle-orm is not a dependency of @open-doing/mcp, so the query
@@ -291,3 +291,9 @@ describe("toToolError localization", () => {
     translatorForUser({} as User);
   });
 });
+
+let testPrefixSeq = 0;
+function nextTestPrefix(): string {
+  testPrefixSeq += 1;
+  return `P${testPrefixSeq.toString(36).toUpperCase().padStart(2, "0")}`;
+}

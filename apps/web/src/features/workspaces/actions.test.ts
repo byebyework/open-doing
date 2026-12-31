@@ -31,6 +31,7 @@ const fakeWorkspace: Workspace = {
   id: "00000000-0000-0000-0000-000000000001",
   name: "增长突击队",
   slug: "growth-squad",
+  prefix: "GROW",
   ownerId: "00000000-0000-0000-0000-000000000002",
   createdAt: "2026-10-23T00:00:00.000Z",
 };
@@ -56,7 +57,7 @@ describe("工作空间 actions", () => {
   it("未登录：返回 form 错误「请先登录」，且不触达 service", async () => {
     mockGetCurrentUser.mockResolvedValue(null);
 
-    const result = await createWorkspaceAction({ name: "增长突击队" });
+    const result = await createWorkspaceAction({ name: "增长突击队", prefix: "GROW" });
 
     expect(result).toEqual({ ok: false, errors: { form: "请先登录" } });
     expect(mockCreateWorkspace).not.toHaveBeenCalled();
@@ -66,10 +67,10 @@ describe("工作空间 actions", () => {
     mockGetCurrentUser.mockResolvedValue(currentUser);
     mockCreateWorkspace.mockResolvedValue(fakeWorkspace);
 
-    const result = await createWorkspaceAction({ name: "增长突击队" });
+    const result = await createWorkspaceAction({ name: "增长突击队", prefix: "GROW" });
 
     expect(result).toEqual({ ok: true, data: fakeWorkspace });
-    expect(mockCreateWorkspace).toHaveBeenCalledWith({ name: "增长突击队" }, fakeWorkspace.ownerId);
+    expect(mockCreateWorkspace).toHaveBeenCalledWith({ name: "增长突击队", prefix: "GROW" }, fakeWorkspace.ownerId);
   });
 
   it("名称非法：WorkspaceError 映射为 name 字段错误", async () => {
@@ -78,7 +79,7 @@ describe("工作空间 actions", () => {
       new WorkspaceError("VALIDATION", "工作空间名称需为 2–30 个字符", "name"),
     );
 
-    const result = await createWorkspaceAction({ name: "团" });
+    const result = await createWorkspaceAction({ name: "团", prefix: "T" });
 
     expect(result).toEqual({
       ok: false,
@@ -95,7 +96,7 @@ describe("工作空间 actions", () => {
       }),
     );
 
-    const result = await createWorkspaceAction({ name: "团" });
+    const result = await createWorkspaceAction({ name: "团", prefix: "T" });
 
     expect(result).toEqual({
       ok: false,

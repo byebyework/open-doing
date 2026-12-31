@@ -74,6 +74,7 @@ async function createWorkspace(
     id,
     name: input.name,
     slug: input.slug,
+    prefix: `W${id.replaceAll("-", "").slice(0, 4).toUpperCase()}`,
     ownerId: input.ownerId,
     joinCode: generateJoinCode(),
   });
@@ -145,6 +146,7 @@ async function createTask(
   await db.insert(tasks).values({
     id,
     workspaceId: input.workspaceId,
+    number: nextTaskNumber(),
     projectId: input.projectId ?? null,
     title: input.title,
     status: input.status ?? "todo",
@@ -1256,3 +1258,9 @@ describe.skipIf(!hasTestDatabase)("getWorkSummary 工作汇总", () => {
     expect(projectScoped.completed.map((item) => item.id)).toEqual([inP1.id]);
   });
 });
+
+let testTaskNumberSeq = 0;
+function nextTaskNumber(): number {
+  testTaskNumberSeq += 1;
+  return testTaskNumberSeq;
+}

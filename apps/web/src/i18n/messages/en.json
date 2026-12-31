@@ -737,7 +737,11 @@
     "changeRoleTitle": "Change role for “{name}”",
     "roleChangeSaved": "Role updated",
     "approveJoinTitle": "Approve join request",
-    "approveJoinIntro": "Approve “{name}” and choose the role to join with."
+    "approveJoinIntro": "Approve “{name}” and choose the role to join with.",
+    "prefixInvalid": "Prefix must be 2–5 uppercase letters or digits and start with a letter",
+    "prefixTaken": "This prefix is already used by another of your workspaces",
+    "transferPrefixConflict": "The recipient already owns a workspace with this prefix",
+    "prefixUpdateFailed": "Failed to save the workspace prefix. Please try again later."
   },
   "tags": {
     "manageTags": "Manage tags",

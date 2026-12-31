@@ -173,7 +173,7 @@ describe.skipIf(!hasTestDatabase)("mcp document tools", () => {
   beforeEach(async () => {
     db = await setupTestDb();
     actor = await createUser(db, "mcp23-actor");
-    actorWorkspace = await createWorkspace({ name: "MCP23 Fixtures" }, actor.id, db);
+    actorWorkspace = await createWorkspace({ prefix: nextTestPrefix(), name: "MCP23 Fixtures" }, actor.id, db);
     p1 = await createProject(
       { workspaceId: actorWorkspace.id, actorId: actor.id, name: "Alpha" },
       db,
@@ -473,7 +473,7 @@ describe.skipIf(!hasTestDatabase)("mcp document tools", () => {
 
   it("multi-workspace member holding a key bound to one workspace cannot read the other workspace's documents", async () => {
     const otherOwner = await createUser(db, "mcp23-foreign-owner");
-    const otherWorkspace = await createWorkspace({ name: "MCP23 Foreign" }, otherOwner.id, db);
+    const otherWorkspace = await createWorkspace({ prefix: nextTestPrefix(), name: "MCP23 Foreign" }, otherOwner.id, db);
     await db.insert(workspaceMemberships).values({
       workspaceId: otherWorkspace.id,
       userId: actor.id,
@@ -578,3 +578,9 @@ describe.skipIf(!hasTestDatabase)("mcp document tools", () => {
     expect(stillAlive.isError).toBeFalsy();
   });
 });
+
+let testPrefixSeq = 0;
+function nextTestPrefix(): string {
+  testPrefixSeq += 1;
+  return `P${testPrefixSeq.toString(36).toUpperCase().padStart(2, "0")}`;
+}

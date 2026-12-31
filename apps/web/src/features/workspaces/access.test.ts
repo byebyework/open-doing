@@ -80,7 +80,7 @@ describe.skipIf(!hasTestDatabase)("workspace access", () => {
     const guest = await createUser(db, "guest");
     const outsider = await createUser(db, "outsider");
 
-    const workspace = await createWorkspace({ name: "增长突击队" }, owner.id, db);
+    const workspace = await createWorkspace({ prefix: nextTestPrefix(), name: "增长突击队" }, owner.id, db);
     await db.insert(workspaceMemberships).values([
       { workspaceId: workspace.id, userId: member.id, role: "member" },
       { workspaceId: workspace.id, userId: guest.id, role: "guest" },
@@ -156,3 +156,9 @@ describe.skipIf(!hasTestDatabase)("workspace access", () => {
     expect(access.membership.role).toBe("owner");
   });
 });
+
+let testPrefixSeq = 0;
+function nextTestPrefix(): string {
+  testPrefixSeq += 1;
+  return `P${testPrefixSeq.toString(36).toUpperCase().padStart(2, "0")}`;
+}

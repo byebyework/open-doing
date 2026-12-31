@@ -28,6 +28,7 @@ import {
   listWorkspacesWithRoleForUser,
   renameWorkspace,
   transferWorkspace,
+  updateWorkspacePrefix,
 } from "./service";
 
 const hasTestDatabase = Boolean(process.env.TEST_DATABASE_URL);
@@ -74,12 +75,12 @@ async function createProject(db: DbClient, workspaceId: string, slug: string): P
 
 describe("WorkspaceError i18n channel", () => {
   it("名称校验错误携带 i18n key 与插值参数（先于数据库访问抛出）", async () => {
-    await expect(createWorkspace({ name: "" }, "actor")).rejects.toMatchObject({
+    await expect(createWorkspace({ prefix: nextTestPrefix(), name: "" }, "actor")).rejects.toMatchObject({
       field: "name",
       i18n: { key: "nameRequired" },
     });
 
-    await expect(createWorkspace({ name: "a" }, "actor")).rejects.toMatchObject({
+    await expect(createWorkspace({ prefix: nextTestPrefix(), name: "a" }, "actor")).rejects.toMatchObject({
       i18n: { key: "nameLength", params: { min: 2, max: 30 } },
     });
   });
@@ -100,7 +101,7 @@ describe.skipIf(!hasTestDatabase)("工作空间 service", () => {
     it("创建成功：返回 Workspace 并自动建立 owner 成员关系", async () => {
       const owner = await createUser(db, "alice");
 
-      const workspace = await createWorkspace({ name: "Growth Squad" }, owner.id, db);
+      const workspace = await createWorkspace({ prefix: nextTestPrefix(), name: "Growth Squad" }, owner.id, db);
 
       expect(workspace.name).toBe("Growth Squad");
       expect(workspace.ownerId).toBe(owner.id);
@@ -118,7 +119,7 @@ describe.skipIf(!hasTestDatabase)("工作空间 service", () => {
     it("新建工作空间的 joinCode 非空、8 位", async () => {
       const owner = await createUser(db, "alice");
 
-      const workspace = await createWorkspace({ name: "Growth Squad" }, owner.id, db);
+      const workspace = await createWorkspace({ prefix: nextTestPrefix(), name: "Growth Squad" }, owner.id, db);
 
       // Workspace 领域模型暂不暴露 joinCode，直接查库校验。
       const [row] = await db.select().from(workspaces).where(eq(workspaces.id, workspace.id));
@@ -128,18 +129,18 @@ describe.skipIf(!hasTestDatabase)("工作空间 service", () => {
     it("名称校验：trim 后需为 2–30 字符", async () => {
       const owner = await createUser(db, "alice");
 
-      await expect(createWorkspace({ name: "  " }, owner.id, db)).rejects.toMatchObject({
+      await expect(createWorkspace({ prefix: nextTestPrefix(), name: "  " }, owner.id, db)).rejects.toMatchObject({
         code: "VALIDATION",
         field: "name",
       });
-      await expect(createWorkspace({ name: "团" }, owner.id, db)).rejects.toBeInstanceOf(
+      await expect(createWorkspace({ prefix: nextTestPrefix(), name: "团" }, owner.id, db)).rejects.toBeInstanceOf(
         WorkspaceError,
       );
-      await expect(createWorkspace({ name: "团".repeat(31) }, owner.id, db)).rejects.toMatchObject({
+      await expect(createWorkspace({ prefix: nextTestPrefix(), name: "团".repeat(31) }, owner.id, db)).rejects.toMatchObject({
         code: "VALIDATION",
         field: "name",
       });
-      await expect(createWorkspace({ name: " 突击队 " }, owner.id, db)).resolves.toMatchObject({
+      await expect(createWorkspace({ prefix: nextTestPrefix(), name: " 突击队 " }, owner.id, db)).resolves.toMatchObject({
         name: "突击队",
       });
     });
@@ -147,8 +148,8 @@ describe.skipIf(!hasTestDatabase)("工作空间 service", () => {
     it("同名工作空间：slug 追加计数后缀不冲突", async () => {
       const owner = await createUser(db, "alice");
 
-      const first = await createWorkspace({ name: "Growth Squad" }, owner.id, db);
-      const second = await createWorkspace({ name: "Growth Squad" }, owner.id, db);
+      const first = await createWorkspace({ prefix: nextTestPrefix(), name: "Growth Squad" }, owner.id, db);
+      const second = await createWorkspace({ prefix: nextTestPrefix(), name: "Growth Squad" }, owner.id, db);
 
       expect(first.slug).toBe("growth-squad");
       expect(second.slug).toBe("growth-squad-2");
@@ -157,7 +158,7 @@ describe.skipIf(!hasTestDatabase)("工作空间 service", () => {
     it("personal 不再保留：名称 Personal 直接落到 personal", async () => {
       const owner = await createUser(db, "alice");
 
-      const workspace = await createWorkspace({ name: "Personal" }, owner.id, db);
+      const workspace = await createWorkspace({ prefix: nextTestPrefix(), name: "Personal" }, owner.id, db);
 
       expect(workspace.slug).toBe("personal");
     });
@@ -165,18 +166,127 @@ describe.skipIf(!hasTestDatabase)("工作空间 service", () => {
     it("纯中文名称：slug 回退为 team 并处理重名", async () => {
       const owner = await createUser(db, "alice");
 
-      const first = await createWorkspace({ name: "增长突击队" }, owner.id, db);
-      const second = await createWorkspace({ name: "效率工程部" }, owner.id, db);
+      const first = await createWorkspace({ prefix: nextTestPrefix(), name: "增长突击队" }, owner.id, db);
+      const second = await createWorkspace({ prefix: nextTestPrefix(), name: "效率工程部" }, owner.id, db);
 
       expect(first.slug).toBe("team");
       expect(second.slug).toBe("team-2");
+    });
+
+    it("前缀：小写输入规范为大写，非法格式被拒", async () => {
+      const owner = await createUser(db, "alice");
+
+      const workspace = await createWorkspace({ prefix: "eng", name: "Growth Squad" }, owner.id, db);
+      expect(workspace.prefix).toBe("ENG");
+
+      for (const prefix of ["", "E", "ABCDEF", "1ENG", "E-G"]) {
+        await expect(
+          createWorkspace({ prefix, name: "Bad Prefix" }, owner.id, db),
+        ).rejects.toMatchObject({
+          code: "VALIDATION",
+          field: "prefix",
+          i18n: { key: "prefixInvalid" },
+        });
+      }
+    });
+
+    it("前缀唯一性：同 owner 重复被拒，不同 owner 同前缀均可创建", async () => {
+      const ownerA = await createUser(db, "alice");
+      const ownerB = await createUser(db, "bob");
+
+      const first = await createWorkspace({ prefix: "ENG", name: "Growth Squad" }, ownerA.id, db);
+      expect(first.prefix).toBe("ENG");
+
+      await expect(
+        createWorkspace({ prefix: "ENG", name: "Another" }, ownerA.id, db),
+      ).rejects.toMatchObject({
+        code: "VALIDATION",
+        field: "prefix",
+        i18n: { key: "prefixTaken" },
+      });
+
+      const other = await createWorkspace({ prefix: "ENG", name: "Growth Squad" }, ownerB.id, db);
+      expect(other.prefix).toBe("ENG");
+    });
+  });
+
+  describe("updateWorkspacePrefix", () => {
+    it("owner/admin 可改前缀且不改 name/slug；小写规范为大写", async () => {
+      const owner = await createUser(db, "owner");
+      const admin = await createUser(db, "admin");
+      const workspace = await createWorkspace({ prefix: "ENG", name: "Growth Squad" }, owner.id, db);
+      await db
+        .insert(workspaceMemberships)
+        .values({ workspaceId: workspace.id, userId: admin.id, role: "admin" });
+
+      const updated = await updateWorkspacePrefix(
+        { workspaceId: workspace.id, actorId: owner.id, prefix: "ops" },
+        db,
+      );
+      expect(updated.prefix).toBe("OPS");
+      expect(updated.name).toBe("Growth Squad");
+      expect(updated.slug).toBe("growth-squad");
+
+      const updatedByAdmin = await updateWorkspacePrefix(
+        { workspaceId: workspace.id, actorId: admin.id, prefix: "OPS2" },
+        db,
+      );
+      expect(updatedByAdmin.prefix).toBe("OPS2");
+    });
+
+    it("member 与非成员被拒（WorkspacePermissionError）", async () => {
+      const owner = await createUser(db, "owner");
+      const member = await createUser(db, "member");
+      const outsider = await createUser(db, "outsider");
+      const workspace = await createWorkspace({ prefix: "ENG", name: "Growth Squad" }, owner.id, db);
+      await db
+        .insert(workspaceMemberships)
+        .values({ workspaceId: workspace.id, userId: member.id, role: "member" });
+
+      await expect(
+        updateWorkspacePrefix({ workspaceId: workspace.id, actorId: member.id, prefix: "NEW" }, db),
+      ).rejects.toBeInstanceOf(WorkspacePermissionError);
+      await expect(
+        updateWorkspacePrefix({ workspaceId: workspace.id, actorId: outsider.id, prefix: "NEW" }, db),
+      ).rejects.toBeInstanceOf(WorkspacePermissionError);
+    });
+
+    it("非法格式与同 owner 冲突被拒；不同 owner 可同前缀", async () => {
+      const owner = await createUser(db, "owner");
+      const other = await createUser(db, "other");
+      const workspace = await createWorkspace({ prefix: "ENG", name: "Growth Squad" }, owner.id, db);
+      await createWorkspace({ prefix: "OPS", name: "Operations" }, owner.id, db);
+
+      await expect(
+        updateWorkspacePrefix({ workspaceId: workspace.id, actorId: owner.id, prefix: "e" }, db),
+      ).rejects.toMatchObject({ field: "prefix", i18n: { key: "prefixInvalid" } });
+      await expect(
+        updateWorkspacePrefix({ workspaceId: workspace.id, actorId: owner.id, prefix: "OPS" }, db),
+      ).rejects.toMatchObject({ field: "prefix", i18n: { key: "prefixTaken" } });
+
+      await createWorkspace({ prefix: "NEW", name: "Other New" }, other.id, db);
+      const updated = await updateWorkspacePrefix(
+        { workspaceId: workspace.id, actorId: owner.id, prefix: "NEW" },
+        db,
+      );
+      expect(updated.prefix).toBe("NEW");
+    });
+
+    it("工作空间不存在返回 NOT_FOUND", async () => {
+      const owner = await createUser(db, "owner");
+      await expect(
+        updateWorkspacePrefix(
+          { workspaceId: crypto.randomUUID(), actorId: owner.id, prefix: "NEW" },
+          db,
+        ),
+      ).rejects.toMatchObject({ code: "NOT_FOUND" });
     });
   });
 
   describe("getWorkspaceBySlug / listWorkspacesForUser", () => {
     it("getWorkspaceBySlug：命中返回 Workspace，未命中返回 null", async () => {
       const owner = await createUser(db, "alice");
-      const workspace = await createWorkspace({ name: "Growth Squad" }, owner.id, db);
+      const workspace = await createWorkspace({ prefix: nextTestPrefix(), name: "Growth Squad" }, owner.id, db);
 
       expect(await getWorkspaceBySlug(workspace.slug, db)).toEqual(workspace);
       expect(await getWorkspaceBySlug("no-such-workspace", db)).toBeNull();
@@ -186,8 +296,8 @@ describe.skipIf(!hasTestDatabase)("工作空间 service", () => {
       const member = await createUser(db, "member");
       const outsider = await createUser(db, "outsider");
 
-      const first = await createWorkspace({ name: "First Workspace" }, member.id, db);
-      const second = await createWorkspace({ name: "Second Workspace" }, member.id, db);
+      const first = await createWorkspace({ prefix: nextTestPrefix(), name: "First Workspace" }, member.id, db);
+      const second = await createWorkspace({ prefix: nextTestPrefix(), name: "Second Workspace" }, member.id, db);
       // 显式错开创建时间，固定列表排序语义（避免同一时刻创建导致顺序不确定）。
       await db
         .update(workspaces)
@@ -208,8 +318,8 @@ describe.skipIf(!hasTestDatabase)("工作空间 service", () => {
       const admin = await createUser(db, "admin");
       const outsider = await createUser(db, "outsider");
 
-      const first = await createWorkspace({ name: "First Workspace" }, owner.id, db);
-      const second = await createWorkspace({ name: "Second Workspace" }, owner.id, db);
+      const first = await createWorkspace({ prefix: nextTestPrefix(), name: "First Workspace" }, owner.id, db);
+      const second = await createWorkspace({ prefix: nextTestPrefix(), name: "Second Workspace" }, owner.id, db);
       await db
         .insert(workspaceMemberships)
         .values({ workspaceId: first.id, userId: admin.id, role: "admin" });
@@ -233,7 +343,7 @@ describe.skipIf(!hasTestDatabase)("工作空间 service", () => {
       const admin = await createUser(db, "admin");
       const member = await createUser(db, "member");
       const outsider = await createUser(db, "outsider");
-      const workspace = await createWorkspace({ name: "Growth Squad" }, owner.id, db);
+      const workspace = await createWorkspace({ prefix: nextTestPrefix(), name: "Growth Squad" }, owner.id, db);
       await db.insert(workspaceMemberships).values([
         { workspaceId: workspace.id, userId: admin.id, role: "admin" },
         { workspaceId: workspace.id, userId: member.id, role: "member" },
@@ -262,7 +372,7 @@ describe.skipIf(!hasTestDatabase)("工作空间 service", () => {
 
     it("改名沿用名称校验", async () => {
       const owner = await createUser(db, "owner");
-      const workspace = await createWorkspace({ name: "Growth Squad" }, owner.id, db);
+      const workspace = await createWorkspace({ prefix: nextTestPrefix(), name: "Growth Squad" }, owner.id, db);
 
       await expect(
         renameWorkspace({ workspaceId: workspace.id, actorId: owner.id, name: "团" }, db),
@@ -315,7 +425,7 @@ describe.skipIf(!hasTestDatabase)("工作空间 service", () => {
     it("slug 与已有工作空间冲突时追加计数后缀", async () => {
       const alice = await createUser(db, "alice");
       const other = await createUser(db, "bob");
-      await createWorkspace({ name: "Alice" }, other.id, db);
+      await createWorkspace({ prefix: nextTestPrefix(), name: "Alice" }, other.id, db);
 
       const workspace = await createDefaultWorkspaceForUser(alice, db);
 
@@ -341,6 +451,22 @@ describe.skipIf(!hasTestDatabase)("工作空间 service", () => {
         .from(workspaceMemberships)
         .where(eq(workspaceMemberships.userId, user.id));
       expect(memberships).toHaveLength(1);
+    });
+
+    it("默认 workspace 自动生成合法前缀：由 username 派生，数字开头与冲突时仍合法且唯一", async () => {
+      const alice = await createUser(db, "alice");
+      const digits = await createUser(db, "2026abc");
+      const chinese = await createUser(db, "王小明");
+
+      const aliceWorkspace = await createDefaultWorkspaceForUser(alice, db);
+      const digitsWorkspace = await createDefaultWorkspaceForUser(digits, db);
+      const chineseWorkspace = await createDefaultWorkspaceForUser(chinese, db);
+
+      expect(aliceWorkspace.prefix).toBe("ALICE");
+      for (const workspace of [aliceWorkspace, digitsWorkspace, chineseWorkspace]) {
+        expect(workspace.prefix).toMatch(/^[A-Z][A-Z0-9]{1,4}$/);
+      }
+      expect(chineseWorkspace.prefix).toBe("WS");
     });
 
     it("getDefaultWorkspaceForUser：未设置默认 workspace 返回 null", async () => {
@@ -369,10 +495,11 @@ describe.skipIf(!hasTestDatabase)("工作空间 service", () => {
     it("普通 workspace 解散级联清理成员、项目、任务与游客白名单", async () => {
       const owner = await createUser(db, "owner");
       const guest = await createUser(db, "guest");
-      const workspace = await createWorkspace({ name: "Growth Squad" }, owner.id, db);
+      const workspace = await createWorkspace({ prefix: nextTestPrefix(), name: "Growth Squad" }, owner.id, db);
       const projectId = await createProject(db, workspace.id, "alpha");
       await db.insert(tasks).values({
         workspaceId: workspace.id,
+        number: nextTaskNumber(),
         title: "Cascade task",
         createdById: owner.id,
       });
@@ -405,7 +532,7 @@ describe.skipIf(!hasTestDatabase)("工作空间 service", () => {
       const owner = await createUser(db, "owner");
       const admin = await createUser(db, "admin");
       const outsider = await createUser(db, "outsider");
-      const workspace = await createWorkspace({ name: "Growth Squad" }, owner.id, db);
+      const workspace = await createWorkspace({ prefix: nextTestPrefix(), name: "Growth Squad" }, owner.id, db);
       await db
         .insert(workspaceMemberships)
         .values({ workspaceId: workspace.id, userId: admin.id, role: "admin" });
@@ -425,7 +552,7 @@ describe.skipIf(!hasTestDatabase)("工作空间 service", () => {
     it.each(["admin", "member"] as const)("转让成功：受让人为 %s", async (targetRole) => {
       const owner = await createUser(db, "owner");
       const target = await createUser(db, "target");
-      const workspace = await createWorkspace({ name: "Growth Squad" }, owner.id, db);
+      const workspace = await createWorkspace({ prefix: nextTestPrefix(), name: "Growth Squad" }, owner.id, db);
       await db
         .insert(workspaceMemberships)
         .values({ workspaceId: workspace.id, userId: target.id, role: targetRole });
@@ -455,6 +582,30 @@ describe.skipIf(!hasTestDatabase)("工作空间 service", () => {
       expect(allMemberships.filter((m) => m.role === "owner")).toHaveLength(1);
     });
 
+    it("受让人已拥有同前缀的工作空间：转让被拒（transferPrefixConflict）", async () => {
+      const owner = await createUser(db, "owner");
+      const target = await createUser(db, "target");
+      const workspace = await createWorkspace({ prefix: "ENG", name: "Growth Squad" }, owner.id, db);
+      await createWorkspace({ prefix: "ENG", name: "Target Own" }, target.id, db);
+      await db
+        .insert(workspaceMemberships)
+        .values({ workspaceId: workspace.id, userId: target.id, role: "member" });
+
+      await expect(
+        transferWorkspace(
+          { workspaceId: workspace.id, actorId: owner.id, targetUserId: target.id },
+          db,
+        ),
+      ).rejects.toMatchObject({
+        code: "VALIDATION",
+        field: "form",
+        i18n: { key: "transferPrefixConflict" },
+      });
+
+      const [row] = await db.select().from(workspaces).where(eq(workspaces.id, workspace.id));
+      expect(row!.ownerId).toBe(owner.id);
+    });
+
     it("默认 workspace 不可转让", async () => {
       const owner = await createUser(db, "owner");
       const target = await createUser(db, "target");
@@ -481,7 +632,7 @@ describe.skipIf(!hasTestDatabase)("工作空间 service", () => {
     it("目标为 guest 被拒", async () => {
       const owner = await createUser(db, "owner");
       const guest = await createUser(db, "guest");
-      const workspace = await createWorkspace({ name: "Growth Squad" }, owner.id, db);
+      const workspace = await createWorkspace({ prefix: nextTestPrefix(), name: "Growth Squad" }, owner.id, db);
       await db
         .insert(workspaceMemberships)
         .values({ workspaceId: workspace.id, userId: guest.id, role: "guest" });
@@ -500,7 +651,7 @@ describe.skipIf(!hasTestDatabase)("工作空间 service", () => {
     it("目标不在 workspace 被拒", async () => {
       const owner = await createUser(db, "owner");
       const outsider = await createUser(db, "outsider");
-      const workspace = await createWorkspace({ name: "Growth Squad" }, owner.id, db);
+      const workspace = await createWorkspace({ prefix: nextTestPrefix(), name: "Growth Squad" }, owner.id, db);
 
       await expect(
         transferWorkspace(
@@ -519,7 +670,7 @@ describe.skipIf(!hasTestDatabase)("工作空间 service", () => {
 
     it("不能转让给自己", async () => {
       const owner = await createUser(db, "owner");
-      const workspace = await createWorkspace({ name: "Growth Squad" }, owner.id, db);
+      const workspace = await createWorkspace({ prefix: nextTestPrefix(), name: "Growth Squad" }, owner.id, db);
 
       await expect(
         transferWorkspace(
@@ -533,7 +684,7 @@ describe.skipIf(!hasTestDatabase)("工作空间 service", () => {
       const owner = await createUser(db, "owner");
       const admin = await createUser(db, "admin");
       const member = await createUser(db, "member");
-      const workspace = await createWorkspace({ name: "Growth Squad" }, owner.id, db);
+      const workspace = await createWorkspace({ prefix: nextTestPrefix(), name: "Growth Squad" }, owner.id, db);
       await db.insert(workspaceMemberships).values([
         { workspaceId: workspace.id, userId: admin.id, role: "admin" },
         { workspaceId: workspace.id, userId: member.id, role: "member" },
@@ -551,7 +702,7 @@ describe.skipIf(!hasTestDatabase)("工作空间 service", () => {
       const owner = await createUser(db, "owner");
       const firstTarget = await createUser(db, "target1");
       const secondTarget = await createUser(db, "target2");
-      const workspace = await createWorkspace({ name: "Growth Squad" }, owner.id, db);
+      const workspace = await createWorkspace({ prefix: nextTestPrefix(), name: "Growth Squad" }, owner.id, db);
       await db.insert(workspaceMemberships).values([
         { workspaceId: workspace.id, userId: firstTarget.id, role: "member" },
         { workspaceId: workspace.id, userId: secondTarget.id, role: "member" },
@@ -598,7 +749,7 @@ describe.skipIf(!hasTestDatabase)("工作空间 service", () => {
         phone: "13900139000",
       });
       const blank = await createUser(db, "blank");
-      const workspace = await createWorkspace({ name: "Growth Squad" }, owner.id, db);
+      const workspace = await createWorkspace({ prefix: nextTestPrefix(), name: "Growth Squad" }, owner.id, db);
       const ownerMembership = await getMembership(workspace.id, owner.id, db);
       const ownerJoinedAt = new Date(ownerMembership!.joinedAt).getTime();
       await db.insert(workspaceMemberships).values([
@@ -651,7 +802,7 @@ describe.skipIf(!hasTestDatabase)("工作空间 service", () => {
       const owner = await createUser(db, "owner");
       const guest = await createUser(db, "guest");
       const member = await createUser(db, "member");
-      const workspace = await createWorkspace({ name: "Growth Squad" }, owner.id, db);
+      const workspace = await createWorkspace({ prefix: nextTestPrefix(), name: "Growth Squad" }, owner.id, db);
       const firstProject = await createProject(db, workspace.id, "alpha");
       const secondProject = await createProject(db, workspace.id, "beta");
       const [guestMembership] = await db
@@ -676,9 +827,21 @@ describe.skipIf(!hasTestDatabase)("工作空间 service", () => {
 
     it("listGuestProjects：无游客白名单时返回空对象", async () => {
       const owner = await createUser(db, "owner");
-      const workspace = await createWorkspace({ name: "Growth Squad" }, owner.id, db);
+      const workspace = await createWorkspace({ prefix: nextTestPrefix(), name: "Growth Squad" }, owner.id, db);
 
       expect(await listGuestProjects(workspace.id, db)).toEqual({});
     });
   });
 });
+
+let testPrefixSeq = 0;
+function nextTestPrefix(): string {
+  testPrefixSeq += 1;
+  return `T${testPrefixSeq.toString(36).toUpperCase().padStart(2, "0")}`;
+}
+
+let testTaskNumberSeq = 0;
+function nextTaskNumber(): number {
+  testTaskNumberSeq += 1;
+  return testTaskNumberSeq;
+}
