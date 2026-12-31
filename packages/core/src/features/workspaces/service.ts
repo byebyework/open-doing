@@ -263,6 +263,19 @@ export async function createWorkspace(
   });
 }
 
+/** 按 id 查工作空间，未命中返回 null。 */
+export async function getWorkspaceById(
+  workspaceId: string,
+  client: DbClient = db,
+): Promise<Workspace | null> {
+  const [row] = await client
+    .select()
+    .from(workspaces)
+    .where(eq(workspaces.id, workspaceId))
+    .limit(1);
+  return row ? toWorkspace(row) : null;
+}
+
 /** 按 slug 查工作空间，未命中返回 null（调用方决定 404 语义）。 */
 export async function getWorkspaceBySlug(
   slug: string,

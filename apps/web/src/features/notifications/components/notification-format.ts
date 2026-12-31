@@ -71,6 +71,9 @@ export function formatNotificationBody(
   t: TranslateFn,
 ): NotificationBody {
   const taskTitle = item.taskTitle ?? t("unknownTask");
+  const taskLabel = item.taskIdentifier
+    ? `${item.taskIdentifier} ${taskTitle}`
+    : taskTitle;
   const workspaceName = item.workspaceName ?? t("unknownWorkspace");
 
   switch (item.type) {
@@ -83,15 +86,15 @@ export function formatNotificationBody(
     case "team_join_declined":
       return withActor(item.actorName, t("joinDeclined", { workspace: workspaceName }));
     case "task_assigned":
-      return withActor(item.actorName, t("assigned", { task: taskTitle }));
+      return withActor(item.actorName, t("assigned", { task: taskLabel }));
     case "task_due_soon":
-      return { parts: parseBoldSegments(t("dueSoon", { task: taskTitle })) };
+      return { parts: parseBoldSegments(t("dueSoon", { task: taskLabel })) };
     case "task_overdue":
-      return { parts: parseBoldSegments(t("overdue", { task: taskTitle })) };
+      return { parts: parseBoldSegments(t("overdue", { task: taskLabel })) };
     case "task_commented":
-      return withActor(item.actorName, t("commented", { task: taskTitle }));
+      return withActor(item.actorName, t("commented", { task: taskLabel }));
     case "task_changed_by_admin":
-      return withActor(item.actorName, t("changedByAdmin", { task: taskTitle }));
+      return withActor(item.actorName, t("changedByAdmin", { task: taskLabel }));
     default:
       // 运行时兜底：服务端新增未知类型时不渲染空白以外的错误文案。
       return { parts: [] };

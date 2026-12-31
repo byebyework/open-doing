@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 
+import { formatTaskIdentifier } from "@open-doing/types";
 import { getWorkSummary } from "@open-doing/core/features/analysis/service";
 import type { ResolvedApiKey } from "@open-doing/core/features/mcp/api-keys";
 import type { McpToolName } from "@open-doing/core/features/mcp/tool-scope";
@@ -19,7 +20,11 @@ import {
   resolveVisibleTask,
   updateTask,
 } from "@open-doing/core/features/tasks/service";
-import { listMembers, listWorkspacesForUser } from "@open-doing/core/features/workspaces/service";
+import {
+  getWorkspaceById,
+  listMembers,
+  listWorkspacesForUser,
+} from "@open-doing/core/features/workspaces/service";
 import { DomainError } from "@open-doing/core/lib/domain-error";
 import { workspaceProjectHref, workspaceTaskHref } from "@open-doing/core/lib/routes";
 import { todayInShanghai } from "@open-doing/core/lib/today";
@@ -151,7 +156,7 @@ async function getVisibleTask(user: LocalizedUser, apiKey: ResolvedApiKey, taskI
   const scope = await resolveKeyScope(user.id, apiKey);
   assertProjectInScope(scope, detail.projectId, taskNotFound);
 
-  return { ...detail, href: workspaceTaskHref(detail.workspaceSlug, taskId) };
+  return { ...detail, href: workspaceTaskHref(detail.workspaceSlug, detail.identifier) };
 }
 
 // WHY: 白名单校验必须发生在写入之前；读回 projectId 只在设置了白名单时发生
@@ -208,6 +213,7 @@ async function updateVisibleTask(
 
   return {
     id: task.id,
+    identifier: formatTaskIdentifier(context.workspace.prefix, task.number),
     title: task.title,
     status: task.status,
     updatedAt: task.updatedAt,
@@ -236,8 +242,14 @@ async function addVisibleTaskComment(
   return { id: comment.id, content: comment.content, createdAt: comment.createdAt };
 }
 
-function withTaskHref<T extends { id: string; workspaceSlug: string }>(items: T[]) {
-  return items.map((item) => ({ ...item, href: workspaceTaskHref(item.workspaceSlug, item.id) }));
+function withTaskIdentity<T extends { id: string; number: number; workspaceSlug: string }>(
+  items: T[],
+  prefix: string,
+) {
+  return items.map((item) => {
+    const identifier = formatTaskIdentifier(prefix, item.number);
+    return { ...item, identifier, href: workspaceTaskHref(item.workspaceSlug, identifier) };
+  });
 }
 
 export function registerTools(
@@ -293,17 +305,20 @@ export function registerTools(
     async (args) =>
       handle("list_my_tasks", async () => {
         const scope = await resolveKeyScope(user.id, apiKey);
-        const items = await listMyTasks(user.id, {
-          status: args.status,
-          overdue: args.overdue,
-          dueSoon: args.due_soon,
-          from: args.from,
-          to: args.to,
-          projectId: args.project_id,
-          workspaceId: apiKey.workspaceId,
-          projectIds: scope.projectIds ?? undefined,
-        });
-        return withTaskHref(items);
+        const [workspace, items] = await Promise.all([
+          getWorkspaceById(apiKey.workspaceId),
+          listMyTasks(user.id, {
+            status: args.status,
+            overdue: args.overdue,
+            dueSoon: args.due_soon,
+            from: args.from,
+            to: args.to,
+            projectId: args.project_id,
+            workspaceId: apiKey.workspaceId,
+            projectIds: scope.projectIds ?? undefined,
+          }),
+        ]);
+        return withTaskIdentity(items, workspace?.prefix ?? "");
       }),
   );
 
@@ -327,16 +342,20 @@ export function registerTools(
       handle("get_progress_summary", async () => {
         assertDateRange(from, to);
         const scope = await resolveKeyScope(user.id, apiKey);
-        const summary = await getWorkSummary(user.id, from, to, {
-          workspaceId: apiKey.workspaceId,
-          projectIds: scope.projectIds,
-        });
+        const [workspace, summary] = await Promise.all([
+          getWorkspaceById(apiKey.workspaceId),
+          getWorkSummary(user.id, from, to, {
+            workspaceId: apiKey.workspaceId,
+            projectIds: scope.projectIds,
+          }),
+        ]);
+        const prefix = workspace?.prefix ?? "";
         return {
           ...summary,
-          completed: withTaskHref(summary.completed),
-          overdue: withTaskHref(summary.overdue),
-          inProgress: withTaskHref(summary.inProgress),
-          updated: withTaskHref(summary.updated),
+          completed: withTaskIdentity(summary.completed, prefix),
+          overdue: withTaskIdentity(summary.overdue, prefix),
+          inProgress: withTaskIdentity(summary.inProgress, prefix),
+          updated: withTaskIdentity(summary.updated, prefix),
         };
       }),
   );

@@ -2308,6 +2308,7 @@ describe.skipIf(!hasTestDatabase)("任务 service", () => {
         "description",
         "dueDate",
         "id",
+        "number",
         "priority",
         "projectSlug",
         "startDate",

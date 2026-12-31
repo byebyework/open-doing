@@ -23,6 +23,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/shadcn/tooltip";
 import { appendTaskOrigin } from "@/lib/task-origin";
+import { TaskIdentifier } from "@/components/ui/TaskIdentifier";
 import { cn } from "@/lib/utils";
 
 import { useGanttControls } from "../gantt-controls-context";
@@ -554,6 +555,7 @@ export function SpaceGantt({
             >
               {statusGlyph(row.status)}
             </span>
+            <TaskIdentifier identifier={row.identifier} />{" "}
             <span
               data-testid="gantt-title"
               className={cn(

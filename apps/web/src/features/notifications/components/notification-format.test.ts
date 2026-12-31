@@ -68,6 +68,20 @@ describe("formatNotificationBody（zh，与迁移前逐字一致）", () => {
     });
   });
 
+  it("task_assigned：任务编号随任务标题一起进入文案", () => {
+    expect(
+      formatNotificationBody(
+        makeItem({ type: "task_assigned", actorName: "周牧", taskIdentifier: "ENG-123" }),
+        tZh,
+      ),
+    ).toEqual({
+      parts: [
+        { text: "周牧", bold: true },
+        { text: " 把「ENG-123 上线落地页」指派给你", bold: false },
+      ],
+    });
+  });
+
   it("task_assigned：触发者粗体 + 指派任务", () => {
     expect(
       formatNotificationBody(makeItem({ type: "task_assigned", actorName: "周牧" }), tZh),

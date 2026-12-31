@@ -25,6 +25,7 @@ import { toast } from "sonner";
 
 import { formatTaskDate } from "@/lib/date-display";
 import { PriorityDot } from "@/components/ui/PriorityChip";
+import { TaskIdentifier } from "@/components/ui/TaskIdentifier";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { Button } from "@/components/ui/shadcn/button";
 import { TaskTags } from "@/features/tags/components/TaskTags";
@@ -353,17 +354,20 @@ function SpaceKanbanCardFace({
         ) : null}
       </div>
 
-      {href ? (
-        <Link
-          href={href}
-          draggable={false}
-          className={`block hover:underline ${titleClassName}`}
-        >
-          {card.title}
-        </Link>
-      ) : (
-        <span className={`block ${titleClassName}`}>{card.title}</span>
-      )}
+      <div className="flex min-w-0 items-center gap-1.5">
+        <TaskIdentifier identifier={card.identifier} />{" "}
+        {href ? (
+          <Link
+            href={href}
+            draggable={false}
+            className={`min-w-0 hover:underline ${titleClassName}`}
+          >
+            {card.title}
+          </Link>
+        ) : (
+          <span className={`min-w-0 ${titleClassName}`}>{card.title}</span>
+        )}
+      </div>
 
       <div className="mt-2.5 flex items-center gap-2">
         <PriorityDot priority={card.priority} />

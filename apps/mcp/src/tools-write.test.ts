@@ -185,6 +185,7 @@ describe.skipIf(!hasTestDatabase)("mcp write tools", () => {
     expect(Object.keys(summary).sort()).toEqual([
       "completedAt",
       "id",
+      "identifier",
       "status",
       "title",
       "updatedAt",
@@ -330,6 +331,7 @@ describe.skipIf(!hasTestDatabase)("mcp write tools", () => {
     expect(Object.keys(summary).sort()).toEqual([
       "completedAt",
       "id",
+      "identifier",
       "status",
       "title",
       "updatedAt",

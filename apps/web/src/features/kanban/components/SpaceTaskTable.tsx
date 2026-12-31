@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import { DataTable, type DataTableColumn } from "@/components/ui/DataTable";
 import { PriorityChip } from "@/components/ui/PriorityChip";
 import { ProgressBar } from "@/components/ui/ProgressBar";
+import { TaskIdentifier } from "@/components/ui/TaskIdentifier";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import {
   DropdownMenu,
@@ -417,28 +418,31 @@ export function SpaceTaskTable({
       header: t("colTask"),
       meta: { headerClassName: stickyHeader },
       cell: ({ row: { original: row } }) =>
-        detailHref(row.id) ? (
-          <Link
-            href={detailHref(row.id)!}
-            className={`block truncate font-medium ${
-              row.status === "done"
-                ? "text-[var(--ink-400)] line-through"
-                : "text-[var(--ink-900)] no-underline hover:underline"
-            }`}
-          >
-            {row.title}
-          </Link>
-        ) : (
-          <span
-            className={`block truncate font-medium ${
-              row.status === "done"
-                ? "text-[var(--ink-400)] line-through"
-                : "text-[var(--ink-900)]"
-            }`}
-          >
-            {row.title}
-          </span>
-        ),
+        <div className="flex min-w-0 items-center gap-1.5">
+          <TaskIdentifier identifier={row.identifier} />{" "}
+          {detailHref(row.id) ? (
+            <Link
+              href={detailHref(row.id)!}
+              className={`block min-w-0 truncate font-medium ${
+                row.status === "done"
+                  ? "text-[var(--ink-400)] line-through"
+                  : "text-[var(--ink-900)] no-underline hover:underline"
+              }`}
+            >
+              {row.title}
+            </Link>
+          ) : (
+            <span
+              className={`block min-w-0 truncate font-medium ${
+                row.status === "done"
+                  ? "text-[var(--ink-400)] line-through"
+                  : "text-[var(--ink-900)]"
+              }`}
+            >
+              {row.title}
+            </span>
+          )}
+        </div>,
     },
     ...(showProjectColumn
       ? [{

@@ -312,7 +312,7 @@ describe("SpaceTaskTable（工作空间列表视图）", () => {
     const titles = Array.from(
       document.querySelectorAll("tbody tr td:nth-child(2)"),
     ).map((td) => td.textContent);
-    expect(titles).toEqual(["任务A", "任务D", "任务B", "任务C"]);
+    expect(titles).toEqual(["GROW-1 任务A", "GROW-1 任务D", "GROW-1 任务B", "GROW-1 任务C"]);
   });
 
   it("标题是 <a href={taskHrefs[id]}>，文本为任务标题", () => {
@@ -764,7 +764,7 @@ describe("SpaceTaskTable（工作空间列表视图）", () => {
 
     expect(bodyRows()).toHaveLength(1);
     expect(bodyRows()[0].querySelector("td:nth-child(2)")?.textContent).toBe(
-      "交集命中",
+      "GROW-1 交集命中",
     );
   });
 
@@ -780,7 +780,7 @@ describe("SpaceTaskTable（工作空间列表视图）", () => {
     );
     expect(bodyRows()).toHaveLength(1);
     expect(bodyRows()[0].querySelector("td:nth-child(2)")?.textContent).toBe(
-      "带标签",
+      "GROW-1 带标签",
     );
 
     renderWorkspaceWithFilters({ ...DEFAULT_LIST_FILTERS, tag: "all" }, rows);
@@ -935,7 +935,7 @@ describe("SpaceTaskTable（工作空间列表视图）", () => {
 
     expect(bodyRows()).toHaveLength(1);
     expect(bodyRows()[0].querySelector("td:nth-child(2)")?.textContent).toBe(
-      "待办行",
+      "GROW-1 待办行",
     );
   });
 
@@ -979,7 +979,7 @@ describe("SpaceTaskTable（工作空间列表视图）", () => {
     // 乐观状态把第一行变为进行中：status=todo 筛选立即把它移出列表。
     expect(bodyRows()).toHaveLength(1);
     expect(bodyRows()[0].querySelector("td:nth-child(2)")?.textContent).toBe(
-      "待办二",
+      "GROW-1 待办二",
     );
     expect(updateWorkspaceTaskAction).toHaveBeenCalledWith("f-a", {
       workspaceId: WORKSPACE_ID,
@@ -995,7 +995,7 @@ describe("SpaceTaskTable（工作空间列表视图）", () => {
 
     expect(bodyRows()).toHaveLength(1);
     expect(bodyRows()[0].querySelector("td:nth-child(2)")?.textContent).toBe(
-      "待办二",
+      "GROW-1 待办二",
     );
     expect(refresh).toHaveBeenCalled();
     expect(toastError).not.toHaveBeenCalled();
@@ -1039,7 +1039,7 @@ describe("SpaceTaskTable（工作空间列表视图）", () => {
       Array.from(document.querySelectorAll("tbody tr td:nth-child(2)")).map(
         (td) => td.textContent,
       ),
-    ).toEqual(["待办一", "待办二"]);
+    ).toEqual(["GROW-1 待办一", "GROW-1 待办二"]);
     expect(toastError).toHaveBeenCalled();
     expect(refresh).not.toHaveBeenCalled();
   });
@@ -1381,4 +1381,15 @@ describe("SpaceTaskTable（工作空间列表视图）", () => {
     expect(checkbox?.disabled).toBe(true);
   });
 
+
+  it("标题列展示任务编号 identifier（等宽小字）", () => {
+    renderWorkspace([
+      workspaceRow({ id: "id-1", identifier: "ENG-123", title: "带编号任务" }),
+    ]);
+
+    const cell = document.querySelector("tbody tr td:nth-child(2)");
+    const identifier = cell?.querySelector('[data-testid="task-identifier"]');
+    expect(identifier?.textContent).toBe("ENG-123");
+    expect(cell?.textContent).toBe("ENG-123 带编号任务");
+  });
 });

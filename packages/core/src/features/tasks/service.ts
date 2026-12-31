@@ -1352,6 +1352,7 @@ export interface MyTaskFilter {
 /** 我的任务列表行：跨工作空间统一形状，workspaceSlug 供跳转构造。 */
 export interface MyTaskItem {
   id: string;
+  number: number;
   title: string;
   description: string | null;
   status: TaskStatus;
@@ -1424,6 +1425,7 @@ export async function listMyTasks(
   const rows = await client
     .select({
       id: tasks.id,
+      number: tasks.number,
       title: tasks.title,
       description: tasks.description,
       status: tasks.status,
@@ -1445,6 +1447,7 @@ export async function listMyTasks(
 
   return rows.map((row) => ({
     id: row.id,
+    number: row.number,
     title: row.title,
     description: row.description,
     status: row.status,

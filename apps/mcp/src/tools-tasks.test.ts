@@ -208,7 +208,10 @@ describe.skipIf(!hasTestDatabase)("mcp task tools", () => {
     expect(body.status).toBe("todo");
     expect(body.workspaceId).toBe(actorWorkspace.id);
     expect(body.workspaceSlug).toBe(actorWorkspace.slug);
-    expect(body.href).toBe(workspaceTaskHref(actorWorkspace.slug, task.id));
+    expect(body.identifier).toBe(`${actorWorkspace.prefix}-${task.number}`);
+    expect(body.href).toBe(
+      workspaceTaskHref(actorWorkspace.slug, `${actorWorkspace.prefix}-${task.number}`),
+    );
     expect(body.projectName).toBe("Reading List");
     expect(body.subtasks).toHaveLength(1);
     expect(body.comments).toHaveLength(1);
@@ -285,6 +288,8 @@ describe.skipIf(!hasTestDatabase)("mcp task tools", () => {
       "dueDate",
       "href",
       "id",
+      "identifier",
+      "number",
       "priority",
       "projectSlug",
       "startDate",
@@ -298,7 +303,11 @@ describe.skipIf(!hasTestDatabase)("mcp task tools", () => {
       workspaceSlug: actorWorkspace.slug,
       projectSlug: workspaceProject.slug,
       assigneeId: actor.id,
-      href: workspaceTaskHref(actorWorkspace.slug, workspaceTask.id),
+      identifier: `${actorWorkspace.prefix}-${workspaceTask.number}`,
+      href: workspaceTaskHref(
+        actorWorkspace.slug,
+        `${actorWorkspace.prefix}-${workspaceTask.number}`,
+      ),
     });
   });
 
@@ -386,7 +395,11 @@ describe.skipIf(!hasTestDatabase)("mcp task tools", () => {
     expect(body.updated).toHaveLength(3);
     expect(body.completed[0]).toMatchObject({
       workspaceSlug: actorWorkspace.slug,
-      href: workspaceTaskHref(actorWorkspace.slug, done.id),
+      identifier: `${actorWorkspace.prefix}-${done.number}`,
+      href: workspaceTaskHref(
+        actorWorkspace.slug,
+        `${actorWorkspace.prefix}-${done.number}`,
+      ),
     });
   });
 });

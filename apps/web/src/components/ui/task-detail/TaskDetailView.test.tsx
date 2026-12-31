@@ -73,6 +73,15 @@ function render(
   );
 }
 
+describe("TaskDetailView 标题编号", () => {
+  it("标题旁展示任务编号 identifier（等宽小字，data-testid=task-identifier）", () => {
+    const html = render(readOnly, { identifier: "ENG-123" });
+
+    expect(html).toContain('data-testid="task-identifier"');
+    expect(html).toContain("ENG-123");
+  });
+});
+
 describe("TaskDetailView 状态控件权限门", () => {
   it("canEdit=false 时不渲染「更改」入口与「标记为已完成」按钮", () => {
     const html = render(readOnly);

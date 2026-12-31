@@ -158,6 +158,7 @@ export interface WorkspaceAnalysis {
  */
 export interface WorkSummaryItem {
   id: string;
+  number: number;
   title: string;
   date: string;
   workspaceSlug: string;
@@ -734,6 +735,7 @@ export async function getWorkSummary(
   const rows = await client
     .select({
       id: tasks.id,
+      number: tasks.number,
       title: tasks.title,
       status: tasks.status,
       dueDate: tasks.dueDate,
@@ -756,6 +758,7 @@ export async function getWorkSummary(
   for (const row of rows) {
     const base = {
       id: row.id,
+      number: row.number,
       title: row.title,
       workspaceSlug: row.workspaceSlug,
     };

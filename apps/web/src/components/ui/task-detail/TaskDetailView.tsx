@@ -68,6 +68,7 @@ import { TASK_DESCRIPTION_MAX_LENGTH, TASK_TITLE_MAX_LENGTH } from "@open-doing/
 import { todayInShanghai } from "@open-doing/core/lib/today";
 
 import { assigneeCalloutKey, shouldShowAssigneeCallout } from "./callout";
+import { TaskIdentifier } from "@/components/ui/TaskIdentifier";
 import { InlineEditable } from "./InlineEditable";
 import {
   PROPERTY_VALUE_BADGE_CLASS,
@@ -543,19 +544,22 @@ export function TaskDetailView({
       <header className="mb-6 flex min-w-0 flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0 flex-1">
           {/* WHY: 标题是详情画布第一视觉层级；查看态为 H1 内的轻量按钮，编辑态复用同一排版。 */}
-          <h1 className="m-0 min-w-0 break-words text-[30px] font-bold leading-[1.15] tracking-[-0.01em] text-[var(--color-text)]">
-            <InlineEditable
-              value={titleValue}
-              onSave={handleSaveTitle}
-              canEdit={permissions.canEdit}
-              editLabel={t("editTaskAria", { title: titleValue })}
-              placeholder={t("titlePlaceholder")}
-              maxLength={TASK_TITLE_MAX_LENGTH}
-              variant="title"
-              testId="task-title-inline"
-              className="break-words text-[30px] font-bold leading-[1.15] tracking-[-0.01em] text-[var(--color-text)] md:text-[30px]"
-            />
-          </h1>
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1">
+            <h1 className="m-0 min-w-0 break-words text-[30px] font-bold leading-[1.15] tracking-[-0.01em] text-[var(--color-text)]">
+              <InlineEditable
+                value={titleValue}
+                onSave={handleSaveTitle}
+                canEdit={permissions.canEdit}
+                editLabel={t("editTaskAria", { title: titleValue })}
+                placeholder={t("titlePlaceholder")}
+                maxLength={TASK_TITLE_MAX_LENGTH}
+                variant="title"
+                testId="task-title-inline"
+                className="break-words text-[30px] font-bold leading-[1.15] tracking-[-0.01em] text-[var(--color-text)] md:text-[30px]"
+              />
+            </h1>
+            <TaskIdentifier identifier={task.identifier} />
+          </div>
 
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <StatusTag status={status} />
