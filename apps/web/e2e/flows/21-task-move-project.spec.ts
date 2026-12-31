@@ -92,7 +92,7 @@ test.describe("flow 21: 任务换项目", () => {
     await expectReactLocatorReady(taskLink);
     await taskLink.click();
     await expect(page).toHaveURL(
-      new RegExp(`/space/${teamSlug}/tasks/[0-9a-f-]+`),
+      new RegExp(`/space/${teamSlug}/tasks/([A-Z][A-Z0-9]{1,4}-[1-9]\\d*|[0-9a-f-]+)`),
     );
     await expect(
       page.getByRole("heading", { name: taskTitle, level: 1 }),
@@ -108,7 +108,7 @@ test.describe("flow 21: 任务换项目", () => {
     await dialog.getByTestId("task-edit-save").click();
 
     await expect(page).toHaveURL(
-      new RegExp(`/space/${teamSlug}/tasks/[0-9a-f-]+`),
+      new RegExp(`/space/${teamSlug}/tasks/([A-Z][A-Z0-9]{1,4}-[1-9]\\d*|[0-9a-f-]+)`),
       { timeout: 30_000 },
     );
     await expect(

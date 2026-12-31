@@ -307,9 +307,11 @@ export async function openWorkspaceTask(
   await expectReactLocatorReady(link);
   await link.click();
   // 列表行按 task-origin 契约带 ?from=tasks&view=…（见 lib/task-origin.ts），
-  // 详情路径断言允许尾部查询串。
+  // 详情路径为任务编号（PREFIX-N，旧链接兼容 uuid），断言允许尾部查询串。
   await expect(page).toHaveURL(
-    new RegExp(`/space/${workspaceSlug}/tasks/[0-9a-f-]+(\\?.*)?$`),
+    new RegExp(
+      `/space/${workspaceSlug}/tasks/([A-Z][A-Z0-9]{1,4}-[1-9]\\d*|[0-9a-f-]+)(\\?.*)?$`,
+    ),
   );
   await expect(
     page.getByRole("heading", { name: title, level: 1 }),

@@ -5,6 +5,7 @@ import { getTranslations } from "next-intl/server";
 
 import { PageHeader } from "@/components/ui/PageHeader";
 import { requireUser } from "@/features/auth/session";
+import { listWorkspacesForUser } from "@open-doing/core/features/workspaces/service";
 import { CreateWorkspaceForm } from "@/features/workspaces/components/CreateWorkspaceForm";
 import { joinWorkspaceHref } from "@open-doing/core/lib/routes";
 
@@ -16,8 +17,11 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** 创建工作空间页：成功后创建者自动成为 owner 并跳转工作空间设置。 */
 export default async function CreateWorkspacePage() {
-  await requireUser();
+  const user = await requireUser();
   const t = await getTranslations("teams");
+  const takenPrefixes = (await listWorkspacesForUser(user.id)).map(
+    (workspace) => workspace.prefix,
+  );
 
   return (
     <PageContainer width="xs" className="py-10">
@@ -28,7 +32,7 @@ export default async function CreateWorkspacePage() {
         subtitle={t("createSubtitle")}
       />
 
-      <CreateWorkspaceForm />
+      <CreateWorkspaceForm takenPrefixes={takenPrefixes} />
 
       <p className="mt-8 text-center text-[13px] text-[var(--ink-500)]">
         {t("haveJoinCode")}{" "}

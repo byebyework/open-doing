@@ -25,6 +25,7 @@ import {
 import { listWorkspaceProjects } from "@open-doing/core/features/projects/service";
 import { InviteMemberForm } from "@/features/workspaces/components/InviteMemberForm";
 import { MemberList } from "@/features/workspaces/components/MemberList";
+import { PrefixWorkspaceForm } from "@/features/workspaces/components/PrefixWorkspaceForm";
 import { RenameWorkspaceForm } from "@/features/workspaces/components/RenameWorkspaceForm";
 import { RescindInviteButton } from "@/features/workspaces/components/RescindInviteButton";
 import { DissolveWorkspaceButton } from "@/features/workspaces/members/components/DissolveWorkspaceButton";
@@ -175,6 +176,7 @@ export default async function WorkspaceSettingsPage(
           </p>
 
           <RenameWorkspaceForm workspaceId={workspace.id} name={workspace.name} />
+          <PrefixWorkspaceForm workspaceId={workspace.id} prefix={workspace.prefix} />
         </section>
       ) : null}
 

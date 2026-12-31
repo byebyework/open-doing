@@ -4,6 +4,8 @@ import {
   formatTaskIdentifier,
   isValidWorkspacePrefix,
   parseTaskIdentifier,
+  suggestFreeWorkspacePrefix,
+  suggestWorkspacePrefix,
 } from "./task-identifier";
 
 describe("formatTaskIdentifier", () => {
@@ -51,5 +53,52 @@ describe("isValidWorkspacePrefix", () => {
     for (const prefix of ["E", "ABCDEF", "eng", "1ENG", "E-G", ""]) {
       expect(isValidWorkspacePrefix(prefix)).toBe(false);
     }
+  });
+});
+
+describe("suggestWorkspacePrefix", () => {
+  it("derives uppercase alnum prefix from the name, capped at 5 chars", () => {
+    expect(suggestWorkspacePrefix("Growth Squad")).toBe("GROWT");
+    expect(suggestWorkspacePrefix("open-doing")).toBe("OPEND");
+    expect(suggestWorkspacePrefix("Eng")).toBe("ENG");
+  });
+
+  it("prefixes a leading digit with W", () => {
+    expect(suggestWorkspacePrefix("1password")).toBe("W1PAS");
+  });
+
+  it("pads a single-character base to two chars", () => {
+    expect(suggestWorkspacePrefix("A")).toBe("AWS");
+  });
+
+  it("falls back to WS when the name has no alnum characters", () => {
+    expect(suggestWorkspacePrefix("开放做事")).toBe("WS");
+    expect(suggestWorkspacePrefix("")).toBe("WS");
+    expect(suggestWorkspacePrefix("   ")).toBe("WS");
+  });
+});
+
+describe("suggestFreeWorkspacePrefix", () => {
+  it("returns the base suggestion when it is free", () => {
+    expect(suggestFreeWorkspacePrefix("Growth Squad", ["OTHER", "TEAM1"])).toBe("GROWT");
+  });
+
+  it("appends a counter suffix when the base is taken, staying valid and <=5 chars", () => {
+    const taken = suggestWorkspacePrefix("Growth Squad");
+    const suggestion = suggestFreeWorkspacePrefix("Growth Squad", [taken]);
+    expect(suggestion).not.toBe(taken);
+    expect(isValidWorkspacePrefix(suggestion)).toBe(true);
+    expect(suggestion).toBe("GROW2");
+  });
+
+  it("skips multiple collisions", () => {
+    const suggestion = suggestFreeWorkspacePrefix("Growth Squad", ["GROWT", "GROW2", "GROW3"]);
+    expect(suggestion).toBe("GROW4");
+    expect(isValidWorkspacePrefix(suggestion)).toBe(true);
+  });
+
+  it("handles the WS fallback colliding with an existing WS", () => {
+    expect(suggestFreeWorkspacePrefix("开放做事", ["WS"])).toBe("WS2");
+    expect(isValidWorkspacePrefix(suggestFreeWorkspacePrefix("开放做事", ["WS"]))).toBe(true);
   });
 });

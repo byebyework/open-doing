@@ -30,6 +30,11 @@ test.describe("flow 2: 团队邀请", () => {
     ).toBeVisible();
 
     await page.getByTestId(TEST_IDS.workspaces.workspaceNameInput).fill(teamName);
+    // 前缀按名称自动建议；这里显式覆写，钉住前缀可编辑与提交链路。
+    const prefixInput = page.getByTestId(TEST_IDS.workspaces.workspacePrefixInput);
+    await expect(prefixInput).not.toHaveValue("");
+    // 前缀唯一性按 owner 归属，注册的新账号不会与既有前缀冲突。
+    await prefixInput.fill("E2EK");
     await page.getByTestId(TEST_IDS.workspaces.createWorkspaceButton).click();
     await expect(page).toHaveURL(/\/space\/[^/]+\/settings$/, {
       timeout: 30_000,

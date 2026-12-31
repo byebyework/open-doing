@@ -141,6 +141,7 @@ export const TEST_IDS = {
   workspaces: {
     createWorkspaceHeading: "create-workspace-heading",
     workspaceNameInput: "workspace-name-input",
+    workspacePrefixInput: "workspace-prefix-input",
     createWorkspaceButton: "create-workspace-button",
     inviteUidInput: "invite-uid-input",
     /** 邀请表单的角色 Select 触发器（选项 admin / member / guest）。 */

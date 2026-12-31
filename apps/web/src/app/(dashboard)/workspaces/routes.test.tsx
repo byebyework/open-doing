@@ -25,6 +25,10 @@ vi.mock("@/features/workspaces/components/CreateWorkspaceForm", () => ({
   CreateWorkspaceForm: () => null,
 }));
 
+vi.mock("@open-doing/core/features/workspaces/service", () => ({
+  listWorkspacesForUser: async () => [],
+}));
+
 vi.mock("@/features/workspaces/joins/components/JoinByCodeForm", () => ({
   JoinByCodeForm: () => null,
 }));

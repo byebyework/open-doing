@@ -302,7 +302,7 @@ test.describe("375px 无横向溢出", () => {
         data.defaultTaskPath = pathOf(pageA);
         // 列表行按 task-origin 契约带 ?from=tasks&view=…（允许尾部查询串）。
         expect(data.defaultTaskPath).toMatch(
-          new RegExp(`/space/${defaultSlug}/tasks/[0-9a-f-]+(\\?.*)?$`),
+          new RegExp(`/space/${defaultSlug}/tasks/([A-Z][A-Z0-9]{1,4}-[1-9]\\d*|[0-9a-f-]+)(\\?.*)?$`),
         );
 
         // A：新建工作空间 → 项目 → 任务。

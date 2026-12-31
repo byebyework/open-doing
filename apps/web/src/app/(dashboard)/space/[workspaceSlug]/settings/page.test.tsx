@@ -95,6 +95,9 @@ vi.mock("@/features/workspaces/components/MemberList", () => ({
 vi.mock("@/features/workspaces/components/RenameWorkspaceForm", () => ({
   RenameWorkspaceForm: () => null,
 }));
+vi.mock("@/features/workspaces/components/PrefixWorkspaceForm", () => ({
+  PrefixWorkspaceForm: () => null,
+}));
 vi.mock("@/features/workspaces/components/RescindInviteButton", () => ({
   RescindInviteButton: () => null,
 }));
