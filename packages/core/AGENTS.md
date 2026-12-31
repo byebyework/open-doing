@@ -12,7 +12,7 @@ The data layer of the monorepo: Drizzle schema/client/migrations, domain service
 
 ## Schema and migrations
 
-- Primary keys are native `uuid` with `gen_random_uuid()`; timestamps are `timestamptz` (absolute instants, no custom timestamp type). Slugs locate workspaces (globally unique) and projects (unique per workspace); task details and documents use opaque IDs.
+- Primary keys are native `uuid` with `gen_random_uuid()`; timestamps are `timestamptz` (absolute instants, no custom timestamp type). Slugs locate workspaces (globally unique) and projects (unique per workspace); documents use opaque IDs, task details are addressed by `PREFIX-NUMBER`: `workspaces.prefix` (`^[A-Z][A-Z0-9]{1,4}$`, unique per owner, editable via `updateWorkspacePrefix` — display follows the current prefix) + per-workspace monotonic `tasks.number` (never reused; `createTask` allocates it by atomically incrementing `workspaces.next_task_number` inside the transaction; unique index `(workspace_id, number)`). `formatTaskIdentifier` / `parseTaskIdentifier` / `suggestWorkspacePrefix` pure helpers live in `@open-doing/types`.
 - Every business table carries `workspace_id` (`projects`, `tags`, `tasks`, `notifications`, `api_keys`; `documents.workspace_id` with location `private | workspace | project`); `tasks.space_type` is gone and `users.default_workspace_id` marks each user's default workspace.
 - Change `src/server/db/schema.ts`, then from the repo root run `pnpm db:generate` (drizzle-kit generate) and `pnpm db:migrate` (drizzle-kit migrate). drizzle-kit does NOT read `apps/web/.env.local` — export env vars first.
 - Migrations must stay replayable on an empty database; production entrypoints replay them on deploy. Never edit applied migrations — generate a new one.
