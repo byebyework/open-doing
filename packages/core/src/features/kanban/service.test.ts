@@ -75,11 +75,12 @@ async function createProject(db: DbClient, workspaceId: string, slug: string) {
 
 async function createTask(
   db: DbClient,
-  input: Omit<typeof tasks.$inferInsert, "id" | "createdById"> & { createdById: string },
+  input: Omit<typeof tasks.$inferInsert, "id" | "createdById" | "number"> & { createdById: string },
 ) {
   const id = crypto.randomUUID();
-  await db.insert(tasks).values({ id, ...input, number: nextTaskNumber() });
-  return { id, ...input };
+  const number = nextTaskNumber();
+  await db.insert(tasks).values({ id, ...input, number });
+  return { id, ...input, number };
 }
 
 async function seed(db: DbClient) {
@@ -402,7 +403,7 @@ describe.skipIf(!hasTestDatabase)("工作空间看板", () => {
   });
 });
 
-let testTaskNumberSeq = 0;
+let testTaskNumberSeq = 1000;
 function nextTaskNumber(): number {
   testTaskNumberSeq += 1;
   return testTaskNumberSeq;

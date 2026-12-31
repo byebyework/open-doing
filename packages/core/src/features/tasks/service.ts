@@ -8,7 +8,7 @@ import type {
   Workspace,
   WorkspaceMembership,
 } from "@open-doing/types";
-import { addDays, getTaskProgress } from "@open-doing/types";
+import { addDays, formatTaskIdentifier, getTaskProgress } from "@open-doing/types";
 import {
   and,
   asc,
@@ -20,6 +20,7 @@ import {
   lte,
   ne,
   notInArray,
+  sql,
   type SQL,
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -132,6 +133,7 @@ function toTask(row: TaskRow): Task {
   return {
     id: row.id,
     workspaceId: row.workspaceId,
+    number: row.number,
     projectId: row.projectId,
     title: row.title,
     milestoneId: row.milestoneId ?? undefined,
@@ -399,10 +401,23 @@ export async function createTask(
     await requireAssignableMember(workspaceId, assigneeId, tx);
     const milestoneId = await resolveTaskMilestone(projectId, input.milestoneId, tx);
 
+    // WHY: 编号按 workspace 单调递增、删除不回收——先原子自增计数器再取号，
+    // 并发创建不会撞号（(workspace_id, number) 唯一索引兜底）。
+    const [counter] = await tx
+      .update(workspaces)
+      .set({ nextTaskNumber: sql`${workspaces.nextTaskNumber} + 1` })
+      .where(eq(workspaces.id, workspaceId))
+      .returning({ next: workspaces.nextTaskNumber });
+    if (!counter) {
+      throw taskNotFoundError();
+    }
+    const number = counter.next - 1;
+
     const [row] = await tx
       .insert(tasks)
       .values({
         workspaceId,
+        number,
         projectId,
         title,
         description,
@@ -1109,6 +1124,7 @@ export async function getTaskDetail(
     .select({
       task: tasks,
       workspaceSlug: workspaces.slug,
+      workspacePrefix: workspaces.prefix,
       projectName: projects.name,
       assigneeUsername: users.username,
       assigneeNickname: users.name,
@@ -1156,6 +1172,7 @@ export async function getTaskDetail(
 
   return {
     id: task.id,
+    identifier: formatTaskIdentifier(row.workspacePrefix, task.number),
     projectId: task.projectId,
     workspaceId: task.workspaceId,
     workspaceSlug: row.workspaceSlug,

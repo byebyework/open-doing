@@ -435,7 +435,7 @@ describe.skipIf(!hasTestDatabase)("成员移除 / 主动退出 service", () => {
   });
 });
 
-let testTaskNumberSeq = 0;
+let testTaskNumberSeq = 1000;
 function nextTaskNumber(): number {
   testTaskNumberSeq += 1;
   return testTaskNumberSeq;

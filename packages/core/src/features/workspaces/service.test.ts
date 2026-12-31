@@ -840,7 +840,7 @@ function nextTestPrefix(): string {
   return `T${testPrefixSeq.toString(36).toUpperCase().padStart(2, "0")}`;
 }
 
-let testTaskNumberSeq = 0;
+let testTaskNumberSeq = 1000;
 function nextTaskNumber(): number {
   testTaskNumberSeq += 1;
   return testTaskNumberSeq;

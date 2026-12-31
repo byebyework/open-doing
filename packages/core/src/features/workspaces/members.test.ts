@@ -616,7 +616,7 @@ describe.skipIf(!hasTestDatabase)("changeMemberRole 并发", () => {
   });
 });
 
-let testTaskNumberSeq = 0;
+let testTaskNumberSeq = 1000;
 function nextTaskNumber(): number {
   testTaskNumberSeq += 1;
   return testTaskNumberSeq;

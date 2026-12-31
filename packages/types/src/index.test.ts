@@ -151,6 +151,7 @@ describe("Workspace 共享类型", () => {
       id: "w1",
       name: "工作空间",
       slug: "ws",
+      prefix: "WS",
       ownerId: "u1",
       createdAt: now,
     };

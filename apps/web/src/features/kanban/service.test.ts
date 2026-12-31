@@ -405,7 +405,7 @@ describe.skipIf(!hasTestDatabase)("展开取数 action（getOlderDoneTasksAction
   });
 });
 
-let testTaskNumberSeq = 0;
+let testTaskNumberSeq = 1000;
 function nextTaskNumber(): number {
   testTaskNumberSeq += 1;
   return testTaskNumberSeq;

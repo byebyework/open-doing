@@ -81,13 +81,13 @@ function uniqueName(prefix: string): string {
 
 interface WorkspaceFixture {
   owner: TestUser;
-  workspace: { id: string; slug: string };
+  workspace: { id: string; slug: string; prefix: string };
   project: { id: string; slug: string };
 }
 
 async function setupWorkspace(db: DbClient): Promise<{
   owner: TestUser;
-  workspace: { id: string; slug: string };
+  workspace: { id: string; slug: string; prefix: string };
 }> {
   const owner = await createUser(db, uniqueName("owner"));
   const workspace = await createWorkspace({ prefix: nextTestPrefix(), name: uniqueName("Workspace") }, owner.id, db);
@@ -351,6 +351,64 @@ describe.skipIf(!hasTestDatabase)("任务 service", () => {
         ),
       ).rejects.toMatchObject({ field: "projectId", i18n: { key: "projectNotFound" } });
       expect(await db.select().from(tasks)).toHaveLength(0);
+    });
+  });
+
+  describe("任务编号", () => {
+    it("连续创建 3 个任务 number 为 1/2/3；删除 #2 后新建为 4（不回收）", async () => {
+      const { owner, workspace } = await setupWorkspace(db);
+
+      const first = await createTask({ workspaceId: workspace.id, actorId: owner.id, title: "一" }, db);
+      const second = await createTask({ workspaceId: workspace.id, actorId: owner.id, title: "二" }, db);
+      const third = await createTask({ workspaceId: workspace.id, actorId: owner.id, title: "三" }, db);
+      expect([first.number, second.number, third.number]).toEqual([1, 2, 3]);
+
+      await deleteTask({ workspaceId: workspace.id, taskId: second.id, actorId: owner.id }, db);
+      const fourth = await createTask({ workspaceId: workspace.id, actorId: owner.id, title: "四" }, db);
+      expect(fourth.number).toBe(4);
+    });
+
+    it("并发创建 10 个任务：number 集合恰为 1..10 无重复", async () => {
+      const { owner, workspace } = await setupWorkspace(db);
+
+      const created = await Promise.all(
+        Array.from({ length: 10 }, (_, index) =>
+          createTask({ workspaceId: workspace.id, actorId: owner.id, title: `并发 ${index}` }, db),
+        ),
+      );
+
+      expect(created.map((task) => task.number).sort((a, b) => a - b)).toEqual([
+        1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
+      ]);
+    });
+
+    it("不同 workspace 编号独立从 1 开始", async () => {
+      const { owner, workspace } = await setupWorkspace(db);
+      const other = await createWorkspace(
+        { prefix: nextTestPrefix(), name: uniqueName("Other") },
+        owner.id,
+        db,
+      );
+
+      await createTask({ workspaceId: workspace.id, actorId: owner.id, title: "A" }, db);
+      const otherTask = await createTask(
+        { workspaceId: other.id, actorId: owner.id, title: "B" },
+        db,
+      );
+
+      expect(otherTask.number).toBe(1);
+    });
+
+    it("任务详情 identifier = `${workspace.prefix}-${number}`", async () => {
+      const { owner, workspace } = await setupWorkspace(db);
+      const task = await createTask({ workspaceId: workspace.id, actorId: owner.id, title: "编号" }, db);
+
+      const detail = await getTaskDetail(
+        { workspaceId: workspace.id, taskId: task.id, actorId: owner.id },
+        db,
+      );
+      expect(detail?.identifier).toBe(`${workspace.prefix}-${task.number}`);
+      expect(detail?.identifier).toMatch(/^[A-Z][A-Z0-9]{1,4}-1$/);
     });
   });
 
@@ -2477,7 +2535,7 @@ describe.skipIf(!hasTestDatabase)("任务 service", () => {
   });
 });
 
-let testTaskNumberSeq = 0;
+let testTaskNumberSeq = 1000;
 function nextTaskNumber(): number {
   testTaskNumberSeq += 1;
   return testTaskNumberSeq;

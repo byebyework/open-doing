@@ -755,7 +755,7 @@ describe.skipIf(!hasTestDatabase)("工作空间概览聚合查询", () => {
   });
 });
 
-let testTaskNumberSeq = 0;
+let testTaskNumberSeq = 1000;
 function nextTaskNumber(): number {
   testTaskNumberSeq += 1;
   return testTaskNumberSeq;
