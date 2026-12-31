@@ -11,7 +11,7 @@ vi.hoisted(() => {
 
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { addDays } from "@open-doing/types";
+import { addDays, type Workspace } from "@open-doing/types";
 import type { ResolvedApiKey } from "@open-doing/core/features/mcp/api-keys";
 import { MCP_TOOL_NAMES } from "@open-doing/core/features/mcp/tool-scope";
 import { createProject } from "@open-doing/core/features/projects/service";
@@ -128,7 +128,7 @@ function localizedUser(id: string): LocalizedUser {
 describe.skipIf(!hasTestDatabase)("mcp task tools", () => {
   let db: DbClient;
   let actor: { id: string };
-  let actorWorkspace: { id: string; slug: string };
+  let actorWorkspace: Workspace;
   const opened: ConnectedClient[] = [];
 
   beforeEach(async () => {
